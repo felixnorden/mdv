@@ -1,8 +1,8 @@
 -- Commands and maps come from the configuration: buffer-local in a configured
 -- filetype, or global when `preview.command_for_global` is on. The baseline
 -- plugin in the same runtime path is a conflict, reported before any command
--- exists. A later `preview.filetypes` change takes effect at the next FileType
--- event; no loaded-buffer sweep runs, and the stale window is recorded (G-50).
+-- exists. A plugin that loads after a buffer's FileType event sweeps the
+-- already-loaded buffers, so a lazy-loaded plugin still has its commands (G-50).
 
 if vim.g.loaded_markdown_viewer then
   return
@@ -100,6 +100,19 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
-if viewer.get().values["preview.command_for_global"] == true then
+local global_commands = viewer.get().values["preview.command_for_global"] == true
+if global_commands then
   command_set(nil)
+end
+
+-- A lazily loaded plugin misses the FileType event of buffers that were already
+-- open, so nothing created their commands. Walk the loaded buffers and give each
+-- configured one the same treatment the FileType event would have (G-50).
+for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+  if vim.api.nvim_buf_is_loaded(bufnr) and configured(vim.bo[bufnr].filetype) then
+    if not global_commands then
+      command_set(bufnr)
+    end
+    require("markdown_viewer.session").auto_start(bufnr)
+  end
 end

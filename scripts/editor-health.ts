@@ -104,12 +104,42 @@ const expectOrder = (editor: string, report: readonly Entry[]) => {
   }
 };
 
+const nvimCheckhealth = (): void => {
+  const out = "/tmp/mdv-nvim-checkhealth.txt";
+  const result = run("nvim", [
+    "--headless",
+    "-u",
+    "NONE",
+    "--cmd",
+    `set rtp+=${nvimRuntime}`,
+    "-c",
+    "checkhealth markdown-viewer",
+    "-c",
+    `silent w! ${out}`,
+    "-c",
+    "qa!",
+  ]);
+  if (!result.ok) return failure(`nvim :checkhealth: ${result.error}`);
+  const text = readFileSync(out, "utf8");
+  if (text.includes("No healthcheck found")) {
+    return failure("nvim :checkhealth markdown-viewer finds no healthcheck");
+  }
+  const seen = text
+    .split("\n")
+    .map((line) => /^- .*?(\w+):/.exec(line.trim())?.[1] ?? null)
+    .filter((key): key is string => key !== null && cases.healthFieldOrder.includes(key));
+  if (seen.join(",") !== cases.healthFieldOrder.join(",")) {
+    return failure(`nvim :checkhealth order ${seen.join(",")} differs from the shared order`);
+  }
+};
+
 let ran = 0;
 
 if (selected().includes("nvim") && spawnSync("nvim", ["--version"]).status !== 0) {
   console.log("SKIP editor:health nvim (no nvim binary)");
 } else if (selected().includes("nvim")) {
   expectOrder("nvim", nvimReport());
+  nvimCheckhealth();
   ran += 1;
 }
 

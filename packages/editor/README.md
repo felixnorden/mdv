@@ -17,6 +17,10 @@ in the plugin's gitignored `bin/` directory, or a checkout run with Bun.
 
 ### lazy.nvim
 
+The plugin survives any load order. If it loads after a Markdown buffer's
+`FileType` event, it sweeps the loaded buffers and gives each configured one the
+commands, so `lazy = true` with only a key mapping works.
+
 ```lua
 {
   dir = vim.fn.expand("~/development/markdown-viewer/packages/editor/nvim"),

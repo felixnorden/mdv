@@ -1,8 +1,8 @@
 " Commands and maps come from the configuration: buffer-local in a configured
 " filetype, or global when `preview.command_for_global` is on. The baseline
 " plugin in the same runtime path is a conflict, reported before any command
-" exists. A later `preview.filetypes` change takes effect at the next FileType
-" event; no loaded-buffer sweep runs, and the stale window is recorded (G-50).
+" exists. A plugin that loads after a buffer's FileType event sweeps the
+" already-loaded buffers, so a lazy-loaded plugin still has its commands (G-50).
 
 if exists('g:loaded_markdown_viewer')
   finish
@@ -69,6 +69,32 @@ augroup markdown_viewer_filetype
   autocmd FileType * if s:Configured(expand('<amatch>')) | call s:BufferCommands() | call markdown_viewer#session#auto_start(str2nr(expand('<abuf>'))) | endif
 augroup END
 
-if get(markdown_viewer#init#get().values, 'preview.command_for_global', v:false) is v:true
+let s:global_commands = get(markdown_viewer#init#get().values, 'preview.command_for_global', v:false) is v:true
+if s:global_commands
   call s:GlobalCommands()
 endif
+
+" A lazily loaded plugin misses the FileType event of buffers that were already
+" open, so nothing created their commands. Walk the loaded buffers and give each
+" configured one the same treatment the FileType event would have (G-50). A
+" buffer that refuses entry keeps no commands until its next FileType event.
+for s:info in getbufinfo({'bufloaded': 1})
+  if !s:Configured(getbufvar(s:info.bufnr, '&filetype'))
+    continue
+  endif
+  if !s:global_commands
+    let s:origin = bufnr('%')
+    if s:info.bufnr != s:origin
+      try
+        noautocmd keepalt execute 'buffer ' . s:info.bufnr
+      catch
+        continue
+      endtry
+    endif
+    call s:BufferCommands()
+    if s:info.bufnr != s:origin
+      noautocmd keepalt execute 'buffer ' . s:origin
+    endif
+  endif
+  call markdown_viewer#session#auto_start(s:info.bufnr)
+endfor

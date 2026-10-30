@@ -528,6 +528,9 @@ function! s:ReplayLoad(case) abort
   call s:ResetPlugin()
 
   if get(a:case.expect, 'conflict', 0)
+    " A fresh buffer: earlier cases leave buffer-local commands behind, and a
+    " sweep gives every configured buffer its own copy.
+    enew
     let l:temp = tempname()
     call mkdir(l:temp . '/plugin', 'p')
     call writefile(['" baseline plugin'], l:temp . '/plugin/mkdp.vim')
@@ -568,7 +571,9 @@ function! s:ReplayLoad(case) abort
   enew
   execute 'set filetype=' . a:case.filetype
   execute 'source ' . fnameescape(s:plugin_path)
-  doautocmd FileType
+  if !get(a:case, 'late', 0)
+    doautocmd FileType
+  endif
 
   if s:CommandsExist() != (a:case.expect.commands ? 1 : 0)
     call s:Fail('load ' . a:case.name . ': commands differ')

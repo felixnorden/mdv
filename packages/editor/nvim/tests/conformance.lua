@@ -563,6 +563,9 @@ local function replay_load(case)
   reset_plugin()
 
   if case.expect.conflict == true then
+    -- A fresh buffer: earlier cases leave buffer-local commands behind, and a
+    -- sweep gives every configured buffer its own copy.
+    vim.cmd("enew")
     local temp = vim.fn.tempname()
     vim.fn.mkdir(temp .. "/plugin", "p")
     vim.fn.writefile({ '" baseline plugin' }, temp .. "/plugin/mkdp.vim")
@@ -607,7 +610,9 @@ local function replay_load(case)
   vim.cmd("enew")
   vim.bo.filetype = case.filetype
   load_plugin()
-  vim.cmd("doautocmd FileType")
+  if case.late ~= true then
+    vim.cmd("doautocmd FileType")
+  end
 
   if commands_exist() ~= (case.expect.commands == true) then
     fail("load " .. case.name .. ": commands differ")

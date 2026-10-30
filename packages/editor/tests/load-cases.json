@@ -29,6 +29,14 @@
       "expect": { "commands": true, "staleCommands": true, "newBufferCommands": false }
     },
     {
+      "name": "a plugin loaded after the buffer filetype creates the commands",
+      "filetype": "markdown",
+      "filetypes": ["markdown"],
+      "global": false,
+      "late": true,
+      "expect": { "commands": true, "maps": true }
+    },
+    {
       "name": "loading beside the baseline plugin stops with both directories named",
       "expect": { "conflict": true }
     },
