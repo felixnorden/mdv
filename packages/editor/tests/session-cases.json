@@ -544,6 +544,65 @@
         },
         "configurations": 3
       }
+    },
+    {
+      "name": "an open frame opens the named buffer beside the source",
+      "events": [
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "frame",
+          "job": 1,
+          "message": {
+            "_tag": "open",
+            "editorProtocolVersion": 1,
+            "path": "/tmp/target.md"
+          }
+        }
+      ],
+      "expect": {
+        "rows": [1],
+        "opened": 1,
+        "closed": 0,
+        "sends": {
+          "1": ["configuration", "document"]
+        },
+        "edits": ["/tmp/target.md"]
+      }
+    },
+    {
+      "name": "an open frame for a dead row edits nothing",
+      "events": [
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "stop",
+          "buf": 1
+        },
+        {
+          "_tag": "frame",
+          "job": 1,
+          "message": {
+            "_tag": "open",
+            "editorProtocolVersion": 1,
+            "path": "/tmp/target.md"
+          }
+        }
+      ],
+      "expect": {
+        "rows": [],
+        "opened": 1,
+        "closed": 1,
+        "edits": []
+      }
     }
   ]
 }

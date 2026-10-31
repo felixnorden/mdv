@@ -29,6 +29,7 @@ and sends `ready`. A cursor sent before `ready` waits for the first document.
 | editor→server | `document`      | `path`, `text`                                                |
 | editor→server | `configuration` | `values`: an array of `{ key, value, source }`                |
 | editor→server | `cursor`        | `line` (1-based), `fraction` (0..1)                           |
+| server→editor | `open`          | `path`: an absolute path inside the source directory          |
 | server→editor | `ready`         | `sessionId`, `url`                                            |
 | server→editor | `error`         | `stage`, `message`, optional `clientVersion`, `serverVersion` |
 
@@ -81,6 +82,16 @@ The fraction is clamped to `0..1`; folds and wrapped lines count as screen
 lines, and a one-line window yields `0`. The frame carries no sequence. The
 server mints the page cursor's `seq` from the document it last rendered, so no
 adapter names a page sequence.
+
+## Open
+
+`open` is the first server-to-editor frame that acts on the editor. It names one
+absolute path, already resolved against the source file's directory by the
+server, and carries no window, tab, line, or placement instruction. The adapter
+opens it with its own command in a split beside the current window, so the
+source buffer stays displayed and the row's autocmds stay live. A frame that
+names no readable regular file is not sent at all, so the adapter needs no error
+branch. `EDITOR_PROTOCOL_VERSION` stays `1`.
 
 ## Version output
 

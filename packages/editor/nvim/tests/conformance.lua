@@ -686,6 +686,7 @@ local function replay_session(case)
   local notifications = {}
   local autocmds = {}
   local commands = {}
+  local edits = {}
   local next_job = 0
 
   local function buffer(buf)
@@ -734,6 +735,9 @@ local function replay_session(case)
     jobstop = function() end,
     open = function()
       opened = opened + 1
+    end,
+    open_file = function(path)
+      edits[#edits + 1] = path
     end,
     open_named = function()
       opened = opened + 1
@@ -827,6 +831,9 @@ local function replay_session(case)
         overrides[name] = cell
       end
       handle.config_changed()
+    elseif event._tag == "frame" then
+      local frame = codec.encode_frame(event.message)
+      jobs[event.job].opts.on_stdout(nil, { frame, "" })
     end
   end
 
@@ -877,12 +884,31 @@ local function replay_session(case)
       end
     end
   end
+  if expect.edits ~= nil and not equal(edits, expect.edits) then
+    fail("session " .. case.name .. ": edits differ")
+  end
 end
 
 for _, case in ipairs(session_suite.cases) do
   replay_session(case)
   out("OK session " .. case.name)
 end
+
+-- SS-7/ED-13: the open effect runs the adapter's own command, a split.
+local saved_cmd = vim.cmd
+local ran = nil
+vim.cmd = function(command)
+  ran = command
+end
+local ran_ok, ran_error = pcall(session_module.open_file, "/tmp/target.md")
+vim.cmd = saved_cmd
+if not ran_ok then
+  fail("open_file failed: " .. tostring(ran_error))
+end
+if ran ~= "split /tmp/target.md" then
+  fail("open_file ran " .. tostring(ran) .. ", not a split")
+end
+out("OK open command")
 
 local opener_text = read_file(root .. "/packages/editor/tests/opener-cases.json")
 if opener_text == nil then

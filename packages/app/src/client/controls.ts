@@ -40,11 +40,14 @@ export type ControlDeps = {
     setTimeout(callback: () => void, ms: number): unknown;
     clearTimeout(handle: unknown): void;
   };
+  /** SS-7: the mapped route, sent through the page's one socket edge. */
+  readonly sendLink: (href: string) => void;
 };
 
 const COPY_CODE = "[data-mdv-copy-code]";
 const COPY_TABLE = "[data-mdv-copy-table]";
 const COPY_LINK = "[data-mdv-copy-link]";
+const LINK_INTENT = "[data-mdv-link='markdown']";
 const LABEL = "[data-mdv-label]";
 const CONTROL_LABEL = "Copy";
 const COPIED_LABEL = "Copied";
@@ -161,11 +164,20 @@ const flash = (
 
 /** The delegated click handler: every control is a sibling of the content it copies. */
 export const handleContentClick = (
-  event: { readonly target: unknown },
+  event: { readonly target: unknown; readonly preventDefault?: () => void },
   deps: ControlDeps,
 ): void => {
   const found = controlAt(event.target);
-  if (found === null) return;
+
+  if (found === null) {
+    // A marked reference is an intent: it never navigates the preview tab.
+    const intent = closestControl(event.target, LINK_INTENT);
+    if (intent === null) return;
+    event.preventDefault?.();
+    const href = intent.getAttribute("href");
+    if (href !== null) deps.sendLink(href);
+    return;
+  }
 
   const { control, kind } = found;
   const payload = payloadOf(control, kind, deps);

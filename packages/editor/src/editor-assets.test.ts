@@ -156,7 +156,7 @@ describe("editor assets", () => {
     const vimTags = tagsUnder(vim, /'tags': \[[^\]]*\]/);
 
     expect(new Set(luaTags)).toEqual(
-      new Set(["document", "ready", "error", "configuration", "cursor"]),
+      new Set(["document", "ready", "error", "configuration", "cursor", "open"]),
     );
     expect(new Set(vimTags)).toEqual(new Set(luaTags));
     expect(versionUnder(lua, /M\.editor_protocol_version = (\d+)/)).toBe(EDITOR_PROTOCOL_VERSION);

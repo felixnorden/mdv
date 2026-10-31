@@ -664,6 +664,10 @@ function! s:SessionOpen(state, url) abort
   let a:state.opened += 1
 endfunction
 
+function! s:SessionOpenFile(state, path) abort
+  call add(a:state.edits, a:path)
+endfunction
+
 function! s:SessionClose(state, job) abort
   let a:state.closed += 1
 endfunction
@@ -692,6 +696,7 @@ function! s:ReplaySession(case) abort
         \ 'configurations': 0,
         \ 'autocmds': {},
         \ 'commands': {},
+        \ 'edits': [],
         \ }
   let l:notifications = []
 
@@ -702,6 +707,7 @@ function! s:ReplaySession(case) abort
   let l:effects.close_stdin = {job -> s:SessionClose(l:state, job)}
   let l:effects.job_stop = {job -> 0}
   let l:effects.open = {url -> s:SessionOpen(l:state, url)}
+  let l:effects.open_file = {path -> s:SessionOpenFile(l:state, path)}
   let l:effects.open_named = {name, url -> s:SessionOpen(l:state, url)}
   let l:effects.call_function = {name, url -> s:SessionOpen(l:state, url)}
   let l:effects.defer = {fn, ms -> call(fn, [])}
@@ -755,6 +761,9 @@ function! s:ReplaySession(case) abort
         let l:overrides[l:name] = l:cell
       endfor
       call call(l:handle.config_changed, [])
+    elseif l:event._tag ==# 'frame'
+      let l:frame = markdown_viewer#generated#codec#encode_frame(l:event.message)
+      call call(l:state.jobs[l:event.job].opts.out_cb, [l:event.job, l:frame])
     endif
   endfor
 
@@ -803,6 +812,9 @@ function! s:ReplaySession(case) abort
       endif
     endfor
   endif
+  if has_key(l:expect, 'edits') && !s:Equal(l:state.edits, l:expect.edits)
+    call s:Fail('session ' . a:case.name . ': edits differ')
+  endif
   return 1
 endfunction
 
@@ -840,6 +852,28 @@ for s:session_case in json_decode(s:session_text).cases
     call s:Out('OK session ' . s:session_case.name)
   endif
 endfor
+
+" SS-7/ED-13: the open effect runs the adapter's own command, a split.
+let s:open_path = fnamemodify(tempname(), ':h') . '/mdv-open-target.md'
+call writefile(['# target'], s:open_path)
+let s:open_source = bufnr('%')
+let s:open_windows = winnr('$')
+call markdown_viewer#session#open_file(s:open_path)
+if winnr('$') != s:open_windows + 1
+  call s:Fail('open_file did not split the window')
+endif
+if fnamemodify(bufname('%'), ':p') !=# s:open_path
+  call s:Fail('open_file opened ' . bufname('%'))
+endif
+if len(win_findbuf(s:open_source)) == 0
+  call s:Fail('open_file hid the source buffer')
+endif
+let s:open_target = bufnr('%')
+only
+execute 'buffer ' . s:open_source
+execute 'bwipeout! ' . s:open_target
+call delete(s:open_path)
+call s:Out('OK open command')
 
 let s:opener_text = s:ReadFile(s:root . '/packages/editor/tests/opener-cases.json')
 if s:opener_text is v:null

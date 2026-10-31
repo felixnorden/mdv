@@ -3,6 +3,7 @@ import { SchemaAST } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
+  ClientMessageSchema,
   PROTOCOL_VERSION,
   ServerMessageSchema,
   decodeClientMessage,
@@ -73,6 +74,7 @@ const clientFixtures: Record<string, ClientMessage> = {
   hello: { _tag: "hello", protocolVersion: PROTOCOL_VERSION },
   ack: { _tag: "ack" },
   requestSnapshot: { _tag: "requestSnapshot" },
+  link: { _tag: "link", href: "/local/doc.md" },
 };
 
 const GOLDEN = {
@@ -86,6 +88,7 @@ const GOLDEN = {
   requestSnapshot: `{"_tag":"requestSnapshot"}`,
   session: `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system"}`,
   cursor: `{"_tag":"cursor","blockId":"b1","line":7,"fraction":0.5,"seq":3}`,
+  link: `{"_tag":"link","href":"/local/doc.md"}`,
 } as const;
 
 const decodeServer = (frame: string): ServerMessage => {
@@ -130,6 +133,13 @@ describe("protocol", () => {
     expect(encodeClientMessage(clientFixtures.requestSnapshot!)).toBe(GOLDEN.requestSnapshot);
     expect(encodeServerMessage(serverFixtures.session!)).toBe(GOLDEN.session);
     expect(encodeServerMessage(serverFixtures.cursor!)).toBe(GOLDEN.cursor);
+    expect(encodeClientMessage(clientFixtures.link!)).toBe(GOLDEN.link);
+  });
+
+  it("keeps a link off the server direction", () => {
+    const result = decodeServerMessage(GOLDEN.link);
+
+    expect(Result.isFailure(result)).toBe(true);
   });
 
   it("accepts a patch with and without order", () => {
@@ -183,7 +193,7 @@ describe("protocol", () => {
   });
 
   it("pins the page tag and field table, additive-only", () => {
-    const failures = additiveViolations(PAGE_BASELINE, PAGE_ADDITIVE, shapes(), []);
+    const failures = additiveViolations(PAGE_BASELINE, PAGE_ADDITIVE, pageShapes(), []);
 
     expect(failures).toEqual([]);
     expect(PROTOCOL_VERSION).toBe(1);
@@ -196,36 +206,42 @@ describe("protocol", () => {
       optionalFields: Record<string, string[]>;
       stages: string[];
     };
-    renamed.fields.cursor = ["_tag", "blockId", "cursorLine", "fraction", "seq"];
-    expect(additiveViolations(PAGE_BASELINE, renamed, shapes(), [])).toHaveLength(1);
+    renamed.fields.link = ["_tag", "route"];
+    expect(additiveViolations(PAGE_BASELINE, renamed, pageShapes(), [])).toHaveLength(1);
 
     expect(
-      additiveViolations(PAGE_BASELINE, { ...PAGE_ADDITIVE, tags: ["session"] }, shapes(), []),
-    ).toHaveLength(1);
+      additiveViolations(PAGE_BASELINE, { ...PAGE_ADDITIVE, tags: ["session"] }, pageShapes(), []),
+    ).toHaveLength(2);
   });
 });
 
-/** The page baseline before the editor-features plan: four tags, one version. */
+/** Both directions at version 1: seven pinned tags plus the additive members. */
 const PAGE_BASELINE = {
   version: 1,
-  tags: ["ready", "snapshot", "patch", "error"],
+  tags: ["ready", "snapshot", "patch", "error", "hello", "ack", "requestSnapshot"],
   fields: {
     ready: ["_tag", "protocolVersion", "title", "fileName"],
     snapshot: ["_tag", "seq", "title", "blocks"],
     patch: ["_tag", "seq", "title", "order", "upserts", "removed"],
     error: ["_tag", "stage", "message"],
+    hello: ["_tag", "protocolVersion"],
+    ack: ["_tag"],
+    requestSnapshot: ["_tag"],
   },
   optionalFields: {
     ready: [],
     snapshot: [],
     patch: ["order"],
     error: [],
+    hello: [],
+    ack: [],
+    requestSnapshot: [],
   },
   stages: [],
 } as const;
 
 const PAGE_ADDITIVE = {
-  tags: ["session", "cursor"],
+  tags: ["session", "cursor", "link"],
   fields: {
     session: [
       "_tag",
@@ -241,16 +257,20 @@ const PAGE_ADDITIVE = {
       "themeMode",
     ],
     cursor: ["_tag", "blockId", "line", "fraction", "seq"],
+    link: ["_tag", "href"],
   },
   optionalFields: {
     session: [],
     cursor: [],
+    link: [],
   },
   stages: [],
 } as const;
 
-const shapes = (): readonly WireShape[] => {
-  const ast = ServerMessageSchema.ast;
+const shapesOf = (
+  schema: typeof ServerMessageSchema | typeof ClientMessageSchema,
+): readonly WireShape[] => {
+  const ast = schema.ast;
   if (!SchemaAST.isUnion(ast)) throw new Error("expected a union schema");
 
   return ast.types.map((member) => {
@@ -268,3 +288,9 @@ const shapes = (): readonly WireShape[] => {
     };
   });
 };
+
+/** Both directions: a client tag is as pinned as a server tag. */
+const pageShapes = (): readonly WireShape[] => [
+  ...shapesOf(ServerMessageSchema),
+  ...shapesOf(ClientMessageSchema),
+];

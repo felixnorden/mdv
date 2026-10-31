@@ -12,7 +12,8 @@ change from a breaking one.
 | --------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | client→   | `hello`           | `protocolVersion`                                                                                                             |
 | client→   | `ack`             | none. Readiness only; it triggers nothing.                                                                                    |
-| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount and on reload.                                                                 |
+| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount, reload, retry, and restore.                                                   |
+| client→   | `link`            | `href`: the mapped route the page produced (`/local/…`)                                                                       |
 | server→   | `ready`           | `protocolVersion`, `title`, `fileName`                                                                                        |
 | server→   | `snapshot`        | `seq`, `title`, `blocks`                                                                                                      |
 | server→   | `patch`           | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                        |
@@ -30,6 +31,11 @@ addresses, the scroll mode and smooth flag, and the configured theme mode. It
 carries no sequence. `cursor.seq` is the document sequence the cursor resolved
 against; the page handles both members before its document stale-sequence guard,
 and drops a cursor only when `seq` is older than the newest applied document.
+
+`link` carries the route the page's reference rule produced and nothing else: no
+resolved path, no line, no options. The server resolves it against its local root
+or drops it silently; a page with no editor attached answers nothing.
+`PROTOCOL_VERSION` stays `1`.
 
 ## Version rule
 
@@ -54,9 +60,12 @@ answers `ready` when the versions match. A different version is answered with an
 decode is answered with an `error` whose `stage` is `protocol`; the socket stays
 open.
 
-A version mismatch and a malformed frame are the only close reasons in v1.
-There is no reconnect with backoff: a dropped socket leaves the page stale until
-a reload.
+A version mismatch and a malformed frame are the only close reasons in v1. On
+any close the page retries the same address with 250 ms doubling to a 5 s cap
+with jitter and no attempt limit, re-sends `hello`, `ack`, and `requestSnapshot`,
+and requests a full snapshot. An attempt is counted per connection that delivers
+no decoded message, so a server that closes at once still backs off. Liveness is
+close-only, so a half-open socket is not detected.
 
 ## Sequence
 

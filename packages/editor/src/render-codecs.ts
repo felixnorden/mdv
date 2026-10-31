@@ -147,6 +147,12 @@ const cursorMessage: EditorMessage = {
   fraction: 0.25,
 };
 
+const openMessage: EditorMessage = {
+  _tag: "open",
+  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+  path: "fixtures/kitchen-sink.md",
+};
+
 type Case = {
   readonly name: string;
   readonly file: string;
@@ -170,6 +176,7 @@ const cases: readonly Case[] = [
     message: configurationMessage,
   },
   { name: "cursor", file: "cursor.frame", tag: "cursor", message: cursorMessage },
+  { name: "open", file: "open.frame", tag: "open", message: openMessage },
   {
     name: "error-version-mismatch",
     file: "error-version-mismatch.frame",

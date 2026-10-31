@@ -80,6 +80,17 @@ const textOf = (node: unknown): string => {
   return Array.isArray(children) ? children.map(textOf).join("") : "";
 };
 
+/** The default bound page, for a custom `startPage` that has nothing to record. */
+const fakePage = (): PageHandle => ({
+  url: "http://127.0.0.1:4321/",
+  push: () => Effect.void,
+  pushSession: () => Effect.void,
+  pushCursor: () => Effect.void,
+  currentSeq: Effect.succeed(0),
+  currentBlocks: Effect.succeed(fixtureBlocks),
+  setStylesheet: () => Effect.void,
+});
+
 const concat = (frames: readonly Uint8Array[]): Uint8Array => {
   const length = frames.reduce((total, frame) => total + frame.length, 0);
   const result = new Uint8Array(length);
@@ -110,6 +121,7 @@ type HarnessOptions = {
     readonly fileName: string;
     readonly path: string;
     readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+    readonly open: (path: string) => Effect.Effect<void>;
   }) => Effect.Effect<PageHandle, PageError>;
   readonly render?: (
     text: string,
@@ -235,6 +247,72 @@ describe("runEditorSession", () => {
     }),
   );
 
+  it.effect("writes one open frame through the single writer for a resolved path", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [[encodeFrame(documentOf("# hello\n"))]],
+        startPage: (pageOptions) =>
+          Effect.gen(function* () {
+            yield* pageOptions.open("/docs/target.md");
+            return fakePage();
+          }),
+      });
+
+      expect(run.written).toEqual([
+        {
+          _tag: "open",
+          editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+          path: "/docs/target.md",
+        },
+        expect.objectContaining({ _tag: "ready" }),
+      ]);
+      expect(run.written.filter((message) => message._tag === "open")).toHaveLength(1);
+    }),
+  );
+
+  it.effect("an open frame carries no placement instruction", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [[encodeFrame(documentOf("# hello\n"))]],
+        startPage: (pageOptions) =>
+          Effect.gen(function* () {
+            yield* pageOptions.open("/docs/target.md");
+            return fakePage();
+          }),
+      });
+
+      const open = run.written.find((message) => message._tag === "open");
+      expect(open).toBeDefined();
+      expect(open !== undefined && "line" in open).toBe(false);
+      expect(open !== undefined && "window" in open).toBe(false);
+      expect(open !== undefined && "fraction" in open).toBe(false);
+      expect(open?.editorProtocolVersion).toBe(EDITOR_PROTOCOL_VERSION);
+    }),
+  );
+
+  it.effect("a second path writes a second open frame and renders nothing more", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [[encodeFrame(documentOf("# hello\n"))]],
+        startPage: (pageOptions) =>
+          Effect.gen(function* () {
+            yield* pageOptions.open("/docs/first.md");
+            yield* pageOptions.open("/docs/second.md");
+            return fakePage();
+          }),
+      });
+
+      const opens = run.written.filter((message) => message._tag === "open");
+      expect(opens.map((message) => (message._tag === "open" ? message.path : null))).toEqual([
+        "/docs/first.md",
+        "/docs/second.md",
+      ]);
+      expect(run.written.filter((message) => message._tag === "ready")).toHaveLength(1);
+      expect(run.written.filter((message) => message._tag === "error")).toHaveLength(0);
+      expect(run.renders).toHaveLength(1);
+    }),
+  );
+
   it.effect("writes one bind line with an epoch timestamp and no address", () =>
     Effect.gen(function* () {
       const before = Date.now();
@@ -324,11 +402,12 @@ describe("runEditorSession", () => {
       });
 
       const frames = run.written
-        .map((message) =>
-          message._tag === "ready"
-            ? `${message._tag} ${message.sessionId} ${message.url}`
-            : `${message._tag} ${message.stage} ${message.message}`,
-        )
+        .map((message) => {
+          if (message._tag === "ready")
+            return `${message._tag} ${message.sessionId} ${message.url}`;
+          if (message._tag === "open") return `${message._tag} ${message.path}`;
+          return `${message._tag} ${message.stage} ${message.message}`;
+        })
         .join(" ");
 
       expect(run.lines.join("\n")).toContain("MARKER-7f3a");

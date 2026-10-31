@@ -14,11 +14,12 @@ import {
 import { logDirectoryFrom } from "@mdv/core/log-directory";
 import { stylesheetAddress } from "@mdv/core/config";
 import type { CursorMessage, SessionMessage } from "@mdv/core/protocol";
-import { Cause, Config, Context, Effect, Exit, Layer, Ref, Scope } from "effect";
+import { Cause, Config, Context, Effect, Exit, Layer, Ref, Result, Scope } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import appPackage from "../package.json" with { type: "json" };
 
 import { openBrowser } from "./browser.ts";
+import { resolveAsset } from "./assets.ts";
 import { defaultClientDir, isCompiled } from "./client-assets.ts";
 import { loopbackOnly, parseArgs, UsageError } from "./cli.ts";
 import { currentVersion, formatVersion, VERSION_FAILURE } from "./version-report.ts";
@@ -216,6 +218,7 @@ const runEditor = (
       readonly render: (
         text: string,
       ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError>;
+      readonly open: (path: string) => Effect.Effect<void>;
     }): Effect.Effect<PageHandle> =>
       Effect.gen(function* () {
         const localRoot = options.path === "" ? null : dirname(options.path);
@@ -265,6 +268,19 @@ const runEditor = (
           currentSnapshot: preview.currentSnapshot,
           currentSession: currentSession,
           currentCursor: Ref.get(cursorRef),
+          // The same root the /local/ route reads, so a rebind moves both. One
+          // `stat` keeps `link` typed `Effect.Effect<void>` and leaves the
+          // containment rule where it already lives.
+          link: (href: string) =>
+            Effect.gen(function* () {
+              const root = yield* frameProducer.localRoot;
+              if (root === null) return;
+              const resolved = yield* Effect.result(resolveAsset(root, href));
+              if (Result.isFailure(resolved)) return; // silent: no frame, no stage
+              const stats = yield* Effect.result(Effect.tryPromise(() => stat(resolved.success)));
+              if (Result.isFailure(stats) || !stats.success.isFile()) return;
+              yield* options.open(resolved.success);
+            }),
           stylesheets: Ref.get(stylesheetsRef),
           updates: preview.updates,
         }).pipe(Effect.provideContext(httpContext));

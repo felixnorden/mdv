@@ -88,6 +88,13 @@ const AckSchema = Schema.Struct({ _tag: Schema.Literal("ack") });
 
 const RequestSnapshotSchema = Schema.Struct({ _tag: Schema.Literal("requestSnapshot") });
 
+// The route the page's mapping rule produced; no path, no line, no options.
+// Additive at version 1, listed in protocol.test.ts's PAGE_ADDITIVE.
+const LinkSchema = Schema.Struct({
+  _tag: Schema.Literal("link"),
+  href: Schema.String,
+});
+
 export const ServerMessageSchema = Schema.Union([
   ReadySchema,
   SnapshotSchema,
@@ -97,7 +104,12 @@ export const ServerMessageSchema = Schema.Union([
   CursorSchema,
 ]);
 
-export const ClientMessageSchema = Schema.Union([HelloSchema, AckSchema, RequestSnapshotSchema]);
+export const ClientMessageSchema = Schema.Union([
+  HelloSchema,
+  AckSchema,
+  RequestSnapshotSchema,
+  LinkSchema,
+]);
 
 export type ServerMessage = Schema.Schema.Type<typeof ServerMessageSchema>;
 export type ClientMessage = Schema.Schema.Type<typeof ClientMessageSchema>;
@@ -107,6 +119,7 @@ export type PatchMessage = Schema.Schema.Type<typeof PatchSchema>;
 export type ErrorMessage = Schema.Schema.Type<typeof ErrorSchema>;
 export type SessionMessage = Schema.Schema.Type<typeof SessionSchema>;
 export type CursorMessage = Schema.Schema.Type<typeof CursorSchema>;
+export type LinkMessage = Schema.Schema.Type<typeof LinkSchema>;
 export type DocumentUpdate = SnapshotMessage | PatchMessage;
 
 const serverMessageJson = Schema.fromJsonString(ServerMessageSchema);

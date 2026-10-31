@@ -55,6 +55,8 @@ const ALLOWED_PROPERTIES = new Set([
   "viewBox",
   "preserveAspectRatio",
   "d",
+  "target",
+  "rel",
 ]);
 
 const BOOLEAN_PROPERTIES = new Set(["checked", "disabled"]);
@@ -132,6 +134,20 @@ export const toReactProperties = (
 const VOID_ELEMENTS = new Set(["img", "br", "hr", "input", "source", "meta", "link"]);
 
 const PASS_THROUGH_SCHEMES = ["http:", "https:", "mailto:"];
+
+/** SS-6 is about the two schemes the requirement names; `//host` stays as it is. */
+const EXTERNAL_SCHEMES = ["http:", "https:"];
+
+const isExternalReference = (href: string): boolean =>
+  EXTERNAL_SCHEMES.some((scheme) => href.toLowerCase().startsWith(scheme));
+
+/** SS-7 names `doc.md`; AS-4's non-Markdown cases stay out. */
+export const MARKDOWN_EXTENSIONS = [".md", ".markdown"] as const;
+
+export const isMarkdownRoute = (route: string): boolean => {
+  const path = route.split("#")[0]!.split("?")[0]!.toLowerCase();
+  return MARKDOWN_EXTENSIONS.some((extension) => path.endsWith(extension));
+};
 
 /** Core owns the reference shape; the page owns the route that serves it. */
 const IMAGE_ROOT_PREFIX = "/image-root/";
@@ -235,7 +251,15 @@ const withMappedReferences = (
   if (tagName === "a" && typeof next.href === "string") {
     const mapped = mapReference("href", next.href);
     if (mapped === null) delete next.href;
-    else next.href = mapped;
+    else {
+      next.href = mapped;
+      if (isExternalReference(mapped)) {
+        next.target = "_blank";
+        next.rel = "noopener noreferrer";
+      } else if (mapped.startsWith("/local/") && isMarkdownRoute(mapped)) {
+        next["data-mdv-link"] = "markdown";
+      }
+    }
   }
   return next;
 };

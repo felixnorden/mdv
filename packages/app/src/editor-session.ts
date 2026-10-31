@@ -55,6 +55,8 @@ export type EditorSessionDeps = {
     readonly fileName: string;
     readonly path: string;
     readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+    /** SS-7: the resolved path, handed back to the entrypoint's sink. */
+    readonly open: (path: string) => Effect.Effect<void>;
   }) => Effect.Effect<PageHandle, PageError>;
   readonly render: (
     text: string,
@@ -173,6 +175,10 @@ export const runEditorSession = (deps: EditorSessionDeps): Effect.Effect<Session
 
     /** The one write call site: one frame, one destination. */
     const send = (message: ServerToEditorMessage): Effect.Effect<void> => deps.write(message);
+
+    // A resolved link is one `open` through the same writer — never a second channel.
+    const open = (path: string): Effect.Effect<void> =>
+      send({ _tag: "open", editorProtocolVersion: EDITOR_PROTOCOL_VERSION, path });
 
     const end = (reason: SessionCompletionReason): void => {
       ended = reason;
@@ -305,6 +311,7 @@ export const runEditorSession = (deps: EditorSessionDeps): Effect.Effect<Session
               fileName: basename(message.path),
               path: message.path,
               render: (text) => deps.render(text, projectRenderOptions(configuration)),
+              open,
             }),
           );
           if (Result.isFailure(bound)) {

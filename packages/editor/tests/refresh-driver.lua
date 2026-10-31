@@ -121,6 +121,16 @@ function mdv.check_augroup()
   report.augroupBeforeQuit = count > 0
 end
 
+-- Close every live row's stdin before the editor can kill its job on exit, so
+-- the stub's end-of-input record is not a race with `qall!`. `VimLeavePre` runs
+-- the same teardown; this only fixes the order.
+function mdv.close_rows()
+  local session = require("markdown_viewer.session")
+  for bufnr in pairs(session.rows()) do
+    session.stop(bufnr)
+  end
+end
+
 function mdv.capture(id)
   if id ~= nil then
     report.captureId = id

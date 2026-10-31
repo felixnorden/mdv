@@ -58,13 +58,21 @@ const CursorSchema = Schema.Struct({
   fraction: Schema.Number, // (winline - 1) / max(1, winheight - 1), 0..1 (G-47)
 });
 
-/** The whole editor message set: five tags, and no `end`. */
+// The adapter chooses placement; the wire names a path and nothing else.
+const OpenSchema = Schema.Struct({
+  _tag: Schema.Literal("open"),
+  editorProtocolVersion: Schema.Number,
+  path: Schema.String,
+});
+
+/** The whole editor message set: six tags, and no `end`. */
 export const EditorMessageSchema = Schema.Union([
   DocumentSchema,
   ReadySchema,
   ErrorSchema,
   ConfigurationSchema,
   CursorSchema,
+  OpenSchema,
 ]);
 
 export type EditorMessage = Schema.Schema.Type<typeof EditorMessageSchema>;
@@ -73,7 +81,9 @@ export type ReadyMessage = Schema.Schema.Type<typeof ReadySchema>;
 export type ErrorMessage = Schema.Schema.Type<typeof ErrorSchema>;
 export type ConfigurationMessage = Schema.Schema.Type<typeof ConfigurationSchema>;
 export type CursorMessage = Schema.Schema.Type<typeof CursorSchema>;
-export type ServerToEditorMessage = ReadyMessage | ErrorMessage;
+export type OpenMessage = Schema.Schema.Type<typeof OpenSchema>;
+/** The server's direction: three tags, and no placement instruction. */
+export type ServerToEditorMessage = ReadyMessage | ErrorMessage | OpenMessage;
 
 /** A version difference is reported as a value, never as a schema failure. */
 export class EditorProtocolError extends Schema.TaggedError<

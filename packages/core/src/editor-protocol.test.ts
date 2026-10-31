@@ -74,6 +74,11 @@ const fixtures: Readonly<Record<string, EditorMessage>> = {
     line: 12,
     fraction: 0.25,
   },
+  open: {
+    _tag: "open",
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+    path: "fixtures/kitchen-sink.md",
+  },
 };
 
 /** The pinned baseline: a rename, a retype, a reorder, or a removal fails. */
@@ -95,14 +100,16 @@ const pinned = {
 
 /** Every schema addition must be listed here in the same commit, at version 1. */
 const ADDITIVE = {
-  tags: ["configuration", "cursor"],
+  tags: ["configuration", "cursor", "open"],
   fields: {
     configuration: ["_tag", "editorProtocolVersion", "values"],
     cursor: ["_tag", "editorProtocolVersion", "line", "fraction"],
+    open: ["_tag", "editorProtocolVersion", "path"],
   },
   optionalFields: {
     configuration: [],
     cursor: [],
+    open: [],
   },
   stages: ["config"],
 } as const;
@@ -166,8 +173,15 @@ describe("editor protocol", () => {
 
     const document = decode(encodeEditorMessage(documentFixture));
     expect(document._tag === "document" ? document.path : null).toBe("");
-    expect(Object.keys(fixtures)).toHaveLength(5);
-    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(5);
+    expect(Object.keys(fixtures)).toHaveLength(6);
+    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(6);
+  });
+
+  it("carries a path on open and no placement instruction", () => {
+    const open = decode(encodeEditorMessage(fixtures.open!));
+
+    expect(open).toEqual(fixtures.open);
+    expect(Object.keys(open)).toEqual(["_tag", "editorProtocolVersion", "path"]);
   });
 
   it("reports both versions when the payload version differs", () => {

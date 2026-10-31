@@ -395,14 +395,53 @@ describe("App", () => {
     expect(on).toContain('data-line-numbers="on"');
   });
 
-  it("the ended state names the cause and the restart command", () => {
+  it("the reconnecting banner replaces the ended copy and keeps the document", () => {
     const markup = renderToStaticMarkup(
-      <TestApp state={emptyPreviewState} ended="the server closed the connection" />,
+      <TestApp state={stateOf(blockState())} reconnecting={{ attempts: 1 }} />,
     );
 
-    expect(markup).toContain("the server closed the connection");
-    expect(markup).toContain(":MarkdownPreview");
     expect(markup).toContain('role="alert"');
+    expect(markup).toMatch(/reconnecting/i);
+    expect(markup).toContain("Document text");
+    expect(markup).not.toContain(":MarkdownPreview");
+    expect(markup).not.toContain("The preview ended");
+  });
+
+  it("the banner names the restart command from the sixth attempt", () => {
+    const fifth = renderToStaticMarkup(
+      <TestApp state={emptyPreviewState} reconnecting={{ attempts: 5 }} />,
+    );
+    const sixth = renderToStaticMarkup(
+      <TestApp state={emptyPreviewState} reconnecting={{ attempts: 6 }} />,
+    );
+
+    expect(fifth).not.toMatch(/MarkdownPreview/u);
+    expect(sixth).toMatch(/MarkdownPreview/u);
+  });
+
+  it("an error banner wins over the reconnecting banner", () => {
+    const markup = renderToStaticMarkup(
+      <TestApp
+        state={stateOf({
+          ...blockState(),
+          banner: { stage: "protocol", message: "version mismatch" },
+        })}
+        reconnecting={{ attempts: 6 }}
+      />,
+    );
+
+    expect(markup.match(/role="alert"/gu)).toHaveLength(1);
+    expect(markup).toContain("protocol: version mismatch");
+    expect(markup).not.toMatch(/reconnecting/i);
+  });
+
+  it("a cleared banner returns with the next document", () => {
+    const markup = renderToStaticMarkup(
+      <TestApp state={stateOf(blockState())} reconnecting={null} />,
+    );
+
+    expect(markup).not.toContain('role="alert"');
+    expect(markup).not.toMatch(/reconnecting/i);
   });
 
   it("keeps the last document visible under the banner", () => {

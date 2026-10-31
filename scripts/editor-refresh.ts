@@ -398,6 +398,12 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
     report = await capture();
   }
 
+  // `qall!` runs the same teardown through `VimLeavePre`, but Neovim can kill
+  // the job on exit before the stub writes its close record. Closing the rows
+  // first sends no frame and makes the close record deterministic.
+  lua("_G.mdv.close_rows()");
+  await waitFor("the stub's close record", () => closed(readRecords(recordFile)));
+
   command("qall!");
 
   let exit: number;

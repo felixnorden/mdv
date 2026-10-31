@@ -89,7 +89,60 @@ export type EditorFrame =
 export type EditorPage = {
   readonly url: string;
   readonly write: (message: EditorFrame) => void;
+  /** Append-only: a spec may read it, never reset it. */
+  readonly serverFrames: () => readonly ServerToEditorFrame[];
+  /** Kill the server and spawn it again on the port the first address named. */
+  readonly restart: () => Promise<string>;
   readonly stop: () => Promise<void>;
+};
+
+export type ServerToEditorFrame =
+  | { readonly _tag: "ready"; readonly url: string; readonly sessionId: string }
+  | { readonly _tag: "error"; readonly stage: string; readonly message: string }
+  | {
+      readonly _tag: "open";
+      readonly path: string;
+      readonly editorProtocolVersion: number;
+    };
+
+const SERVER_TAGS = new Set(["ready", "error", "open"]);
+
+/** Server-to-editor frames only, in arrival order. Address and log lines are ignored. */
+const readFrames = (chunk: Buffer, buffer: string, frames: ServerToEditorFrame[]): string => {
+  const lines = `${buffer}${chunk.toString()}`.split("\n");
+  const rest = lines.pop() ?? "";
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(trimmed);
+    } catch {
+      continue;
+    }
+    if (typeof payload !== "object" || payload === null) continue;
+    const tag = (payload as { readonly _tag?: unknown })._tag;
+    if (typeof tag !== "string" || !SERVER_TAGS.has(tag)) continue;
+    frames.push(payload as ServerToEditorFrame);
+  }
+
+  return rest;
+};
+
+/** A promise that rejects after `ms`, and clears its timer when the work wins. */
+const within = async <T>(work: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`nothing arrived within ${ms} ms`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 };
 
 /** Spawn the real editor entry and write the frames a page restore needs. */
@@ -97,65 +150,104 @@ export const startEditorPage = async (options: {
   readonly configuration?: readonly unknown[];
   readonly document?: { readonly path: string; readonly text: string };
 }): Promise<EditorPage> => {
-  const child: ChildProcess = spawn("bun", [resolve(here, "../src/main.ts"), "editor"], {
-    cwd: repo,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const recorded: EditorFrame[] = [];
+  const frames: ServerToEditorFrame[] = [];
+  let frameBuffer = "";
+  let stderr = "";
+  let child: ChildProcess | null = null;
 
-  const write = (message: EditorFrame): void => {
-    child.stdin?.write(`${JSON.stringify(message)}\n`);
+  /** One spawn and one URL parse; every recorded frame is replayed after spawn. */
+  const launch = async (port?: number): Promise<string> => {
+    const spawned = spawn(
+      "bun",
+      [
+        resolve(here, "../src/main.ts"),
+        "editor",
+        ...(port === undefined ? [] : ["--port", String(port)]),
+      ],
+      { cwd: repo, stdio: ["pipe", "pipe", "pipe"] },
+    );
+    child = spawned;
+    spawned.stdout?.on("data", (chunk: Buffer) => {
+      frameBuffer = readFrames(chunk, frameBuffer, frames);
+    });
+    spawned.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    for (const frame of recorded) {
+      spawned.stdin?.write(`${JSON.stringify(frame)}\n`);
+    }
+
+    return await new Promise<string>((resolveUrl, rejectUrl) => {
+      let buffer = "";
+      const timer = setTimeout(
+        () => rejectUrl(new Error(`no URL from editor: ${buffer}${stderr}`)),
+        60_000,
+      );
+      spawned.stdout?.on("data", (chunk: Buffer) => {
+        buffer += chunk.toString();
+        const match = /http:\/\/127\.0\.0\.1:\d+\/?/u.exec(buffer);
+        if (match?.[0] !== undefined) {
+          clearTimeout(timer);
+          resolveUrl(match[0].endsWith("/") ? match[0] : `${match[0]}/`);
+        }
+      });
+      spawned.on("exit", (code) => {
+        clearTimeout(timer);
+        rejectUrl(new Error(`editor exited with ${code}: ${buffer}${stderr}`));
+      });
+    });
   };
 
+  const stop = async (): Promise<void> => {
+    const target = child;
+    if (target === null) return;
+    if (target.exitCode !== null || target.signalCode !== null) return;
+    target.stdin?.end();
+    target.kill();
+    await new Promise<void>((resolveStop) => {
+      target.once("exit", () => resolveStop());
+      setTimeout(resolveStop, 2_000);
+    });
+  };
+
+  const write = (message: EditorFrame): void => {
+    recorded.push(message);
+    child?.stdin?.write(`${JSON.stringify(message)}\n`);
+  };
+
+  // Seeded before the first spawn: the server prints its address on the first document.
   if (options.configuration !== undefined) {
-    write({
+    recorded.push({
       _tag: "configuration",
       editorProtocolVersion: 1,
       values: options.configuration,
     });
   }
-  write({
+  recorded.push({
     _tag: "document",
     editorProtocolVersion: 1,
     path: options.document?.path ?? join(tmpdir(), "preview-session.md"),
     text: options.document?.text ?? "# Session\n\nBody text.\n",
   });
 
-  let stderr = "";
-  child.stderr?.on("data", (chunk: Buffer) => {
-    stderr += chunk.toString();
-  });
-
-  const url = await new Promise<string>((resolveUrl, rejectUrl) => {
-    let buffer = "";
-    const timer = setTimeout(
-      () => rejectUrl(new Error(`no URL from editor: ${buffer}${stderr}`)),
-      60_000,
-    );
-    child.stdout?.on("data", (chunk: Buffer) => {
-      buffer += chunk.toString();
-      const match = /http:\/\/127\.0\.0\.1:\d+\/?/u.exec(buffer);
-      if (match?.[0] !== undefined) {
-        clearTimeout(timer);
-        resolveUrl(match[0].endsWith("/") ? match[0] : `${match[0]}/`);
-      }
-    });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      rejectUrl(new Error(`editor exited with ${code}: ${buffer}${stderr}`));
-    });
-  });
+  const url = await launch();
+  const port = Number(new URL(url).port);
 
   return {
     url,
     write,
-    stop: async () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      child.stdin?.end();
-      child.kill();
-      await new Promise<void>((resolveStop) => {
-        child.once("exit", () => resolveStop());
-        setTimeout(resolveStop, 2_000);
-      });
+    serverFrames: () => frames,
+    restart: async () => {
+      await stop();
+      try {
+        return await within(launch(port), 2_000);
+      } catch {
+        // Port reuse after a SIGKILL can lose the race; retry one respawn.
+        await stop();
+        return launch(port);
+      }
     },
+    stop,
   };
 };

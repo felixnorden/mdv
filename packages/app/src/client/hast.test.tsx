@@ -2,7 +2,12 @@ import { referenceFor } from "@mdv/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HastNode, toReactProperties, type HastNode as HastNodeType } from "./hast.tsx";
+import {
+  HastNode,
+  isMarkdownRoute,
+  toReactProperties,
+  type HastNode as HastNodeType,
+} from "./hast.tsx";
 
 const markupOf = (tagName: string, properties: Record<string, unknown>): string =>
   renderToStaticMarkup(
@@ -110,6 +115,78 @@ describe("reference mapping", () => {
 
   it("still drops an authored absolute source", () => {
     expect(attribute(image("/etc/passwd"), "src")).toBeUndefined();
+  });
+
+  it("sends an https anchor to a new tab with no opener and no referrer", () => {
+    const markup = markupOf("a", { href: "https://example.com/page" });
+
+    expect(attribute(markup, "target")).toBe("_blank");
+    expect(attribute(markup, "rel")).toBe("noopener noreferrer");
+    expect(attribute(markup, "href")).toBe("https://example.com/page");
+  });
+
+  it("sends an http anchor to a new tab and leaves mailto alone", () => {
+    const http = markupOf("a", { href: "http://example.com/" });
+    const mailto = markupOf("a", { href: "mailto:someone@example.com" });
+
+    expect(attribute(http, "target")).toBe("_blank");
+    expect(attribute(http, "rel")).toBe("noopener noreferrer");
+    expect(attribute(mailto, "href")).toBe("mailto:someone@example.com");
+    expect(attribute(mailto, "target")).toBeUndefined();
+    expect(attribute(mailto, "rel")).toBeUndefined();
+  });
+
+  it("marks a mapped local Markdown route as an intent", () => {
+    const cases = [
+      ["doc.md", "/local/doc.md"],
+      ["./sub/notes.markdown", "/local/sub/notes.markdown"],
+      ["doc.md#part", "/local/doc.md#part"],
+      ["doc.md?x=1", "/local/doc.md?x=1"],
+    ] as const;
+
+    for (const [href, mapped] of cases) {
+      const markup = markupOf("a", { href });
+
+      expect(attribute(markup, "href"), href).toBe(mapped);
+      expect(attribute(markup, "data-mdv-link"), href).toBe("markdown");
+      expect(attribute(markup, "target"), href).toBeUndefined();
+      expect(attribute(markup, "rel"), href).toBeUndefined();
+    }
+  });
+
+  it("leaves a non-Markdown route, a fragment, a protocol-relative, and an image unmarked", () => {
+    const csv = markupOf("a", { href: "data.csv" });
+    const fragment = markupOf("a", { href: "#section" });
+    const protocolRelative = markupOf("a", { href: "//host/path" });
+    const imageMarkup = markupOf("img", { src: "doc.md", alt: "" });
+    // React 19 emits a preload link beside an image, so read the image tag itself.
+    const imageTag = imageMarkup.slice(imageMarkup.indexOf("<img"));
+
+    expect(attribute(csv, "href")).toBe("/local/data.csv");
+    expect(attribute(csv, "data-mdv-link")).toBeUndefined();
+    expect(attribute(fragment, "href")).toBe("#section");
+    expect(attribute(fragment, "data-mdv-link")).toBeUndefined();
+    expect(attribute(protocolRelative, "href")).toBe("//host/path");
+    expect(attribute(protocolRelative, "target")).toBeUndefined();
+    expect(attribute(protocolRelative, "data-mdv-link")).toBeUndefined();
+    expect(attribute(imageTag, "src")).toBe("/local/doc.md");
+    expect(attribute(imageTag, "target")).toBeUndefined();
+    expect(attribute(imageTag, "rel")).toBeUndefined();
+    expect(attribute(imageTag, "data-mdv-link")).toBeUndefined();
+  });
+
+  it("leaves an escaping reference with no href and no mark", () => {
+    const markup = markupOf("a", { href: "../outside.md" });
+
+    expect(attribute(markup, "href")).toBeUndefined();
+    expect(attribute(markup, "data-mdv-link")).toBeUndefined();
+  });
+
+  it("matches the Markdown extension case-insensitively on the path only", () => {
+    expect(isMarkdownRoute("/local/doc.MD")).toBe(true);
+    expect(isMarkdownRoute("/local/doc.md?q=.txt")).toBe(true);
+    expect(isMarkdownRoute("/local/doc.md#x.md")).toBe(true);
+    expect(isMarkdownRoute("/local/README.md.txt")).toBe(false);
   });
 });
 

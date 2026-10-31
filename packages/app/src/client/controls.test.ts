@@ -111,11 +111,24 @@ const depsOf = (
   timers: ControlDeps["timers"],
   status: { textContent: string | null } = { textContent: null },
   location: { readonly href: string } = { href: "http://127.0.0.1:1/" },
+  sendLink: (href: string) => void = () => {},
 ): ControlDeps => ({
   clipboard,
   location,
   status,
   timers,
+  sendLink,
+});
+
+const linkIntent = () => {
+  const sent: string[] = [];
+  return { sent, sendLink: (href: string) => sent.push(href) };
+};
+
+/** A click target that only knows the one anchor selector it is built for. */
+const anchorTarget = (getAttribute: (name: string) => string | null) => ({
+  closest: (selector: string) =>
+    selector === "[data-mdv-link='markdown']" ? { getAttribute } : null,
 });
 
 const headingIdsOf = (hast: readonly unknown[]): string[] => {
@@ -171,6 +184,81 @@ describe("handleContentClick", () => {
     );
 
     expect(writes).toEqual([]);
+  });
+
+  it("sends one link for a marked reference and prevents navigation", () => {
+    const { clipboard, writes } = clipboardSpy();
+    const { timers } = fakeTimers();
+    const { sent, sendLink } = linkIntent();
+    let prevented = 0;
+    const target = anchorTarget((name) => (name === "href" ? "/local/doc.md" : null));
+
+    handleContentClick(
+      { target: targetOf(target), preventDefault: () => (prevented += 1) },
+      depsOf(clipboard, timers, undefined, undefined, sendLink),
+    );
+
+    expect(sent).toEqual(["/local/doc.md"]);
+    expect(prevented).toBe(1);
+    expect(writes).toEqual([]);
+  });
+
+  it("leaves a click on an unmarked local reference untouched", () => {
+    const { clipboard, writes } = clipboardSpy();
+    const { timers } = fakeTimers();
+    const { sent, sendLink } = linkIntent();
+    let prevented = 0;
+
+    handleContentClick(
+      {
+        target: { closest: () => null } as ClickTarget,
+        preventDefault: () => (prevented += 1),
+      },
+      depsOf(clipboard, timers, undefined, undefined, sendLink),
+    );
+
+    expect(sent).toEqual([]);
+    expect(prevented).toBe(0);
+    expect(writes).toEqual([]);
+  });
+
+  it("lets a copy control inside a block win over the intent branch", async () => {
+    const expected = "const x = 1;";
+    const { button } = fence(expected);
+    const { clipboard, writes } = clipboardSpy();
+    const { timers } = fakeTimers();
+    const { sent, sendLink } = linkIntent();
+    const target = {
+      closest: (selector: string) =>
+        selector === "[data-mdv-link='markdown']"
+          ? { getAttribute: () => "/local/doc.md" }
+          : (button as { closest(selector: string): unknown }).closest(selector),
+    };
+
+    handleContentClick(
+      { target: targetOf(target) },
+      depsOf(clipboard, timers, undefined, undefined, sendLink),
+    );
+    await Promise.resolve();
+
+    expect(writes).toEqual([expected]);
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing for a marked reference whose href was removed", () => {
+    const { clipboard } = clipboardSpy();
+    const { timers } = fakeTimers();
+    const { sent, sendLink } = linkIntent();
+    let prevented = 0;
+    const target = anchorTarget(() => null);
+
+    handleContentClick(
+      { target: targetOf(target), preventDefault: () => (prevented += 1) },
+      depsOf(clipboard, timers, undefined, undefined, sendLink),
+    );
+
+    expect(sent).toEqual([]);
+    expect(prevented).toBe(1);
   });
 
   it("copies a table as tab-separated rows", async () => {

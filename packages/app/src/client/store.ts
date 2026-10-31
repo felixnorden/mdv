@@ -39,6 +39,17 @@ export const emptyPreviewState: PreviewState = {
 };
 
 /**
+ * PT-6/PT-3: a connection opened, so the floor is scoped to this connection and a
+ * banner raised before the restart is stale. The retained document and cursor
+ * stay behind the banner; no decoded message can reach this transition.
+ */
+export const connectionOpened = (state: PreviewState): PreviewState => ({
+  ...state,
+  lastSeq: 0,
+  banner: null,
+});
+
+/**
  * The whole client contract is this pure reducer: an optional order, upserts,
  * removals, a stale-seq guard, and the last good document behind a banner.
  */

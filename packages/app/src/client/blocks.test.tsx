@@ -269,7 +269,7 @@ describe("BlockList", () => {
     const markup = markupOf([linkParagraphOf()]);
 
     expect(markup).not.toContain("data-mdv-copy-url");
-    expect(markup).not.toContain("data-mdv-link");
+    expect(markup.match(/data-mdv-link="markdown"/gu)).toHaveLength(2);
     expect(markup.match(/<a /gu)).toHaveLength(2);
     expect(markup.match(/<button/gu)).toBeNull();
   });

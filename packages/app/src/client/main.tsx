@@ -16,7 +16,7 @@ import {
 import { THEME_MODE_KEY, resolveSessionTheme, sheetLinks } from "./session.ts";
 import { readSidebarState, toggleSidebarState, type SidebarState } from "./sidebar-state.ts";
 import { connectClient } from "./socket.ts";
-import { applyServerMessage, emptyPreviewState } from "./store.ts";
+import { applyServerMessage, connectionOpened, emptyPreviewState } from "./store.ts";
 import { syncThemeSheets } from "./theme-sheets.ts";
 import { useCursorPlacement, useScrollAnchor } from "./scroll.ts";
 import { setPreset } from "./view-presets.ts";
@@ -38,6 +38,10 @@ const booted = bootView({
   root: document.documentElement,
 });
 
+// The stored code-theme sheets load from the head, so they are requested before
+// the first frame. A choice updates them through the effect below.
+syncThemeSheets(document, sheetLinks(booted.display, null));
+
 const storage = (): Storage => window.sessionStorage;
 
 const matchMedia = (query: string): { readonly matches: boolean } => window.matchMedia(query);
@@ -53,10 +57,15 @@ const Live = () => {
   );
   // Motion starts with the first toggle, not with the first paint.
   const [animated, setAnimated] = useState(false);
-  const [ended, setEnded] = useState<string | null>(null);
+  // One counter for the banner, counted on the close and reset by the same event
+  // that resets the socket's delay: the first decoded message.
+  const [reconnecting, setReconnecting] = useState<{ attempts: number } | null>(null);
 
   const container = useRef<HTMLElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  // The socket effect fills this; the click effect reads it. One direction, no
+  // reordering, and the click route still holds no socket.
+  const sendLink = useRef<(href: string) => void>(() => {});
   const beginPatch = useScrollAnchor(container, state.lastSeq);
   useCursorPlacement(container, state.cursor, state.session, state.lastSeq);
 
@@ -120,6 +129,7 @@ const Live = () => {
         setTimeout: (callback, ms) => window.setTimeout(callback, ms),
         clearTimeout: (handle) => window.clearTimeout(handle as number),
       },
+      sendLink: (href) => sendLink.current(href),
     };
     const removeFallback = installImageFallback(element);
     const onClick = (event: MouseEvent): void => handleContentClick(event, deps);
@@ -133,15 +143,25 @@ const Live = () => {
 
   useEffect(() => {
     const client = connectClient({
-      onClose: () => setEnded("the server closed the connection"),
+      onOpen: () => setState((current) => connectionOpened(current)),
+      onClose: () => setReconnecting((current) => ({ attempts: (current?.attempts ?? 0) + 1 })),
       onMessage: (message) => {
-        setEnded(null);
+        setReconnecting(null);
         // A snapshot rebuilds everything, so only a patch has a usable anchor.
         if (message._tag === "patch") beginPatch();
         setState((current) => applyServerMessage(current, message));
       },
     });
-    return () => client.close();
+    sendLink.current = (href) => client.send({ _tag: "link", href });
+    // `pageshow` fires on the first load too; only a reported restore re-handshakes.
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (event.persisted) client.rehandshake();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      client.close();
+    };
   }, [beginPatch]);
 
   return (
@@ -153,7 +173,7 @@ const Live = () => {
       onToggleSidebar={toggleSidebar}
       containerRef={container}
       statusRef={status}
-      ended={ended}
+      reconnecting={reconnecting}
       mode={view.colorMode}
       pageTheme={view.pageTheme}
       presets={{ width: view.width, scale: view.scale }}

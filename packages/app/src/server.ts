@@ -41,6 +41,8 @@ export type ClientFrameDeps = {
   readonly currentSession: Effect.Effect<SessionMessage | null>;
   /** The last resolved cursor, replayed after a snapshot so a reload restores it. */
   readonly currentCursor: Effect.Effect<CursorMessage | null>;
+  /** SS-7: the sink that decides what a route means. Absent in preview mode. */
+  readonly link?: (href: string) => Effect.Effect<void>;
 };
 
 /**
@@ -93,6 +95,13 @@ export const handleClientFrame = (deps: ClientFrameDeps, frame: string): Effect.
     }
 
     if (message._tag === "ack") return;
+
+    // A route is an intent, not a document change: it never triggers a snapshot.
+    if (message._tag === "link") {
+      const link = deps.link;
+      if (link !== undefined) yield* link(message.href);
+      return;
+    }
 
     const snapshot = yield* deps.currentSnapshot;
     if (snapshot === null) return;
@@ -150,6 +159,8 @@ export type ServerOptions = {
   readonly currentSnapshot: Effect.Effect<ServerMessage | null>;
   readonly currentSession: Effect.Effect<SessionMessage | null>;
   readonly currentCursor: Effect.Effect<CursorMessage | null>;
+  /** Composed by the editor entrypoint; preview mode omits it. */
+  readonly link?: (href: string) => Effect.Effect<void>;
   /** The resolved configured sheets; only a hash-matching address is served. */
   readonly stylesheets: Effect.Effect<StylesheetMap>;
   readonly updates: Stream.Stream<ServerMessage>;
@@ -309,6 +320,7 @@ export const startServer = (
       currentSnapshot: options.currentSnapshot,
       currentSession: options.currentSession,
       currentCursor: options.currentCursor,
+      ...(options.link === undefined ? {} : { link: options.link }),
     };
 
     const app = Effect.gen(function* () {

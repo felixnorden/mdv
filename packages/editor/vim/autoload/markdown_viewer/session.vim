@@ -116,6 +116,13 @@ function! s:CallFunction(name, url) abort
   endif
 endfunction
 
+" A split keeps the source buffer displayed, so the row's own autocmds stay
+" live; `:edit` would unload or hide it and freeze or end the row.
+" The open effect runs this, so the adapter's own command is observable.
+function! markdown_viewer#session#open_file(path) abort
+  execute 'split ' . fnameescape(a:path)
+endfunction
+
 function! s:Notify(text) abort
   echohl ErrorMsg
   echomsg a:text
@@ -181,6 +188,7 @@ function! s:DefaultEffects() abort
         \ 'close_stdin': function('markdown_viewer#frames#close_stdin'),
         \ 'job_stop': function('s:JobStop'),
         \ 'open': function('s:Open'),
+        \ 'open_file': function('markdown_viewer#session#open_file'),
         \ 'open_named': function('s:OpenNamed'),
         \ 'call_function': function('s:CallFunction'),
         \ 'defer': function('s:Defer'),
@@ -392,6 +400,10 @@ function! s:OnMessage(row, message) abort
     let a:row.state = 'open'
     let a:row.url = a:message.url
     call s:OpenUrl(a:row)
+    return
+  endif
+  if a:message._tag ==# 'open'
+    call call(a:row.effects.open_file, [a:message.path])
     return
   endif
   if a:message._tag ==# 'error'

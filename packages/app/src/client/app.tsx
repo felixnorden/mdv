@@ -29,9 +29,11 @@ export type AppProps = {
   /** The element the scroll anchor measures; the page owns the shell. */
   readonly containerRef?: RefObject<HTMLElement | null>;
   readonly statusRef?: RefObject<HTMLParagraphElement | null>;
-  /** Set when the socket closes; the page then names the restart command. */
-  readonly ended?: string | null;
+  /** Set when the socket closes; a retry is always running behind it. */
+  readonly reconnecting?: { readonly attempts: number } | null;
 };
+
+const RESTART_HINT_ATTEMPTS = 6;
 
 export const App = ({
   state,
@@ -49,7 +51,7 @@ export const App = ({
   onPresetChange,
   containerRef,
   statusRef,
-  ended,
+  reconnecting,
 }: AppProps) => {
   // The session names the page; the document's own title is the fallback.
   const heading = headingOf(state.session, state.title, state.fileName);
@@ -87,11 +89,15 @@ export const App = ({
       />
 
       <main className="preview-main" ref={containerRef}>
-        {ended === undefined || ended === null ? null : (
+        {/* The store banner is rendered exactly as it is today and wins: a version
+            mismatch is the one close where retrying cannot help. */}
+        {state.banner === null && reconnecting != null ? (
           <div role="alert" className="preview-banner">
-            The preview ended: {ended}. Restart with :MarkdownPreview.
+            {reconnecting.attempts >= RESTART_HINT_ATTEMPTS
+              ? "Reconnecting to the preview… Restart with :MarkdownPreview"
+              : "Reconnecting to the preview…"}
           </div>
-        )}
+        ) : null}
         {state.banner === null ? null : (
           <div role="alert" className="preview-banner">
             {state.banner.stage}: {state.banner.message}

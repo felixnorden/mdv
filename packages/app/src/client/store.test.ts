@@ -8,7 +8,12 @@ import type {
 } from "@mdv/core/protocol";
 import { describe, expect, it } from "vitest";
 
-import { applyServerMessage, emptyPreviewState, type PreviewState } from "./store.ts";
+import {
+  applyServerMessage,
+  connectionOpened,
+  emptyPreviewState,
+  type PreviewState,
+} from "./store.ts";
 
 const blockOf = (id: string, hash = id, rangeLine = 1): WireBlock => ({
   id: id as BlockId,
@@ -274,5 +279,76 @@ describe("applyServerMessage", () => {
     expect(withCursor.cursor?.seq).toBe(5);
     expect(withCursor.lastSeq).toBe(5);
     expect(withCursor.blocks.size).toBe(1);
+  });
+});
+
+describe("connectionOpened", () => {
+  const restarted = (): PreviewState =>
+    applyServerMessage(
+      applyServerMessage(
+        applyServerMessage(
+          {
+            ...applyServerMessage(
+              emptyPreviewState,
+              snapshotOf([blockOf("b1"), blockOf("b2")], { seq: 3 }),
+            ),
+          },
+          cursorOf({ seq: 3 }),
+        ),
+        errorOf("protocol", "boom"),
+      ),
+      readyOf("a.md"),
+    );
+
+  it("clears the floor and the banner and nothing else", () => {
+    const state = restarted();
+
+    const next = connectionOpened(state);
+
+    expect(next.lastSeq).toBe(0);
+    expect(next.banner).toBeNull();
+    expect(next.blocks).toBe(state.blocks);
+    expect(next.order).toBe(state.order);
+    expect(next.title).toBe(state.title);
+    expect(next.cursor).toBe(state.cursor);
+    expect(next.fileName).toBe(state.fileName);
+  });
+
+  it("lets a restarted server's seq 1 snapshot apply", () => {
+    const state = restarted();
+
+    const next = applyServerMessage(
+      connectionOpened(state),
+      snapshotOf([blockOf("b9")], { seq: 1 }),
+    );
+
+    expect(next.lastSeq).toBe(1);
+    expect(next.order).toEqual(["b9"]);
+    expect(next.banner).toBeNull();
+  });
+
+  it("keeps the guard against a reordered update inside one connection", () => {
+    const state = { ...stateWith([blockOf("a")]), lastSeq: 3 };
+
+    const next = applyServerMessage(state, patchOf({ seq: 2 }));
+
+    expect(next).toBe(state);
+    expect(next.lastSeq).toBe(3);
+  });
+
+  it("is unreachable from every decoded member", () => {
+    const state = { ...stateWith([blockOf("a")]), lastSeq: 3 };
+    const members = [
+      readyOf("a.md"),
+      sessionOf({}),
+      cursorOf({ seq: 3 }),
+      errorOf("protocol", "boom"),
+      snapshotOf([blockOf("a")], { seq: 4 }),
+      patchOf({ seq: 4 }),
+    ];
+
+    for (const member of members) {
+      expect(applyServerMessage(state, member).lastSeq).not.toBe(0);
+    }
   });
 });

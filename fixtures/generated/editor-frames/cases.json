@@ -79,6 +79,16 @@
       "tag": "error"
     },
     {
+      "file": "open.frame",
+      "message": {
+        "_tag": "open",
+        "editorProtocolVersion": 1,
+        "path": "fixtures/kitchen-sink.md"
+      },
+      "name": "open",
+      "tag": "open"
+    },
+    {
       "file": "ready.frame",
       "message": {
         "_tag": "ready",
@@ -117,6 +127,11 @@
       "clientVersion",
       "serverVersion"
     ],
+    "open": [
+      "_tag",
+      "editorProtocolVersion",
+      "path"
+    ],
     "ready": [
       "_tag",
       "editorProtocolVersion",
@@ -134,6 +149,7 @@
       "clientVersion",
       "serverVersion"
     ],
+    "open": [],
     "ready": []
   },
   "stages": [
@@ -148,7 +164,8 @@
     "ready",
     "error",
     "configuration",
-    "cursor"
+    "cursor",
+    "open"
   ],
   "versionMismatch": {
     "clientVersion": 2,

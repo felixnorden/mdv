@@ -59,6 +59,7 @@ const handle = (
   snapshot: ServerMessage | null = null,
   session: SessionMessage | null = null,
   cursor: CursorMessage | null = null,
+  link?: (href: string) => Effect.Effect<void>,
 ) =>
   Effect.runPromise(
     handleClientFrame(
@@ -70,10 +71,22 @@ const handle = (
         currentSnapshot: Effect.succeed(snapshot),
         currentSession: Effect.succeed(session),
         currentCursor: Effect.succeed(cursor),
+        ...(link === undefined ? {} : { link }),
       },
       frame,
     ),
   );
+
+const linkSink = () => {
+  const links: string[] = [];
+  return {
+    links,
+    sink: (href: string) =>
+      Effect.sync(() => {
+        links.push(href);
+      }),
+  };
+};
 
 describe("handleClientFrame", () => {
   it("a hello with the current version answers ready", async () => {
@@ -209,6 +222,74 @@ describe("handleClientFrame", () => {
     const client = spyClient();
 
     await handle(client, `{"_tag":"ack"}`);
+
+    expect(client.frames).toEqual([]);
+  });
+
+  it("a link reaches the sink and sends nothing", async () => {
+    const client = spyClient();
+    const { links, sink } = linkSink();
+
+    await handle(
+      client,
+      `{"_tag":"link","href":"/local/doc.md"}`,
+      snapshotMessage,
+      null,
+      null,
+      sink,
+    );
+
+    expect(links).toEqual(["/local/doc.md"]);
+    expect(client.frames).toEqual([]);
+    expect(client.closes).toBe(0);
+  });
+
+  it("a link with no sink sends nothing and closes nothing", async () => {
+    const client = spyClient();
+
+    await handle(client, `{"_tag":"link","href":"/local/doc.md"}`, snapshotMessage);
+
+    expect(client.frames).toEqual([]);
+    expect(client.closes).toBe(0);
+  });
+
+  it("a link does not consume the snapshot trigger", async () => {
+    const client = spyClient();
+    const { sink } = linkSink();
+
+    await handle(
+      client,
+      `{"_tag":"link","href":"/local/doc.md"}`,
+      snapshotMessage,
+      null,
+      null,
+      sink,
+    );
+    await handle(client, `{"_tag":"ack"}`, snapshotMessage, null, null, sink);
+    await handle(client, `{"_tag":"requestSnapshot"}`, snapshotMessage, null, null, sink);
+
+    expect(decodedFrames(client).map((frame) => frame._tag)).toEqual(["snapshot"]);
+  });
+
+  it("a link does not replay a cursor", async () => {
+    const client = spyClient();
+    const { sink } = linkSink();
+    const cursor: CursorMessage = {
+      _tag: "cursor",
+      blockId: "b2" as CursorMessage["blockId"],
+      line: 7,
+      fraction: 0.5,
+      seq: 2,
+    };
+
+    await handle(
+      client,
+      `{"_tag":"link","href":"/local/doc.md"}`,
+      snapshotMessage,
+      null,
+      cursor,
+      sink,
+    );
 
     expect(client.frames).toEqual([]);
   });

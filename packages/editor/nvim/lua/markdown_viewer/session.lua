@@ -13,6 +13,13 @@ local START_TIMEOUT_MS = 5000
 local EXIT_GRACE_MS = 500
 local ROW_GROUP = "markdown_viewer_rows"
 
+--- The adapter's own command for an `open`: a split, never a shell string.
+function M.open_file(path)
+  -- A split keeps the source buffer displayed, so the row's own autocmds stay
+  -- live; `:edit` would unload or hide it and freeze or end the row.
+  vim.cmd("split " .. vim.fn.fnameescape(path))
+end
+
 local function default_effects()
   return {
     notify = function(text)
@@ -29,6 +36,7 @@ local function default_effects()
     open = function(url)
       vim.ui.open(url)
     end,
+    open_file = M.open_file,
     open_named = function(name, url)
       local cmd
       if vim.fn.has("macunix") == 1 then
@@ -173,6 +181,12 @@ function M.new(effects)
 
   local function on_message(row, message)
     if rows[row.bufnr] ~= row then
+      return
+    end
+    if message._tag == "open" then
+      -- A split keeps the source buffer displayed, so the row's own autocmds
+      -- stay live; `:edit` would unload or hide it and freeze or end the row.
+      effects.open_file(message.path)
       return
     end
     if message._tag == "ready" then

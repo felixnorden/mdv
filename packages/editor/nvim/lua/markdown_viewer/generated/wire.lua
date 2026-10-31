@@ -5,7 +5,7 @@ M.editor_protocol_version = 1
 M.max_frame_bytes = 67108864
 M.frame_terminator = 10
 
-M.tags = { "document", "ready", "error", "configuration", "cursor" }
+M.tags = { "document", "ready", "error", "configuration", "cursor", "open" }
 M.stages = { "bind", "protocol", "render", "client", "config" }
 
 M.messages = {
@@ -27,6 +27,10 @@ M.messages = {
   },
   cursor = {
     required = { "_tag", "editorProtocolVersion", "line", "fraction" },
+    optional = {},
+  },
+  open = {
+    required = { "_tag", "editorProtocolVersion", "path" },
     optional = {},
   },
 }
@@ -62,6 +66,11 @@ M.field_types = {
     editorProtocolVersion = "number",
     line = "number",
     fraction = "number",
+  },
+  open = {
+    _tag = "string",
+    editorProtocolVersion = "number",
+    path = "string",
   },
 }
 
