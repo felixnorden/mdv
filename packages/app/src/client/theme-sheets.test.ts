@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { defaultDisplay } from "./display.ts";
 import { sheetLinks, type SheetLink } from "./session.ts";
 import { syncThemeSheets, type HeadDocument } from "./theme-sheets.ts";
+
+const clientDir = fileURLToPath(new URL(".", import.meta.url));
+const entrySource = readFileSync(path.join(clientDir, "main.tsx"), "utf8");
 
 type FakeLink = {
   readonly attributes: Map<string, string>;
@@ -141,5 +147,17 @@ describe("syncThemeSheets", () => {
 
     syncThemeSheets(head, configuredLinks());
     expect(slots()).toEqual(["light", "dark", "markdown", "code"]);
+  });
+});
+
+describe("main.tsx", () => {
+  it("asks for the stored code-theme sheets before the first frame", () => {
+    const boot = entrySource.indexOf("const booted = bootView(");
+    const sync = entrySource.indexOf("syncThemeSheets(document, sheetLinks(booted.display");
+    const root = entrySource.indexOf("createRoot(rootElement)");
+
+    expect(boot).toBeGreaterThanOrEqual(0);
+    expect(sync).toBeGreaterThan(boot);
+    expect(sync).toBeLessThan(root);
   });
 });

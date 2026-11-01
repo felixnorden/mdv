@@ -63,6 +63,11 @@ packages/editor/bin/client/
 `bin/` is gitignored. Never commit the binary or the client build. A checkout
 build is shared by the Neovim and Vim adapters.
 
+The script resolves `packages/app/dist/client` first. It runs the Vite build
+when that index is missing or older than any client source, then copies the
+result to `bin/client/`. A stale bundle is therefore never installed; touch a
+client file to force a rebuild.
+
 `install.sh` is the plugin-manager build hook. Each adapter has a thin
 `install.sh` wrapper that runs the package-level script, so a plugin manager can
 use `./install.sh` from the adapter root.

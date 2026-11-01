@@ -11,13 +11,14 @@
   --color-button-bg: var(--color-base-200);
   --radius: var(--radius-box);
   --preview-measure: 56rem;
+  /* Reading presets are factors of the session value, never replacements. */
+  --preview-width-factor: 1;
   --preview-scale: 1;
 }
 
 html {
   /* Native anchoring is Chromium-only and must not compete with the explicit restore. */
   overflow-anchor: none;
-  font-size: calc(100% * var(--preview-scale));
 }
 
 * {
@@ -40,32 +41,32 @@ a {
 }
 
 /* Preflight removes the browser's element typography; this layer authors a
-   deliberate one. Every size is in `rem`, so the font-scale preset scales
-   prose, fences, and chrome together. */
+   deliberate one. Every prose size is in `em`, so the font-scale preset zooms
+   the document while the panel keeps its own size. */
 .preview-body :is(h2, h3, h4, h5, h6) {
   margin-block: 1.5em 0.5em;
   line-height: 1.25;
 }
 
 .preview-body h2 {
-  font-size: 1.5rem;
+  font-size: 1.5em;
 }
 
 .preview-body h3 {
-  font-size: 1.25rem;
+  font-size: 1.25em;
 }
 
 .preview-body h4 {
-  font-size: 1.125rem;
+  font-size: 1.125em;
 }
 
 .preview-body h5 {
-  font-size: 1rem;
+  font-size: 1em;
   font-weight: 600;
 }
 
 .preview-body h6 {
-  font-size: 0.875rem;
+  font-size: 0.875em;
   font-weight: 600;
   color: var(--color-muted);
 }
@@ -142,15 +143,15 @@ a {
 
 .preview-body figcaption {
   color: var(--color-muted);
-  font-size: 0.875rem;
+  font-size: 0.875em;
 }
 
 [data-width="narrow"] {
-  --preview-measure: 48rem;
+  --preview-width-factor: 0.857142857;
 }
 
 [data-width="wide"] {
-  --preview-measure: 72rem;
+  --preview-width-factor: 1.285714286;
 }
 
 [data-scale="small"] {
@@ -162,15 +163,15 @@ a {
 }
 
 .preview-shell {
-  /* The session's absolute width wins; the preset measure is the fallback. */
-  max-width: var(--preview-width, var(--preview-measure));
+  /* The session width is the base; the reading preset zooms it. */
+  max-width: calc(var(--preview-width, var(--preview-measure)) * var(--preview-width-factor));
   margin: 0 auto;
   padding: 2rem 1.5rem 0;
 }
 
 .preview-body {
-  /* The session's font size wins; the scale preset multiplies the root size. */
-  font-size: var(--preview-font-size, 1rem);
+  /* The session size is the base; the reading preset zooms it. */
+  font-size: calc(var(--preview-font-size, 1rem) * var(--preview-scale));
 }
 
 .preview-header {
@@ -417,7 +418,7 @@ a {
 }
 
 .preview-body pre {
-  padding: 1rem;
+  padding: 1em;
   overflow-x: auto;
   border-radius: var(--radius);
 }
@@ -439,7 +440,7 @@ a {
 
 .preview-body th,
 .preview-body td {
-  padding: 0.25rem 0.75rem;
+  padding: 0.25em 0.75em;
   border: 1px solid var(--color-border);
 }
 
@@ -494,26 +495,29 @@ a {
 }
 
 [data-block-id]:has(> h2) {
-  font-size: 1.5rem;
+  font-size: 1.5em;
 }
 
 [data-block-id]:has(> h3) {
-  font-size: 1.25rem;
+  font-size: 1.25em;
 }
 
 [data-block-id]:has(> h4) {
-  font-size: 1.125rem;
+  font-size: 1.125em;
 }
 
 [data-block-id]:has(> h5) {
-  font-size: 1rem;
+  font-size: 1em;
 }
 
 [data-block-id]:has(> h6) {
-  font-size: 0.875rem;
+  font-size: 0.875em;
 }
 
 [data-block-id]:has(> :is(h2, h3, h4, h5, h6)) > :is(h2, h3, h4, h5, h6) {
+  /* The wrapper owns the row's size, so the heading inherits it instead of
+     multiplying the same `em` a second time. */
+  font-size: inherit;
   margin-block: 0;
   min-width: 0;
 }
@@ -598,8 +602,8 @@ a {
   /* A fixed column with a gap keeps the number off the code; inline-block
      keeps the box on the line it numbers. */
   display: inline-block;
-  min-width: 1.75rem;
-  margin-inline-end: 0.75rem;
+  min-width: 1.75em;
+  margin-inline-end: 0.75em;
   color: var(--mdv-token-comment);
   text-align: end;
 }

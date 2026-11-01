@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { startEditorPage } from "../e2e/preview-server.ts";
+import { openPanel } from "./panel.ts";
 
 const value = (key: string, entry: unknown, source = `setup:${key}`) => ({
   key,
@@ -67,6 +68,49 @@ test("width and font size change the computed layout", async ({ page }) => {
     expect(metrics.width).toBe("640px");
     expect(metrics.fontSize).toBe("22px");
     expect(metrics.computedFontSize).toBe("22px");
+  } finally {
+    await server.stop();
+  }
+});
+
+test("the reading joins zoom a configured width and font size", async ({ page }) => {
+  // A live session always sends a width and a font size, so the presets must
+  // modulate those values instead of being shadowed by them.
+  const server = await startEditorPage({
+    document: { path: join(tmpdir(), "notes.md"), text: documentText },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector(".preview-body");
+    await openPanel(page);
+
+    const sample = () =>
+      page.evaluate(() => {
+        const body = document.querySelector(".preview-body");
+        const shell = document.querySelector(".preview-shell");
+        return {
+          width: shell === null ? 0 : shell.getBoundingClientRect().width,
+          fontSize: body === null ? "" : getComputedStyle(body).fontSize,
+        };
+      });
+
+    const normal = await sample();
+    expect(normal.width).toBeGreaterThan(0);
+
+    const width = page.getByRole("group", { name: "Reading width" });
+    const scale = page.getByRole("group", { name: "Font scale" });
+
+    await width.getByRole("button", { name: "Wide", exact: true }).click();
+    await expect.poll(async () => (await sample()).width).toBeGreaterThan(normal.width);
+    const wide = await sample();
+
+    await scale.getByRole("button", { name: "Large", exact: true }).click();
+    await expect.poll(async () => (await sample()).fontSize).not.toBe(wide.fontSize);
+
+    console.log(
+      `joins under a session: ${normal.width}px/${normal.fontSize} -> ${wide.width}px/${(await sample()).fontSize}`,
+    );
   } finally {
     await server.stop();
   }

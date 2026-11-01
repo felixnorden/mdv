@@ -5,17 +5,32 @@
  *   packages/editor/bin/mdv-<os>-<arch>
  *   packages/editor/bin/client/
  *
- * The client is built with Vite only when it is missing. The server is a
- * compiled Bun binary, so a plugin install needs no Bun at runtime.
+ * The client is rebuilt with Vite when it is missing or older than any input it
+ * reads. The server is a compiled Bun binary, so a plugin install needs no Bun
+ * at runtime.
  */
 import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { clientBuildStale, newestMtime } from "../packages/app/src/client-assets.ts";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const binDir = path.join(root, "packages/editor/bin");
 const clientSource = path.join(root, "packages/app/dist/client");
+const clientIndex = path.join(clientSource, "index.html");
 const entry = path.join(root, "packages/app/src/main.ts");
+
+/** Every path the client build reads, so a stale bundle cannot be copied. */
+const clientInputs = [
+  path.join(root, "packages/app/src"),
+  path.join(root, "packages/core/src"),
+  path.join(root, "packages/app/vite.config.ts"),
+  path.join(root, "packages/app/vite-plugin-prepaint.ts"),
+  path.join(root, "packages/app/package.json"),
+  path.join(root, "package.json"),
+  path.join(root, "bun.lock"),
+];
 
 const os =
   process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
@@ -43,13 +58,19 @@ if (!existsSync(path.join(root, "node_modules"))) {
   process.exit(1);
 }
 
-if (!existsSync(path.join(clientSource, "index.html"))) {
-  console.log("building client…");
+const indexMtime = existsSync(clientIndex) ? statSync(clientIndex).mtimeMs : null;
+const newestSource = clientInputs.reduce(
+  (newest, input) => Math.max(newest, newestMtime(input)),
+  0,
+);
+
+if (clientBuildStale({ indexMtime, newestSourceMtime: newestSource })) {
+  console.log(indexMtime === null ? "building client (missing)…" : "building client (stale)…");
   run(["bun", "run", "build"], "client build");
 }
 
-if (!existsSync(path.join(clientSource, "index.html"))) {
-  console.error(`client build is missing ${path.join(clientSource, "index.html")}`);
+if (!existsSync(clientIndex)) {
+  console.error(`client build is missing ${clientIndex}`);
   process.exit(1);
 }
 

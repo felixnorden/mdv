@@ -85,7 +85,9 @@ bun run editor:bench:installed
 ```
 
 `build:server` writes the gitignored `packages/editor/bin/mdv-<os>-<arch>` and
-`bin/client/`. With Bun and a checkout, `install.sh` runs that build. Otherwise
+`bin/client/`. It rebuilds the client when a client source is newer than
+`dist/client/index.html`, so the installed bundle never ships an old stylesheet.
+With Bun and a checkout, `install.sh` runs that build. Otherwise
 it downloads `mdv-<os>-<arch>.tar.gz` and its `.sha256` from
 `MDV_RELEASE_BASE_URL`. No binary or client bundle is committed.
 
