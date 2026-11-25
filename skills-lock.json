@@ -18,6 +18,12 @@
       "sourceType": "github",
       "skillPath": "plugins/frontend-mobile-development/skills/tailwind-design-system/SKILL.md",
       "computedHash": "4e5bfe5af9b5da504752432dc45ed605af350cf1489a58419afad4123a514f89"
+    },
+    "vitest": {
+      "source": "felixnorden/skills",
+      "sourceType": "github",
+      "skillPath": "skills/vitest/SKILL.md",
+      "computedHash": "e2a4c84b3f7e59e3903840cf88603aaffd19fdfbdeda8537208e90c8b2e1cd96"
     }
   }
 }
