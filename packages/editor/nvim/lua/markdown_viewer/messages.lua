@@ -33,4 +33,56 @@ function M.dead_server(log, code)
   )
 end
 
+M.export_unnamed = "Markdown Viewer: this buffer has no name. Save it, then export."
+M.export_running = "Markdown Viewer: an export is already running."
+
+function M.export_running_at(destination, format)
+  return string.format(
+    "Markdown Viewer: an export to %s as %s is already running.",
+    destination,
+    format
+  )
+end
+M.export_unreadable = "Markdown Viewer: the export server wrote an unreadable frame."
+M.export_cancelled = "Markdown Viewer: export cancelled."
+
+function M.export_unknown(argument)
+  return string.format(
+    "Markdown Viewer: %s is neither .pdf nor .html. Give a path ending in one of them.",
+    argument
+  )
+end
+
+function M.export_done(path)
+  return string.format("Markdown Viewer: wrote %s.", path)
+end
+
+function M.export_started(destination)
+  return string.format("Markdown Viewer: exporting to %s.", destination)
+end
+
+function M.export_not_running()
+  return "Markdown Viewer: no export is running."
+end
+
+--- Five states in one line each: accepted, progress, done, failed, cancelled.
+function M.export_progress(stage, fraction)
+  if stage == "write" and fraction >= 1 then
+    return "Markdown Viewer: export done"
+  end
+  return string.format(
+    "Markdown Viewer: export %s %d%%",
+    stage,
+    math.floor(fraction * 100 + 0.5)
+  )
+end
+
+function M.export_exited(code, log)
+  return string.format(
+    "Markdown Viewer: the export server exited (%s). Log: %s.",
+    tostring(code),
+    log
+  )
+end
+
 return M

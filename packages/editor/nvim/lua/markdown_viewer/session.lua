@@ -123,6 +123,96 @@ function M.cursor_fraction(winline, winheight)
   return math.max(0, math.min(1, fraction))
 end
 
+local function dirname_of(path)
+  local dir = path:match("^(.*)/[^/]*$")
+  if dir == nil then
+    return "."
+  end
+  if dir == "" then
+    return "/"
+  end
+  return dir
+end
+
+--- Lexical only: no fs call, no stat, no truncation. Separators are `/`.
+local function normalize_path(path)
+  local absolute = path:sub(1, 1) == "/"
+  local parts = {}
+  for segment in path:gmatch("[^/]+") do
+    if segment == "." then
+      -- skip
+    elseif segment == ".." then
+      if #parts > 0 and parts[#parts] ~= ".." then
+        table.remove(parts)
+      elseif not absolute then
+        parts[#parts + 1] = ".."
+      end
+    else
+      parts[#parts + 1] = segment
+    end
+  end
+  local joined = table.concat(parts, "/")
+  if absolute then
+    return "/" .. joined
+  end
+  if joined == "" then
+    return "."
+  end
+  return joined
+end
+
+local function extension_of(path)
+  local name = path:match("[^/]*$") or path
+  local extension = name:match("%.([^./]+)$")
+  if extension == nil then
+    return ""
+  end
+  return "." .. extension:lower()
+end
+
+--- An explicit argument wins; an extension decides the format; otherwise the
+--- configured default supplies it. Pure: the destination is a string, never a
+--- file operation.
+function M.export_target(argument, source_path, default_format)
+  if source_path == nil or source_path == "" then
+    return { refusal = messages.export_unnamed }
+  end
+
+  local default = "pdf"
+  if default_format == "html" then
+    default = "html"
+  end
+
+  local directory = dirname_of(source_path)
+  if argument == nil or argument == "" then
+    local name = source_path:match("[^/]*$") or source_path
+    local stem = name:gsub("%.[^./]*$", "")
+    return {
+      destination = normalize_path(directory .. "/" .. stem .. "." .. default),
+      format = default,
+    }
+  end
+
+  local named
+  if argument:sub(1, 1) == "/" then
+    named = normalize_path(argument)
+  else
+    named = normalize_path(directory .. "/" .. argument)
+  end
+
+  local extension = extension_of(named)
+  if extension == "" then
+    return { destination = named .. "." .. default, format = default }
+  end
+  if extension == ".pdf" then
+    return { destination = named, format = "pdf" }
+  end
+  if extension == ".html" then
+    return { destination = named, format = "html" }
+  end
+  return { refusal = messages.export_unknown(argument) }
+end
+
 --- One session handle owns the buffer→row table. Production builds one; the
 --- conformance replay builds one over a fake effects record.
 function M.new(effects)
@@ -279,12 +369,16 @@ function M.new(effects)
     return entries
   end
 
-  local function configuration_frame(row)
+  local function configuration_frame_for(normalized)
     return codec.encode_frame({
       _tag = "configuration",
       editorProtocolVersion = codec.editor_protocol_version,
-      values = configuration_entries(row.config),
+      values = configuration_entries(normalized),
     })
+  end
+
+  local function configuration_frame(row)
+    return configuration_frame_for(row.config)
   end
 
   local function send_configuration(row)
@@ -521,6 +615,67 @@ function M.new(effects)
     return nil
   end
 
+  local export_state = nil
+
+  --- The nine `process` keys, declaration order; the server re-validates them.
+  local function export_options(normalized)
+    local options = {}
+    for _, key in ipairs(config_table.keys) do
+      local name = key.name
+      if
+        name:match("^export%.") ~= nil
+        or name == "theme.print"
+        or name == "theme.code_light"
+        or name == "theme.code_dark"
+      then
+        local value = normalized.values[name]
+        local source = normalized.sources[name]
+        if source ~= "default" and value ~= nil and value ~= vim.NIL then
+          options[#options + 1] = { key = name, value = value, source = source }
+        end
+      end
+    end
+    return options
+  end
+
+  local function finish_export(state, message)
+    if export_state ~= state then
+      return
+    end
+    export_state = nil
+    if state.timer ~= nil then
+      effects.timer_stop(state.timer)
+      state.timer = nil
+    end
+    if message ~= nil then
+      effects.notify(message)
+    end
+    if state.job ~= nil then
+      effects.close_stdin(state.job)
+      effects.defer(function()
+        effects.jobstop(state.job)
+      end, EXIT_GRACE_MS)
+    end
+  end
+
+  local function on_export_message(state, message)
+    if message._tag == "exportProgress" then
+      effects.notify(messages.export_progress(message.stage, message.fraction))
+      return
+    end
+    if message._tag == "exportResult" then
+      if message.outcome == "cancelled" then
+        finish_export(state, messages.export_cancelled)
+      else
+        finish_export(state, messages.export_done(message.path))
+      end
+      return
+    end
+    if message._tag == "error" then
+      finish_export(state, message.message)
+    end
+  end
+
   local handle = {}
 
   function handle.enter(bufnr)
@@ -679,6 +834,128 @@ function M.new(effects)
     end
   end
 
+  --- One export, no preview row: read the buffer, resolve the target, send one
+  --- frame, and read the answer on the adapter's own loop.
+  function handle.export(argument)
+    if export_state ~= nil then
+      effects.notify(
+        messages.export_running_at(export_state.destination, export_state.format)
+      )
+      return
+    end
+
+    local bufnr = effects.current_buf()
+    local path = ""
+    local text = ""
+    if effects.buf_valid(bufnr) then
+      path = effects.buf_name(bufnr)
+      text = table.concat(effects.buf_lines(bufnr), "\n") .. "\n"
+    end
+
+    local normalized = effects.normalize()
+    local target = M.export_target(argument, path, normalized.values["export.format"])
+    if target.refusal ~= nil then
+      effects.notify(target.refusal)
+      return
+    end
+    if #text >= codec.max_frame_bytes then
+      effects.notify(messages.oversize(codec.max_frame_bytes))
+      return
+    end
+
+    local found = effects.discovery({ configured = vim.g.markdown_viewer_server })
+    if not found.ok then
+      effects.notify(found.message)
+      return
+    end
+
+    local log = effects.log_path()
+    local cmd = { found.command }
+    vim.list_extend(cmd, found.args)
+    vim.list_extend(cmd, { "editor", "--log-file", log })
+
+    local state = {
+      job = nil,
+      log = log,
+      timer = nil,
+      destination = target.destination,
+      format = target.format,
+    }
+    export_state = state
+
+    local ok, job = pcall(effects.jobstart, cmd, {
+      stdin = "pipe",
+      stdout_buffered = false,
+      on_stdout = frames.handler(
+        function(message)
+          on_export_message(state, message)
+        end,
+        function(failure)
+          finish_export(state, failure and failure.detail or messages.export_unreadable)
+        end
+      ),
+      on_exit = function(_, code)
+        if export_state == state then
+          finish_export(state, messages.export_exited(code, log))
+        end
+      end,
+    })
+    if not ok or type(job) ~= "number" or job <= 0 then
+      export_state = nil
+      effects.notify(messages.start_failed(log))
+      return
+    end
+    state.job = job
+
+    local message = {
+      _tag = "export",
+      editorProtocolVersion = codec.editor_protocol_version,
+      path = path,
+      text = text,
+      destination = target.destination,
+      format = target.format,
+      options = export_options(normalized),
+    }
+    local browser = normalized.values["browser.name"]
+    if type(browser) == "string" and browser ~= "" then
+      message.browser = browser
+    end
+
+    local frame = codec.encode_frame(message)
+    if #frame > codec.max_frame_bytes then
+      finish_export(state, messages.oversize(codec.max_frame_bytes))
+      return
+    end
+    if
+      not effects.send(job, configuration_frame_for(normalized))
+      or not effects.send(job, frame)
+    then
+      finish_export(state, messages.start_failed(log))
+      return
+    end
+
+    state.timer = effects.timer_start(START_TIMEOUT_MS, function()
+      if export_state == state then
+        finish_export(state, messages.timeout(START_TIMEOUT_MS, log))
+      end
+    end)
+
+    effects.notify(messages.export_started(target.destination))
+  end
+
+  --- Out of band: one cancel frame, no wait for a progress report.
+  function handle.export_cancel()
+    if export_state == nil or export_state.job == nil then
+      effects.notify(messages.export_not_running)
+      return
+    end
+    local frame = codec.encode_frame({
+      _tag = "exportCancel",
+      editorProtocolVersion = codec.editor_protocol_version,
+    })
+    effects.send(export_state.job, frame)
+  end
+
   function handle.toggle(bufnr)
     bufnr = bufnr or effects.current_buf()
     if rows[bufnr] == nil then
@@ -753,6 +1030,14 @@ end
 
 function M.toggle(bufnr)
   handle().toggle(bufnr)
+end
+
+function M.export(argument)
+  handle().export(argument)
+end
+
+function M.export_stop()
+  handle().export_cancel()
 end
 
 function M.auto_start(bufnr)

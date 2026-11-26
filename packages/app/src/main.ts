@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics asyncFunction:off
-import { BunHttpServer } from "@effect/platform-bun";
+import { BunFileSystem, BunHttpServer, BunPath } from "@effect/platform-bun";
 import {
   CodeHighlighting,
   defaultRenderOptions,
@@ -12,9 +12,28 @@ import {
   type DocumentModel,
 } from "@mdv/core";
 import { logDirectoryFrom } from "@mdv/core/log-directory";
-import { stylesheetAddress } from "@mdv/core/config";
+import { exportOptionsOf } from "@mdv/core/export";
+import {
+  configurationErrorMessage,
+  projectRenderOptions,
+  stylesheetAddress,
+  validateConfiguration,
+  type NormalizedConfiguration,
+} from "@mdv/core/config";
 import type { CursorMessage, SessionMessage } from "@mdv/core/protocol";
-import { Cause, Config, Context, Effect, Exit, Layer, Ref, Result, Scope } from "effect";
+import {
+  Cause,
+  Clock,
+  Config,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Path,
+  Ref,
+  Result,
+  Scope,
+} from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
@@ -28,6 +47,15 @@ import appPackage from "../package.json" with { type: "json" };
 
 import { openBrowser } from "./browser.ts";
 import { resolveAsset } from "./assets.ts";
+import { buildHtmlExport, ExportFailure } from "./export/build.ts";
+import { capturePdf } from "./export/capture.ts";
+import { discover } from "./export/discovery.ts";
+import { runExportJob, type RunningExport } from "./export/job.ts";
+import { startExportOrigin } from "./export/origin.ts";
+import { deadlineMsFor } from "./export/stages.ts";
+import { resolveExportTarget } from "./export/target.ts";
+import { writeOutput } from "./export/writer.ts";
+import type { UserSheetInput, UserSheets } from "./export/resolver.ts";
 import { defaultClientDir, isCompiled } from "./client-assets.ts";
 import { loopbackOnly, parseArgs, UsageError } from "./cli.ts";
 import { currentVersion, formatVersion, VERSION_FAILURE } from "./version-report.ts";
@@ -94,6 +122,114 @@ const readSource = (file: string): Effect.Effect<string, ReadError> =>
         path: file,
         message: cause instanceof Error ? cause.message : String(cause),
       }),
+  });
+
+const defaultsConfiguration = (): NormalizedConfiguration => {
+  const validated = validateConfiguration([]);
+  if (!validated.ok) throw new Error("the declaration produced no defaults");
+  return validated.config;
+};
+
+const userSheetsOf = (config: NormalizedConfiguration): UserSheets => {
+  const sheet = (key: string): UserSheetInput | null => {
+    const value = config.values[key]?.value;
+    if (typeof value !== "string") return null;
+    try {
+      return { css: readFileSync(value, "utf8"), dir: dirname(value) };
+    } catch {
+      return null;
+    }
+  };
+
+  return { markdown: sheet("theme.markdown_css"), code: sheet("theme.code_css") };
+};
+
+/** The server's own command edge: one source, one destination, no adapter. */
+const runExportCommand = (file: string, destination: string) =>
+  Effect.gen(function* () {
+    const renderer = yield* Renderer;
+    const path = yield* Path.Path;
+    const source = yield* readSource(file);
+    const sourcePath = path.resolve(file);
+    const target = yield* resolveExportTarget({
+      argument: destination,
+      sourcePath,
+      configuredFormat: "pdf",
+    });
+
+    if ("message" in target) return yield* new UsageError({ message: target.message });
+
+    const config = defaultsConfiguration();
+    const options = yield* Effect.fromResult(exportOptionsOf([])).pipe(
+      Effect.mapError(
+        (rejection) => new UsageError({ message: configurationErrorMessage(rejection) }),
+      ),
+    );
+    const renderOptions = projectRenderOptions(config);
+
+    yield* ensureClientBuild({ exists: () => existsSync(clientIndex), build: buildClientQuietly });
+
+    const built = yield* buildHtmlExport({
+      source,
+      destination: target.destination,
+      options,
+      render: (text) => renderer.render(text, renderOptions),
+      clientDir,
+      roots: { sourceRoot: path.dirname(sourcePath), imageRoot: renderOptions.imageRoot },
+      allowRemote: renderOptions.allowRemote,
+      tocListType: renderOptions.tocListType,
+      userSheets: userSheetsOf(config),
+    }).pipe(Effect.mapError((error) => new UsageError({ message: error.message })));
+
+    const written = yield* writeOutput({
+      destination: target.destination,
+      bytes:
+        target.format === "html"
+          ? built.bytes
+          : yield* Effect.gen(function* () {
+              const found = yield* discover({ browser: null });
+              if (!found.ok) return yield* new UsageError({ message: found.message });
+              const token = mintSessionId();
+              const context = yield* Effect.context<
+                HttpServer.HttpServer | HttpPlatform.HttpPlatform
+              >();
+              return yield* Effect.scoped(
+                Effect.gen(function* () {
+                  const origin = yield* Effect.acquireRelease(
+                    startExportOrigin({ document: built.bytes, token }).pipe(
+                      Effect.provideContext(context),
+                    ),
+                    (opened) => opened.close,
+                  );
+                  let last: { readonly stage: string; readonly message: string } | null = null;
+                  for (const candidate of found.candidates) {
+                    const attempt = yield* Effect.result(
+                      capturePdf(
+                        {},
+                        {
+                          executable: candidate.path,
+                          url: origin.url,
+                          deadlineMs: deadlineMsFor(source.length, built.fetchedRemote),
+                          header: options.header,
+                          footer: options.footer,
+                          pageName: path.basename(sourcePath),
+                          families: [],
+                        },
+                      ),
+                    );
+                    if (Result.isSuccess(attempt)) return attempt.success;
+                    last = attempt.failure;
+                  }
+                  return yield* new UsageError({
+                    message: last?.message ?? "Markdown Viewer: no print engine answered.",
+                  });
+                }),
+              );
+            }),
+    }).pipe(Effect.mapError((error) => new UsageError({ message: error.message })));
+
+    console.log(target.destination);
+    return written;
   });
 
 /**
@@ -192,12 +328,12 @@ const runEditor = (
 ): Effect.Effect<
   number,
   never,
-  Renderer | HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem
+  Renderer | HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
     const httpContext = yield* Effect.context<
-      HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem
+      HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
     >();
 
     const directory = yield* editorLogDirectory;
@@ -316,16 +452,84 @@ const runEditor = (
         }
       });
 
+    const ensureClient = ensureClientBuild({
+      exists: () => existsSync(clientIndex),
+      build: buildClientQuietly,
+    });
+
+    const runExport = (input: {
+      readonly request: import("@mdv/core/editor-protocol").ExportMessage;
+      readonly configuration: NormalizedConfiguration;
+    }): Effect.Effect<
+      { readonly bytes: Uint8Array; readonly fetchedRemote: boolean },
+      ExportFailure,
+      Path.Path | FileSystem.FileSystem
+    > =>
+      Effect.gen(function* () {
+        const options = yield* Effect.fromResult(exportOptionsOf(input.request.options)).pipe(
+          Effect.mapError(
+            (rejection) =>
+              new ExportFailure({
+                stage: "build",
+                message: configurationErrorMessage(rejection),
+              }),
+          ),
+        );
+        yield* ensureClient.pipe(
+          Effect.mapError((error) => new ExportFailure({ stage: "build", message: error.message })),
+        );
+
+        const renderOptions = projectRenderOptions(input.configuration);
+        const built = yield* buildHtmlExport({
+          source: input.request.text,
+          destination: input.request.destination,
+          options,
+          render: (text) => renderer.render(text, renderOptions),
+          clientDir,
+          roots: {
+            sourceRoot: input.request.path === "" ? null : dirname(input.request.path),
+            imageRoot: renderOptions.imageRoot,
+          },
+          allowRemote: renderOptions.allowRemote,
+          tocListType: renderOptions.tocListType,
+          userSheets: userSheetsOf(input.configuration),
+        });
+
+        return { bytes: built.bytes, fetchedRemote: built.fetchedRemote };
+      });
+
+    const exportState = yield* Ref.make<RunningExport | null>(null);
+
     const reason = yield* runEditorSession({
       input: stdinChunks,
       write: writeStdout,
       startPage,
       render: (text, options) => renderer.render(text, options),
-      ensureClient: ensureClientBuild({
-        exists: () => existsSync(clientIndex),
-        build: buildClientQuietly,
-      }),
+      ensureClient,
       stylesheet,
+      export: (input, report, cancel) =>
+        runExportJob(
+          {
+            state: exportState,
+            build: (_buildInput, stage) =>
+              Effect.gen(function* () {
+                yield* stage("build");
+                return yield* runExport(input);
+              }),
+            write: (writeInput) => writeOutput(writeInput),
+            teardown: Effect.void,
+            now: Clock.currentTimeMillis,
+            deadlineOf: deadlineMsFor,
+            discover: (browser) => discover({ browser }),
+            origin: (originInput) =>
+              startExportOrigin(originInput).pipe(Effect.provideContext(httpContext)),
+            token: mintSessionId,
+            print: (printInput) => capturePdf({}, printInput),
+          },
+          input.request,
+          report,
+          cancel,
+        ),
       resolveCursor: (input) => {
         const resolved = resolveLine(input);
         return resolved === null ? null : { _tag: "cursor", ...resolved };
@@ -349,9 +553,11 @@ if (editorCommand !== null) {
   }
 }
 
-const baseLayer = Layer.merge(
+const baseLayer = Layer.mergeAll(
   Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)),
   DocumentSession.layer,
+  BunFileSystem.layer,
+  BunPath.layer,
 );
 
 const httpLayer = BunHttpServer.layer({
@@ -387,6 +593,13 @@ const run = async (): Promise<string | null> => {
     return failureMessage(
       runRender({ file: command.file, write: (line) => console.log(line) }).pipe(
         Effect.provide(baseLayer),
+      ),
+    );
+  }
+  if (command._tag === "export") {
+    return failureMessage(
+      runExportCommand(command.file, command.destination).pipe(
+        Effect.provide(Layer.merge(baseLayer, httpLayer)),
       ),
     );
   }

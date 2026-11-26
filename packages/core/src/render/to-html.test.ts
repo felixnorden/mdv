@@ -6,6 +6,7 @@ import { blockToHtml, documentToHtml } from "./to-html.ts";
 const document: DocumentModel = {
   title: "Kitchen Sink",
   optionsHash: "0123456789abcdef",
+  headings: [],
   blocks: [
     {
       kind: "frontMatter",

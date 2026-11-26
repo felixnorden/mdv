@@ -489,7 +489,7 @@ endfunction
 
 function! s:ResetPlugin() abort
   unlet! g:loaded_markdown_viewer
-  for l:name in ['MarkdownPreview', 'MarkdownPreviewStop', 'MarkdownPreviewToggle']
+  for l:name in ['MarkdownPreview', 'MarkdownPreviewStop', 'MarkdownPreviewToggle', 'MarkdownExport', 'MarkdownExportStop']
     execute 'silent! delcommand ' . l:name
   endfor
   for l:name in s:plug_names
@@ -604,6 +604,8 @@ let s:plug_names = [
       \ '<Plug>(MarkdownPreview)',
       \ '<Plug>(MarkdownPreviewStop)',
       \ '<Plug>(MarkdownPreviewToggle)',
+      \ '<Plug>(MarkdownExport)',
+      \ '<Plug>(MarkdownExportStop)',
       \ ]
 let s:load_text = s:ReadFile(s:root . '/packages/editor/tests/load-cases.json')
 if s:load_text is v:null

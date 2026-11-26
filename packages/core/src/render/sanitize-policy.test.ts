@@ -170,6 +170,17 @@ describe("sanitizeFragment on both origins", () => {
     });
   }
 
+  it("admits an authored figure and its caption and drops a script inside", () => {
+    const nodes = sanitizeFragment(
+      '<figure><img src="data:image/png;base64,AA==" alt="a"><figcaption>Caption</figcaption><script>alert(1)</script></figure>',
+    );
+
+    expect(collect(nodes, "figure")).toHaveLength(1);
+    expect(collect(nodes, "figcaption")).toHaveLength(1);
+    expect(collect(nodes, "script")).toEqual([]);
+    expect(textOf(nodes)).toContain("Caption");
+  });
+
   it("does not admit a nav on either origin", () => {
     const fragment =
       '<nav class="table-of-contents"><ul><li><a href="#later">Later</a></li></ul></nav>';

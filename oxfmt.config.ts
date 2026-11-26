@@ -8,6 +8,7 @@ export default defineConfig({
   ignorePatterns: [
     "fixtures/generated/**",
     "**/__snapshots__/*.html",
+    "**/__snapshots__/*.json",
     "packages/app/src/client/public/theme-sheets/**",
   ],
 });

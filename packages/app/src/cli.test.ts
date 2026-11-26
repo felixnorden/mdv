@@ -16,6 +16,21 @@ describe("parseArgs", () => {
     expect(parseArgs(["dev", "a.md"])).toEqual({ _tag: "dev", file: "a.md" });
   });
 
+  it("returns the export command with its file and destination", () => {
+    expect(parseArgs(["export", "a.md", "/tmp/a.html"])).toEqual({
+      _tag: "export",
+      file: "a.md",
+      destination: "/tmp/a.html",
+    });
+  });
+
+  it("reports a missing export destination", () => {
+    const result = parseArgs(["export", "a.md"]);
+
+    expect(result).toBeInstanceOf(UsageError);
+    expect(result instanceof UsageError ? result.message : "").toContain("destination");
+  });
+
   it("returns the version command", () => {
     expect(parseArgs(["version"])).toEqual({ _tag: "version" });
   });

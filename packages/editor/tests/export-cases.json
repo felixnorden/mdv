@@ -1,0 +1,81 @@
+{
+  "cases": [
+    {
+      "name": "no-argument",
+      "argument": null,
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "pdf",
+      "expect": { "destination": "/tmp/a/notes.pdf", "format": "pdf" }
+    },
+    {
+      "name": "no-argument-html",
+      "argument": null,
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "html",
+      "expect": { "destination": "/tmp/a/notes.html", "format": "html" }
+    },
+    {
+      "name": "relative-html",
+      "argument": "out.html",
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "pdf",
+      "expect": { "destination": "/tmp/a/out.html", "format": "html" }
+    },
+    {
+      "name": "relative-pdf",
+      "argument": "out.pdf",
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "html",
+      "expect": { "destination": "/tmp/a/out.pdf", "format": "pdf" }
+    },
+    {
+      "name": "parent-relative-without-extension",
+      "argument": "../notes",
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "pdf",
+      "expect": { "destination": "/tmp/notes.pdf", "format": "pdf" }
+    },
+    {
+      "name": "absolute-with-a-space",
+      "argument": "/tmp/a b.pdf",
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "html",
+      "expect": { "destination": "/tmp/a b.pdf", "format": "pdf" }
+    },
+    {
+      "name": "unknown-extension",
+      "argument": "x.docx",
+      "source": "/tmp/a/notes.md",
+      "defaultFormat": "pdf",
+      "expect": {
+        "refusal": "Markdown Viewer: x.docx is neither .pdf nor .html. Give a path ending in one of them."
+      }
+    },
+    {
+      "name": "unnamed-buffer",
+      "argument": "out.html",
+      "source": "",
+      "defaultFormat": "pdf",
+      "expect": {
+        "refusal": "Markdown Viewer: this buffer has no name. Save it, then export."
+      }
+    }
+  ],
+  "progress": [
+    {
+      "stage": "launch",
+      "fraction": 0.12,
+      "expect": "Markdown Viewer: export launch 12%"
+    },
+    {
+      "stage": "print",
+      "fraction": 0.9,
+      "expect": "Markdown Viewer: export print 90%"
+    },
+    {
+      "stage": "write",
+      "fraction": 1,
+      "expect": "Markdown Viewer: export done"
+    }
+  ]
+}

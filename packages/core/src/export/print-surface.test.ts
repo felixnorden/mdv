@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+
+import type { ExportOptions } from "./options.ts";
+import { printSurface } from "./print-surface.ts";
+
+const options: ExportOptions = {
+  pageSize: { name: "A4", orientation: null },
+  margins: "20mm",
+  header: true,
+  footer: false,
+  toc: false,
+  printTheme: "light",
+  codeSheets: { light: null, dark: null },
+};
+
+const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/iu;
+
+const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+
+describe("print surface", () => {
+  it("hides the page header, the control overlay, and the sidebar by their attributes", () => {
+    const css = printSurface(options);
+
+    for (const selector of [
+      "header[data-mdv-header]",
+      "[data-mdv-actions]",
+      "aside[data-mdv-sidebar]",
+    ]) {
+      expect(occurrences(css, selector), selector).toBe(1);
+    }
+
+    const hidden = css.split("\n").filter((line) => line.includes("display: none"));
+    expect(hidden).toHaveLength(3);
+  });
+
+  it("keeps code, table, and figure blocks off a page boundary", () => {
+    const css = printSurface(options);
+
+    expect(css).toContain("@media print");
+    for (const tag of ["pre", "table", "figure"]) {
+      expect(css).toMatch(new RegExp(`\\b${tag} \\{ break-inside: avoid; \\}`, "u"));
+    }
+    expect(css).not.toContain("overflow");
+    expect(css).not.toContain("max-height");
+  });
+
+  it("introduces no colour literal and no second root", () => {
+    const css = printSurface(options);
+
+    expect(css).not.toMatch(COLOUR_LITERAL);
+    expect(css).not.toMatch(/\bodklch?\(/iu);
+    expect(css).not.toContain(":root");
+    for (const name of css.matchAll(/var\((--[a-z0-9-]+)\)/giu)) {
+      expect(name[1], name[0]).toMatch(/^--(?:color|mdv)-/u);
+    }
+  });
+
+  it("writes the configured page box", () => {
+    const css = printSurface({
+      ...options,
+      pageSize: { name: "A4", orientation: "landscape" },
+      margins: "10mm 20mm",
+    });
+
+    expect(css).toContain("@page { size: A4 landscape; margin: 10mm 20mm; }");
+  });
+});

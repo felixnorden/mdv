@@ -79,6 +79,59 @@
       "tag": "error"
     },
     {
+      "file": "export.frame",
+      "message": {
+        "_tag": "export",
+        "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "destination": "/tmp/a/notes.html",
+        "editorProtocolVersion": 1,
+        "format": "html",
+        "options": [
+          {
+            "key": "export.page_size",
+            "source": "g:markdown_viewer_export_page_size",
+            "value": "A4"
+          }
+        ],
+        "path": "/tmp/a/notes.md",
+        "text": "# Notes\n"
+      },
+      "name": "export",
+      "tag": "export"
+    },
+    {
+      "file": "export-cancel.frame",
+      "message": {
+        "_tag": "exportCancel",
+        "editorProtocolVersion": 1
+      },
+      "name": "export-cancel",
+      "tag": "exportCancel"
+    },
+    {
+      "file": "export-progress.frame",
+      "message": {
+        "_tag": "exportProgress",
+        "editorProtocolVersion": 1,
+        "fraction": 0.12,
+        "stage": "launch"
+      },
+      "name": "export-progress",
+      "tag": "exportProgress"
+    },
+    {
+      "file": "export-result.frame",
+      "message": {
+        "_tag": "exportResult",
+        "editorProtocolVersion": 1,
+        "format": "html",
+        "outcome": "written",
+        "path": "/tmp/a/notes.html"
+      },
+      "name": "export-result",
+      "tag": "exportResult"
+    },
+    {
       "file": "open.frame",
       "message": {
         "_tag": "open",
@@ -127,6 +180,33 @@
       "clientVersion",
       "serverVersion"
     ],
+    "export": [
+      "_tag",
+      "editorProtocolVersion",
+      "path",
+      "text",
+      "destination",
+      "format",
+      "browser",
+      "options"
+    ],
+    "exportCancel": [
+      "_tag",
+      "editorProtocolVersion"
+    ],
+    "exportProgress": [
+      "_tag",
+      "editorProtocolVersion",
+      "stage",
+      "fraction"
+    ],
+    "exportResult": [
+      "_tag",
+      "editorProtocolVersion",
+      "outcome",
+      "path",
+      "format"
+    ],
     "open": [
       "_tag",
       "editorProtocolVersion",
@@ -149,6 +229,12 @@
       "clientVersion",
       "serverVersion"
     ],
+    "export": [
+      "browser"
+    ],
+    "exportCancel": [],
+    "exportProgress": [],
+    "exportResult": [],
     "open": [],
     "ready": []
   },
@@ -157,7 +243,8 @@
     "protocol",
     "render",
     "client",
-    "config"
+    "config",
+    "export"
   ],
   "tags": [
     "document",
@@ -165,7 +252,11 @@
     "error",
     "configuration",
     "cursor",
-    "open"
+    "open",
+    "export",
+    "exportProgress",
+    "exportResult",
+    "exportCancel"
   ],
   "versionMismatch": {
     "clientVersion": 2,

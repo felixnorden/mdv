@@ -47,7 +47,7 @@ local function command_set(bufnr)
   end
 
   if bufnr ~= nil then
-    for _, name in ipairs({ "MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle" }) do
+    for _, name in ipairs({ "MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle", "MarkdownExport", "MarkdownExportStop" }) do
       pcall(vim.api.nvim_buf_del_user_command, bufnr, name)
     end
     vim.api.nvim_buf_create_user_command(bufnr, "MarkdownPreview", function()
@@ -59,6 +59,12 @@ local function command_set(bufnr)
     vim.api.nvim_buf_create_user_command(bufnr, "MarkdownPreviewToggle", function()
       require("markdown_viewer.session").toggle()
     end, {})
+    vim.api.nvim_buf_create_user_command(bufnr, "MarkdownExport", function(args)
+      require("markdown_viewer.session").export(args.args)
+    end, { nargs = "?" })
+    vim.api.nvim_buf_create_user_command(bufnr, "MarkdownExportStop", function()
+      require("markdown_viewer.session").export_stop()
+    end, {})
   else
     vim.api.nvim_create_user_command("MarkdownPreview", function()
       require("markdown_viewer.session").preview()
@@ -69,6 +75,12 @@ local function command_set(bufnr)
     vim.api.nvim_create_user_command("MarkdownPreviewToggle", function()
       require("markdown_viewer.session").toggle()
     end, { force = true })
+    vim.api.nvim_create_user_command("MarkdownExport", function(args)
+      require("markdown_viewer.session").export(args.args)
+    end, { nargs = "?", force = true })
+    vim.api.nvim_create_user_command("MarkdownExportStop", function()
+      require("markdown_viewer.session").export_stop()
+    end, { force = true })
   end
 
   vim.keymap.set("n", "<Plug>(MarkdownPreview)", "<Cmd>MarkdownPreview<CR>", map)
@@ -77,6 +89,10 @@ local function command_set(bufnr)
   vim.keymap.set("i", "<Plug>(MarkdownPreviewStop)", "<Cmd>MarkdownPreviewStop<CR>", map)
   vim.keymap.set("n", "<Plug>(MarkdownPreviewToggle)", "<Cmd>MarkdownPreviewToggle<CR>", map)
   vim.keymap.set("i", "<Plug>(MarkdownPreviewToggle)", "<Cmd>MarkdownPreviewToggle<CR>", map)
+  vim.keymap.set("n", "<Plug>(MarkdownExport)", "<Cmd>MarkdownExport<CR>", map)
+  vim.keymap.set("i", "<Plug>(MarkdownExport)", "<Cmd>MarkdownExport<CR>", map)
+  vim.keymap.set("n", "<Plug>(MarkdownExportStop)", "<Cmd>MarkdownExportStop<CR>", map)
+  vim.keymap.set("i", "<Plug>(MarkdownExportStop)", "<Cmd>MarkdownExportStop<CR>", map)
 end
 
 local function configured(filetype)

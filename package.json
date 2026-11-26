@@ -20,6 +20,7 @@
     "config:generate": "bun scripts/generate-config-tables.ts",
     "editor:probe": "bun scripts/editor-probe.ts",
     "editor:conformance": "bun scripts/editor-conformance.ts",
+    "editor:export": "bun scripts/editor-export.ts",
     "editor:sessions": "bun scripts/editor-sessions.ts",
     "editor:lifecycle": "bun scripts/editor-lifecycle.ts",
     "editor:refresh": "bun scripts/editor-refresh.ts",
@@ -45,11 +46,14 @@
     "check:a11y": "bun run --filter '@mdv/preview' check:a11y",
     "themes:generate": "bun scripts/generate-theme-sheets.ts",
     "editor:health": "bun scripts/editor-health.ts",
-    "editor:protocol": "bun scripts/editor-protocol.ts"
+    "editor:protocol": "bun scripts/editor-protocol.ts",
+    "export:bench": "bun run build && bun scripts/export-bench.ts",
+    "export:regression": "bun run build && bun scripts/pdf-regression.ts"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@mdv/core": "workspace:*",
+    "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "effect": "catalog:",
@@ -60,6 +64,7 @@
     "shiki": "catalog:",
     "skills": "1.7.0",
     "typescript": "catalog:",
+    "unpdf": "catalog:",
     "vite": "catalog:"
   },
   "engines": {
@@ -102,6 +107,7 @@
     "markdown-it-deflist": "4.0.0",
     "markdown-it-emoji": "3.1.0",
     "@types/markdown-it-emoji": "3.0.1",
-    "@axe-core/playwright": "4.14.0"
+    "@axe-core/playwright": "4.14.0",
+    "unpdf": "2.2.3"
   }
 }

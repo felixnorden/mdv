@@ -2,8 +2,8 @@ import { Effect, Queue, Ref, Stream } from "effect";
 
 import type { SaveEvent, WatchError } from "./watch.ts";
 
-/** PT-4's coalescing window. */
-export const COALESCE_WINDOW = "33 millis";
+/** PT-4's coalescing window, in milliseconds. */
+export const COALESCE_WINDOW = 33;
 
 export type SourceSnapshot = {
   readonly source: string;

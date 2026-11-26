@@ -64,6 +64,80 @@ function! markdown_viewer#session#cursor_fraction(winline, winheight) abort
   return min([1.0, max([0.0, l:fraction])])
 endfunction
 
+function! s:Dirname(path) abort
+  let l:dir = matchstr(a:path, '^.*\ze/[^/]*$')
+  if l:dir ==# ''
+    return a:path[0] ==# '/' ? '/' : '.'
+  endif
+  return l:dir
+endfunction
+
+" Lexical only: no fs call, no stat, no truncation. Separators are `/`.
+function! s:NormalizePath(path) abort
+  let l:absolute = a:path[0] ==# '/'
+  let l:parts = []
+  for l:segment in split(a:path, '/')
+    if l:segment ==# '.'
+      continue
+    elseif l:segment ==# '..'
+      if !empty(l:parts) && l:parts[-1] !=# '..'
+        call remove(l:parts, -1)
+      elseif !l:absolute
+        call add(l:parts, '..')
+      endif
+    else
+      call add(l:parts, l:segment)
+    endif
+  endfor
+  let l:joined = join(l:parts, '/')
+  if l:absolute
+    return '/' . l:joined
+  endif
+  return l:joined ==# '' ? '.' : l:joined
+endfunction
+
+function! s:ExtensionOf(path) abort
+  let l:name = matchstr(a:path, '[^/]*$')
+  let l:extension = matchstr(l:name, '\.[^./]*$')
+  return l:extension ==# '' ? '' : tolower(l:extension)
+endfunction
+
+" An explicit argument wins; an extension decides the format; otherwise the
+" configured default supplies it. Pure: the destination is a string, never a
+" file operation.
+function! markdown_viewer#session#export_target(argument, source_path, default_format) abort
+  if a:source_path is v:null || a:source_path ==# ''
+    return {'refusal': markdown_viewer#messages#export_unnamed()}
+  endif
+
+  let l:default = a:default_format ==# 'html' ? 'html' : 'pdf'
+  let l:directory = s:Dirname(a:source_path)
+  let l:argument = a:argument is v:null ? '' : a:argument
+
+  if l:argument ==# ''
+    let l:name = matchstr(a:source_path, '[^/]*$')
+    let l:stem = substitute(l:name, '\.[^./]*$', '', '')
+    return {
+          \ 'destination': s:NormalizePath(l:directory . '/' . l:stem . '.' . l:default),
+          \ 'format': l:default,
+          \ }
+  endif
+
+  let l:named = l:argument[0] ==# '/'
+        \ ? s:NormalizePath(l:argument)
+        \ : s:NormalizePath(l:directory . '/' . l:argument)
+  let l:extension = s:ExtensionOf(l:named)
+
+  if l:extension ==# ''
+    return {'destination': l:named . '.' . l:default, 'format': l:default}
+  elseif l:extension ==# '.pdf'
+    return {'destination': l:named, 'format': 'pdf'}
+  elseif l:extension ==# '.html'
+    return {'destination': l:named, 'format': 'html'}
+  endif
+  return {'refusal': markdown_viewer#messages#export_unknown(a:argument)}
+endfunction
+
 function! s:Cursor() abort
   return {
         \ 'line': line('.'),
@@ -253,12 +327,26 @@ function! s:ConfigurationEntries(normalized) abort
   return l:entries
 endfunction
 
-function! s:ConfigurationFrame(row) abort
+function! s:ConfigurationFrameFor(normalized) abort
+  let l:entries = []
+  for l:key in markdown_viewer#generated#config#get().keys
+    if l:key.class ==# 'render' || l:key.class ==# 'page-display'
+      let l:value = get(a:normalized.values, l:key.name, v:null)
+      let l:source = get(a:normalized.sources, l:key.name, 'default')
+      if l:source !=# 'default' && !s:IsNull(l:value)
+        call add(l:entries, {'key': l:key.name, 'value': l:value, 'source': l:source})
+      endif
+    endif
+  endfor
   return markdown_viewer#generated#codec#encode_frame({
         \ '_tag': 'configuration',
         \ 'editorProtocolVersion': markdown_viewer#generated#codec#version(),
-        \ 'values': s:ConfigurationEntries(a:row.config),
+        \ 'values': l:entries,
         \ })
+endfunction
+
+function! s:ConfigurationFrame(row) abort
+  return s:ConfigurationFrameFor(a:row.config)
 endfunction
 
 function! s:SendConfiguration(row) abort
@@ -813,6 +901,206 @@ function! s:Toggle(session, bufnr) abort
   endif
 endfunction
 
+" The nine `process` keys, declaration order; the server re-validates them.
+function! s:ExportOptions(normalized) abort
+  let l:options = []
+  for l:key in markdown_viewer#generated#config#get().keys
+    let l:name = l:key.name
+    if l:name =~# '^export\.'
+          \ || l:name ==# 'theme.print'
+          \ || l:name ==# 'theme.code_light'
+          \ || l:name ==# 'theme.code_dark'
+      let l:value = get(a:normalized.values, l:name, v:null)
+      let l:source = get(a:normalized.sources, l:name, 'default')
+      if l:source !=# 'default' && !s:IsNull(l:value)
+        call add(l:options, {'key': l:name, 'value': l:value, 'source': l:source})
+      endif
+    endif
+  endfor
+  return l:options
+endfunction
+
+function! s:FinishExport(session, state, message) abort
+  if a:session.export isnot a:state
+    return
+  endif
+  let a:session.export = v:null
+  if a:state.timer isnot v:null && a:state.timer > 0
+    call call(a:state.effects.timer_stop, [a:state.timer])
+    let a:state.timer = v:null
+  endif
+  if a:message isnot v:null
+    call call(a:state.effects.notify, [a:message])
+  endif
+  if a:state.job isnot v:null
+    call call(a:state.effects.close_stdin, [a:state.job])
+    let l:job = a:state.job
+    call call(a:state.effects.defer, [
+          \ {-> call(a:state.effects.job_stop, [l:job])},
+          \ s:EXIT_GRACE_MS])
+  endif
+endfunction
+
+function! s:OnExportMessage(session, state, message) abort
+  if a:message._tag ==# 'exportProgress'
+    call call(a:state.effects.notify, [
+          \ markdown_viewer#messages#export_progress(a:message.stage, a:message.fraction)])
+    return
+  endif
+  if a:message._tag ==# 'exportResult'
+    if a:message.outcome ==# 'cancelled'
+      call s:FinishExport(a:session, a:state, markdown_viewer#messages#export_cancelled())
+    else
+      call s:FinishExport(a:session, a:state, markdown_viewer#messages#export_done(a:message.path))
+    endif
+    return
+  endif
+  if a:message._tag ==# 'error'
+    call s:FinishExport(a:session, a:state, a:message.message)
+  endif
+endfunction
+
+function! s:OnExportExit(session, state, code) abort
+  if a:session.export isnot a:state
+    return
+  endif
+  call s:FinishExport(a:session, a:state,
+        \ markdown_viewer#messages#export_exited(a:code, a:state.log))
+endfunction
+
+function! s:OnExportTimeout(session, state) abort
+  if a:session.export isnot a:state
+    return
+  endif
+  call s:FinishExport(a:session, a:state,
+        \ markdown_viewer#messages#timeout(s:START_TIMEOUT_MS, a:state.log))
+endfunction
+
+" One export, no preview row: read the buffer, resolve the target, send one
+" frame, and read the answer on the adapter's own loop.
+function! s:Export(session, argument) abort
+  let l:effects = a:session.effects
+  if a:session.export isnot v:null
+    call call(l:effects.notify, [
+          \ markdown_viewer#messages#export_running_at(
+          \   a:session.export.destination, a:session.export.format)])
+    return
+  endif
+
+  let l:bufnr = call(l:effects.current_buf, [])
+  let l:path = ''
+  let l:text = ''
+  if call(l:effects.buf_valid, [l:bufnr])
+    let l:path = call(l:effects.buf_name, [l:bufnr])
+    let l:text = join(call(l:effects.buf_lines, [l:bufnr]), "\n") . "\n"
+  endif
+
+  let l:normalized = call(l:effects.normalize, [])
+  let l:target = markdown_viewer#session#export_target(
+        \ a:argument,
+        \ l:path,
+        \ get(l:normalized.values, 'export.format', 'pdf'))
+  if has_key(l:target, 'refusal')
+    call call(l:effects.notify, [l:target.refusal])
+    return
+  endif
+
+  let l:max = markdown_viewer#generated#wire#get().max_frame_bytes
+  if strlen(l:text) >= l:max
+    call call(l:effects.notify, [markdown_viewer#messages#oversize(l:max)])
+    return
+  endif
+
+  let l:found = call(l:effects.discovery, [{}])
+  if !l:found.ok
+    call call(l:effects.notify, [l:found.message])
+    return
+  endif
+
+  let l:log = call(l:effects.log_path, [])
+  let l:cmd = [l:found.command] + l:found.args + ['editor', '--log-file', l:log]
+  let l:state = {
+        \ 'effects': l:effects,
+        \ 'job': v:null,
+        \ 'log': l:log,
+        \ 'timer': v:null,
+        \ 'destination': l:target.destination,
+        \ 'format': l:target.format,
+        \ }
+  let a:session.export = l:state
+
+  try
+    let l:job = call(l:effects.job_start, [l:cmd, {
+          \ 'in_io': 'pipe',
+          \ 'out_io': 'pipe',
+          \ 'out_mode': 'nl',
+          \ 'out_cb': markdown_viewer#frames#handler(
+          \   {message -> s:OnExportMessage(a:session, l:state, message)},
+          \   {failure -> s:FinishExport(
+          \     a:session,
+          \     l:state,
+          \     markdown_viewer#messages#export_unreadable())}),
+          \ 'exit_cb': {job, code -> s:OnExportExit(a:session, l:state, code)},
+          \ }])
+  catch
+    let a:session.export = v:null
+    call call(l:effects.notify, [markdown_viewer#messages#start_failed(l:log)])
+    return
+  endtry
+
+  if (type(l:job) != v:t_job && type(l:job) != v:t_number)
+        \ || (type(l:job) == v:t_job && job_status(l:job) ==# 'fail')
+    let a:session.export = v:null
+    call call(l:effects.notify, [markdown_viewer#messages#start_failed(l:log)])
+    return
+  endif
+  let l:state.job = l:job
+
+  let l:message = {
+        \ '_tag': 'export',
+        \ 'editorProtocolVersion': markdown_viewer#generated#codec#version(),
+        \ 'path': l:path,
+        \ 'text': l:text,
+        \ 'destination': l:target.destination,
+        \ 'format': l:target.format,
+        \ 'options': s:ExportOptions(l:normalized),
+        \ }
+  let l:browser = get(l:normalized.values, 'browser.name', v:null)
+  if type(l:browser) == v:t_string && l:browser !=# ''
+    let l:message.browser = l:browser
+  endif
+
+  let l:frame = markdown_viewer#generated#codec#encode_frame(l:message)
+  if strlen(l:frame) > l:max
+    call s:FinishExport(a:session, l:state, markdown_viewer#messages#oversize(l:max))
+    return
+  endif
+  if !call(l:effects.send, [l:job, s:ConfigurationFrameFor(l:normalized)])
+        \ || !call(l:effects.send, [l:job, l:frame])
+    call s:FinishExport(a:session, l:state, markdown_viewer#messages#start_failed(l:log))
+    return
+  endif
+
+  let l:state.timer = call(l:effects.timer_start, [
+        \ s:START_TIMEOUT_MS,
+        \ {-> s:OnExportTimeout(a:session, l:state)}])
+
+  call call(l:effects.notify, [markdown_viewer#messages#export_started(l:target.destination)])
+endfunction
+
+" Out of band: one cancel frame, no wait for a progress report.
+function! s:ExportCancel(session) abort
+  if a:session.export is v:null || a:session.export.job is v:null
+    call call(a:session.effects.notify, [markdown_viewer#messages#export_not_running()])
+    return
+  endif
+  let l:frame = markdown_viewer#generated#codec#encode_frame({
+        \ '_tag': 'exportCancel',
+        \ 'editorProtocolVersion': markdown_viewer#generated#codec#version(),
+        \ })
+  call call(a:session.export.effects.send, [a:session.export.job, l:frame])
+endfunction
+
 " The test seam: the production effects, before one is replaced in a driver.
 function! markdown_viewer#session#default_effects() abort
   return s:DefaultEffects()
@@ -823,12 +1111,15 @@ function! markdown_viewer#session#new(effects) abort
         \ 'effects': a:effects,
         \ 'rows': {},
         \ 'expected_exit': {},
+        \ 'export': v:null,
         \ }
   let l:handle = {
         \ 'state': l:session,
         \ 'preview': {bufnr -> s:Preview(l:session, bufnr)},
         \ 'stop': {bufnr -> s:Stop(l:session, bufnr)},
         \ 'toggle': {bufnr -> s:Toggle(l:session, bufnr)},
+        \ 'export': {argument -> s:Export(l:session, argument)},
+        \ 'export_stop': {-> s:ExportCancel(l:session)},
         \ 'auto_start': {bufnr -> s:AutoStart(l:session, bufnr)},
         \ 'cursor': {bufnr -> s:CursorAt(l:session, bufnr)},
         \ 'on': {kind, bufnr -> s:On(l:session, kind, bufnr)},
@@ -900,6 +1191,14 @@ endfunction
 
 function! markdown_viewer#session#toggle(...) abort
   call s:Toggle(s:Handle().state, a:0 ? a:1 : v:null)
+endfunction
+
+function! markdown_viewer#session#export(argument) abort
+  call s:Export(s:Handle().state, a:argument)
+endfunction
+
+function! markdown_viewer#session#export_stop() abort
+  call s:ExportCancel(s:Handle().state)
 endfunction
 
 function! markdown_viewer#session#auto_start(bufnr) abort

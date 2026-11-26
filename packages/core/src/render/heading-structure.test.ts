@@ -1,10 +1,14 @@
+// @effect-diagnostics asyncFunction:off
 import type { Element, ElementContent } from "hast";
+import { Effect, Layer } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { collectBlocks, createMarkdownIt } from "./blocks.ts";
 import { readFrontMatter } from "./front-matter.ts";
+import { CodeHighlighting } from "./highlight.ts";
 import { defaultRenderOptions } from "./options.ts";
+import { Renderer } from "./renderer.ts";
 
 const fixture = readFileSync(
   new URL("../../../../fixtures/render-fidelity/heading-structure.md", import.meta.url),
@@ -43,6 +47,27 @@ const headingsOfBlock = (source: string, index: number): Element[] => {
 };
 
 describe("heading demotion on the fixture", () => {
+  it("the model carries one heading entry per rendered heading with the same ids", async () => {
+    const source = "## Same\n\n### Child\n\n## Same\n";
+    const document = await Effect.runPromise(
+      Effect.gen(function* () {
+        const renderer = yield* Renderer;
+        return yield* renderer.render(source, defaultRenderOptions);
+      }).pipe(Effect.provide(Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)))),
+    );
+
+    const rendered = document.blocks.flatMap((block) =>
+      HEADING_TAGS.flatMap((tagName) => collect(block.hast, tagName)),
+    );
+    const ids = rendered.map((heading) => heading.properties.id);
+
+    expect(document.headings.map((entry) => entry.id)).toEqual(ids);
+    expect(document.headings.map((entry) => entry.sourceLevel)).toEqual([2, 3, 2]);
+    expect(new Set(document.headings.map((entry) => entry.id)).size).toBe(document.headings.length);
+    for (const entry of document.headings) {
+      expect(rendered.filter((heading) => heading.properties.id === entry.id)).toHaveLength(1);
+    }
+  });
   it("demotes the fixture's source h1 to h2 and keeps its slug id", () => {
     const headings = headingsOf(fixture);
 

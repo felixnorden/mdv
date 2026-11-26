@@ -1,0 +1,42 @@
+{
+  "plain": {
+    "text": "Plain document A paragraph with bold text and a link . Second heading Another paragraph with inline code . Third heading A final paragraph. const answer = 42 ;",
+    "order": [
+      "h2",
+      "p",
+      "h3",
+      "p",
+      "h4",
+      "p",
+      "pre"
+    ],
+    "pageBox": "@page { size: A4; margin: 20mm; }",
+    "breakRules": [
+      "pre",
+      "table",
+      "figure"
+    ],
+    "addressCount": 0
+  },
+  "print-surface": {
+    "text": "Print surface A paragraph before the blocks that must stay off a page boundary. A long code block const first = 1 ; const second = 2 ; const third = 3 ; const fourth = 4 ; const fifth = 5 ; const sixth = 6 ; const seventh = 7 ; const eighth = 8 ; const ninth = 9 ; const tenth = 10 ; A table Name Value Alpha 1 Beta 2 Gamma 3 A figure A figure caption A closing paragraph.",
+    "order": [
+      "h2",
+      "p",
+      "h3",
+      "pre",
+      "h3",
+      "table",
+      "h3",
+      "figure",
+      "p"
+    ],
+    "pageBox": "@page { size: A4; margin: 20mm; }",
+    "breakRules": [
+      "pre",
+      "table",
+      "figure"
+    ],
+    "addressCount": 0
+  }
+}

@@ -18,6 +18,7 @@ const documentOf = (text: string, path = "/docs/a.md"): DocumentMessage => ({
 const modelOf = (source: string): DocumentModel => ({
   title: null,
   optionsHash: "options",
+  headings: [],
   blocks: [
     {
       range: { startLine: 1, endLine: 1 },

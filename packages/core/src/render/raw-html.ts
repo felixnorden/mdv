@@ -9,6 +9,9 @@ import { defaultSchema, sanitize, type Schema } from "hast-util-sanitize";
  */
 export const rawHtmlSanitizeSchema: Schema = {
   ...defaultSchema,
+  // Inert semantic containers, admitted so an authored figure survives and the
+  // print surface's `figure` break rule has something to bind.
+  tagNames: [...(defaultSchema.tagNames ?? []), "figure", "figcaption"],
   protocols: {
     ...defaultSchema.protocols,
     src: [...(defaultSchema.protocols?.src ?? []), "data"],

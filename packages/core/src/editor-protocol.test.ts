@@ -79,6 +79,35 @@ const fixtures: Readonly<Record<string, EditorMessage>> = {
     editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
     path: "fixtures/kitchen-sink.md",
   },
+  export: {
+    _tag: "export",
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+    path: "/tmp/a/notes.md",
+    text: "# Notes\n",
+    destination: "/tmp/a/notes.html",
+    format: "html",
+    browser: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    options: [
+      { key: "export.page_size", source: "g:markdown_viewer_export_page_size", value: "A4" },
+    ],
+  },
+  exportProgress: {
+    _tag: "exportProgress",
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+    stage: "launch",
+    fraction: 0.12,
+  },
+  exportResult: {
+    _tag: "exportResult",
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+    outcome: "written",
+    path: "/tmp/a/notes.html",
+    format: "html",
+  },
+  exportCancel: {
+    _tag: "exportCancel",
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+  },
 };
 
 /** The pinned baseline: a rename, a retype, a reorder, or a removal fails. */
@@ -100,18 +129,43 @@ const pinned = {
 
 /** Every schema addition must be listed here in the same commit, at version 1. */
 const ADDITIVE = {
-  tags: ["configuration", "cursor", "open"],
+  tags: [
+    "configuration",
+    "cursor",
+    "open",
+    "export",
+    "exportProgress",
+    "exportResult",
+    "exportCancel",
+  ],
   fields: {
     configuration: ["_tag", "editorProtocolVersion", "values"],
     cursor: ["_tag", "editorProtocolVersion", "line", "fraction"],
     open: ["_tag", "editorProtocolVersion", "path"],
+    export: [
+      "_tag",
+      "editorProtocolVersion",
+      "path",
+      "text",
+      "destination",
+      "format",
+      "browser",
+      "options",
+    ],
+    exportProgress: ["_tag", "editorProtocolVersion", "stage", "fraction"],
+    exportResult: ["_tag", "editorProtocolVersion", "outcome", "path", "format"],
+    exportCancel: ["_tag", "editorProtocolVersion"],
   },
   optionalFields: {
     configuration: [],
     cursor: [],
     open: [],
+    export: ["browser"],
+    exportProgress: [],
+    exportResult: [],
+    exportCancel: [],
   },
-  stages: ["config"],
+  stages: ["config", "export"],
 } as const;
 
 type MessageShape = {
@@ -173,8 +227,8 @@ describe("editor protocol", () => {
 
     const document = decode(encodeEditorMessage(documentFixture));
     expect(document._tag === "document" ? document.path : null).toBe("");
-    expect(Object.keys(fixtures)).toHaveLength(6);
-    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(6);
+    expect(Object.keys(fixtures)).toHaveLength(10);
+    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(10);
   });
 
   it("carries a path on open and no placement instruction", () => {
@@ -269,14 +323,14 @@ describe("editor protocol", () => {
   });
 
   it("accepts each closed stage value and rejects an unknown one", () => {
-    const stages = ["bind", "protocol", "render", "client", "config"];
+    const stages = ["bind", "protocol", "render", "client", "config", "export"];
 
     for (const stage of stages) {
       const message = decode(
         encodeEditorMessage({
           _tag: "error",
           editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-          stage: stage as "bind" | "protocol" | "render" | "client" | "config",
+          stage: stage as "bind" | "protocol" | "render" | "client" | "config" | "export",
           message: stage,
         }),
       );
@@ -284,8 +338,24 @@ describe("editor protocol", () => {
     }
 
     const unknown = decodeEditorMessage(
-      `{"_tag":"error","editorProtocolVersion":${EDITOR_PROTOCOL_VERSION},"stage":"nope","message":"x"}`,
+      `{"_tag":"error","editorProtocolVersion":${EDITOR_PROTOCOL_VERSION},"stage":"export-ish","message":"x"}`,
     );
     expect(Result.isFailure(unknown)).toBe(true);
+  });
+
+  it("decodes each export member and lists it as additive while the baseline holds", () => {
+    for (const tag of ["export", "exportProgress", "exportResult", "exportCancel"] as const) {
+      expect(decode(encodeEditorMessage(fixtures[tag]!)), tag).toEqual(fixtures[tag]);
+    }
+
+    const schemaShapes = shapes();
+    expect(additiveViolations(pinned, ADDITIVE, schemaShapes, stageValues())).toEqual([]);
+    expect(additiveViolations(pinned, ADDITIVE, schemaShapes, manifest().stages)).toEqual([]);
+  });
+
+  it("rejects an export request whose format is not the closed pair", () => {
+    const invalid = `{"_tag":"export","editorProtocolVersion":${EDITOR_PROTOCOL_VERSION},"path":"/tmp/a.md","text":"# a\n","destination":"/tmp/a.docx","format":"docx","options":[]}`;
+
+    expect(Result.isFailure(decodeEditorMessage(invalid))).toBe(true);
   });
 });

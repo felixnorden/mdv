@@ -42,6 +42,8 @@ function! s:BufferCommands() abort
   command! -buffer MarkdownPreview call markdown_viewer#session#preview()
   command! -buffer MarkdownPreviewStop call markdown_viewer#session#stop()
   command! -buffer MarkdownPreviewToggle call markdown_viewer#session#toggle()
+  command! -buffer -nargs=* MarkdownExport call markdown_viewer#session#export(join([<f-args>], ' '))
+  command! -buffer MarkdownExportStop call markdown_viewer#session#export_stop()
 
   nnoremap <buffer> <silent> <Plug>(MarkdownPreview) <Cmd>MarkdownPreview<CR>
   inoremap <buffer> <silent> <Plug>(MarkdownPreview) <Cmd>MarkdownPreview<CR>
@@ -49,12 +51,18 @@ function! s:BufferCommands() abort
   inoremap <buffer> <silent> <Plug>(MarkdownPreviewStop) <Cmd>MarkdownPreviewStop<CR>
   nnoremap <buffer> <silent> <Plug>(MarkdownPreviewToggle) <Cmd>MarkdownPreviewToggle<CR>
   inoremap <buffer> <silent> <Plug>(MarkdownPreviewToggle) <Cmd>MarkdownPreviewToggle<CR>
+  nnoremap <buffer> <silent> <Plug>(MarkdownExport) <Cmd>MarkdownExport<CR>
+  inoremap <buffer> <silent> <Plug>(MarkdownExport) <Cmd>MarkdownExport<CR>
+  nnoremap <buffer> <silent> <Plug>(MarkdownExportStop) <Cmd>MarkdownExportStop<CR>
+  inoremap <buffer> <silent> <Plug>(MarkdownExportStop) <Cmd>MarkdownExportStop<CR>
 endfunction
 
 function! s:GlobalCommands() abort
   command! MarkdownPreview call markdown_viewer#session#preview()
   command! MarkdownPreviewStop call markdown_viewer#session#stop()
   command! MarkdownPreviewToggle call markdown_viewer#session#toggle()
+  command! -nargs=* MarkdownExport call markdown_viewer#session#export(join([<f-args>], ' '))
+  command! MarkdownExportStop call markdown_viewer#session#export_stop()
 
   nnoremap <silent> <Plug>(MarkdownPreview) <Cmd>MarkdownPreview<CR>
   inoremap <silent> <Plug>(MarkdownPreview) <Cmd>MarkdownPreview<CR>
@@ -62,6 +70,10 @@ function! s:GlobalCommands() abort
   inoremap <silent> <Plug>(MarkdownPreviewStop) <Cmd>MarkdownPreviewStop<CR>
   nnoremap <silent> <Plug>(MarkdownPreviewToggle) <Cmd>MarkdownPreviewToggle<CR>
   inoremap <silent> <Plug>(MarkdownPreviewToggle) <Cmd>MarkdownPreviewToggle<CR>
+  nnoremap <silent> <Plug>(MarkdownExport) <Cmd>MarkdownExport<CR>
+  inoremap <silent> <Plug>(MarkdownExport) <Cmd>MarkdownExport<CR>
+  nnoremap <silent> <Plug>(MarkdownExportStop) <Cmd>MarkdownExportStop<CR>
+  inoremap <silent> <Plug>(MarkdownExportStop) <Cmd>MarkdownExportStop<CR>
 endfunction
 
 augroup markdown_viewer_filetype

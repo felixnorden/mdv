@@ -4,6 +4,7 @@ export type Command =
   | { readonly _tag: "render"; readonly file: string }
   | { readonly _tag: "preview"; readonly file: string }
   | { readonly _tag: "dev"; readonly file: string }
+  | { readonly _tag: "export"; readonly file: string; readonly destination: string }
   | { readonly _tag: "version" }
   | {
       readonly _tag: "editor";
@@ -103,9 +104,21 @@ export const parseArgs = (argv: readonly string[]): Command | UsageError => {
 
   if (command === "editor") return editorArgs(args);
 
+  if (command === "export") {
+    const file = args[0];
+    const destination = args[1];
+    if (file === undefined || file === "") {
+      return new UsageError({ message: "export needs a file argument" });
+    }
+    if (destination === undefined || destination === "") {
+      return new UsageError({ message: "export needs a destination argument" });
+    }
+    return { _tag: "export", file, destination };
+  }
+
   if (command !== "render" && command !== "preview" && command !== "dev") {
     return new UsageError({
-      message: `Unknown command ${command ?? "(none)"}; expected render, preview, dev, editor, or version`,
+      message: `Unknown command ${command ?? "(none)"}; expected render, preview, dev, export, editor, or version`,
     });
   }
 

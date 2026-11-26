@@ -2,7 +2,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import type { ElementContent } from "hast";
 
-import { collectBlocks, createMarkdownIt } from "./blocks.ts";
+import { collectDocument, createMarkdownIt } from "./blocks.ts";
 import type { Block, DocumentModel } from "./document.ts";
 import { resolveImageSources } from "./assets.ts";
 import { fallbackBody, reservationBody } from "./diagram-body.ts";
@@ -63,8 +63,8 @@ export class Renderer extends Context.Service<
         const frontMatter = readFrontMatter(source);
         const body = frontMatter?.body ?? source;
 
-        const skeletons = yield* Effect.try({
-          try: () => collectBlocks(markdownIt, body, options),
+        const collected = yield* Effect.try({
+          try: () => collectDocument(markdownIt, body, options),
           catch: (cause) =>
             new RenderError({
               stage: "parse",
@@ -72,6 +72,7 @@ export class Renderer extends Context.Service<
               message: describeCause(cause),
             }),
         });
+        const skeletons = collected.blocks;
 
         const blocks: Block[] = [];
 
@@ -204,7 +205,12 @@ export class Renderer extends Context.Service<
           });
         }
 
-        return { title: frontMatter?.title ?? null, optionsHash: salt, blocks };
+        return {
+          title: frontMatter?.title ?? null,
+          optionsHash: salt,
+          blocks,
+          headings: collected.headings,
+        };
       });
 
       return Renderer.of({ render });

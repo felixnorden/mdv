@@ -30,7 +30,7 @@ const ErrorSchema = Schema.Struct({
   _tag: Schema.Literal("error"),
   editorProtocolVersion: Schema.Number,
   // Closed set. `client` reports a failed client build through the same path.
-  stage: Schema.Literals(["bind", "protocol", "render", "client", "config"]),
+  stage: Schema.Literals(["bind", "protocol", "render", "client", "config", "export"]),
   message: Schema.String,
   // Present on a version mismatch only.
   clientVersion: Schema.optionalKey(Schema.Number),
@@ -65,7 +65,58 @@ const OpenSchema = Schema.Struct({
   path: Schema.String,
 });
 
-/** The whole editor message set: six tags, and no `end`. */
+/** The export job's stages, in the order the job reports them. */
+export const EXPORT_STAGES = [
+  "discover",
+  "launch",
+  "build",
+  "load",
+  "print",
+  "write",
+  "teardown",
+] as const;
+
+export type ExportStage = (typeof EXPORT_STAGES)[number];
+
+const ExportSchema = Schema.Struct({
+  _tag: Schema.Literal("export"),
+  editorProtocolVersion: Schema.Number,
+  // The buffer's name; always non-empty, because both adapters refuse an
+  // unnamed buffer before they send. It supplies the source root for relative
+  // images.
+  path: Schema.String,
+  text: Schema.String,
+  // Resolved by the adapter's own path handling; never stat'ed or opened.
+  destination: Schema.String,
+  format: Schema.Literals(["pdf", "html"]),
+  // `browser.name` is class `editor`, so it cannot ride the configuration frame.
+  browser: Schema.optionalKey(Schema.String),
+  // Envelope: the six `export.*` keys, `theme.print`, and the two code themes,
+  // declaration order. The adapter fills it; the server re-validates it.
+  options: Schema.Unknown,
+});
+
+const ExportProgressSchema = Schema.Struct({
+  _tag: Schema.Literal("exportProgress"),
+  editorProtocolVersion: Schema.Number,
+  stage: Schema.Literals(EXPORT_STAGES),
+  fraction: Schema.Number,
+});
+
+const ExportResultSchema = Schema.Struct({
+  _tag: Schema.Literal("exportResult"),
+  editorProtocolVersion: Schema.Number,
+  outcome: Schema.Literals(["written", "cancelled"]),
+  path: Schema.String,
+  format: Schema.Literals(["pdf", "html"]),
+});
+
+const ExportCancelSchema = Schema.Struct({
+  _tag: Schema.Literal("exportCancel"),
+  editorProtocolVersion: Schema.Number,
+});
+
+/** The whole editor message set: ten tags, and no `end`. */
 export const EditorMessageSchema = Schema.Union([
   DocumentSchema,
   ReadySchema,
@@ -73,6 +124,10 @@ export const EditorMessageSchema = Schema.Union([
   ConfigurationSchema,
   CursorSchema,
   OpenSchema,
+  ExportSchema,
+  ExportProgressSchema,
+  ExportResultSchema,
+  ExportCancelSchema,
 ]);
 
 export type EditorMessage = Schema.Schema.Type<typeof EditorMessageSchema>;
@@ -82,8 +137,17 @@ export type ErrorMessage = Schema.Schema.Type<typeof ErrorSchema>;
 export type ConfigurationMessage = Schema.Schema.Type<typeof ConfigurationSchema>;
 export type CursorMessage = Schema.Schema.Type<typeof CursorSchema>;
 export type OpenMessage = Schema.Schema.Type<typeof OpenSchema>;
-/** The server's direction: three tags, and no placement instruction. */
-export type ServerToEditorMessage = ReadyMessage | ErrorMessage | OpenMessage;
+export type ExportMessage = Schema.Schema.Type<typeof ExportSchema>;
+export type ExportProgressMessage = Schema.Schema.Type<typeof ExportProgressSchema>;
+export type ExportResultMessage = Schema.Schema.Type<typeof ExportResultSchema>;
+export type ExportCancelMessage = Schema.Schema.Type<typeof ExportCancelSchema>;
+/** The server's direction: ready, error, open, and the job's two reports. */
+export type ServerToEditorMessage =
+  | ReadyMessage
+  | ErrorMessage
+  | OpenMessage
+  | ExportProgressMessage
+  | ExportResultMessage;
 
 /** A version difference is reported as a value, never as a schema failure. */
 export class EditorProtocolError extends Schema.TaggedError<

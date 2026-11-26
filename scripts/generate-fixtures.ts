@@ -110,19 +110,33 @@ const generate = (lineCount: number, seed: number, fenceLimit: number): string =
   return `${lines.slice(0, lineCount).join("\n")}\n`;
 };
 
+const withDiagrams = (text: string): string => {
+  const lines: string[] = [];
+  text.split("\n").forEach((line, index) => {
+    if (index > 0 && index % 100 === 0) {
+      lines.push("```mermaid", "flowchart TD", `  A${index}[Start] --> B${index}[Done]`, "```", "");
+    }
+    lines.push(line);
+  });
+  return lines.join("\n");
+};
+
 const fixtures: readonly {
   readonly file: string;
   readonly lines: number;
   readonly fences: number;
+  readonly diagrams?: boolean;
 }[] = [
   { file: "100kb.md", lines: 2_000, fences: 20 },
+  { file: "100kb-diagrams.md", lines: 2_000, fences: 20, diagrams: true },
   { file: "1mb.md", lines: 20_000, fences: 200 },
 ];
 
 mkdirSync(outputDir, { recursive: true });
 
 for (const fixture of fixtures) {
-  const output = generate(fixture.lines, SEED, fixture.fences);
+  const generated = generate(fixture.lines, SEED, fixture.fences);
+  const output = fixture.diagrams === true ? withDiagrams(generated) : generated;
   writeFileSync(path.join(outputDir, fixture.file), output);
   console.log(`${fixture.file}: ${fixture.lines} lines, ${output.length} bytes`);
 }

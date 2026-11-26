@@ -23,3 +23,62 @@ endfunction
 function! markdown_viewer#messages#floor() abort
   return 'Markdown Viewer: Vim 8.2.1978 or newer is required for <Cmd>. Upgrade Vim, or use <C-o>:MarkdownPreview<CR> in insert mode.'
 endfunction
+
+function! markdown_viewer#messages#export_unnamed() abort
+  return 'Markdown Viewer: this buffer has no name. Save it, then export.'
+endfunction
+
+function! markdown_viewer#messages#export_running() abort
+  return 'Markdown Viewer: an export is already running.'
+endfunction
+
+function! markdown_viewer#messages#export_running_at(destination, format) abort
+  return printf(
+        \ 'Markdown Viewer: an export to %s as %s is already running.',
+        \ a:destination,
+        \ a:format)
+endfunction
+
+function! markdown_viewer#messages#export_unreadable() abort
+  return 'Markdown Viewer: the export server wrote an unreadable frame.'
+endfunction
+
+function! markdown_viewer#messages#export_cancelled() abort
+  return 'Markdown Viewer: export cancelled.'
+endfunction
+
+function! markdown_viewer#messages#export_unknown(argument) abort
+  return printf(
+        \ 'Markdown Viewer: %s is neither .pdf nor .html. Give a path ending in one of them.',
+        \ a:argument)
+endfunction
+
+function! markdown_viewer#messages#export_done(path) abort
+  return printf('Markdown Viewer: wrote %s.', a:path)
+endfunction
+
+function! markdown_viewer#messages#export_started(destination) abort
+  return printf('Markdown Viewer: exporting to %s.', a:destination)
+endfunction
+
+function! markdown_viewer#messages#export_not_running() abort
+  return 'Markdown Viewer: no export is running.'
+endfunction
+
+" Five states in one line each: accepted, progress, done, failed, cancelled.
+function! markdown_viewer#messages#export_progress(stage, fraction) abort
+  if a:stage ==# 'write' && a:fraction >= 1
+    return 'Markdown Viewer: export done'
+  endif
+  return printf(
+        \ 'Markdown Viewer: export %s %d%%',
+        \ a:stage,
+        \ float2nr(floor(a:fraction * 100 + 0.5)))
+endfunction
+
+function! markdown_viewer#messages#export_exited(code, log) abort
+  return printf(
+        \ 'Markdown Viewer: the export server exited (%s). Log: %s.',
+        \ a:code,
+        \ a:log)
+endfunction

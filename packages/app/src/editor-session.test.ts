@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
-import { NodeHttpServer } from "@effect/platform-node";
+import { NodeFileSystem, NodeHttpServer, NodePath } from "@effect/platform-node";
 import {
   DocumentSession,
   RenderError,
@@ -16,6 +16,9 @@ import {
   EDITOR_PROTOCOL_VERSION,
   type ConfigurationMessage,
   type DocumentMessage,
+  type ExportMessage,
+  type ExportProgressMessage,
+  type ExportResultMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
@@ -49,7 +52,12 @@ const configurationOf = (
   values,
 });
 
-const modelOf = (): DocumentModel => ({ title: null, optionsHash: "options", blocks: [] });
+const modelOf = (): DocumentModel => ({
+  title: null,
+  optionsHash: "options",
+  headings: [],
+  blocks: [],
+});
 
 const fixtureBlocks = [
   { id: "b1" as BlockId, range: { startLine: 1, endLine: 4 } },
@@ -60,6 +68,7 @@ const fixtureBlocks = [
 const modelOfWithText = (text: string): DocumentModel => ({
   title: null,
   optionsHash: "options",
+  headings: [],
   blocks: [
     {
       range: { startLine: 1, endLine: 1 },
@@ -102,19 +111,6 @@ const concat = (frames: readonly Uint8Array[]): Uint8Array => {
   return result;
 };
 
-type SessionRun = {
-  readonly written: readonly ServerToEditorMessage[];
-  readonly lines: readonly string[];
-  readonly renders: readonly string[];
-  readonly renderOptions: readonly RenderOptions[];
-  readonly pushes: readonly DocumentMessage[];
-  readonly sessions: readonly SessionMessage[];
-  readonly cursors: readonly CursorMessage[];
-  readonly pages: readonly { readonly fileName: string; readonly path: string }[];
-  readonly order: readonly string[];
-  readonly reason: string;
-};
-
 type HarnessOptions = {
   readonly chunks?: readonly (readonly Uint8Array[])[];
   readonly startPage?: (options: {
@@ -129,11 +125,19 @@ type HarnessOptions = {
   ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError>;
   readonly ensureClient?: Effect.Effect<void, BuildError>;
   readonly stylesheet?: (slot: "markdown" | "code", path: string) => Effect.Effect<string | null>;
+  readonly export?: (
+    input: {
+      readonly request: ExportMessage;
+      readonly configuration: import("@mdv/core/config").NormalizedConfiguration;
+    },
+    report: (progress: ExportProgressMessage) => Effect.Effect<void>,
+    cancel: Effect.Effect<void>,
+  ) => Effect.Effect<ExportResultMessage, { readonly message: string }>;
   readonly sinkSuffix?: string;
   readonly sessionId?: string;
 };
 
-const runSession = (options: HarnessOptions = {}): Effect.Effect<SessionRun> =>
+const runSessionMachine = (options: HarnessOptions = {}) =>
   Effect.gen(function* () {
     const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
     const written: ServerToEditorMessage[] = [];
@@ -195,6 +199,16 @@ const runSession = (options: HarnessOptions = {}): Effect.Effect<SessionRun> =>
           order.push("build");
         }).pipe(Effect.andThen(options.ensureClient ?? Effect.void)),
         stylesheet: options.stylesheet ?? (() => Effect.succeed("/stylesheet/slot/hash")),
+        export:
+          options.export ??
+          (() =>
+            Effect.succeed({
+              _tag: "exportResult" as const,
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              outcome: "written" as const,
+              path: "/tmp/a.html",
+              format: "html" as const,
+            })),
         resolveCursor: (input) => {
           const resolved = resolveLine(input);
           return resolved === null ? null : { _tag: "cursor", ...resolved };
@@ -227,6 +241,12 @@ const runSession = (options: HarnessOptions = {}): Effect.Effect<SessionRun> =>
       reason,
     };
   });
+
+/** One session with the platform layers every export path needs. */
+const runSession = (options: HarnessOptions = {}) =>
+  runSessionMachine(options).pipe(
+    Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeHttpServer.layerTest)),
+  );
 
 describe("runEditorSession", () => {
   it.effect("answers ready after one document frame", () =>
@@ -394,6 +414,84 @@ describe("runEditorSession", () => {
     }),
   );
 
+  it.effect(
+    "session answers an export request with one result frame when the exporter writes",
+    () =>
+      Effect.gen(function* () {
+        const run = yield* runSession({
+          chunks: [
+            [
+              encodeFrame(documentOf("# hello\n")),
+              encodeFrame({
+                _tag: "export",
+                editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+                path: "/docs/a.md",
+                text: "# hello\n",
+                destination: "/tmp/a.html",
+                format: "html",
+                options: [],
+              }),
+            ],
+          ],
+        });
+
+        expect(run.written.map((message) => message._tag)).toEqual(["ready", "exportResult"]);
+        const result = run.written.at(-1);
+        expect(result?._tag === "exportResult" ? result.outcome : null).toBe("written");
+        expect(run.pushes).toHaveLength(1);
+      }),
+  );
+
+  it.effect("session forwards cancel to the running job without waiting for a report", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [
+          [
+            encodeFrame(documentOf("# hello\n")),
+            encodeFrame({
+              _tag: "export",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              path: "/docs/a.md",
+              text: "# hello\n",
+              destination: "/tmp/a.html",
+              format: "html",
+              options: [],
+            }),
+            encodeFrame({
+              _tag: "exportCancel",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+            }),
+          ],
+        ],
+        export: (_input, report, cancel) =>
+          Effect.gen(function* () {
+            yield* report({
+              _tag: "exportProgress",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              stage: "build",
+              fraction: 0.5,
+            });
+            yield* cancel;
+            return {
+              _tag: "exportResult" as const,
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              outcome: "cancelled" as const,
+              path: "/tmp/a.html",
+              format: "html" as const,
+            };
+          }),
+      });
+
+      expect(run.written.map((message) => message._tag)).toEqual([
+        "ready",
+        "exportProgress",
+        "exportResult",
+      ]);
+      const result = run.written.at(-1);
+      expect(result?._tag === "exportResult" ? result.outcome : null).toBe("cancelled");
+    }),
+  );
+
   it.effect("never writes a log line to the frame stream", () =>
     Effect.gen(function* () {
       const run = yield* runSession({
@@ -406,7 +504,9 @@ describe("runEditorSession", () => {
           if (message._tag === "ready")
             return `${message._tag} ${message.sessionId} ${message.url}`;
           if (message._tag === "open") return `${message._tag} ${message.path}`;
-          return `${message._tag} ${message.stage} ${message.message}`;
+          if (message._tag === "error")
+            return `${message._tag} ${message.stage} ${message.message}`;
+          return message._tag;
         })
         .join(" ");
 
@@ -665,6 +765,14 @@ describe("runEditorSession", () => {
           render: (text) => Effect.succeed(modelOfWithText(text)),
           ensureClient: Effect.void,
           stylesheet: () => Effect.succeed("/stylesheet/slot/hash"),
+          export: () =>
+            Effect.succeed({
+              _tag: "exportResult",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              outcome: "written",
+              path: "/tmp/a.html",
+              format: "html",
+            }),
           resolveCursor: () => null,
           sink: { write: () => {} },
           sessionId: "session-1",

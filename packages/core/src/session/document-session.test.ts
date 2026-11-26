@@ -23,6 +23,7 @@ const documentOf = (
 ): DocumentModel => ({
   title: options.title ?? null,
   optionsHash: options.optionsHash ?? "options",
+  headings: [],
   blocks: hashes.map((hash, index) => ({
     kind: options.kinds?.[index] ?? "paragraph",
     range: { startLine: index + 1, endLine: index + 1 },

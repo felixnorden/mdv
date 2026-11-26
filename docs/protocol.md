@@ -6,6 +6,10 @@ The preview server and the page exchange JSON frames over one WebSocket at
 and one golden encoded frame; the version rule below separates an additive
 change from a breaking one.
 
+Export is an editor-wire feature (`docs/editor-protocol.md`), not a page-wire
+one: this document's message set, its encoded frames, and `PROTOCOL_VERSION` are
+unchanged, and the shared version rule still applies to both wires.
+
 ## Messages
 
 | Direction | `_tag`            | Fields                                                                                                                        |

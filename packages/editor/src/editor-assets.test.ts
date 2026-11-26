@@ -156,19 +156,39 @@ describe("editor assets", () => {
     const vimTags = tagsUnder(vim, /'tags': \[[^\]]*\]/);
 
     expect(new Set(luaTags)).toEqual(
-      new Set(["document", "ready", "error", "configuration", "cursor", "open"]),
+      new Set([
+        "document",
+        "ready",
+        "error",
+        "configuration",
+        "cursor",
+        "open",
+        "export",
+        "exportProgress",
+        "exportResult",
+        "exportCancel",
+      ]),
     );
     expect(new Set(vimTags)).toEqual(new Set(luaTags));
     expect(versionUnder(lua, /M\.editor_protocol_version = (\d+)/)).toBe(EDITOR_PROTOCOL_VERSION);
     expect(versionUnder(vim, /'editor_protocol_version': (\d+)/)).toBe(EDITOR_PROTOCOL_VERSION);
   });
 
-  it("defines the same three commands and six maps in Vim, with no version literal", () => {
+  it("defines the same five commands and ten maps in Vim, with no version literal", () => {
     const plugin = read("vim/plugin/markdown_viewer.vim");
-    const commands = ["MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle"];
+    const commands = [
+      "MarkdownPreview",
+      "MarkdownPreviewStop",
+      "MarkdownPreviewToggle",
+      "MarkdownExport",
+      "MarkdownExportStop",
+    ];
 
     for (const command of commands) {
-      expect(plugin).toContain(`command! ${command} `);
+      const declared = plugin.split(`command! ${command} `).length - 1;
+      const withFlags =
+        plugin.split(new RegExp(`command! [^\\n]*\\b${command}\\b`, "gu")).length - 1;
+      expect(Math.max(declared, withFlags), command).toBe(2);
       const plug = `<Plug>(${command})`;
       // Two scopes (buffer and global), two modes each.
       expect(plugin.split(plug).length - 1, command).toBe(4);

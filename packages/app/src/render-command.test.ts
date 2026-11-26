@@ -9,6 +9,7 @@ import { runRender } from "./render-command.ts";
 const document: DocumentModel = {
   title: "Kitchen Sink",
   optionsHash: "0123456789abcdef",
+  headings: [],
   blocks: [
     {
       kind: "frontMatter",
@@ -44,6 +45,7 @@ const failingLayer = Layer.succeed(
 const longDocument: DocumentModel = {
   title: null,
   optionsHash: "fedcba9876543210",
+  headings: [],
   blocks: [
     {
       kind: "paragraph",

@@ -1,0 +1,21 @@
+{
+  "machine": {
+    "platform": "darwin",
+    "release": "27.2.0",
+    "cpu": "Apple M1 Max"
+  },
+  "commit": "a1a5fd9",
+  "date": "2026-11-26T18:05:42.992Z",
+  "span": "export frame written → exportResult read",
+  "iterations": 20,
+  "budgets": {
+    "100kb": 2700,
+    "100kb-diagrams": 2700,
+    "1mb": 13500
+  },
+  "p95": {
+    "100kb": 1205.037292000001,
+    "100kb-diagrams": 1398.7477080000026,
+    "1mb": 3443.8679999999877
+  }
+}

@@ -66,6 +66,12 @@ export type BlockSkeleton =
       readonly hast: ElementContent[];
     };
 
+/** One assembled body: its blocks and the heading entries they were built with. */
+export type CollectedDocument = {
+  readonly blocks: BlockSkeleton[];
+  readonly headings: readonly HeadingEntry[];
+};
+
 /** Every field of the record reaches the one parser construction. */
 const parserOptions = (options: RenderOptions) => ({
   html: options.html,
@@ -106,13 +112,14 @@ const installPlugins = (markdownIt: MarkdownItInstance): void => {
 /**
  * Turn the parsed body into one skeleton per top-level block. Only level-0
  * tokens count, and an open token pairs with its close, so a nested list is one
- * block rather than one per item.
+ * block rather than one per item. The same walk returns the heading entries with
+ * the ids the one slugger minted for the rendered elements.
  */
-export const collectBlocks = (
+export const collectDocument = (
   markdownIt: MarkdownParser,
   body: string,
   options: RenderOptions,
-): BlockSkeleton[] => {
+): CollectedDocument => {
   const tokens = markdownIt.parse(body, {});
   const tasks = findTaskItems(tokens);
   const headings = indexHeadings(tokens);
@@ -204,8 +211,15 @@ export const collectBlocks = (
     index = end + 1;
   }
 
-  return blocks;
+  return { blocks, headings: headings.entries };
 };
+
+/** The block list alone, for callers that never read the heading index. */
+export const collectBlocks = (
+  markdownIt: MarkdownParser,
+  body: string,
+  options: RenderOptions,
+): BlockSkeleton[] => collectDocument(markdownIt, body, options).blocks;
 
 type HeadingIndex = {
   readonly ids: Map<Token, string>;

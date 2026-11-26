@@ -401,6 +401,7 @@ export const Sidebar = ({
       ref={card}
       className="preview-sidebar card"
       data-state={state}
+      data-mdv-sidebar="true"
       aria-label="Settings"
     >
       <PanelToggle state={state} onToggle={onToggleSidebar} />

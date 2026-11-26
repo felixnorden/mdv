@@ -153,6 +153,37 @@ const openMessage: EditorMessage = {
   path: "fixtures/kitchen-sink.md",
 };
 
+const exportMessage: EditorMessage = {
+  _tag: "export",
+  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+  path: "/tmp/a/notes.md",
+  text: "# Notes\n",
+  destination: "/tmp/a/notes.html",
+  format: "html",
+  browser: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  options: [{ key: "export.page_size", source: "g:markdown_viewer_export_page_size", value: "A4" }],
+};
+
+const exportProgressMessage: EditorMessage = {
+  _tag: "exportProgress",
+  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+  stage: "launch",
+  fraction: 0.12,
+};
+
+const exportResultMessage: EditorMessage = {
+  _tag: "exportResult",
+  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+  outcome: "written",
+  path: "/tmp/a/notes.html",
+  format: "html",
+};
+
+const exportCancelMessage: EditorMessage = {
+  _tag: "exportCancel",
+  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+};
+
 type Case = {
   readonly name: string;
   readonly file: string;
@@ -177,6 +208,25 @@ const cases: readonly Case[] = [
   },
   { name: "cursor", file: "cursor.frame", tag: "cursor", message: cursorMessage },
   { name: "open", file: "open.frame", tag: "open", message: openMessage },
+  { name: "export", file: "export.frame", tag: "export", message: exportMessage },
+  {
+    name: "export-progress",
+    file: "export-progress.frame",
+    tag: "exportProgress",
+    message: exportProgressMessage,
+  },
+  {
+    name: "export-result",
+    file: "export-result.frame",
+    tag: "exportResult",
+    message: exportResultMessage,
+  },
+  {
+    name: "export-cancel",
+    file: "export-cancel.frame",
+    tag: "exportCancel",
+    message: exportCancelMessage,
+  },
   {
     name: "error-version-mismatch",
     file: "error-version-mismatch.frame",

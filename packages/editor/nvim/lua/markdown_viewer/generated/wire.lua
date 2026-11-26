@@ -5,8 +5,8 @@ M.editor_protocol_version = 1
 M.max_frame_bytes = 67108864
 M.frame_terminator = 10
 
-M.tags = { "document", "ready", "error", "configuration", "cursor", "open" }
-M.stages = { "bind", "protocol", "render", "client", "config" }
+M.tags = { "document", "ready", "error", "configuration", "cursor", "open", "export", "exportProgress", "exportResult", "exportCancel" }
+M.stages = { "bind", "protocol", "render", "client", "config", "export" }
 
 M.messages = {
   document = {
@@ -31,6 +31,22 @@ M.messages = {
   },
   open = {
     required = { "_tag", "editorProtocolVersion", "path" },
+    optional = {},
+  },
+  export = {
+    required = { "_tag", "editorProtocolVersion", "path", "text", "destination", "format", "options" },
+    optional = { "browser" },
+  },
+  exportProgress = {
+    required = { "_tag", "editorProtocolVersion", "stage", "fraction" },
+    optional = {},
+  },
+  exportResult = {
+    required = { "_tag", "editorProtocolVersion", "outcome", "path", "format" },
+    optional = {},
+  },
+  exportCancel = {
+    required = { "_tag", "editorProtocolVersion" },
     optional = {},
   },
 }
@@ -72,11 +88,48 @@ M.field_types = {
     editorProtocolVersion = "number",
     path = "string",
   },
+  export = {
+    _tag = "string",
+    editorProtocolVersion = "number",
+    path = "string",
+    text = "string",
+    destination = "string",
+    format = "literals",
+    browser = "string",
+    options = "json",
+  },
+  exportProgress = {
+    _tag = "string",
+    editorProtocolVersion = "number",
+    stage = "literals",
+    fraction = "number",
+  },
+  exportResult = {
+    _tag = "string",
+    editorProtocolVersion = "number",
+    outcome = "literals",
+    path = "string",
+    format = "literals",
+  },
+  exportCancel = {
+    _tag = "string",
+    editorProtocolVersion = "number",
+  },
 }
 
 M.field_values = {
   error = {
-    stage = { "bind", "protocol", "render", "client", "config" },
+    stage = { "bind", "protocol", "render", "client", "config", "export" },
+  },
+  export = {
+    format = { "pdf", "html" },
+  },
+  exportProgress = {
+    stage = { "discover", "launch", "build", "load", "print", "write", "teardown" },
+  },
+  exportResult = {
+    outcome = { "written", "cancelled" },
+    format = { "pdf", "html" },
   },
 }
 

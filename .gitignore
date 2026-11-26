@@ -79,3 +79,5 @@ test-results
 .pi
 
 .worktrees
+
+packages/app/src/client/export/entries

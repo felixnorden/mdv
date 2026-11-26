@@ -10,7 +10,7 @@
     "dev:client": "vite",
     "render": "bun src/main.ts render",
     "bench": "bun src/bench.ts",
-    "build": "vite build",
+    "build": "vite build && bun scripts/build-export-families.ts",
     "check:types": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

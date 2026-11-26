@@ -1,0 +1,142 @@
+import { toHtml } from "hast-util-to-html";
+import type { Element } from "hast";
+
+import type { DocumentModel } from "../render/document.ts";
+import { documentToHtml } from "../render/to-html.ts";
+import {
+  EXPORT_CSS_ATTRIBUTE,
+  EXPORT_CSS_ORDER,
+  EXPORT_FAMILY_ATTRIBUTE,
+  EXPORT_SCRIPT_ATTRIBUTE,
+  EXPORT_STATUS_ATTRIBUTE,
+  type ExportCssSlot,
+} from "./names.ts";
+import type { ExportOptions } from "./options.ts";
+
+export type ExportUserSheet = {
+  readonly slot: "user-markdown" | "user-code";
+  readonly css: string;
+};
+
+export type ExportFamilyBundle = {
+  readonly name: string;
+  readonly bundle: string;
+};
+
+export type ExportParts = {
+  /** Overrides the model's serialisation; the sanitisation boundary reads it. */
+  readonly bodyHtml?: string;
+  readonly clientCss?: string;
+  readonly tokenCss?: string;
+  readonly userCss?: readonly ExportUserSheet[];
+  readonly printCss?: string;
+  readonly scripts?: { readonly draw?: string; readonly readiness?: string };
+  readonly families?: readonly ExportFamilyBundle[];
+};
+
+export type ExportDocument =
+  | { readonly ok: true; readonly html: string }
+  | { readonly ok: false; readonly reason: "document-script" };
+
+const DOCUMENT_SCRIPT = /<script/iu;
+const JAVASCRIPT_URL = /\b(?:href|src|action|formaction|xlink:href)\s*=\s*["']?\s*javascript\s*:/iu;
+
+const escapeAttribute = (value: string): string =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const textElement = (tagName: string, text: string): string =>
+  toHtml({
+    type: "element",
+    tagName,
+    properties: {},
+    children: [{ type: "text", value: text }],
+  } satisfies Element);
+
+const styleElement = (slot: ExportCssSlot, css: string): string =>
+  `<style ${EXPORT_CSS_ATTRIBUTE}="${slot}">${css}</style>`;
+
+const scriptElement = (attribute: string, value: string, body: string): string =>
+  `<script ${attribute}="${escapeAttribute(value)}">${body}</script>`;
+
+const orderedSheets = (parts: ExportParts): readonly { slot: ExportCssSlot; css: string }[] => {
+  const users = [...(parts.userCss ?? [])].toSorted(
+    (left, right) => EXPORT_CSS_ORDER.indexOf(left.slot) - EXPORT_CSS_ORDER.indexOf(right.slot),
+  );
+
+  return [
+    { slot: "client" as const, css: parts.clientCss ?? "" },
+    { slot: "tokens" as const, css: parts.tokenCss ?? "" },
+    ...users,
+    { slot: "print" as const, css: parts.printCss ?? "" },
+  ].filter((sheet) => sheet.css !== "");
+};
+
+/**
+ * One standalone document from one model and one set of parts. The status is
+ * authored as `pending` in the markup; script may only move it forward. A body
+ * that carries a script or a `javascript:` address is refused, because the
+ * export's file is opened by a reader with no server to answer for it.
+ */
+export const buildExportDocument = (input: {
+  readonly model: DocumentModel;
+  readonly options: ExportOptions;
+  readonly parts: ExportParts;
+}): ExportDocument => {
+  const body = input.parts.bodyHtml ?? documentToHtml(input.model);
+
+  if (DOCUMENT_SCRIPT.test(body) || JAVASCRIPT_URL.test(body)) {
+    return { ok: false, reason: "document-script" };
+  }
+
+  const title = input.model.title ?? "Markdown export";
+  const heading = input.model.title === null ? "" : `\n${textElement("h1", input.model.title)}`;
+
+  const head = [
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    textElement("title", title),
+    ...orderedSheets(input.parts).map((sheet) => styleElement(sheet.slot, sheet.css)),
+  ];
+
+  const families = new Set(
+    input.model.blocks.flatMap((block) =>
+      block.diagram === undefined || block.diagram.coverage !== "covered"
+        ? []
+        : [block.diagram.family],
+    ),
+  );
+
+  const scripts = [
+    ...(input.parts.families ?? [])
+      .filter((family) => families.has(family.name))
+      .map((family) => scriptElement(EXPORT_FAMILY_ATTRIBUTE, family.name, family.bundle)),
+    ...(input.parts.scripts?.draw === undefined
+      ? []
+      : [scriptElement(EXPORT_SCRIPT_ATTRIBUTE, "draw", input.parts.scripts.draw)]),
+    ...(input.parts.scripts?.readiness === undefined
+      ? []
+      : [scriptElement(EXPORT_SCRIPT_ATTRIBUTE, "readiness", input.parts.scripts.readiness)]),
+  ];
+
+  const html = [
+    "<!doctype html>",
+    `<html lang="en" ${EXPORT_STATUS_ATTRIBUTE}="pending" data-color-mode="${escapeAttribute(input.options.printTheme)}">`,
+    "<head>",
+    ...head,
+    "</head>",
+    "<body>",
+    `<main>${heading}`,
+    body,
+    "</main>",
+    ...scripts,
+    "</body>",
+    "</html>",
+    "",
+  ].join("\n");
+
+  return { ok: true, html };
+};

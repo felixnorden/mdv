@@ -1,3 +1,5 @@
+// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off
 import type { CursorBlock, DocumentModel, RenderError, RenderOptions } from "@mdv/core";
 import { previewTitle } from "@mdv/core";
 import {
@@ -15,10 +17,15 @@ import {
   type CursorMessage as EditorCursorMessage,
   type DocumentMessage,
   type ErrorMessage,
+  type ExportMessage,
+  type ExportProgressMessage,
+  type ExportResultMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage as PageCursorMessage, SessionMessage } from "@mdv/core/protocol";
-import { Effect, Equal, Result, Schema, Stream } from "effect";
+import { Deferred, Effect, Equal, Fiber, FileSystem, Path, Result, Schema, Stream } from "effect";
+import type * as HttpPlatform from "effect/http/HttpPlatform";
+import type * as HttpServer from "effect/http/HttpServer";
 import { basename } from "node:path";
 
 import type { BuildError } from "./lifecycle.ts";
@@ -70,9 +77,25 @@ export type EditorSessionDeps = {
     readonly fraction: number;
     readonly seq: number;
   }) => PageCursorMessage | null;
+  /** One export request, its current configuration, the job's report sink, and its cancel signal. */
+  readonly export: (
+    input: {
+      readonly request: ExportMessage;
+      readonly configuration: NormalizedConfiguration;
+    },
+    report: (progress: ExportProgressMessage) => Effect.Effect<void>,
+    cancel: Effect.Effect<void>,
+  ) => Effect.Effect<ExportResultMessage, { readonly message: string }, ExportServices>;
   readonly sink: LogSink;
   readonly sessionId: string;
 };
+
+/** Every service the export path needs; the entrypoint provides all four. */
+export type ExportServices =
+  | Path.Path
+  | FileSystem.FileSystem
+  | HttpServer.HttpServer
+  | HttpPlatform.HttpPlatform;
 
 /** Only `eof` exits `0`; every other reason exits `1` at the entrypoint. */
 export type SessionCompletionReason = "eof" | "fatal" | "mismatch" | "bind" | "client" | "render";
@@ -160,7 +183,9 @@ const valueIdOf = (value: unknown): string => {
  * change. A page-display change sends one session member and calls no render; a
  * render change re-renders once from the retained text.
  */
-export const runEditorSession = (deps: EditorSessionDeps): Effect.Effect<SessionCompletionReason> =>
+export const runEditorSession = (
+  deps: EditorSessionDeps,
+): Effect.Effect<SessionCompletionReason, never, ExportServices> =>
   Effect.gen(function* () {
     const decoder = createFrameDecoder();
     let phase: "starting" | "open" = "starting";
@@ -171,6 +196,8 @@ export const runEditorSession = (deps: EditorSessionDeps): Effect.Effect<Session
     let lastModel: DocumentModel | null = null;
     let lastDocument: DocumentMessage | null = null;
     let lastFileName = "";
+    let exportCancel: Deferred.Deferred<void> | null = null;
+    const exportFibers: Fiber.Fiber<unknown, never>[] = [];
     const reported = new Map<string, string>();
 
     /** The one write call site: one frame, one destination. */
@@ -397,12 +424,50 @@ export const runEditorSession = (deps: EditorSessionDeps): Effect.Effect<Session
         yield* page.pushCursor(resolved);
       });
 
-    const onRead = (read: FrameRead): Effect.Effect<void> => {
+    const onExport = (message: ExportMessage): Effect.Effect<void, never, ExportServices> =>
+      Effect.gen(function* () {
+        const cancel = yield* Deferred.make<void>();
+        exportCancel = cancel;
+        const fiber = yield* deps
+          .export(
+            { request: message, configuration },
+            (progress) => send(progress),
+            Deferred.await(cancel),
+          )
+          .pipe(
+            Effect.matchEffect({
+              onFailure: (failure) => send(errorFrame("export", failure.message)),
+              onSuccess: (result) => send(result),
+            }),
+            Effect.ensuring(
+              Effect.sync(() => {
+                if (exportCancel === cancel) exportCancel = null;
+              }),
+            ),
+            Effect.forkChild,
+          );
+        exportFibers.push(fiber);
+      });
+
+    const onExportCancel = (): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        if (exportCancel === null) {
+          yield* send(errorFrame("export", "Markdown Viewer: no export is running."));
+          return;
+        }
+        const cancel = exportCancel;
+        exportCancel = null;
+        yield* Deferred.succeed(cancel, undefined);
+      });
+
+    const onRead = (read: FrameRead): Effect.Effect<void, never, ExportServices> => {
       if (read._tag === "message") {
         const value = read.value;
         if (value._tag === "document") return onDocument(value);
         if (value._tag === "configuration") return applyConfiguration(value);
         if (value._tag === "cursor") return onCursor(value);
+        if (value._tag === "export") return onExport(value);
+        if (value._tag === "exportCancel") return onExportCancel();
         return send(errorFrame("protocol", `unexpected editor message: ${value._tag}`));
       }
 
@@ -434,5 +499,11 @@ export const runEditorSession = (deps: EditorSessionDeps): Effect.Effect<Session
     );
 
     if (completion() === null) end("eof");
+    // An export that outlived the input stream still writes its result frame.
+    yield* Effect.forEach(
+      exportFibers,
+      (fiber) => Fiber.join(fiber).pipe(Effect.orElseSucceed(() => undefined)),
+      { discard: true },
+    );
     return completion() ?? "eof";
   });

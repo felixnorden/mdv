@@ -507,12 +507,14 @@ local plug_names = {
   "<Plug>(MarkdownPreview)",
   "<Plug>(MarkdownPreviewStop)",
   "<Plug>(MarkdownPreviewToggle)",
+  "<Plug>(MarkdownExport)",
+  "<Plug>(MarkdownExportStop)",
 }
 
 local function reset_plugin()
   vim.g.loaded_markdown_viewer = nil
   pcall(vim.api.nvim_del_augroup_by_name, "markdown_viewer_filetype")
-  for _, name in ipairs({ "MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle" }) do
+  for _, name in ipairs({ "MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle", "MarkdownExport", "MarkdownExportStop" }) do
     pcall(vim.api.nvim_del_user_command, name)
   end
   for _, name in ipairs(plug_names) do

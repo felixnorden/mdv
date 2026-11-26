@@ -24,14 +24,18 @@ and sends `ready`. A cursor sent before `ready` waits for the first document.
 
 ## Messages
 
-| Direction     | `_tag`          | Fields                                                        |
-| ------------- | --------------- | ------------------------------------------------------------- |
-| editor→server | `document`      | `path`, `text`                                                |
-| editor→server | `configuration` | `values`: an array of `{ key, value, source }`                |
-| editor→server | `cursor`        | `line` (1-based), `fraction` (0..1)                           |
-| server→editor | `open`          | `path`: an absolute path inside the source directory          |
-| server→editor | `ready`         | `sessionId`, `url`                                            |
-| server→editor | `error`         | `stage`, `message`, optional `clientVersion`, `serverVersion` |
+| Direction     | `_tag`           | Fields                                                                                |
+| ------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| editor→server | `document`       | `path`, `text`                                                                        |
+| editor→server | `configuration`  | `values`: an array of `{ key, value, source }`                                        |
+| editor→server | `cursor`         | `line` (1-based), `fraction` (0..1)                                                   |
+| server→editor | `open`           | `path`: an absolute path inside the source directory                                  |
+| server→editor | `ready`          | `sessionId`, `url`                                                                    |
+| server→editor | `error`          | `stage`, `message`, optional `clientVersion`, `serverVersion`                         |
+| editor→server | `export`         | `path`, `text`, `destination`, `format` (`pdf`/`html`), optional `browser`, `options` |
+| server→editor | `exportProgress` | `stage`, `fraction`                                                                   |
+| server→editor | `exportResult`   | `outcome` (`written`/`cancelled`), `path`, `format`                                   |
+| editor→server | `exportCancel`   | none                                                                                  |
 
 Every message carries `editorProtocolVersion` as its second field. The version
 is read before the message union is applied, so a mismatch reports both versions
@@ -39,12 +43,13 @@ as a value rather than as a decode failure.
 
 ## Stages
 
-`error.stage` is a closed set: `bind`, `protocol`, `render`, `client`, `config`.
+`error.stage` is a closed set: `bind`, `protocol`, `render`, `client`, `config`, `export`.
 `bind` reports a listener that could not start. `protocol` reports a frame that
 does not decode. `render` reports a document that could not be rendered.
 `client` reports a failed page build. `config` reports a configuration value the
 server rejected; the message names the key, the expected value, the received
-value, and the exact source spelling.
+value, and the exact source spelling. `export` reports a refused or failed
+export; the message names the stage or the asset that failed.
 
 ## Configuration
 
@@ -93,6 +98,34 @@ source buffer stays displayed and the row's autocmds stay live. A frame that
 names no readable regular file is not sent at all, so the adapter needs no error
 branch. `EDITOR_PROTOCOL_VERSION` stays `1`.
 
+## Export
+
+An export request carries the source buffer, its path, the destination the
+adapter's own path handling resolved, and the closed format pair. It needs no
+preview row: the server accepts it before `ready`, and an editor with no page
+still answers it. `path` is never empty, because both adapters refuse an unnamed
+buffer before they send.
+
+`options` is an envelope of `{ key, value, source }` in declaration order. It
+carries the six `export.*` keys, `theme.print`, `theme.code_light`, and
+`theme.code_dark`: every one is class `process`, so the configuration frame never
+admits it. The server re-validates the envelope against the same declaration and
+answers one four-field `config`-shaped rejection when a value is wrong.
+`browser` is the configured `browser.name`, read as an absolute path to an engine
+executable; the configuration frame cannot carry it because its class is
+`editor`.
+
+`exportProgress` reports one stage from the closed set `discover`, `launch`,
+`build`, `load`, `print`, `write`, `teardown`, with a monotonic fraction in
+`0..1`. Reports are coalesced to at most one per 33 ms window and one per stage
+change. `exportResult` closes the job: `written` names the file, and `cancelled`
+names the destination that was not written. There is no job id, because at most
+one export runs; the adapter keys on the tag and the stage.
+
+`exportCancel` is out of band: the adapter sends it without waiting for a
+progress frame. The server stops the job, leaves no destination file and no
+temporary file, and answers one `exportResult` with `outcome: cancelled`.
+
 ## Version output
 
 The adapter need not parse the ready frame for versions. Run the server with the
@@ -140,6 +173,8 @@ to `<url>/ws`, send `{"_tag":"hello","protocolVersion":1}` and
   observes the page receive `session` and `cursor`.
 - `bun run editor:health` compares both health reports with the field order.
 - `bun run editor:sessions` runs both editors against real servers.
+- `bun run editor:export` replays the shared destination case table through both
+  adapters.
 
 ## Version rule
 

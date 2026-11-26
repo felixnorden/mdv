@@ -1,0 +1,82 @@
+/**
+ * EX-7's oracle: every address a reader would still have to fetch. A resolved
+ * data URL, a fragment, or a relative link to a file beside the export is not
+ * an address; an `src`, a `<link href>`, a `srcset` entry, or a CSS `url()`
+ * that is not inline is.
+ */
+
+const ADDRESS_ATTRIBUTE =
+  /\b(?:src|srcset|poster|data|background)\s*=\s*(?:"([^"]*)"|'([^']*)')/giu;
+const LINK_TAG = /<link\b[^>]*>/giu;
+const LINK_HREF = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/iu;
+const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"]*))\s*\)/giu;
+const CSS_IMPORT = /@import\s+(?:url\()?\s*(?:"([^"]*)"|'([^']*)')/giu;
+
+const unquote = (...values: readonly (string | undefined)[]): string =>
+  values.find((value) => value !== undefined) ?? "";
+
+const isSurviving = (address: string): boolean => {
+  const trimmed = address.trim();
+  if (trimmed === "" || trimmed.startsWith("#") || trimmed.startsWith("data:")) return false;
+  if (trimmed.toLowerCase().startsWith("about:")) return false;
+  return true;
+};
+
+/**
+ * `srcset` carries a comma-separated candidate list. A data URL keeps its own
+ * commas, so the list is walked rather than split: an address ends at
+ * whitespace or a comma, and a descriptor runs to the next comma.
+ */
+const candidatesOf = (value: string): readonly string[] => {
+  const found: string[] = [];
+  let index = 0;
+
+  while (index < value.length) {
+    while (index < value.length && (value[index] === "," || /\s/u.test(value[index] ?? ""))) {
+      index += 1;
+    }
+    if (index >= value.length) break;
+
+    const dataUrl = value.startsWith("data:", index);
+    let end = index;
+    while (end < value.length && !/\s/u.test(value[end] ?? "") && (dataUrl || value[end] !== ",")) {
+      end += 1;
+    }
+    found.push(value.slice(index, end));
+
+    while (end < value.length && value[end] !== ",") end += 1;
+    index = end;
+  }
+
+  return found.filter((candidate) => candidate !== "");
+};
+
+/** Every surviving address-shaped attribute or `url()` in one document. */
+export const survivingAddresses = (html: string): readonly string[] => {
+  const found: string[] = [];
+
+  for (const match of html.matchAll(ADDRESS_ATTRIBUTE)) {
+    for (const candidate of candidatesOf(unquote(match[1], match[2]))) {
+      if (isSurviving(candidate)) found.push(candidate);
+    }
+  }
+
+  for (const tag of html.matchAll(LINK_TAG)) {
+    const href = LINK_HREF.exec(tag[0]);
+    if (href === null) continue;
+    const address = unquote(href[1], href[2]);
+    if (isSurviving(address)) found.push(address.trim());
+  }
+
+  for (const match of html.matchAll(CSS_URL)) {
+    const address = unquote(match[1], match[2], match[3]);
+    if (isSurviving(address)) found.push(address.trim());
+  }
+
+  for (const match of html.matchAll(CSS_IMPORT)) {
+    const address = unquote(match[1], match[2]);
+    if (isSurviving(address)) found.push(address.trim());
+  }
+
+  return found;
+};

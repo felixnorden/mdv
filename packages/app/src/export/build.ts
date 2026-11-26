@@ -1,0 +1,132 @@
+// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off
+import type { DocumentModel, RenderError, TocListType } from "@mdv/core";
+import {
+  buildExportDocument,
+  drawScript,
+  insertDocumentToc,
+  printSurface,
+  readinessScript,
+  type ExportOptions,
+} from "@mdv/core/export";
+import { Effect, FileSystem, Path, Schema } from "effect";
+
+import { resolveDocument, type FetchRemoteImage, type UserSheets } from "./resolver.ts";
+import { familyBundlesOf } from "./families.ts";
+
+export class ExportFailure extends Schema.TaggedError<
+  ExportFailure,
+  { readonly brand: unique symbol }
+>()("ExportFailure", {
+  stage: Schema.Literals([
+    "render",
+    "resolve",
+    "document",
+    "build",
+    "write",
+    "discover",
+    "launch",
+    "load",
+    "print",
+    "teardown",
+  ]),
+  message: Schema.String,
+}) {}
+
+export type BuildInput = {
+  readonly source: string;
+  readonly destination: string;
+  readonly options: ExportOptions;
+  readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+  readonly clientDir: string;
+  readonly roots: {
+    readonly sourceRoot: string | null;
+    readonly imageRoot: string | null;
+  };
+  readonly allowRemote: boolean;
+  /** The renderer's TOC list type, so the option's list matches the preview. */
+  readonly tocListType?: TocListType;
+  readonly userSheets?: UserSheets;
+  readonly fetchImage?: FetchRemoteImage;
+};
+
+export type BuildResult = {
+  readonly html: string;
+  readonly bytes: Uint8Array;
+  readonly fetchedRemote: boolean;
+};
+
+/**
+ * One path from a source string to one self-contained document. The CLI, the
+ * session, and the job all call this function.
+ */
+export const buildHtmlExport = (
+  input: BuildInput,
+): Effect.Effect<BuildResult, ExportFailure, Path.Path | FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const model = yield* input
+      .render(input.source)
+      .pipe(
+        Effect.mapError(
+          (error: RenderError) => new ExportFailure({ stage: "render", message: error.message }),
+        ),
+      );
+
+    const resolved = yield* resolveDocument({
+      model,
+      options: input.options,
+      destination: input.destination,
+      clientDir: input.clientDir,
+      roots: input.roots,
+      allowRemote: input.allowRemote,
+      ...(input.userSheets === undefined ? {} : { userSheets: input.userSheets }),
+      ...(input.fetchImage === undefined ? {} : { fetchImage: input.fetchImage }),
+    }).pipe(
+      Effect.mapError((error) => new ExportFailure({ stage: "resolve", message: error.message })),
+    );
+
+    const bodyHtml = insertDocumentToc({
+      model,
+      bodyHtml: resolved.bodyHtml,
+      options: input.options,
+      ...(input.tocListType === undefined ? {} : { listType: input.tocListType }),
+    });
+
+    const families = yield* familyBundlesOf({ model, clientDir: input.clientDir });
+    if (!families.ok) {
+      return yield* new ExportFailure({
+        stage: "build",
+        message: `Markdown Viewer: the export's diagram bundle for ${families.missing.join(", ")} is missing; run bun run build.`,
+      });
+    }
+
+    const document = buildExportDocument({
+      model,
+      options: input.options,
+      parts: {
+        bodyHtml,
+        clientCss: resolved.clientCss,
+        tokenCss: resolved.tokenCss,
+        userCss: resolved.userCss,
+        printCss: printSurface(input.options),
+        families: families.bundles,
+        scripts: {
+          draw: drawScript({ families: families.families }),
+          readiness: readinessScript({ families: families.families }),
+        },
+      },
+    });
+
+    if (!document.ok) {
+      return yield* new ExportFailure({
+        stage: "document",
+        message: "Markdown Viewer: the document contains a script and cannot be exported.",
+      });
+    }
+
+    return {
+      html: document.html,
+      bytes: new TextEncoder().encode(document.html),
+      fetchedRemote: resolved.fetchedRemote,
+    };
+  });
