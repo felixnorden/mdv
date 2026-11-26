@@ -21,9 +21,15 @@ change from a breaking one.
 | server→   | `session`         | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode` |
 | server→   | `cursor`          | `blockId`, `line`, `fraction`, `seq`                                                                                          |
 
-A `WireBlock` is `{ id, hash, kind, range, hast }`. `hast` is an unknown
-envelope field: the server sends a tree it just built, and the page guards the
-shape on arrival.
+A `WireBlock` is `{ id, hash, kind, range, hast, diagram? }`. `hast` is an
+unknown envelope field: the server sends a tree it just built, and the page
+guards the shape on arrival. `diagram` appears only for `kind: "diagram"` and
+is advisory: the body already carries the reservation, the source, and the one
+error line. Its optional `lines` member gives, for each translated line, the
+fence line it came from, so a renderer's error is reported against the author's
+source. A page that does not know a kind rejects the frame, so ship the page
+with the server; a page that knows the kind but receives no payload renders the
+body unchanged.
 
 `session` and `cursor` are server-to-page only. `session` carries the live file
 name, title, header visibility, width, font size, the two configured stylesheet
