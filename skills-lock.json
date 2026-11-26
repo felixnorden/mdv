@@ -13,6 +13,12 @@
       "skillPath": "skills/effect-ts/SKILL.md",
       "computedHash": "cb225ba5dda169883dfee680fba6c570c89245ba19242a9bc5c3f2ac8218a55f"
     },
+    "hallmark": {
+      "source": "nutlope/hallmark",
+      "sourceType": "github",
+      "skillPath": "skills/hallmark/SKILL.md",
+      "computedHash": "fc2c1acfe7c57734c16f1565f24e8074db2898616723a9f7b75b99fe0e51067c"
+    },
     "tailwind-design-system": {
       "source": "wshobson/agents",
       "sourceType": "github",
