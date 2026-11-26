@@ -35,9 +35,8 @@ export const readFrontMatter = (source: string): FrontMatter | null => {
 const readTitle = (yaml: string): string | null => {
   try {
     const value: unknown = parse(yaml);
-    if (value === null || typeof value !== "object") return null;
-    const title: unknown = (value as Record<string, unknown>).title;
-    return typeof title === "string" ? title : null;
+    if (value === null || typeof value !== "object" || !("title" in value)) return null;
+    return typeof value.title === "string" ? value.title : null;
   } catch {
     return null;
   }

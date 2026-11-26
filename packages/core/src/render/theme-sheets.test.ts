@@ -133,10 +133,7 @@ describe("theme sheets", () => {
       expect(expected, id).toBeDefined();
       if (expected === undefined) continue;
 
-      const mismatches = declarationMismatches(
-        sheetDeclarations(expected),
-        parseSheet(file),
-      );
+      const mismatches = declarationMismatches(sheetDeclarations(expected), parseSheet(file));
       expect(mismatches, `${id}: ${mismatches.join(", ")}`).toEqual([]);
     }
   });
@@ -267,9 +264,9 @@ describe("theme sheets", () => {
       [...ROLES].toSorted((a, b) => a.localeCompare(b)),
     );
 
-    const fallbacks = markup
-      .flatMap((html) => [...html.matchAll(/var\(--mdv-foreground\)/gu)])
-      .map(() => 1).length;
+    const fallbacks = markup.flatMap((html) =>
+      Array.from(html.matchAll(/var\(--mdv-foreground\)/gu)),
+    ).length;
     expect(fallbacks).toBe(RECORDED_FOREGROUND_FALLBACKS);
   });
 

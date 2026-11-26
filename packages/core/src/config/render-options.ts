@@ -5,6 +5,9 @@ import type { NormalizedConfiguration } from "./validate.ts";
 const valueOf = (config: NormalizedConfiguration, key: string): unknown =>
   config.values[key]?.value;
 
+const propertyOf = (source: object, key: string): unknown =>
+  Object.getOwnPropertyDescriptor(source, key)?.value;
+
 const markdownItKeys = [
   "html",
   "linkify",
@@ -27,9 +30,9 @@ export const projectRenderOptions = (config: NormalizedConfiguration): RenderOpt
   const markdownIt = valueOf(config, "render.markdown_it");
 
   if (markdownIt !== null && typeof markdownIt === "object") {
-    const source = markdownIt as Record<string, unknown>;
     for (const key of markdownItKeys) {
-      const value = source[key];
+      if (!(key in markdownIt)) continue;
+      const value = propertyOf(markdownIt, key);
       if (key === "quotes") {
         if (typeof value === "string" && (value === "all" || value.length === 4)) {
           options.quotes = value;

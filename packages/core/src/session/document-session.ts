@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Ref, Schema } from "effect";
 
-import type { BlockId } from "../model.ts";
+import { BlockIdSchema, type BlockId } from "../model.ts";
 import type { Block, DocumentModel } from "../render/document.ts";
 import { diffBlocks } from "./block-diff.ts";
 import type { DocumentUpdate, PatchMessage, SnapshotMessage, WireBlock } from "../protocol.ts";
@@ -60,7 +60,7 @@ export class DocumentSession extends Context.Service<
 
       const mint = Effect.fnUntraced(function* () {
         const id = yield* Ref.getAndUpdate(nextId, (value) => value + 1);
-        return `b${id}` as BlockId;
+        return yield* Schema.decodeEffect(BlockIdSchema)(`b${id}`).pipe(Effect.orDie);
       });
 
       const assignIds = Effect.fnUntraced(function* (
@@ -84,6 +84,7 @@ export class DocumentSession extends Context.Service<
         const seen = new Set<string>();
         for (const block of previous.blocks) {
           if (seen.has(block.id)) {
+            // oxlint-disable-next-line typescript/consistent-return -- a yielded failure is the exit.
             return yield* SessionError.make({
               reason: "duplicateId",
               message: `duplicate block id ${block.id}`,

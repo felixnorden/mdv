@@ -260,6 +260,8 @@ const createRealHighlighter = async (): Promise<HighlighterPort> => {
   ]);
 
   const highlighter = await createHighlighterCore({
+    // Shiki types the bundled theme as its own union; this is the one role theme.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     themes: [ROLE_THEME as never],
     langs: [],
     engine: createOnigurumaEngine(import("shiki/wasm")),
@@ -270,14 +272,19 @@ const createRealHighlighter = async (): Promise<HighlighterPort> => {
     getLoadedLanguages: () => highlighter.getLoadedLanguages(),
     loadLanguage: async (...langs) => {
       const missing = langs.filter((lang) => {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the map is keyed by language.
         const load = GRAMMARS[lang as GrammarKey];
         return load !== undefined && !highlighter.getLoadedLanguages().includes(lang);
       });
       // Grammar modules are independent, so the slow dynamic imports run in
       // parallel. Registration stays sequential: Shiki mutates one registry.
-      const modules = await Promise.all(missing.map((lang) => GRAMMARS[lang as GrammarKey]()));
+      const modules = await Promise.all(
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the map is keyed by language.
+        missing.map((lang) => GRAMMARS[lang as GrammarKey]()),
+      );
 
       for (const [index, lang] of missing.entries()) {
+        // oxlint-disable-next-line eslint/no-await-in-loop, typescript/no-unsafe-type-assertion -- Shiki mutates one registry and accepts loaded modules.
         await highlighter.loadLanguage(modules[index] as never);
         // One throwaway pass pins the tokenization before the first block hash,
         // so a hash cannot change without a content change.

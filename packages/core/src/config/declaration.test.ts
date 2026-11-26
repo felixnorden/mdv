@@ -25,7 +25,7 @@ describe("configuration declaration", () => {
     const names = keys.map((entry) => entry.name);
 
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual([...names].sort());
+    expect(names).toEqual(names.toSorted());
 
     for (const entry of keys) {
       expect(typeof entry.vimName, entry.name).toBe("string");

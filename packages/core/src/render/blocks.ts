@@ -1,3 +1,4 @@
+import { Match } from "effect";
 import { footnote } from "@mdit/plugin-footnote";
 import type { Element, ElementContent, Properties, Text } from "hast";
 import deflist from "markdown-it-deflist";
@@ -88,13 +89,18 @@ export const createMarkdownIt = (options: RenderOptions): MarkdownParser => {
   installPlugins(markdownIt);
 
   return {
+    // markdown-it token attrs are mutable arrays; this port narrows them to tuples.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     parse: (source, env) => markdownIt.parse(source, env) as unknown as readonly Token[],
     renderInline: (tokens, env) =>
+      // The port narrows attrs to tuples, which markdown-it's renderer does not accept.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       markdownIt.renderer.renderInline(tokens as never, markdownIt.options, env),
   };
 };
 
 /** `@types/markdown-it-emoji` types its receiver as the constructor, not the instance. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the package types name the constructor.
 const emojiPlugin = emoji as unknown as (
   markdownIt: MarkdownItInstance,
   options?: { readonly shortcuts?: Record<string, string | readonly string[]> },
@@ -312,36 +318,21 @@ const rangeOf = (token: Token, lastLine: number): LineRange =>
     ? { startLine: lastLine + 1, endLine: lastLine + 1 }
     : { startLine: token.map[0] + 1, endLine: token.map[1] };
 
-const kindOf = (type: string): "code" | "html" | HastBlockKind => {
-  switch (type) {
-    case "heading_open":
-      return "heading";
-    case "paragraph_open":
-      return "paragraph";
-    case "bullet_list_open":
-    case "ordered_list_open":
-      return "list";
-    case "blockquote_open":
-      return "blockquote";
-    case "table_open":
-      return "table";
-    case "fence":
-    case "code_block":
-      return "code";
-    case "html_block":
-      return "html";
-    case "hr":
-      return "thematicBreak";
-    case "math_block":
-      return "math";
-    case "footnote_block_open":
-      return "footnote";
-    case "dl_open":
-      return "list";
-    default:
-      return "other";
-  }
-};
+const kindOf = (type: string): "code" | "html" | HastBlockKind =>
+  Match.value(type).pipe(
+    Match.when("heading_open", () => "heading" as const),
+    Match.when("paragraph_open", () => "paragraph" as const),
+    Match.whenOr("bullet_list_open", "ordered_list_open", () => "list" as const),
+    Match.when("blockquote_open", () => "blockquote" as const),
+    Match.when("table_open", () => "table" as const),
+    Match.whenOr("fence", "code_block", () => "code" as const),
+    Match.when("html_block", () => "html" as const),
+    Match.when("hr", () => "thematicBreak" as const),
+    Match.when("math_block", () => "math" as const),
+    Match.when("footnote_block_open", () => "footnote" as const),
+    Match.when("dl_open", () => "list" as const),
+    Match.orElse(() => "other" as const),
+  );
 
 /** `"open"` when the first non-empty line is `@startuml`; the only marker read. */
 export const markerOf = (content: string): "open" | null => {

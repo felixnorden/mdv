@@ -1,4 +1,4 @@
-import type { ElementContent, Root } from "hast";
+import type { ElementContent } from "hast";
 import { fromHtml } from "hast-util-from-html";
 import { defaultSchema, sanitize, type Schema } from "hast-util-sanitize";
 
@@ -212,7 +212,10 @@ export const sanitizeFragment = (
   origin: FragmentOrigin = "raw",
 ): ElementContent[] => {
   const schema = origin === "generated" ? generatedMarkupSanitizeSchema : rawHtmlSanitizeSchema;
-  const tree = sanitize(fromHtml(fragment, { fragment: true }), schema) as Root;
+  const tree = sanitize(fromHtml(fragment, { fragment: true }), schema);
+  if (tree.type !== "root") {
+    throw new TypeError("sanitizer returned a non-root node");
+  }
   const children = tree.children.filter(
     (node): node is ElementContent => node.type === "text" || node.type === "element",
   );

@@ -63,9 +63,11 @@ const entriesOf = (values: unknown): readonly Entry[] | null => {
 
   for (const candidate of values) {
     if (candidate === null || typeof candidate !== "object") return null;
-    const record = candidate as Record<string, unknown>;
-    if (typeof record.key !== "string" || typeof record.source !== "string") return null;
-    entries.push({ key: record.key, value: record.value, source: record.source });
+    if (!("key" in candidate) || !("value" in candidate) || !("source" in candidate)) {
+      return null;
+    }
+    if (typeof candidate.key !== "string" || typeof candidate.source !== "string") return null;
+    entries.push({ key: candidate.key, value: candidate.value, source: candidate.source });
   }
 
   return entries;

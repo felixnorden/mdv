@@ -39,6 +39,7 @@ const candidatesOf = (value: string): readonly string[] => {
 
     const dataUrl = value.startsWith("data:", index);
     let end = index;
+    // oxlint-disable-next-line eslint/no-unmodified-loop-condition -- the URL scheme is loop-invariant.
     while (end < value.length && !/\s/u.test(value[end] ?? "") && (dataUrl || value[end] !== ",")) {
       end += 1;
     }

@@ -185,7 +185,7 @@ describe("inline math", () => {
     expect(elements.some((element) => classesOf(element).includes("katex-error"))).toBe(false);
     expect(texts.some((text) => text.includes("\\notacommand"))).toBe(true);
     for (const element of elements) {
-      expect(String(element.properties.style ?? "")).not.toContain("color");
+      expect(element.properties.style ?? "").not.toContain("color");
     }
   });
 

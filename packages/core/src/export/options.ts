@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Match, Result } from "effect";
 
 import { configDefaults, validateConfigValue } from "../config/declaration.ts";
 import type { ConfigurationRejection } from "../config/validate.ts";
@@ -58,6 +58,8 @@ type Entry = {
   readonly source: string;
 };
 
+// The defaults table is a plain record; the key type is the caller's proof.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters, typescript/no-unsafe-type-assertion
 const defaultOf = <A>(key: string): A => configDefaults[key] as A;
 
 const entriesOf = (values: unknown): readonly Entry[] | null => {
@@ -66,9 +68,11 @@ const entriesOf = (values: unknown): readonly Entry[] | null => {
 
   for (const candidate of values) {
     if (candidate === null || typeof candidate !== "object") return null;
-    const record = candidate as Record<string, unknown>;
-    if (typeof record.key !== "string" || typeof record.source !== "string") return null;
-    entries.push({ key: record.key, value: record.value, source: record.source });
+    if (!("key" in candidate) || !("value" in candidate) || !("source" in candidate)) {
+      return null;
+    }
+    if (typeof candidate.key !== "string" || typeof candidate.source !== "string") return null;
+    entries.push({ key: candidate.key, value: candidate.value, source: candidate.source });
   }
 
   return entries;
@@ -101,6 +105,15 @@ const orientationRejection = (value: unknown, source: string): ConfigurationReje
   );
 
 /** `A4 landscape` splits on whitespace; the first word is the size keyword. */
+const isPageSizeName = (value: unknown): value is PageSizeName =>
+  typeof value === "string" && (PAGE_SIZES as readonly string[]).includes(value);
+
+const isPageOrientation = (value: unknown): value is PageOrientation =>
+  typeof value === "string" && (PAGE_ORIENTATIONS as readonly string[]).includes(value);
+
+const isPrintTheme = (value: unknown): value is PrintTheme =>
+  typeof value === "string" && (PRINT_THEMES as readonly string[]).includes(value);
+
 const pageSizeOf = (
   value: unknown,
   source: string,
@@ -116,19 +129,16 @@ const pageSizeOf = (
   if (rest.length > 0 || name === undefined) {
     return Result.fail(orientationRejection(value, source));
   }
-  if (!(PAGE_SIZES as readonly string[]).includes(name)) {
+  if (!isPageSizeName(name)) {
     return Result.fail(pageSizeRejection(value, source));
   }
-  if (
-    orientation !== undefined &&
-    !(PAGE_ORIENTATIONS as readonly string[]).includes(orientation)
-  ) {
+  if (orientation !== undefined && !isPageOrientation(orientation)) {
     return Result.fail(orientationRejection(value, source));
   }
 
   return Result.succeed({
-    name: name as PageSizeName,
-    orientation: (orientation as PageOrientation | undefined) ?? null,
+    name,
+    orientation: orientation ?? null,
   });
 };
 
@@ -136,8 +146,8 @@ const printThemeOf = (
   value: unknown,
   source: string,
 ): Result.Result<PrintTheme, ConfigurationRejection> => {
-  if (typeof value === "string" && (PRINT_THEMES as readonly string[]).includes(value)) {
-    return Result.succeed(value as PrintTheme);
+  if (isPrintTheme(value)) {
+    return Result.succeed(value);
   }
   return Result.fail(rejection("type", "theme.print", "light|dark", value, source));
 };
@@ -194,40 +204,59 @@ export const exportOptionsOf = (
     // The unset sentinel keeps the declaration's default.
     if (entry.value === null) continue;
 
-    switch (entry.key) {
-      case "export.page_size": {
+    const entryFailure = Match.value(entry.key).pipe(
+      Match.when("export.page_size", () => {
         const parsed = pageSizeOf(entry.value, entry.source);
-        if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
+        if (Result.isFailure(parsed)) return parsed.failure;
         options.pageSize = parsed.success;
-        break;
-      }
-      case "export.margins":
-        options.margins = entry.value as string;
-        break;
-      case "export.header":
-        options.header = entry.value as boolean;
-        break;
-      case "export.footer":
-        options.footer = entry.value as boolean;
-        break;
-      case "export.toc":
-        options.toc = entry.value as boolean;
-        break;
-      case "theme.print": {
+        return null;
+      }),
+      Match.when("export.margins", () => {
+        if (typeof entry.value !== "string") {
+          return rejection("type", entry.key, "string", entry.value, entry.source);
+        }
+        options.margins = entry.value;
+        return null;
+      }),
+      Match.when("export.header", () => {
+        if (typeof entry.value !== "boolean") {
+          return rejection("type", entry.key, "boolean", entry.value, entry.source);
+        }
+        options.header = entry.value;
+        return null;
+      }),
+      Match.when("export.footer", () => {
+        if (typeof entry.value !== "boolean") {
+          return rejection("type", entry.key, "boolean", entry.value, entry.source);
+        }
+        options.footer = entry.value;
+        return null;
+      }),
+      Match.when("export.toc", () => {
+        if (typeof entry.value !== "boolean") {
+          return rejection("type", entry.key, "boolean", entry.value, entry.source);
+        }
+        options.toc = entry.value;
+        return null;
+      }),
+      Match.when("theme.print", () => {
         const parsed = printThemeOf(entry.value, entry.source);
-        if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
+        if (Result.isFailure(parsed)) return parsed.failure;
         options.printTheme = parsed.success;
-        break;
-      }
-      case "theme.code_light":
+        return null;
+      }),
+      Match.when("theme.code_light", () => {
         options.codeSheets.light = stringOrNull(entry.value, null);
-        break;
-      case "theme.code_dark":
+        return null;
+      }),
+      Match.when("theme.code_dark", () => {
         options.codeSheets.dark = stringOrNull(entry.value, null);
-        break;
-      default:
-        break;
-    }
+        return null;
+      }),
+      Match.orElse(() => null),
+    );
+
+    if (entryFailure !== null) return Result.fail(entryFailure);
   }
 
   return Result.succeed(options);

@@ -97,7 +97,7 @@ export class Renderer extends Context.Service<
               skeleton.classification.family,
               skeleton.range.endLine - skeleton.range.startLine + 1,
             );
-            const body = yield* (
+            const diagramHast = yield* (
               skeleton.classification.coverage !== "covered"
                 ? fallbackBody(highlighting, {
                     classification: skeleton.classification,
@@ -118,20 +118,19 @@ export class Renderer extends Context.Service<
                       source: skeleton.source,
                     })
             ).pipe(
-              Effect.mapError(
-                (error) =>
-                  RenderError.make({
-                    stage: "highlight",
-                    line: skeleton.range.startLine,
-                    message: error.message,
-                  }),
+              Effect.mapError((error) =>
+                RenderError.make({
+                  stage: "highlight",
+                  line: skeleton.range.startLine,
+                  message: error.message,
+                }),
               ),
             );
             blocks.push({
               kind: "diagram",
               range: skeleton.range,
-              hash: hashBlock(body, salt),
-              hast: body,
+              hash: hashBlock(diagramHast, salt),
+              hast: diagramHast,
               diagram: {
                 family: skeleton.classification.family,
                 syntax: skeleton.classification.syntax,
@@ -158,13 +157,12 @@ export class Renderer extends Context.Service<
                 lang: skeleton.lang,
               })
               .pipe(
-                Effect.mapError(
-                  (error) =>
-                    RenderError.make({
-                      stage: "highlight",
-                      line: skeleton.range.startLine,
-                      message: error.message,
-                    }),
+                Effect.mapError((error) =>
+                  RenderError.make({
+                    stage: "highlight",
+                    line: skeleton.range.startLine,
+                    message: error.message,
+                  }),
                 ),
               );
             blocks.push({

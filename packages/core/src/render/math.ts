@@ -1,7 +1,8 @@
 import { katex as katexPlugin } from "@mdit/plugin-katex";
 // Side-effect import: registers the mhchem macros on KaTeX.
+// oxlint-disable-next-line import/no-unassigned-import
 import "@mdit/plugin-katex/mhchem";
-import katex from "katex";
+import { renderToString } from "katex";
 import type { MarkdownIt } from "markdown-it";
 
 export const MATH_BLOCK_KIND = "math" as const;
@@ -11,7 +12,7 @@ export const MATH_INLINE_TOKEN = "math_inline";
 export const KATEX_OPTIONS = { output: "htmlAndMathml", throwOnError: false } as const;
 
 export const renderMath = (tex: string, display: boolean): string =>
-  katex.renderToString(tex, { ...KATEX_OPTIONS, displayMode: display });
+  renderToString(tex, { ...KATEX_OPTIONS, displayMode: display });
 
 /** Install the math syntax on the one parser; the plugin owns both tokens. */
 export const mathPlugin = (markdownIt: MarkdownIt): void => {

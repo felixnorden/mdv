@@ -9,6 +9,8 @@
  * Pure data plus pure functions: no file system, no environment, no editor.
  */
 
+import { Match } from "effect";
+
 /** What consumes a key's value. `process` is accepted, validated, never sent. */
 export type ConfigValueClass = "editor" | "endpoint" | "render" | "page-display" | "process";
 
@@ -330,18 +332,17 @@ const typeMatches = (declared: ConfigKey, value: unknown): boolean => {
   if (declared.values.length > 0) {
     return typeof value === "string" && declared.values.includes(value);
   }
-  switch (declared.type) {
-    case "string":
-      return typeof value === "string";
-    case "number":
-      return typeof value === "number" && Number.isFinite(value);
-    case "boolean":
-      return typeof value === "boolean";
-    case "string-list":
-      return Array.isArray(value) && value.every((item) => typeof item === "string");
-    case "json":
-      return typeof value === "object" || typeof value === "function";
-  }
+  return Match.value(declared.type).pipe(
+    Match.when("string", () => typeof value === "string"),
+    Match.when("number", () => typeof value === "number" && Number.isFinite(value)),
+    Match.when("boolean", () => typeof value === "boolean"),
+    Match.when(
+      "string-list",
+      () => Array.isArray(value) && value.every((item) => typeof item === "string"),
+    ),
+    Match.when("json", () => typeof value === "object" || typeof value === "function"),
+    Match.orElse(() => false),
+  );
 };
 
 /**
