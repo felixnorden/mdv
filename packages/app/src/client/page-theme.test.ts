@@ -57,7 +57,7 @@ describe("PAGE_THEMES", () => {
   });
 
   it("names only daisyUI built-in themes", () => {
-    const builtIn = [
+    const builtIn = new Set([
       "light",
       "dark",
       "corporate",
@@ -67,9 +67,9 @@ describe("PAGE_THEMES", () => {
       "nord",
       "lofi",
       "night",
-    ];
+    ]);
 
-    expect(PAGE_THEMES.every((theme) => builtIn.includes(theme.name))).toBe(true);
+    expect(PAGE_THEMES.every((theme) => builtIn.has(theme.name))).toBe(true);
     expect(new Set(PAGE_THEMES.map((theme) => theme.name)).size).toBe(PAGE_THEMES.length);
   });
 });

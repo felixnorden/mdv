@@ -48,7 +48,7 @@ describe("preparePreview", () => {
   it.effect("fails before binding when the startup render fails", () =>
     Effect.gen(function* () {
       const calls: string[] = [];
-      const renderError = new RenderError({ stage: "parse", line: 1, message: "boom" });
+      const renderError = RenderError.make({ stage: "parse", line: 1, message: "boom" });
 
       const error = yield* Effect.flip(
         preparePreview({

@@ -8,13 +8,13 @@ import { WatchError, type SaveEvent } from "./watch.ts";
 
 const event: SaveEvent = { path: "/docs/a.md", event: "change" };
 
-const missingError = new WatchError({
+const missingError = WatchError.make({
   path: "/docs/a.md",
   reason: "missing",
   message: "gone",
 });
 
-const permissionError = new WatchError({
+const permissionError = WatchError.make({
   path: "/docs/a.md",
   reason: "permission",
   message: "denied",
@@ -40,7 +40,8 @@ describe("coalesce", () => {
 
       const result = yield* Fiber.join(fiber);
       expect(result).toHaveLength(1);
-      expect(yield* Ref.get(reads)).toBe(1);
+      const count = yield* Ref.get(reads);
+      expect(count).toBe(1);
     }),
   );
 
@@ -67,7 +68,8 @@ describe("coalesce", () => {
 
       const result = yield* Fiber.join(fiber);
       expect(result).toHaveLength(2);
-      expect(yield* Ref.get(reads)).toBe(2);
+      const count = yield* Ref.get(reads);
+      expect(count).toBe(2);
     }),
   );
 
@@ -122,7 +124,8 @@ describe("coalesce", () => {
 
       const result = yield* Fiber.join(fiber);
       expect(result).toHaveLength(1);
-      expect(yield* Ref.get(calls)).toBe(2);
+      const count = yield* Ref.get(calls);
+      expect(count).toBe(2);
     }),
   );
 
@@ -180,7 +183,8 @@ describe("coalesce", () => {
       yield* TestClock.adjust("150 millis");
 
       const result = yield* Fiber.join(fiber);
-      expect(yield* Ref.get(calls)).toBe(2);
+      const count = yield* Ref.get(calls);
+      expect(count).toBe(2);
       expect(result.map((entry) => entry._tag === "source" && entry.snapshot.source)).toEqual([
         "s1",
         "s2",
@@ -208,7 +212,8 @@ describe("coalesce", () => {
 
       const result = yield* Fiber.join(fiber);
       expect(result).toHaveLength(1);
-      expect(yield* Ref.get(reads)).toBe(1);
+      const count = yield* Ref.get(reads);
+      expect(count).toBe(1);
     }),
   );
 });

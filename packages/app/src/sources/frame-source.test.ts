@@ -57,10 +57,12 @@ describe("createFrameSource", () => {
       yield* source.push(documentOf("# same\n"));
       yield* source.push(documentOf("# same\n"));
       yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: "unbounded",
         discard: true,
       });
 
-      expect(yield* Ref.get(seen)).toBe(1);
+      const seenCount = yield* Ref.get(seen);
+      expect(seenCount).toBe(1);
       yield* Fiber.interrupt(fiber);
     }),
   );
@@ -110,7 +112,8 @@ describe("createFrameSource", () => {
 
       const events = yield* source.deps.events.pipe(Stream.take(1), Stream.runCollect);
       expect(events).toHaveLength(1);
-      expect(yield* source.localRoot).toBeNull();
+      const localRoot = yield* source.localRoot;
+      expect(localRoot).toBeNull();
     }),
   );
 
@@ -121,7 +124,8 @@ describe("createFrameSource", () => {
       yield* source.push(documentOf("# one\n", "/docs/a.md"));
       yield* source.push(documentOf("# two\n", "/other/b.md"));
 
-      expect(yield* source.localRoot).toBe("/other");
+      const localRoot = yield* source.localRoot;
+      expect(localRoot).toBe("/other");
     }),
   );
 });

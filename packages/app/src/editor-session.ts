@@ -154,11 +154,12 @@ const themeModeOf = (config: NormalizedConfiguration): "system" | "light" | "dar
   return value === "light" || value === "dark" ? value : "system";
 };
 
+const missingStylesheet = (key: string, path: string): string =>
+  `Markdown Viewer: ${key} names ${path}, which cannot be read. Fix the path or unset the key.`;
+
 const entryKeyOf = (value: unknown): string | null =>
-  value !== null && typeof value === "object" && "key" in value
-    ? typeof (value as { readonly key: unknown }).key === "string"
-      ? (value as { readonly key: string }).key
-      : null
+  value !== null && typeof value === "object" && "key" in value && typeof value.key === "string"
+    ? value.key
     : null;
 
 const entryValueOf = (value: unknown): unknown =>
@@ -197,7 +198,7 @@ export const runEditorSession = (
     let lastDocument: DocumentMessage | null = null;
     let lastFileName = "";
     let exportCancel: Deferred.Deferred<void> | null = null;
-    const exportFibers: Fiber.Fiber<unknown, never>[] = [];
+    const exportFibers: Fiber.Fiber<unknown>[] = [];
     const reported = new Map<string, string>();
 
     /** The one write call site: one frame, one destination. */
@@ -219,9 +220,6 @@ export const runEditorSession = (
       reported.set(id, message);
       return send(errorFrame("config", message));
     };
-
-    const missingStylesheet = (key: string, path: string): string =>
-      `Markdown Viewer: ${key} names ${path}, which cannot be read. Fix the path or unset the key.`;
 
     const pushSession = (): Effect.Effect<void> =>
       Effect.gen(function* () {
@@ -503,7 +501,7 @@ export const runEditorSession = (
     yield* Effect.forEach(
       exportFibers,
       (fiber) => Fiber.join(fiber).pipe(Effect.orElseSucceed(() => undefined)),
-      { discard: true },
+      { concurrency: 1, discard: true },
     );
     return completion() ?? "eof";
   });

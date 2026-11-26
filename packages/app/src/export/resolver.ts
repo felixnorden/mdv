@@ -189,7 +189,7 @@ const readText = (
   path: string,
   message: string,
 ): Effect.Effect<string, ResolveError> =>
-  fileSystem.readFileString(path).pipe(Effect.mapError(() => new ResolveError({ message })));
+  fileSystem.readFileString(path).pipe(Effect.mapError(() => ResolveError.make({ message })));
 
 /** The built client sheet's file, from the one `<link rel="stylesheet">`. */
 const clientSheetPath = (
@@ -212,7 +212,7 @@ const clientSheetPath = (
       if (isRemoteSource(address) || address.startsWith("data:")) continue;
       return path.join(clientDir, address.replace(/^\/+/u, ""));
     }
-    return yield* new ResolveError({
+    return yield* ResolveError.make({
       message: `client build in ${clientDir} names no stylesheet; run bun run build`,
     });
   });
@@ -300,10 +300,7 @@ const embedFonts = (
     return output + css.slice(cursor);
   });
 
-const resolveImage = (
-  node: Element,
-  context: Context,
-): Effect.Effect<ElementContent, never, never> =>
+const resolveImage = (node: Element, context: Context): Effect.Effect<ElementContent> =>
   Effect.gen(function* () {
     const authored = stringProperty(node.properties, AUTHORED_SOURCE_PROPERTY) ?? "";
     const source = authored === "" ? stringProperty(node.properties, "src") : authored;
@@ -491,7 +488,9 @@ export const resolveDocument = (
     const read: ReadFile =
       input.read ??
       ((target) =>
-        fileSystem.readFile(target).pipe(Effect.mapError(() => new ReadFailure({ path: target }))));
+        fileSystem
+          .readFile(target)
+          .pipe(Effect.mapError(() => ReadFailure.make({ path: target }))));
     const fetchImage = input.fetchImage ?? defaultFetch;
 
     const clientFile = yield* clientSheetPath(input.clientDir, path, fileSystem);

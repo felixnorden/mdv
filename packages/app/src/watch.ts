@@ -35,13 +35,13 @@ const describeCause = (cause: unknown): string =>
  */
 export const watchDirectory = (
   dir: string,
-  watchFn: WatchFn = nodeWatch as unknown as WatchFn,
+  watchFn: WatchFn = nodeWatch,
 ): Stream.Stream<SaveEvent, WatchError> =>
   Stream.callback<SaveEvent, WatchError>((queue) =>
     Effect.gen(function* () {
       const watcher = watchFn(dir, (event, filename) => {
         Queue.offerUnsafe(queue, {
-          path: filename === null ? dir : join(dir, String(filename)),
+          path: filename === null ? dir : join(dir, filename),
           event,
         });
       });
@@ -50,7 +50,7 @@ export const watchDirectory = (
         Queue.failCauseUnsafe(
           queue,
           Cause.fail(
-            new WatchError({
+            WatchError.make({
               path: dir,
               reason: "other",
               message: describeCause(cause),

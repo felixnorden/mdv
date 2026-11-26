@@ -5,7 +5,7 @@
  * the rhythm, the markers, the link decoration, and the inline surfaces the
  * app stylesheet authors.
  */
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e/preview-server.ts";

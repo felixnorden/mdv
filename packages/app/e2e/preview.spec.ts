@@ -86,8 +86,7 @@ const waitForPatch = async (page: Page, run: number): Promise<number> => {
   return page.evaluate(async () => {
     const mark = performance
       .getEntriesByType("mark")
-      .filter((entry) => entry.name === "preview:patch")
-      .at(-1);
+      .findLast((entry) => entry.name === "preview:patch");
     await new Promise<void>((resolvePaint) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolvePaint())),
     );

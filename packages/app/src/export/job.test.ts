@@ -330,7 +330,7 @@ describe("export job", () => {
       expect(result.outcome).toBe("written");
       expect(result.path).toBe("/tmp/a/notes.pdf");
       expect(h.writes).toHaveLength(1);
-      expect([...h.writes[0]!.bytes]).toEqual([37, 80, 68, 70]);
+      expect([...h.writes[0].bytes]).toEqual([37, 80, 68, 70]);
       expect(order).toEqual(["print:/x/chrome", "origin-close"]);
     }),
   );
@@ -349,7 +349,7 @@ describe("export job", () => {
           }),
         print: () =>
           Effect.fail(
-            new CaptureError({ stage: "print", message: "the page did not print" }),
+            CaptureError.make({ stage: "print", message: "the page did not print" }),
           ) as Effect.Effect<Uint8Array, CaptureError>,
       });
 

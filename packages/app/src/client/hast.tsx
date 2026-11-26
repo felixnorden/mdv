@@ -29,7 +29,7 @@ const isNode = (value: unknown): value is HastNode => {
 
 /** The one runtime guard for the `unknown` `hast` field. */
 export const readTree = (value: unknown): HastChildren | null =>
-  Array.isArray(value) && value.every(isNode) ? (value as HastChildren) : null;
+  Array.isArray(value) && value.every(isNode) ? value : null;
 
 /** Properties the page maps. Everything else, including `on*`, is dropped. */
 const ALLOWED_PROPERTIES = new Set([
@@ -146,7 +146,7 @@ const isExternalReference = (href: string): boolean =>
 export const MARKDOWN_EXTENSIONS = [".md", ".markdown"] as const;
 
 export const isMarkdownRoute = (route: string): boolean => {
-  const path = route.split("#")[0]!.split("?")[0]!.toLowerCase();
+  const path = route.split("#")[0].split("?")[0].toLowerCase();
   return MARKDOWN_EXTENSIONS.some((extension) => path.endsWith(extension));
 };
 

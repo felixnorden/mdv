@@ -25,7 +25,7 @@ export const readSnapshot = (file: string): Effect.Effect<SourceSnapshot, WatchE
       return { source, contentHash: hashSource(source) };
     },
     catch: (cause) =>
-      new WatchError({
+      WatchError.make({
         path: file,
         reason: reasonOf(cause),
         message: cause instanceof Error ? cause.message : String(cause),

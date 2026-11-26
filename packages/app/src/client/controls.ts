@@ -1,13 +1,11 @@
 import { replaceWithPlaceholder, type PlaceholderFactory } from "./placeholder.ts";
 
 /** An image that finished before the listener was installed. */
-const failedBeforeInstall = (image: Element): boolean => {
-  const candidate = image as unknown as {
-    readonly complete?: boolean;
-    readonly naturalWidth?: number;
-  };
-  return candidate.complete === true && candidate.naturalWidth === 0;
-};
+const failedBeforeInstall = (image: Element): boolean =>
+  "complete" in image &&
+  "naturalWidth" in image &&
+  image.complete === true &&
+  image.naturalWidth === 0;
 
 /**
  * One capture-phase listener on the content container: `error` does not bubble
@@ -19,8 +17,8 @@ export const installImageFallback = (
 ): (() => void) => {
   const onError = (event: Event): void => {
     const target = event.target;
-    if (target === null) return;
-    replace(target as Element);
+    if (!(target instanceof Element)) return;
+    replace(target);
   };
 
   container.addEventListener("error", onError, true);

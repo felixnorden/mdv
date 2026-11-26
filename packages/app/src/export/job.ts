@@ -95,7 +95,7 @@ export const runExportJob = (
   Effect.gen(function* () {
     const running = yield* Ref.get(deps.state);
     if (running !== null) {
-      return yield* new ExportFailure({
+      return yield* ExportFailure.make({
         stage: "build",
         message: `Markdown Viewer: an export to ${running.destination} as ${running.format} is already running.`,
       });
@@ -165,7 +165,7 @@ export const runExportJob = (
 
         const deadline = deps.deadlineOf(sourceBytes, built.fetchedRemote);
         if (afterBuild - start > deadline) {
-          return yield* new ExportFailure({
+          return yield* ExportFailure.make({
             stage: "build",
             message: `Markdown Viewer: the export exceeded its ${deadline} ms deadline in the build stage.`,
           });
@@ -176,7 +176,7 @@ export const runExportJob = (
           yield* enterStage("discover");
           const found = yield* deps.discover(request.browser ?? null);
           if (!found.ok) {
-            return yield* new ExportFailure({ stage: "discover", message: found.message });
+            return yield* ExportFailure.make({ stage: "discover", message: found.message });
           }
 
           const parsed = exportOptionsOf(request.options);
@@ -210,7 +210,7 @@ export const runExportJob = (
                   if (Result.isSuccess(attempt)) return attempt.success;
                   last = attempt.failure;
                 }
-                return yield* new ExportFailure({
+                return yield* ExportFailure.make({
                   stage: last?.stage ?? "launch",
                   message: last?.message ?? "Markdown Viewer: no print engine answered.",
                 });
@@ -232,7 +232,7 @@ export const runExportJob = (
           deps.write({ destination: request.destination, bytes: output }),
         );
         if (Result.isFailure(written)) {
-          return yield* new ExportFailure({
+          return yield* ExportFailure.make({
             stage: "write",
             message: written.failure.message,
           });

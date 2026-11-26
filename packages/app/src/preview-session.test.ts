@@ -30,7 +30,7 @@ const sourceEvent = (source: string, contentHash: string): CoalesceEvent => ({
 
 const render = (documents: Readonly<Record<string, DocumentModel>>) => (source: string) =>
   source.includes("RENDER_FAIL")
-    ? Effect.fail(new RenderError({ stage: "parse", line: 1, message: "boom" }))
+    ? Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "boom" }))
     : Effect.succeed(documents[source] ?? documentOf([source]));
 
 const layerOf = (
@@ -135,7 +135,7 @@ describe("PreviewSession", () => {
   });
 
   it.effect("emits an error with stage watch when the watcher fails", () => {
-    const failure = new WatchError({
+    const failure = WatchError.make({
       path: "/docs/a.md",
       reason: "other",
       message: "emitter failed",
@@ -185,7 +185,7 @@ describe("PreviewSession", () => {
       yield* Queue.offer(input, sourceEvent("a", "h1"));
       yield* Queue.offer(input, {
         _tag: "readError",
-        error: new WatchError({
+        error: WatchError.make({
           path: "/docs/a.md",
           reason: "permission",
           message: "denied",

@@ -25,8 +25,7 @@ const markToPaint = async (page: Page): Promise<number> =>
   page.evaluate(async () => {
     const mark = performance
       .getEntriesByType("mark")
-      .filter((entry) => entry.name === "preview:patch")
-      .at(-1);
+      .findLast((entry) => entry.name === "preview:patch");
     await new Promise<void>((resolvePaint) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolvePaint())),
     );
@@ -52,7 +51,7 @@ test("PF-4: an editor-path document frame paints inside 100 ms p95", async ({ pa
         text: paragraphs(`run-${run}`),
       });
       await page.waitForFunction(
-        (marker) => document.body.textContent?.includes(marker) === true,
+        (marker) => document.body.textContent?.includes(marker),
         `run-${run}`,
       );
       samples.push(await markToPaint(page));

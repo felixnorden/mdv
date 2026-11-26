@@ -152,10 +152,11 @@ export const discover = (
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const rows = yield* engineRows(input);
+    const exists = input.exists;
     const isExisting =
-      input.exists === undefined
+      exists === undefined
         ? (target: string) => fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false))
-        : (target: string) => Effect.succeed((input.exists as (path: string) => boolean)(target));
+        : (target: string) => Effect.succeed(exists(target));
 
     const candidates: EngineCandidate[] = [];
     for (const row of rows) {

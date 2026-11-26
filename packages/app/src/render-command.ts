@@ -68,7 +68,7 @@ const readFileFromDisk = (path: string): Effect.Effect<string, ReadError> =>
   Effect.try({
     try: () => readFileSync(path, "utf8"),
     catch: (cause) =>
-      new ReadError({
+      ReadError.make({
         path,
         message: cause instanceof Error ? cause.message : String(cause),
       }),

@@ -38,7 +38,7 @@ export const readActivePort = (
     const [portLine, browserPath] = text.split("\n");
     const port = Number.parseInt(portLine ?? "", 10);
     if (!Number.isInteger(port) || port <= 0 || (browserPath ?? "").trim() === "") return null;
-    return { port, browserPath: browserPath!.trim() };
+    return { port, browserPath: browserPath.trim() };
   });
 
 export const endpointOf = (active: ActivePort): string =>
@@ -66,13 +66,14 @@ export const connectCdp = (endpoint: string): Effect.Effect<CdpSession, CdpError
       socket.addEventListener("open", () => resume(Effect.void));
       socket.addEventListener("error", () =>
         resume(
-          Effect.fail(new CdpError({ message: "the engine's debugging socket did not open" })),
+          Effect.fail(CdpError.make({ message: "the engine's debugging socket did not open" })),
         ),
       );
     });
     yield* Effect.sync(() => {
       socket.addEventListener("message", (event: MessageEvent) => {
         try {
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the reply is decoded by the poller.
           Queue.offerUnsafe(queue, JSON.parse(String(event.data)) as Reply);
         } catch {
           // A frame that is not JSON is not a reply; the poll will time out.
@@ -93,7 +94,7 @@ export const connectCdp = (endpoint: string): Effect.Effect<CdpSession, CdpError
           waiting,
           reply.error === undefined
             ? Exit.succeed(reply.result)
-            : Exit.fail(new CdpError({ message: reply.error.message ?? "CDP call failed" })),
+            : Exit.fail(CdpError.make({ message: reply.error.message ?? "CDP call failed" })),
         );
       }
     }).pipe(Effect.forkIn(scope));

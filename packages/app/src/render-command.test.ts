@@ -35,7 +35,7 @@ const document: DocumentModel = {
 
 const okLayer = Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(document) }));
 
-const failingError = new RenderError({ stage: "highlight", line: 7, message: "boom" });
+const failingError = RenderError.make({ stage: "highlight", line: 7, message: "boom" });
 
 const failingLayer = Layer.succeed(
   Renderer,

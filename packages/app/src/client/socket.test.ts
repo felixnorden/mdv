@@ -122,7 +122,7 @@ describe("connectClient reconnect", () => {
     let closes = 0;
 
     connect(factory, timers, { onClose: () => (closes += 1) });
-    created[0]!.close();
+    created[0].close();
 
     expect(timers.scheduled).toEqual([250]);
     expect(closes).toBe(1);
@@ -134,7 +134,7 @@ describe("connectClient reconnect", () => {
     connect(factory, timers);
 
     for (let index = 0; index < 7; index += 1) {
-      created[index]!.close();
+      created[index].close();
       if (index < 6) timers.fire();
     }
 
@@ -146,19 +146,17 @@ describe("connectClient reconnect", () => {
     const { created, factory } = sockets();
     connect(factory, timers);
 
-    created[0]!.close();
+    created[0].close();
     timers.fire();
-    created[1]!.open();
-    created[1]!.message(readyMessage);
-    created[1]!.close();
+    created[1].open();
+    created[1].message(readyMessage);
+    created[1].close();
 
-    expect(created[1]!.sent.map((frame) => JSON.parse(frame) as { readonly _tag: string })).toEqual(
-      [
-        { _tag: "hello", protocolVersion: PROTOCOL_VERSION },
-        { _tag: "ack" },
-        { _tag: "requestSnapshot" },
-      ],
-    );
+    expect(created[1].sent.map((frame) => JSON.parse(frame) as { readonly _tag: string })).toEqual([
+      { _tag: "hello", protocolVersion: PROTOCOL_VERSION },
+      { _tag: "ack" },
+      { _tag: "requestSnapshot" },
+    ]);
     expect(timers.scheduled).toEqual([250, 250]);
   });
 
@@ -168,8 +166,8 @@ describe("connectClient reconnect", () => {
     connect(factory, timers);
 
     for (let index = 0; index < 4; index += 1) {
-      created[index]!.open();
-      created[index]!.close();
+      created[index].open();
+      created[index].close();
       if (index < 3) timers.fire();
     }
 
@@ -182,8 +180,8 @@ describe("connectClient reconnect", () => {
     let closes = 0;
     const client = connect(factory, timers, { onClose: () => (closes += 1) });
 
-    created[0]!.open();
-    created[0]!.close();
+    created[0].open();
+    created[0].close();
     const cleared: unknown[] = [];
     const originalClear = timers.timers.clearTimeout;
     timers.timers.clearTimeout = (handle: unknown) => {
@@ -203,19 +201,19 @@ describe("connectClient reconnect", () => {
     const timers = fakeTimers();
     const { created, factory } = sockets();
     const client = connect(factory, timers);
-    created[0]!.open();
+    created[0].open();
 
     client.rehandshake();
 
     expect(created).toHaveLength(1);
-    expect(created[0]!.sent).toHaveLength(6);
+    expect(created[0].sent).toHaveLength(6);
   });
 
   it("cancels a pending retry and connects now on a restore entry", () => {
     const timers = fakeTimers();
     const { created, factory } = sockets();
     const client = connect(factory, timers);
-    created[0]!.close();
+    created[0].close();
     const cleared: unknown[] = [];
     const originalClear = timers.timers.clearTimeout;
     timers.timers.clearTimeout = (handle: unknown) => {
@@ -224,11 +222,11 @@ describe("connectClient reconnect", () => {
     };
 
     client.rehandshake();
-    created[1]!.open();
+    created[1].open();
 
     expect(cleared).toHaveLength(1);
     expect(created).toHaveLength(2);
-    expect(created[1]!.sent).toHaveLength(3);
+    expect(created[1].sent).toHaveLength(3);
     expect(timers.scheduled).toEqual([250]);
   });
 
@@ -238,10 +236,10 @@ describe("connectClient reconnect", () => {
     let opens = 0;
     connect(factory, timers, { onOpen: () => (opens += 1) });
 
-    created[0]!.open();
-    created[0]!.close();
+    created[0].open();
+    created[0].close();
     timers.fire();
-    created[1]!.open();
+    created[1].open();
 
     expect(opens).toBe(2);
   });
@@ -251,7 +249,7 @@ describe("connectClient reconnect", () => {
     const { created, factory } = sockets();
     connect(factory, timers);
 
-    created[0]!.open();
+    created[0].open();
 
     expect(timers.scheduled).toEqual([]);
     expect(timers.pending.size).toBe(0);

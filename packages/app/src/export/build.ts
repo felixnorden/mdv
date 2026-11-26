@@ -67,8 +67,8 @@ export const buildHtmlExport = (
     const model = yield* input
       .render(input.source)
       .pipe(
-        Effect.mapError(
-          (error: RenderError) => new ExportFailure({ stage: "render", message: error.message }),
+        Effect.mapError((error: RenderError) =>
+          ExportFailure.make({ stage: "render", message: error.message }),
         ),
       );
 
@@ -82,7 +82,7 @@ export const buildHtmlExport = (
       ...(input.userSheets === undefined ? {} : { userSheets: input.userSheets }),
       ...(input.fetchImage === undefined ? {} : { fetchImage: input.fetchImage }),
     }).pipe(
-      Effect.mapError((error) => new ExportFailure({ stage: "resolve", message: error.message })),
+      Effect.mapError((error) => ExportFailure.make({ stage: "resolve", message: error.message })),
     );
 
     const bodyHtml = insertDocumentToc({
@@ -94,7 +94,7 @@ export const buildHtmlExport = (
 
     const families = yield* familyBundlesOf({ model, clientDir: input.clientDir });
     if (!families.ok) {
-      return yield* new ExportFailure({
+      return yield* ExportFailure.make({
         stage: "build",
         message: `Markdown Viewer: the export's diagram bundle for ${families.missing.join(", ")} is missing; run bun run build.`,
       });
@@ -118,7 +118,7 @@ export const buildHtmlExport = (
     });
 
     if (!document.ok) {
-      return yield* new ExportFailure({
+      return yield* ExportFailure.make({
         stage: "document",
         message: "Markdown Viewer: the document contains a script and cannot be exported.",
       });

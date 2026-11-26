@@ -346,7 +346,7 @@ describe("startServer asset routes", () => {
     }
     return Effect.runPromise(
       Effect.gen(function* () {
-        const handle = yield* startServer({
+        const running = yield* startServer({
           clientDir,
           localRoot: boundLocalRoot,
           imageRoot,
@@ -358,7 +358,7 @@ describe("startServer asset routes", () => {
           stylesheets: Effect.succeed({ markdown: null, code: null }),
           updates: Stream.empty,
         });
-        return yield* use(handle.url);
+        return yield* use(running.url);
       }).pipe(Effect.provide(NodeHttpServer.layerTest)),
     );
   };
@@ -419,7 +419,7 @@ describe("startServer asset routes", () => {
 
     return Effect.runPromise(
       Effect.gen(function* () {
-        const handle = yield* startServer({
+        const running = yield* startServer({
           clientDir,
           localRoot: null,
           imageRoot: null,
@@ -431,7 +431,7 @@ describe("startServer asset routes", () => {
           stylesheets: Effect.succeed({ markdown: { path: file }, code: null }),
           updates: Stream.empty,
         });
-        return yield* use(handle.url, address, dir);
+        return yield* use(running.url, address, dir);
       }).pipe(Effect.provide(NodeHttpServer.layerTest)),
     );
   };

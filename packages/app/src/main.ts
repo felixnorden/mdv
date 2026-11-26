@@ -12,7 +12,7 @@ import {
   type DocumentModel,
 } from "@mdv/core";
 import { logDirectoryFrom } from "@mdv/core/log-directory";
-import { exportOptionsOf } from "@mdv/core/export";
+import { exportOptionsOf, type ExportOptions } from "@mdv/core/export";
 import {
   configurationErrorMessage,
   projectRenderOptions,
@@ -29,6 +29,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Option,
   Path,
   Ref,
   Result,
@@ -77,7 +78,7 @@ const viteConfig = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 const compiled = isCompiled(import.meta.url);
 
 const missingClient = (): BuildError =>
-  new BuildError({
+  BuildError.make({
     message: `client assets are missing beside ${process.execPath}; reinstall the server`,
   });
 
@@ -94,7 +95,7 @@ const buildClient = (): Effect.Effect<void, BuildError> =>
           await build({ configFile: viteConfig });
         },
         catch: (cause) =>
-          new BuildError({
+          BuildError.make({
             message: cause instanceof Error ? cause.message : String(cause),
           }),
       });
@@ -109,7 +110,7 @@ const buildClientQuietly = (): Effect.Effect<void, BuildError> =>
           await build({ configFile: viteConfig, logLevel: "silent" });
         },
         catch: (cause) =>
-          new BuildError({
+          BuildError.make({
             message: cause instanceof Error ? cause.message : String(cause),
           }),
       });
@@ -118,7 +119,7 @@ const readSource = (file: string): Effect.Effect<string, ReadError> =>
   Effect.try({
     try: () => readFileSync(file, "utf8"),
     catch: (cause) =>
-      new ReadError({
+      ReadError.make({
         path: file,
         message: cause instanceof Error ? cause.message : String(cause),
       }),
@@ -157,12 +158,12 @@ const runExportCommand = (file: string, destination: string) =>
       configuredFormat: "pdf",
     });
 
-    if ("message" in target) return yield* new UsageError({ message: target.message });
+    if ("message" in target) return yield* UsageError.make({ message: target.message });
 
     const config = defaultsConfiguration();
     const options = yield* Effect.fromResult(exportOptionsOf([])).pipe(
-      Effect.mapError(
-        (rejection) => new UsageError({ message: configurationErrorMessage(rejection) }),
+      Effect.mapError((rejection) =>
+        UsageError.make({ message: configurationErrorMessage(rejection) }),
       ),
     );
     const renderOptions = projectRenderOptions(config);
@@ -179,54 +180,15 @@ const runExportCommand = (file: string, destination: string) =>
       allowRemote: renderOptions.allowRemote,
       tocListType: renderOptions.tocListType,
       userSheets: userSheetsOf(config),
-    }).pipe(Effect.mapError((error) => new UsageError({ message: error.message })));
+    }).pipe(Effect.mapError((error) => UsageError.make({ message: error.message })));
 
     const written = yield* writeOutput({
       destination: target.destination,
       bytes:
         target.format === "html"
           ? built.bytes
-          : yield* Effect.gen(function* () {
-              const found = yield* discover({ browser: null });
-              if (!found.ok) return yield* new UsageError({ message: found.message });
-              const token = mintSessionId();
-              const context = yield* Effect.context<
-                HttpServer.HttpServer | HttpPlatform.HttpPlatform
-              >();
-              return yield* Effect.scoped(
-                Effect.gen(function* () {
-                  const origin = yield* Effect.acquireRelease(
-                    startExportOrigin({ document: built.bytes, token }).pipe(
-                      Effect.provideContext(context),
-                    ),
-                    (opened) => opened.close,
-                  );
-                  let last: { readonly stage: string; readonly message: string } | null = null;
-                  for (const candidate of found.candidates) {
-                    const attempt = yield* Effect.result(
-                      capturePdf(
-                        {},
-                        {
-                          executable: candidate.path,
-                          url: origin.url,
-                          deadlineMs: deadlineMsFor(source.length, built.fetchedRemote),
-                          header: options.header,
-                          footer: options.footer,
-                          pageName: path.basename(sourcePath),
-                          families: [],
-                        },
-                      ),
-                    );
-                    if (Result.isSuccess(attempt)) return attempt.success;
-                    last = attempt.failure;
-                  }
-                  return yield* new UsageError({
-                    message: last?.message ?? "Markdown Viewer: no print engine answered.",
-                  });
-                }),
-              );
-            }),
-    }).pipe(Effect.mapError((error) => new UsageError({ message: error.message })));
+          : yield* printExportBytes({ built, options, source, sourcePath }),
+    }).pipe(Effect.mapError((error) => UsageError.make({ message: error.message })));
 
     console.log(target.destination);
     return written;
@@ -413,8 +375,12 @@ const runEditor = (
               if (root === null) return;
               const resolved = yield* Effect.result(resolveAsset(root, href));
               if (Result.isFailure(resolved)) return; // silent: no frame, no stage
-              const stats = yield* Effect.result(Effect.tryPromise(() => stat(resolved.success)));
-              if (Result.isFailure(stats) || !stats.success.isFile()) return;
+              const stats = yield* Effect.tryPromise({
+                try: () => stat(resolved.success),
+                catch: (cause) =>
+                  ReadError.make({ path: resolved.success, message: String(cause) }),
+              }).pipe(Effect.option);
+              if (Option.isNone(stats) || !stats.value.isFile()) return;
               yield* options.open(resolved.success);
             }),
           stylesheets: Ref.get(stylesheetsRef),
@@ -443,15 +409,6 @@ const runEditor = (
         };
       });
 
-    const stylesheet = (slot: "markdown" | "code", path: string): Effect.Effect<string | null> =>
-      Effect.sync(() => {
-        try {
-          return stylesheetAddress(slot, readFileSync(path));
-        } catch {
-          return null;
-        }
-      });
-
     const ensureClient = ensureClientBuild({
       exists: () => existsSync(clientIndex),
       build: buildClientQuietly,
@@ -467,16 +424,17 @@ const runEditor = (
     > =>
       Effect.gen(function* () {
         const options = yield* Effect.fromResult(exportOptionsOf(input.request.options)).pipe(
-          Effect.mapError(
-            (rejection) =>
-              new ExportFailure({
-                stage: "build",
-                message: configurationErrorMessage(rejection),
-              }),
+          Effect.mapError((rejection) =>
+            ExportFailure.make({
+              stage: "build",
+              message: configurationErrorMessage(rejection),
+            }),
           ),
         );
         yield* ensureClient.pipe(
-          Effect.mapError((error) => new ExportFailure({ stage: "build", message: error.message })),
+          Effect.mapError((error) =>
+            ExportFailure.make({ stage: "build", message: error.message }),
+          ),
         );
 
         const renderOptions = projectRenderOptions(input.configuration);
@@ -579,8 +537,70 @@ const failureMessage = async (effect: Effect.Effect<unknown, Error>): Promise<st
     : String(error);
 };
 
+const stylesheet = (slot: "markdown" | "code", file: string): Effect.Effect<string | null> =>
+  Effect.sync(() => {
+    try {
+      return stylesheetAddress(slot, readFileSync(file));
+    } catch {
+      return null;
+    }
+  });
+
+const printExportBytes = (input: {
+  readonly built: { readonly bytes: Uint8Array; readonly fetchedRemote: boolean };
+  readonly options: ExportOptions;
+  readonly source: string;
+  readonly sourcePath: string;
+}): Effect.Effect<
+  Uint8Array,
+  UsageError,
+  HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    const found = yield* discover({ browser: null });
+    if (!found.ok) return yield* UsageError.make({ message: found.message });
+    const token = mintSessionId();
+    const context = yield* Effect.context<
+      HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+    >();
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        const origin = yield* Effect.acquireRelease(
+          startExportOrigin({ document: input.built.bytes, token }).pipe(
+            Effect.provideContext(context),
+          ),
+          (opened) => opened.close,
+        );
+        let last: { readonly stage: string; readonly message: string } | null = null;
+        for (const candidate of found.candidates) {
+          const attempt = yield* Effect.result(
+            capturePdf(
+              {},
+              {
+                executable: candidate.path,
+                url: origin.url,
+                deadlineMs: deadlineMsFor(input.source.length, input.built.fetchedRemote),
+                header: input.options.header,
+                footer: input.options.footer,
+                pageName: basename(input.sourcePath),
+                families: [],
+              },
+            ),
+          );
+          if (Result.isSuccess(attempt)) return attempt.success;
+          last = attempt.failure;
+        }
+        return yield* UsageError.make({
+          message: last?.message ?? "Markdown Viewer: no print engine answered.",
+        });
+      }),
+    );
+  });
+
 const run = async (): Promise<string | null> => {
   if (command instanceof UsageError) {
+    // failureMessage is async, so it has no pipeable overload.
+    // oxlint-disable-next-line effecttsgo/missed-pipeable-opportunity
     return failureMessage(Effect.fail(command).pipe(Effect.provide(baseLayer)));
   }
   if (command._tag === "version") {

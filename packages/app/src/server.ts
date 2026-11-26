@@ -283,7 +283,7 @@ const serveWebSocket = (
         Effect.forEach(
           frames,
           (frame) => handleClientFrame({ ...frameDeps, client }, String(frame)),
-          { discard: true },
+          { concurrency: 1, discard: true },
         ),
       ),
       Effect.forever,

@@ -245,7 +245,7 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
 /** One session with the platform layers every export path needs. */
 const runSession = (options: HarnessOptions = {}) =>
   runSessionMachine(options).pipe(
-    Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeHttpServer.layerTest)),
+    Effect.provide([NodeFileSystem.layer, NodePath.layer, NodeHttpServer.layerTest]),
   );
 
 describe("runEditorSession", () => {
@@ -542,7 +542,7 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        render: () => Effect.fail(new RenderError({ stage: "parse", line: 1, message: "boom" })),
+        render: () => Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "boom" })),
       });
 
       expect(run.written).toHaveLength(1);
@@ -556,7 +556,7 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        ensureClient: Effect.fail(new BuildError({ message: "vite failed" })),
+        ensureClient: Effect.fail(BuildError.make({ message: "vite failed" })),
       });
 
       expect(run.written).toHaveLength(1);
@@ -570,7 +570,7 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        startPage: () => Effect.fail(new PageError({ message: "port busy" })),
+        startPage: () => Effect.fail(PageError.make({ message: "port busy" })),
       });
 
       expect(run.written).toHaveLength(1);
@@ -619,7 +619,7 @@ describe("runEditorSession", () => {
         chunks: [[encodeFrame(documentOf("# first\n"))], [encodeFrame(documentOf("# boom\n"))]],
         render: (text) =>
           text.includes("boom")
-            ? Effect.fail(new RenderError({ stage: "parse", line: 1, message: "boom" }))
+            ? Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "boom" }))
             : Effect.succeed(modelOf()),
       });
 
@@ -652,7 +652,8 @@ describe("runEditorSession", () => {
           }),
       });
 
-      expect(yield* source.localRoot).toBe("/other");
+      const localRoot = yield* source.localRoot;
+      expect(localRoot).toBe("/other");
     }),
   );
 

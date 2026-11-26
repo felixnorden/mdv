@@ -1,5 +1,5 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Schema } from "effect";
+import { Effect, Match, Schema } from "effect";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { PlatformError } from "effect/PlatformError";
@@ -20,7 +20,7 @@ const reject = (
   reason: "traversal" | "symlinkEscape" | "missing",
   message: string,
 ): Effect.Effect<never, AssetRejected> =>
-  Effect.fail(new AssetRejected({ status, reason, message }));
+  Effect.fail(AssetRejected.make({ status, reason, message }));
 
 const contains = (root: string, candidate: string): boolean =>
   candidate === root || candidate.startsWith(`${root}${sep}`);
@@ -72,7 +72,7 @@ export const resolveAsset = (
 
     const resolvedRoot = yield* Effect.tryPromise({
       try: () => realpath(root),
-      catch: () => new AssetRejected({ status: 404, reason: "missing", message: "missing root" }),
+      catch: () => AssetRejected.make({ status: 404, reason: "missing", message: "missing root" }),
     });
 
     const candidate = resolve(resolvedRoot, relative);
@@ -82,7 +82,7 @@ export const resolveAsset = (
 
     const real = yield* Effect.tryPromise({
       try: () => realpath(candidate),
-      catch: () => new AssetRejected({ status: 404, reason: "missing", message: "missing file" }),
+      catch: () => AssetRejected.make({ status: 404, reason: "missing", message: "missing file" }),
     });
 
     if (!contains(resolvedRoot, real)) {
@@ -101,25 +101,16 @@ export type AssetPolicy = {
  * is an attachment with `nosniff`, so a local HTML, SVG, or JS file downloads
  * instead of running on the loopback origin.
  */
-export const assetPolicy = (path: string): AssetPolicy => {
-  switch (extname(path).toLowerCase()) {
-    case ".png":
-      return { contentType: "image/png", inline: true };
-    case ".jpg":
-    case ".jpeg":
-      return { contentType: "image/jpeg", inline: true };
-    case ".gif":
-      return { contentType: "image/gif", inline: true };
-    case ".webp":
-      return { contentType: "image/webp", inline: true };
-    case ".md":
-      return { contentType: "text/markdown; charset=utf-8", inline: true };
-    case ".txt":
-      return { contentType: "text/plain; charset=utf-8", inline: true };
-    default:
-      return { contentType: "application/octet-stream", inline: false };
-  }
-};
+export const assetPolicy = (path: string): AssetPolicy =>
+  Match.value(extname(path).toLowerCase()).pipe(
+    Match.when(".png", () => ({ contentType: "image/png", inline: true })),
+    Match.whenOr(".jpg", ".jpeg", () => ({ contentType: "image/jpeg", inline: true })),
+    Match.when(".gif", () => ({ contentType: "image/gif", inline: true })),
+    Match.when(".webp", () => ({ contentType: "image/webp", inline: true })),
+    Match.when(".md", () => ({ contentType: "text/markdown; charset=utf-8", inline: true })),
+    Match.when(".txt", () => ({ contentType: "text/plain; charset=utf-8", inline: true })),
+    Match.orElse(() => ({ contentType: "application/octet-stream", inline: false })),
+  );
 
 export const localAssetResponse = (
   path: string,

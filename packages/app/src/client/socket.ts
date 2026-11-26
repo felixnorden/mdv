@@ -53,7 +53,9 @@ const defaultUrl = (): string => {
 
 const browserTimers: SocketTimers = {
   setTimeout: (callback, ms) => window.setTimeout(callback, ms),
-  clearTimeout: (handle) => window.clearTimeout(handle as number),
+  clearTimeout: (handle) => {
+    if (typeof handle === "number") window.clearTimeout(handle);
+  },
 };
 
 /**

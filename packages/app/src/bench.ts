@@ -108,7 +108,7 @@ const program = Effect.gen(function* () {
     const patch = patched.update;
 
     const snapshotIds = new Set(snapshot.state.blocks.map((block) => block.id));
-    const idKept = patch.upserts.length === 1 && snapshotIds.has(patch.upserts[0]!.id);
+    const idKept = patch.upserts.length === 1 && snapshotIds.has(patch.upserts[0].id);
 
     console.log(
       [

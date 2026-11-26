@@ -138,8 +138,11 @@ const runCdp = (
 ): Effect.Effect<Uint8Array, CaptureError> =>
   Effect.gen(function* () {
     const created = yield* cdp.send("Target.createTarget", { url: "about:blank" });
+    // The CDP reply is a JSON object; these fields are the protocol's contract.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const targetId = (created as { targetId?: string }).targetId ?? "";
     const attached = yield* cdp.send("Target.attachToTarget", { targetId, flatten: true });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const sessionId = (attached as { sessionId?: string }).sessionId ?? "";
 
     yield* cdp.send("Page.enable", {}, sessionId);
@@ -150,12 +153,14 @@ const runCdp = (
     const script = readinessScript({ families: input.families ?? [] });
     while (true) {
       const answer = yield* evaluate(cdp, readinessExpression, sessionId);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const value = (answer as { result?: { value?: unknown } }).result?.value;
       if (value === "ready") break;
       if (value === "failed") {
         const named = yield* evaluate(cdp, failureExpression, sessionId);
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const asset = (named as { result?: { value?: unknown } }).result?.value;
-        return yield* new CaptureError({
+        return yield* CaptureError.make({
           stage: "load",
           message: `Markdown Viewer: the export could not read ${typeof asset === "string" && asset !== "" ? asset : "an asset"}.`,
         });
@@ -166,13 +171,14 @@ const runCdp = (
 
     yield* Ref.set(stage, "print");
     const printed = yield* cdp.send("Page.printToPDF", printParams(input), sessionId);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const data = (printed as { data?: string }).data ?? "";
     return new Uint8Array(Buffer.from(data, "base64"));
   }).pipe(
     Effect.mapError((error) =>
       error._tag === "CaptureError"
         ? error
-        : new CaptureError({
+        : CaptureError.make({
             stage: "launch",
             message: "the engine's debugging socket failed",
           }),
@@ -199,12 +205,11 @@ export const capturePdf = (
     const profileDir =
       deps.profileDir ??
       (yield* fileSystem.makeTempDirectory({ prefix: "mdv-export-" }).pipe(
-        Effect.mapError(
-          () =>
-            new CaptureError({
-              stage: "launch",
-              message: "no temporary profile could be created",
-            }),
+        Effect.mapError(() =>
+          CaptureError.make({
+            stage: "launch",
+            message: "no temporary profile could be created",
+          }),
         ),
       ));
 
@@ -217,7 +222,7 @@ export const capturePdf = (
         Effect.gen(function* () {
           const left = deadline - (yield* clock.now());
           if (left > 0) yield* clock.sleep(left);
-          return yield* new CaptureError({
+          return yield* CaptureError.make({
             stage: at ?? (yield* Ref.get(stage)),
             message: "the engine did not finish before the export deadline",
           });
@@ -244,12 +249,11 @@ export const capturePdf = (
         const cdp = yield* Effect.acquireRelease(
           timeout(
             connect(endpointOf(active)).pipe(
-              Effect.mapError(
-                () =>
-                  new CaptureError({
-                    stage: "launch",
-                    message: "the engine's debugging socket did not open",
-                  }),
+              Effect.mapError(() =>
+                CaptureError.make({
+                  stage: "launch",
+                  message: "the engine's debugging socket did not open",
+                }),
               ),
             ),
             "launch",

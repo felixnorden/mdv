@@ -28,7 +28,7 @@ describe("output writer", () => {
             writeFile: (path, bytes) =>
               Effect.sync(() => {
                 writeFileSync(path, bytes);
-              }).pipe(Effect.andThen(Effect.fail(new WriteError({ path, message: "disk full" })))),
+              }).pipe(Effect.andThen(Effect.fail(WriteError.make({ path, message: "disk full" })))),
           },
         }),
       );

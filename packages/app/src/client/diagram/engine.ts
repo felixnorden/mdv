@@ -39,7 +39,10 @@ export type RenderDeps = {
 };
 
 export const realEngine: Engine = {
+  // The port accepts unknown families; the registry knows the loaded one.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   register: (module) => register(module as Parameters<typeof register>[number]),
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   registered: (family) => registered(family as DiagramType),
   render: (source, options) => render(source, options),
 };

@@ -26,12 +26,12 @@ const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
 /** Loopback only; exposure is refused before a process exists (PT-5). */
 export const loopbackOnly = (host: string, expose: boolean): UsageError | null => {
   if (expose) {
-    return new UsageError({
+    return UsageError.make({
       message: `Refusing to open the preview to the world (--expose). PT-5 keeps the endpoint on loopback.`,
     });
   }
   if (!LOOPBACK.has(host)) {
-    return new UsageError({
+    return UsageError.make({
       message: `Refusing non-loopback host ${host}. PT-5 keeps the endpoint on loopback.`,
     });
   }
@@ -41,7 +41,7 @@ export const loopbackOnly = (host: string, expose: boolean): UsageError | null =
 const valueAfter = (args: readonly string[], index: number, flag: string): string | UsageError => {
   const value = args[index + 1];
   if (value === undefined || value === "") {
-    return new UsageError({ message: `editor ${flag} needs a value` });
+    return UsageError.make({ message: `editor ${flag} needs a value` });
   }
   return value;
 };
@@ -78,13 +78,13 @@ const editorArgs = (args: readonly string[]): Command | UsageError => {
       if (value instanceof UsageError) return value;
       const parsed = Number(value);
       if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
-        return new UsageError({ message: `editor --port needs a port number, received ${value}` });
+        return UsageError.make({ message: `editor --port needs a port number, received ${value}` });
       }
       port = parsed;
       index += 1;
       continue;
     }
-    return new UsageError({ message: `Unknown editor argument ${arg}` });
+    return UsageError.make({ message: `Unknown editor argument ${arg}` });
   }
 
   const refused = loopbackOnly(host, expose);
@@ -99,7 +99,7 @@ export const parseArgs = (argv: readonly string[]): Command | UsageError => {
   if (command === "version") {
     return args.length === 0
       ? { _tag: "version" }
-      : new UsageError({ message: `version takes no arguments, received ${args[0]}` });
+      : UsageError.make({ message: `version takes no arguments, received ${args[0]}` });
   }
 
   if (command === "editor") return editorArgs(args);
@@ -108,23 +108,23 @@ export const parseArgs = (argv: readonly string[]): Command | UsageError => {
     const file = args[0];
     const destination = args[1];
     if (file === undefined || file === "") {
-      return new UsageError({ message: "export needs a file argument" });
+      return UsageError.make({ message: "export needs a file argument" });
     }
     if (destination === undefined || destination === "") {
-      return new UsageError({ message: "export needs a destination argument" });
+      return UsageError.make({ message: "export needs a destination argument" });
     }
     return { _tag: "export", file, destination };
   }
 
   if (command !== "render" && command !== "preview" && command !== "dev") {
-    return new UsageError({
+    return UsageError.make({
       message: `Unknown command ${command ?? "(none)"}; expected render, preview, dev, export, editor, or version`,
     });
   }
 
   const file = args[0];
   if (file === undefined || file === "") {
-    return new UsageError({ message: `${command} needs a file argument` });
+    return UsageError.make({ message: `${command} needs a file argument` });
   }
 
   return { _tag: command, file };

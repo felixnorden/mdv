@@ -20,6 +20,9 @@ export type WriteDeps = {
 const describe = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
+const asError = (cause: unknown): Error =>
+  cause instanceof Error ? cause : new Error(String(cause));
+
 /**
  * A temporary file beside the destination, renamed on success and gone on
  * failure. A missing directory is a refusal that names it: creating directories
@@ -34,8 +37,6 @@ export const writeOutput = (input: {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
 
-    const asError = (cause: unknown): Error =>
-      cause instanceof Error ? cause : new Error(String(cause));
     const write =
       input.deps?.writeFile ??
       ((target: string, bytes: Uint8Array) =>
@@ -55,8 +56,8 @@ export const writeOutput = (input: {
 
     const written = yield* Effect.result(
       write(temporary, input.bytes).pipe(
-        Effect.mapError(
-          (cause) => new WriteError({ path: input.destination, message: describe(cause) }),
+        Effect.mapError((cause) =>
+          WriteError.make({ path: input.destination, message: describe(cause) }),
         ),
       ),
     );
@@ -68,12 +69,11 @@ export const writeOutput = (input: {
 
     const moved = yield* Effect.result(
       move(temporary, input.destination).pipe(
-        Effect.mapError(
-          (cause) =>
-            new WriteError({
-              path: input.destination,
-              message: `${describe(cause)} (the destination directory ${directory} may be missing)`,
-            }),
+        Effect.mapError((cause) =>
+          WriteError.make({
+            path: input.destination,
+            message: `${describe(cause)} (the destination directory ${directory} may be missing)`,
+          }),
         ),
       ),
     );

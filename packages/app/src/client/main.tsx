@@ -21,9 +21,12 @@ import { syncThemeSheets } from "./theme-sheets.ts";
 import { useCursorPlacement, useScrollAnchor } from "./scroll.ts";
 import { setPreset } from "./view-presets.ts";
 // The framework layers sit under the app rules; the app variables must still win.
+// oxlint-disable-next-line import/no-unassigned-import
 import "./daisyui.css";
 // The KaTeX stylesheet ships the math fonts; the app variables must still win.
+// oxlint-disable-next-line import/no-unassigned-import
 import "katex/dist/katex.min.css";
+// oxlint-disable-next-line import/no-unassigned-import
 import "./styles.css";
 
 const rootElement = document.getElementById("root");
@@ -127,7 +130,9 @@ const Live = () => {
       status: status.current ?? { textContent: null },
       timers: {
         setTimeout: (callback, ms) => window.setTimeout(callback, ms),
-        clearTimeout: (handle) => window.clearTimeout(handle as number),
+        clearTimeout: (handle) => {
+          if (typeof handle === "number") window.clearTimeout(handle);
+        },
       },
       sendLink: (href) => sendLink.current(href),
     };

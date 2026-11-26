@@ -9,7 +9,7 @@ import { handleContentClick, type ControlDeps } from "./controls.ts";
 
 type ClickTarget = Parameters<typeof handleContentClick>[0]["target"];
 
-const targetOf = (control: unknown): ClickTarget => control as ClickTarget;
+const targetOf = (control: unknown): ClickTarget => control;
 
 /** A text control: a block-level cluster whose label span carries the message. */
 const fence = (text: string) => {
@@ -56,8 +56,8 @@ const iconControl = (selector: string, attribute: string, value: string) => {
   const attributes = new Map<string, string>();
   const button: Record<string, unknown> = {
     getAttribute: (name: string) => (name === attribute ? value : (attributes.get(name) ?? null)),
-    setAttribute: (name: string, value: string) => {
-      attributes.set(name, value);
+    setAttribute: (name: string, next: string) => {
+      attributes.set(name, next);
     },
     removeAttribute: (name: string) => {
       attributes.delete(name);
@@ -200,10 +200,7 @@ describe("handleContentClick", () => {
     const { clipboard, writes } = clipboardSpy();
     const { timers } = fakeTimers();
 
-    handleContentClick(
-      { target: { closest: () => null } as ClickTarget },
-      depsOf(clipboard, timers),
-    );
+    handleContentClick({ target: { closest: () => null } }, depsOf(clipboard, timers));
 
     expect(writes).toEqual([]);
   });
@@ -233,7 +230,7 @@ describe("handleContentClick", () => {
 
     handleContentClick(
       {
-        target: { closest: () => null } as ClickTarget,
+        target: { closest: () => null },
         preventDefault: () => (prevented += 1),
       },
       depsOf(clipboard, timers, undefined, undefined, sendLink),

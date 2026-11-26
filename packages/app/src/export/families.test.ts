@@ -53,7 +53,7 @@ describe("export family bundles", () => {
       if (result.ok) {
         expect(result.families).toEqual(["flowchart", "sequence"]);
         expect(result.bundles.map((bundle) => bundle.name)).toEqual(["flowchart", "sequence"]);
-        expect(result.bundles[0]!.bundle).toBe("/* flowchart */");
+        expect(result.bundles[0].bundle).toBe("/* flowchart */");
       }
     }).pipe(Effect.provide(layer)),
   );

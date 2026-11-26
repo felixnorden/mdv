@@ -46,7 +46,8 @@ describe("watchDirectory", () => {
       fake.emit("rename", "b.md");
       fake.emit("change", "c.md");
 
-      expect(yield* Fiber.join(fiber)).toEqual([
+      const joined = yield* Fiber.join(fiber);
+      expect(joined).toEqual([
         { path: "/docs/a.md", event: "rename" },
         { path: "/docs/b.md", event: "rename" },
         { path: "/docs/c.md", event: "change" },
@@ -66,7 +67,8 @@ describe("watchDirectory", () => {
       yield* Effect.yieldNow;
       fake.emit("change", null);
 
-      expect(yield* Fiber.join(fiber)).toEqual([{ path: "/docs", event: "change" }]);
+      const joined = yield* Fiber.join(fiber);
+      expect(joined).toEqual([{ path: "/docs", event: "change" }]);
     }),
   );
 

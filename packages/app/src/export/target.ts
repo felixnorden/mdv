@@ -1,6 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Path } from "effect";
+import { Effect, Match, Path } from "effect";
 
 export type ExportFormat = "pdf" | "html";
 
@@ -18,16 +18,12 @@ export type ExportTargetInput = {
   readonly configuredFormat: string;
 };
 
-const formatOf = (value: string): ExportFormat | null => {
-  switch (value.toLowerCase()) {
-    case ".pdf":
-      return "pdf";
-    case ".html":
-      return "html";
-    default:
-      return null;
-  }
-};
+const formatOf = (value: string): ExportFormat | null =>
+  Match.value(value.toLowerCase()).pipe(
+    Match.when(".pdf", () => "pdf" as const),
+    Match.when(".html", () => "html" as const),
+    Match.orElse(() => null),
+  );
 
 const configuredOf = (value: string): ExportFormat => (value === "html" ? "html" : "pdf");
 

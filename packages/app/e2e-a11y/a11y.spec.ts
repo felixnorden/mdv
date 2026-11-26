@@ -3,7 +3,7 @@
  * AR-1's browser evidence: axe-core over the rendered page, outside
  * `bun run check`. Every fixture is copied to a temporary path first.
  */
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e/preview-server.ts";

@@ -1,4 +1,6 @@
-import type { BlockId, CursorMessage, SessionMessage } from "@mdv/core/protocol";
+import { BlockIdSchema, type BlockId } from "@mdv/core";
+import type { CursorMessage, SessionMessage } from "@mdv/core/protocol";
+import { Schema } from "effect";
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 import {
@@ -49,7 +51,7 @@ const offsetsOf = (container: HTMLElement): Map<BlockId, number> => {
   for (const element of container.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)) {
     const blockId = element.dataset.blockId;
     if (blockId === undefined) continue;
-    offsets.set(blockId as BlockId, element.getBoundingClientRect().top);
+    offsets.set(Schema.decodeSync(BlockIdSchema)(blockId), element.getBoundingClientRect().top);
   }
 
   return offsets;

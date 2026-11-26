@@ -337,8 +337,8 @@ const morphCard = (card: HTMLElement, from: Box): Box => {
     if (token === morphCount) delete card.dataset.morphing;
     animation.cancel();
   };
-  animation.onfinish = finish;
-  animation.oncancel = finish;
+  animation.addEventListener("finish", finish);
+  animation.addEventListener("cancel", finish);
 
   return to;
 };

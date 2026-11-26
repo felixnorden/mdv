@@ -60,6 +60,8 @@ export const App = ({
   return (
     <div
       className="preview-shell"
+      // React's CSSProperties omits the custom properties this shell sets.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       style={layoutStyleOf(state.session) as CSSProperties | undefined}
       data-sidebar={sidebar}
       data-animated={animated}

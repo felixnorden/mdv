@@ -63,8 +63,8 @@ describe("engine discovery", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         for (const row of rows) expect(result.message).toContain(row.path);
-        expect(result.message.indexOf(rows[0]!.path)).toBeLessThan(
-          result.message.indexOf(rows[1]!.path),
+        expect(result.message.indexOf(rows[0].path)).toBeLessThan(
+          result.message.indexOf(rows[1].path),
         );
         expect(result.message).toContain("(missing)");
         expect(result.message).toContain("install a browser");

@@ -75,8 +75,8 @@ test("repaints both modes without a reload and without replacing a block", async
     await page.selectOption('[data-theme-select="light"]', "light-plus");
     await page.waitForFunction(
       () =>
-        (document.querySelector('[data-theme-select="light"]') as HTMLSelectElement | null)
-          ?.value === "light-plus",
+        document.querySelector<HTMLSelectElement>('[data-theme-select="light"]')?.value ===
+        "light-plus",
     );
     const lightChosen = await waitForRepaint(page, lightDefault);
 
@@ -90,8 +90,8 @@ test("repaints both modes without a reload and without replacing a block", async
     await page.selectOption('[data-theme-select="dark"]', "dark-plus");
     await page.waitForFunction(
       () =>
-        (document.querySelector('[data-theme-select="dark"]') as HTMLSelectElement | null)
-          ?.value === "dark-plus",
+        document.querySelector<HTMLSelectElement>('[data-theme-select="dark"]')?.value ===
+        "dark-plus",
     );
     const darkChosen = await waitForRepaint(page, darkDefault);
 
@@ -105,8 +105,8 @@ test("repaints both modes without a reload and without replacing a block", async
     await page.selectOption('[data-theme-select="light"]', "github-light-default");
     await page.waitForFunction(
       () =>
-        (document.querySelector('[data-theme-select="light"]') as HTMLSelectElement | null)
-          ?.value === "github-light-default",
+        document.querySelector<HTMLSelectElement>('[data-theme-select="light"]')?.value ===
+        "github-light-default",
     );
     const lightAgain = await waitForRepaint(page, lightChosen);
     for (const [index, colours] of lightAgain.entries()) {
@@ -154,8 +154,8 @@ test("a non-default page theme keeps every code role resolving", async ({ page }
     await page.selectOption('[data-theme-select="light"]', "light-plus");
     await page.waitForFunction(
       () =>
-        (document.querySelector('[data-theme-select="light"]') as HTMLSelectElement | null)
-          ?.value === "light-plus",
+        document.querySelector<HTMLSelectElement>('[data-theme-select="light"]')?.value ===
+        "light-plus",
     );
     const afterCodeTheme = await waitForRepaint(page, before);
     expect(afterCodeTheme).not.toEqual(before);

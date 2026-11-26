@@ -30,7 +30,7 @@ export class PreviewSession extends Context.Service<
     readonly state: Effect.Effect<import("@mdv/core").SessionState | null>;
     readonly lastDocument: Effect.Effect<DocumentModel | null>;
   }
->()("@mdv/preview/PreviewSession") {
+>()("@mdv/preview/preview-session/PreviewSession") {
   static readonly layer = (
     deps: PreviewSessionDeps,
   ): Layer.Layer<PreviewSession, never, DocumentSession> =>

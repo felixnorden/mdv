@@ -158,8 +158,8 @@ describe("installImageFallback", () => {
   const fakeContainer = (images: readonly Element[]) => {
     const listeners: Array<{ type: string; listener: EventListener; capture: boolean }> = [];
     const element = {
-      addEventListener: (type: string, listener: EventListener, capture: boolean) => {
-        listeners.push({ type, listener, capture });
+      addEventListener: (type: string, listener: EventListener, useCapture: boolean) => {
+        listeners.push({ type, listener, capture: useCapture });
       },
       removeEventListener: (type: string, listener: EventListener) => {
         const index = listeners.findIndex(

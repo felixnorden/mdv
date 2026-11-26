@@ -145,6 +145,8 @@ const REFERENCES = ["href", "xlink:href", "xlinkHref"] as const;
 const dropRemoteReferences = (node: unknown): void => {
   const walk = (value: unknown): void => {
     if (typeof value !== "object" || value === null) return;
+    // The sanitizer walker visits hast nodes; only the element shape has a type.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const element = value as Element;
     if (element.type === "element") {
       for (const name of REFERENCES) {

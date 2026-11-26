@@ -91,6 +91,24 @@ const blockState = (): Pick<PreviewState, "order" | "blocks"> => {
   return { order: [block.id], blocks: new Map([[block.id, block]]) };
 };
 
+const sessionState = (overrides: Partial<PreviewState["session"]> = {}): PreviewState =>
+  stateOf({
+    session: {
+      _tag: "session",
+      fileName: "notes.md",
+      title: "Notes",
+      showFileName: true,
+      width: "900px",
+      fontSize: "16px",
+      markdownCss: null,
+      codeCss: null,
+      scrollMode: "middle",
+      smoothScroll: true,
+      themeMode: "system",
+      ...overrides,
+    },
+  });
+
 describe("App", () => {
   it("renders the title and the error banner together", () => {
     const markup = renderToStaticMarkup(
@@ -199,7 +217,7 @@ describe("App", () => {
     ] as const) {
       const selectors = markup.match(/<select[^>]*>[\s\S]*?<\/select>/gu) ?? [];
       expect(selectors).toHaveLength(2);
-      const [code] = selectors.filter((selector) => selector.includes("data-theme-select"));
+      const code = selectors.find((selector) => selector.includes("data-theme-select"));
       expect(code, `${slot} code theme select`).toContain(`data-theme-select="${slot}"`);
       expect(code).toContain('aria-label="Code theme"');
       const ids = [...(code ?? "").matchAll(/<option value="([^"]+)"/gu)].map((m) => m[1]);
@@ -457,24 +475,6 @@ describe("App", () => {
     expect(markup).toContain("Document text");
     expect(markup).toContain("watch: unreadable");
   });
-
-  const sessionState = (overrides: Partial<PreviewState["session"]> = {}): PreviewState =>
-    stateOf({
-      session: {
-        _tag: "session",
-        fileName: "notes.md",
-        title: "Notes",
-        showFileName: true,
-        width: "900px",
-        fontSize: "16px",
-        markdownCss: null,
-        codeCss: null,
-        scrollMode: "middle",
-        smoothScroll: true,
-        themeMode: "system",
-        ...overrides,
-      },
-    });
 
   it("hides the file-name line and keeps the heading", () => {
     const shown = renderToStaticMarkup(<TestApp state={sessionState()} />);
