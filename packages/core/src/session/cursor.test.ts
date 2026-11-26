@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { it } from "@effect/vitest";
+import { Schema } from "effect";
+import { describe, expect } from "vitest";
 
 import type { BlockId } from "../model.ts";
 
@@ -33,4 +35,25 @@ describe("line-to-block resolution", () => {
   it("carries the sequence it resolved against", () => {
     expect(resolveLine({ blocks, line: 7, fraction: 0.25, seq: 9 })?.seq).toBe(9);
   });
+
+  it.prop(
+    "resolves the first containing block or nothing, for any span and line",
+    [Schema.Array(Schema.Struct({ startLine: Schema.Int, endLine: Schema.Int })), Schema.Int],
+    ([spans, line]) => {
+      const generated = spans.map((span, index) =>
+        block(`b${index}`, span.startLine, span.endLine),
+      );
+      const resolved = resolveLine({ blocks: generated, line, fraction: 0.5, seq: 7 });
+      const first = generated.find(
+        (candidate) => line >= candidate.range.startLine && line <= candidate.range.endLine,
+      );
+
+      expect(resolved?.blockId ?? null).toBe(first?.id ?? null);
+      if (resolved !== null) {
+        expect(resolved.line).toBe(line);
+        expect(resolved.fraction).toBe(0.5);
+        expect(resolved.seq).toBe(7);
+      }
+    },
+  );
 });

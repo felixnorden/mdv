@@ -24,6 +24,9 @@ type SpyClient = Client & {
   readonly closes: number;
 };
 
+/** Cancel a body the test does not read, so fetch frees its keep-alive slot. */
+const drain = (response: Response): Promise<void> => response.body?.cancel() ?? Promise.resolve();
+
 const spyClient = (): SpyClient => {
   const frames: string[] = [];
   let closes = 0;
@@ -371,6 +374,7 @@ describe("startServer asset routes", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    await drain(response);
   });
 
   it("answers 404 when no root is bound and never falls back to the local root", async () => {
@@ -390,6 +394,7 @@ describe("startServer asset routes", () => {
     );
 
     expect(response.status).toBe(404);
+    await drain(response);
   });
 
   it("answers 404 for an unknown root segment", async () => {
@@ -398,6 +403,7 @@ describe("startServer asset routes", () => {
     );
 
     expect(response.status).toBe(404);
+    await drain(response);
   });
 
   const withStylesheet = <A>(
@@ -448,6 +454,9 @@ describe("startServer asset routes", () => {
         const traversal = yield* Effect.promise(() =>
           fetch(new URL("/stylesheet/markdown/../x", url)),
         );
+        yield* Effect.promise(() => drain(sibling));
+        yield* Effect.promise(() => drain(madeUpSlot));
+        yield* Effect.promise(() => drain(traversal));
         return {
           status: served.status,
           body: yield* Effect.promise(() => served.text()),
@@ -475,5 +484,6 @@ describe("startServer asset routes", () => {
     );
 
     expect(stale.status).toBe(404);
+    await drain(stale);
   });
 });

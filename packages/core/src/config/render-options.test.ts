@@ -13,6 +13,13 @@ const configOf = (
   return result.config;
 };
 
+/** Bypasses validation to exercise the projection's own type guards. */
+const normalizedOf = (values: Readonly<Record<string, unknown>>): NormalizedConfiguration => ({
+  values: Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, { value, source: "test" }]),
+  ),
+});
+
 describe("render option projection", () => {
   it("projects the render class onto the renderer's option record", () => {
     const options = projectRenderOptions(
@@ -66,5 +73,71 @@ describe("render option projection", () => {
 
     expect(optionsHash(first)).not.toBe(optionsHash(second));
     expect(optionsHash(first)).toBe(optionsHash(same));
+  });
+
+  it("ignores a markdown_it value that is not an object", () => {
+    for (const value of [null, "text", 42]) {
+      expect(projectRenderOptions(normalizedOf({ "render.markdown_it": value }))).toEqual(
+        defaultRenderOptions,
+      );
+    }
+  });
+
+  it("keeps the default for every field of the wrong type", () => {
+    const options = projectRenderOptions(
+      normalizedOf({
+        "render.markdown_it": {
+          html: "yes",
+          linkify: false,
+          breaks: true,
+          quotes: "xy",
+          langPrefix: 42,
+          xhtmlOut: true,
+        },
+        "security.allow_html": "no",
+        "assets.allow_remote": 1,
+        "assets.image_root": 42,
+      }),
+    );
+
+    expect(options).toEqual({
+      ...defaultRenderOptions,
+      linkify: false,
+      breaks: true,
+      xhtmlOut: true,
+    });
+  });
+
+  it("accepts a four-unit quotes value and an empty image root", () => {
+    const options = projectRenderOptions(
+      normalizedOf({
+        "render.markdown_it": { quotes: "«»„‚" },
+        "assets.image_root": "",
+      }),
+    );
+
+    expect(options.quotes).toBe("«»„‚");
+    expect(options.imageRoot).toBe("");
+  });
+
+  it("accepts the all alias and ignores a non-string quotes value", () => {
+    const all = projectRenderOptions(normalizedOf({ "render.markdown_it": { quotes: "all" } }));
+    const notString = projectRenderOptions(normalizedOf({ "render.markdown_it": { quotes: 42 } }));
+
+    expect(all.quotes).toBe("all");
+    expect(notString.quotes).toBe(defaultRenderOptions.quotes);
+  });
+
+  it("projects the defaults from an empty configuration", () => {
+    expect(projectRenderOptions(normalizedOf({}))).toEqual(defaultRenderOptions);
+  });
+
+  it("projects a boolean allow_html and allow_remote", () => {
+    const options = projectRenderOptions(
+      normalizedOf({ "security.allow_html": false, "assets.allow_remote": true }),
+    );
+
+    expect(options.html).toBe(false);
+    expect(options.allowRemote).toBe(true);
   });
 });

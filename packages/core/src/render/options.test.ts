@@ -1,9 +1,21 @@
 import { Result, Schema } from "effect";
-import { describe, expect, it } from "vitest";
+import { it } from "@effect/vitest";
+import { describe, expect } from "vitest";
 
-import { defaultRenderOptions, optionsHash, RenderOptionsSchema } from "./options.ts";
+import {
+  defaultRenderOptions,
+  optionsHash,
+  RenderOptionsSchema,
+  type RenderOptions,
+} from "./options.ts";
 
 const decode = (input: unknown) => Schema.decodeUnknownResult(RenderOptionsSchema)(input);
+
+/**
+ * The generator cannot satisfy the four-unit `quotes` filter, so generation
+ * widens that one field. The hash only reads the string, filter or not.
+ */
+const ArbitraryOptions = Schema.Struct({ ...RenderOptionsSchema.fields, quotes: Schema.String });
 
 describe("RenderOptionsSchema", () => {
   it("decodes a record with all ten fields and the shipped defaults", () => {
@@ -121,6 +133,51 @@ describe("optionsHash", () => {
     const on = optionsHash({ ...defaultRenderOptions, xhtmlOut: true });
 
     expect(on).toBe(off);
+  });
+
+  /** One valid alternate value per hashed member, derived from the generated record. */
+  const SALT_MUTATIONS: ReadonlyArray<
+    readonly [string, (options: RenderOptions) => RenderOptions]
+  > = [
+    ["html", (options) => ({ ...options, html: !options.html })],
+    ["linkify", (options) => ({ ...options, linkify: !options.linkify })],
+    ["breaks", (options) => ({ ...options, breaks: !options.breaks })],
+    ["typographer", (options) => ({ ...options, typographer: !options.typographer })],
+    [
+      "quotes",
+      (options) => ({
+        ...options,
+        quotes: options.quotes === "all" ? "\u00AB\u00BB\u2039\u203A" : "all",
+      }),
+    ],
+    ["langPrefix", (options) => ({ ...options, langPrefix: `${options.langPrefix}-x` })],
+    [
+      "tocListType",
+      (options) => ({ ...options, tocListType: options.tocListType === "ol" ? "ul" : "ol" }),
+    ],
+    [
+      "imageRoot",
+      (options) => ({ ...options, imageRoot: options.imageRoot === null ? "/salt" : null }),
+    ],
+    ["allowRemote", (options) => ({ ...options, allowRemote: !options.allowRemote })],
+  ];
+
+  it.prop(
+    "changes the salt when any of the nine members changes",
+    [ArbitraryOptions],
+    ([options]) => {
+      const base = optionsHash(options);
+
+      for (const [name, mutate] of SALT_MUTATIONS) {
+        expect(optionsHash(mutate(options)), name).not.toBe(base);
+      }
+    },
+  );
+
+  it.prop("keeps xhtmlOut out of the salt for any options", [ArbitraryOptions], ([options]) => {
+    const flipped = { ...options, xhtmlOut: !options.xhtmlOut };
+
+    expect(optionsHash(flipped)).toBe(optionsHash(options));
   });
 
   it("distinguishes an unset image root from an empty one", () => {

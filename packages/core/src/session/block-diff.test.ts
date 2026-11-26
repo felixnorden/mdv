@@ -1,10 +1,19 @@
+import { it } from "@effect/vitest";
+import { Schema } from "effect";
+import { describe, expect } from "vitest";
+
 import type { BlockId } from "../model.ts";
-import { describe, expect, it } from "vitest";
 
 import { diffBlocks, type BlockIdentity } from "./block-diff.ts";
 
 const identity = (...hashes: readonly string[]): BlockIdentity[] =>
   hashes.map((hash, index) => ({ id: `id${index + 1}` as BlockId, hash }));
+
+/** Ids are derived from the position so the generator never repeats an id. */
+const identities = (hashes: readonly string[]): BlockIdentity[] =>
+  hashes.map((hash, index) => ({ id: `p${index}` as BlockId, hash }));
+
+const Hashes = Schema.Array(Schema.String);
 
 describe("diffBlocks", () => {
   it("carries every id when the hash list is unchanged", () => {
@@ -68,5 +77,49 @@ describe("diffBlocks", () => {
     const diff = diffBlocks(identity("a", "b"), ["a", "b", "x"]);
 
     expect(diff.assignments).toEqual(["id1", "id2", null]);
+  });
+
+  // The conservation invariant: every previous id is either reassigned or
+  // retired, never both, and never dropped.
+  it.prop(
+    "keeps every previous id whole across any hash pair",
+    [Hashes, Hashes],
+    ([previousHashes, nextHashes]) => {
+      const previous = identities(previousHashes);
+      const diff = diffBlocks(previous, nextHashes);
+      const assigned = diff.assignments.filter((id): id is BlockId => id !== null);
+
+      expect(diff.assignments).toHaveLength(nextHashes.length);
+      expect(assigned.length + diff.removed.length).toBe(previous.length);
+    },
+  );
+
+  it.prop(
+    "assigns each previous id once and removes only unassigned ids",
+    [Hashes, Hashes],
+    ([previousHashes, nextHashes]) => {
+      const previous = identities(previousHashes);
+      const diff = diffBlocks(previous, nextHashes);
+      const assigned = diff.assignments.filter((id): id is BlockId => id !== null);
+      const assignedSet = new Set(assigned);
+      const previousIds = new Set(previous.map((block) => block.id));
+
+      expect(new Set(assigned).size).toBe(assigned.length);
+      expect(new Set(diff.removed).size).toBe(diff.removed.length);
+      for (const id of assigned)
+        expect(previousIds.has(id), `unknown assigned id ${id}`).toBe(true);
+      for (const id of diff.removed)
+        expect(previousIds.has(id), `unknown removed id ${id}`).toBe(true);
+      for (const id of diff.removed)
+        expect(assignedSet.has(id), `id ${id} is both kept and removed`).toBe(false);
+    },
+  );
+
+  it.prop("keeps each id in order when the hash list did not change", [Hashes], ([hashes]) => {
+    const previous = identities(hashes);
+    const diff = diffBlocks(previous, hashes);
+
+    expect(diff.assignments).toEqual(previous.map((block) => block.id));
+    expect(diff.removed).toEqual([]);
   });
 });

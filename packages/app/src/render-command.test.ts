@@ -1,6 +1,7 @@
 import { layer } from "@effect/vitest";
 import { Renderer, RenderError, type DocumentModel } from "@mdv/core";
 import { Effect, Layer } from "effect";
+import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
 import { runRender } from "./render-command.ts";
@@ -38,6 +39,30 @@ const failingError = new RenderError({ stage: "highlight", line: 7, message: "bo
 const failingLayer = Layer.succeed(
   Renderer,
   Renderer.of({ render: () => Effect.fail(failingError) }),
+);
+
+const longDocument: DocumentModel = {
+  title: null,
+  optionsHash: "fedcba9876543210",
+  blocks: [
+    {
+      kind: "paragraph",
+      range: { startLine: 1, endLine: 1 },
+      hash: "cccccccccccccccc",
+      hast: [{ type: "text", value: "short" }],
+    },
+    {
+      kind: "paragraph",
+      range: { startLine: 2, endLine: 2 },
+      hash: "dddddddddddddddd",
+      hast: [{ type: "text", value: "x".repeat(100) }],
+    },
+  ],
+};
+
+const longLayer = Layer.succeed(
+  Renderer,
+  Renderer.of({ render: () => Effect.succeed(longDocument) }),
 );
 
 layer(okLayer)("runRender", (tests) => {
@@ -81,6 +106,61 @@ layer(failingLayer)("runRender with a failing renderer", (tests) => {
 
       expect(error).toBe(failingError);
       expect(lines).toEqual([]);
+    }),
+  );
+});
+
+layer(okLayer)("runRender with a real file", (tests) => {
+  tests.effect("uses the disk reader when none is injected", () => {
+    const lines: string[] = [];
+
+    return Effect.gen(function* () {
+      yield* runRender({
+        file: fileURLToPath(new URL("../../../fixtures/kitchen-sink.md", import.meta.url)),
+        write: (line) => lines.push(line),
+      });
+
+      expect(lines[0]).toBe("title: Kitchen Sink");
+    });
+  });
+});
+
+layer(okLayer)("runRender with a missing file", (tests) => {
+  tests.effect("fails with the read error and writes nothing", () => {
+    const lines: string[] = [];
+
+    return Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        runRender({
+          file: "/mdv-missing-file.md",
+          write: (line) => lines.push(line),
+        }),
+      );
+
+      if (error._tag !== "ReadError") throw new Error(`expected ReadError, got ${error._tag}`);
+      expect(error.path).toBe("/mdv-missing-file.md");
+      expect(error.message.length).toBeGreaterThan(0);
+      expect(lines).toEqual([]);
+    });
+  });
+});
+
+layer(longLayer)("runRender with long block HTML", (tests) => {
+  tests.effect("shortens only the preview that exceeds sixty characters", () =>
+    Effect.gen(function* () {
+      const lines: string[] = [];
+
+      yield* runRender({
+        file: "a.md",
+        write: (line) => lines.push(line),
+        readFile: () => Effect.succeed("source"),
+      });
+
+      const short = lines.find((line) => line.includes("cccccccccccccccc"));
+      const long = lines.find((line) => line.includes("dddddddddddddddd"));
+      expect(short).toContain('"short"');
+      expect(short).not.toContain("…");
+      expect(long).toContain(`"${"x".repeat(60)}…"`);
     }),
   );
 });

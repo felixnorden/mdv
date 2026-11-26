@@ -1,5 +1,7 @@
+import { it } from "@effect/vitest";
+import { Schema } from "effect";
 import MarkdownIt from "markdown-it";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { createMarkdownIt } from "./blocks.ts";
 import { parseImageSize } from "./image-size.ts";
@@ -37,6 +39,34 @@ describe("parseImageSize", () => {
     expect(parseImageSize("120")).toBeNull();
     expect(parseImageSize("=0")).toBeNull();
   });
+
+  const GeneratedSpec = Schema.Struct({
+    width: Schema.Int,
+    height: Schema.Int,
+    shape: Schema.Literals(["width", "both", "height"]),
+  });
+
+  it.prop(
+    "normalizes every generated spec to a positive side or null",
+    [GeneratedSpec],
+    ([input]) => {
+      const spec =
+        input.shape === "width"
+          ? `=${input.width}`
+          : input.shape === "both"
+            ? `=${input.width}x${input.height}`
+            : `=x${input.height}`;
+      const expectedWidth = input.shape === "height" ? null : input.width > 0 ? input.width : null;
+      const expectedHeight =
+        input.shape === "width" ? null : input.height > 0 ? input.height : null;
+
+      expect(parseImageSize(spec)).toEqual(
+        expectedWidth === null && expectedHeight === null
+          ? null
+          : { width: expectedWidth, height: expectedHeight },
+      );
+    },
+  );
 });
 
 describe("the image-size rule", () => {
