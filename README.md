@@ -73,6 +73,10 @@ Open Vite's URL. The fixed dev port is defined once in
 `packages/app/src/dev-config.ts`; `preview` never reads it. Development uses
 `fixtures/kitchen-sink.md` unless you edit the `dev` script.
 
+The suite runs on Vitest. `bun run coverage` writes an opt-in coverage report and
+stays outside the gate. `docs/test-suite-audit.md` records the measurements and
+the remaining gaps.
+
 ## Editor
 
 The Neovim and Vim adapters live in `packages/editor`. Install them with your
