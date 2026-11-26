@@ -1,6 +1,31 @@
 export * from "./protocol.ts";
 export * from "./config/index.ts";
 export * from "./model.ts";
+export { classifyFence, leadingLineOf, type Classification } from "./diagram/classify.ts";
+export { DIAGRAM_FAILURES, sentenceFor, type DiagramFailure } from "./diagram/failures.ts";
+export {
+  BODY_MARKERS,
+  compareFamilies,
+  FAMILY_TABLE,
+  LANGUAGES,
+  LEADING_LINES,
+  LEADING_PREFIXES,
+  PLAIN_LANGUAGES,
+  UNDRAWN_LANGUAGES,
+  UNDRAWN_MARKERS,
+  UNCOVERED_LANGUAGES,
+  type BodyMarkerRow,
+  type Coverage,
+  type Family,
+  type LeadingLineRow,
+} from "./diagram/families.ts";
+export { reservationPx } from "./diagram/reservation.ts";
+export {
+  FLOWCHART_TARGET,
+  SEQUENCE_HEADER,
+  translateFence,
+  type Translation,
+} from "./diagram/translate.ts";
 export * from "./render/assets.ts";
 export * from "./render/document.ts";
 export * from "./render/highlight.ts";

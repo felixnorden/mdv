@@ -1,7 +1,13 @@
 import type { Element, ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
-import { collectBlocks, createMarkdownIt, type MarkdownParser, type Token } from "./blocks.ts";
+import {
+  collectBlocks,
+  createMarkdownIt,
+  markerOf,
+  type MarkdownParser,
+  type Token,
+} from "./blocks.ts";
 import { defaultRenderOptions } from "./options.ts";
 
 const collect = (nodes: readonly ElementContent[], tagName: string): Element[] => {
@@ -462,5 +468,13 @@ describe("image sizes", () => {
     expect(blocks[0]?.kind).toBe("paragraph");
     expect(collect(hast, "p")).toHaveLength(1);
     expect(collect(hast, "img")).toHaveLength(1);
+  });
+});
+
+describe("diagram markers", () => {
+  it("reports an open marker when the fence's first non-empty line is @startuml", () => {
+    expect(markerOf("\n@startuml\nA -> B\n@enduml")).toBe("open");
+    expect(markerOf("A -> B")).toBeNull();
+    expect(markerOf("@enduml\n@startuml")).toBeNull();
   });
 });

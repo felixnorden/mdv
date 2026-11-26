@@ -13,6 +13,17 @@ export const PROTOCOL_VERSION = 1;
  * A block on the wire. `hast` crosses as an unknown envelope field: the server
  * never re-validates a tree it just built, and the page guards it on arrival.
  */
+export const DiagramPayloadSchema = Schema.Struct({
+  family: Schema.String,
+  syntax: Schema.String,
+  source: Schema.String,
+  translated: Schema.String,
+  // A translated line to its fence line; absent when the source is already Mermaid.
+  lines: Schema.optionalKey(Schema.Array(Schema.Number)),
+  coverage: Schema.Literals(["covered", "undrawn", "uncovered"]),
+});
+export type DiagramPayload = Schema.Schema.Type<typeof DiagramPayloadSchema>;
+
 export const WireBlockSchema = Schema.Struct({
   id: BlockIdSchema,
   hash: Schema.String,
@@ -20,6 +31,8 @@ export const WireBlockSchema = Schema.Struct({
   // Snapshot-scoped: a patch does not refresh unchanged ranges.
   range: LineRangeSchema,
   hast: Schema.Unknown,
+  // Optional so the thirteen earlier kinds decode unchanged (D18).
+  diagram: Schema.optionalKey(DiagramPayloadSchema),
 });
 export type WireBlock = Schema.Schema.Type<typeof WireBlockSchema>;
 
@@ -121,6 +134,12 @@ export type SessionMessage = Schema.Schema.Type<typeof SessionSchema>;
 export type CursorMessage = Schema.Schema.Type<typeof CursorSchema>;
 export type LinkMessage = Schema.Schema.Type<typeof LinkSchema>;
 export type DocumentUpdate = SnapshotMessage | PatchMessage;
+
+// Re-exported so the page prints the same sentences as the server (C6).
+export { DIAGRAM_FAILURES, sentenceFor } from "./diagram/failures.ts";
+export type { DiagramFailure } from "./diagram/failures.ts";
+export { FAMILY_TABLE } from "./diagram/families.ts";
+export type { Coverage, Family } from "./diagram/families.ts";
 
 const serverMessageJson = Schema.fromJsonString(ServerMessageSchema);
 const clientMessageJson = Schema.fromJsonString(ClientMessageSchema);

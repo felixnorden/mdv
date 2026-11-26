@@ -632,5 +632,517 @@ exports[`renderer fidelity goldens > pins the block models together 1`] = `
     "optionsHash": "fed5aab39722d294",
     "title": null,
   },
+  {
+    "blocks": [
+      {
+        "hash": "4d299c1babbad8a2",
+        "kind": "heading",
+        "range": {
+          "endLine": 1,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "59a4ef90e67910a5",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 4,
+          "startLine": 3,
+        },
+      },
+      {
+        "hash": "f48b4589e3dd894c",
+        "kind": "diagram",
+        "range": {
+          "endLine": 9,
+          "startLine": 6,
+        },
+      },
+      {
+        "hash": "1022fb771107b093",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 11,
+          "startLine": 11,
+        },
+      },
+      {
+        "hash": "38dfd639e6d6687d",
+        "kind": "code",
+        "range": {
+          "endLine": 16,
+          "startLine": 13,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": null,
+  },
+  {
+    "blocks": [
+      {
+        "hash": "d700a030ab8ccf15",
+        "kind": "heading",
+        "range": {
+          "endLine": 1,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "b159c0a81f95e771",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 4,
+          "startLine": 3,
+        },
+      },
+      {
+        "hash": "fc8c543b139943b2",
+        "kind": "diagram",
+        "range": {
+          "endLine": 12,
+          "startLine": 6,
+        },
+      },
+      {
+        "hash": "95f46c9a7061f249",
+        "kind": "diagram",
+        "range": {
+          "endLine": 18,
+          "startLine": 14,
+        },
+      },
+      {
+        "hash": "2f08bec7b9291caa",
+        "kind": "diagram",
+        "range": {
+          "endLine": 26,
+          "startLine": 20,
+        },
+      },
+      {
+        "hash": "700941aae93cf5d2",
+        "kind": "diagram",
+        "range": {
+          "endLine": 32,
+          "startLine": 28,
+        },
+      },
+      {
+        "hash": "a77ad041fb814830",
+        "kind": "diagram",
+        "range": {
+          "endLine": 37,
+          "startLine": 34,
+        },
+      },
+      {
+        "hash": "c331307ba773057f",
+        "kind": "diagram",
+        "range": {
+          "endLine": 44,
+          "startLine": 39,
+        },
+      },
+      {
+        "hash": "72eb7127dfdcaebb",
+        "kind": "diagram",
+        "range": {
+          "endLine": 50,
+          "startLine": 46,
+        },
+      },
+      {
+        "hash": "32ca5334f42520bc",
+        "kind": "diagram",
+        "range": {
+          "endLine": 57,
+          "startLine": 52,
+        },
+      },
+      {
+        "hash": "171822bb06781a61",
+        "kind": "diagram",
+        "range": {
+          "endLine": 63,
+          "startLine": 59,
+        },
+      },
+      {
+        "hash": "b6d2e0885e3f16d1",
+        "kind": "diagram",
+        "range": {
+          "endLine": 70,
+          "startLine": 65,
+        },
+      },
+      {
+        "hash": "4cee56b8b5f3c82d",
+        "kind": "diagram",
+        "range": {
+          "endLine": 75,
+          "startLine": 72,
+        },
+      },
+      {
+        "hash": "14c1155fa78d708b",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 77,
+          "startLine": 77,
+        },
+      },
+      {
+        "hash": "d7602fbb92239913",
+        "kind": "code",
+        "range": {
+          "endLine": 81,
+          "startLine": 79,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": null,
+  },
+  {
+    "blocks": [
+      {
+        "hash": "cca7ece6cea9826e",
+        "kind": "heading",
+        "range": {
+          "endLine": 1,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "303e97d89b48975c",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 4,
+          "startLine": 3,
+        },
+      },
+      {
+        "hash": "9880f5cad9dd7046",
+        "kind": "diagram",
+        "range": {
+          "endLine": 10,
+          "startLine": 6,
+        },
+      },
+      {
+        "hash": "2aa1c546d062f9ce",
+        "kind": "diagram",
+        "range": {
+          "endLine": 17,
+          "startLine": 12,
+        },
+      },
+      {
+        "hash": "9dd9b6e3d6dfa9ce",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 19,
+          "startLine": 19,
+        },
+      },
+      {
+        "hash": "b04fe9bea2710f7e",
+        "kind": "diagram",
+        "range": {
+          "endLine": 24,
+          "startLine": 21,
+        },
+      },
+      {
+        "hash": "8644ed1db2f9dabf",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 26,
+          "startLine": 26,
+        },
+      },
+      {
+        "hash": "552833d31401da3e",
+        "kind": "diagram",
+        "range": {
+          "endLine": 32,
+          "startLine": 28,
+        },
+      },
+      {
+        "hash": "49d10b0bb5a186fc",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 34,
+          "startLine": 34,
+        },
+      },
+      {
+        "hash": "68c51e1fbab0cac5",
+        "kind": "diagram",
+        "range": {
+          "endLine": 39,
+          "startLine": 36,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": null,
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06569f628f569291",
+        "kind": "heading",
+        "range": {
+          "endLine": 1,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "49e6d5f807483d9e",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 3,
+          "startLine": 3,
+        },
+      },
+      {
+        "hash": "7d3411a737a0f16a",
+        "kind": "heading",
+        "range": {
+          "endLine": 5,
+          "startLine": 5,
+        },
+      },
+      {
+        "hash": "9a90dcb6c4f25594",
+        "kind": "diagram",
+        "range": {
+          "endLine": 9,
+          "startLine": 7,
+        },
+      },
+      {
+        "hash": "34a3e6febb0e3a32",
+        "kind": "diagram",
+        "range": {
+          "endLine": 13,
+          "startLine": 11,
+        },
+      },
+      {
+        "hash": "eba35b9bb5e0ee11",
+        "kind": "diagram",
+        "range": {
+          "endLine": 17,
+          "startLine": 15,
+        },
+      },
+      {
+        "hash": "cb7fac66c29476dc",
+        "kind": "diagram",
+        "range": {
+          "endLine": 21,
+          "startLine": 19,
+        },
+      },
+      {
+        "hash": "654f2932d44e8936",
+        "kind": "diagram",
+        "range": {
+          "endLine": 27,
+          "startLine": 23,
+        },
+      },
+      {
+        "hash": "d0ed5f782900fd4f",
+        "kind": "heading",
+        "range": {
+          "endLine": 29,
+          "startLine": 29,
+        },
+      },
+      {
+        "hash": "1587dbced172a898",
+        "kind": "diagram",
+        "range": {
+          "endLine": 33,
+          "startLine": 31,
+        },
+      },
+      {
+        "hash": "7c357dd10563d123",
+        "kind": "diagram",
+        "range": {
+          "endLine": 37,
+          "startLine": 35,
+        },
+      },
+      {
+        "hash": "8c571b3001fddf62",
+        "kind": "diagram",
+        "range": {
+          "endLine": 41,
+          "startLine": 39,
+        },
+      },
+      {
+        "hash": "609c84fb915c687a",
+        "kind": "diagram",
+        "range": {
+          "endLine": 45,
+          "startLine": 43,
+        },
+      },
+      {
+        "hash": "1e8a474f28dcf9f0",
+        "kind": "diagram",
+        "range": {
+          "endLine": 49,
+          "startLine": 47,
+        },
+      },
+      {
+        "hash": "e7be8dcbb9c46a21",
+        "kind": "diagram",
+        "range": {
+          "endLine": 53,
+          "startLine": 51,
+        },
+      },
+      {
+        "hash": "2ca511c81bbddbab",
+        "kind": "diagram",
+        "range": {
+          "endLine": 57,
+          "startLine": 55,
+        },
+      },
+      {
+        "hash": "6538eede450a941b",
+        "kind": "diagram",
+        "range": {
+          "endLine": 61,
+          "startLine": 59,
+        },
+      },
+      {
+        "hash": "9d21fa9247c5cc6f",
+        "kind": "diagram",
+        "range": {
+          "endLine": 66,
+          "startLine": 63,
+        },
+      },
+      {
+        "hash": "ca3cf6c45f3225d4",
+        "kind": "diagram",
+        "range": {
+          "endLine": 71,
+          "startLine": 68,
+        },
+      },
+      {
+        "hash": "58ab799f2f08c4fe",
+        "kind": "diagram",
+        "range": {
+          "endLine": 76,
+          "startLine": 73,
+        },
+      },
+      {
+        "hash": "c51980b7e5ef5f7b",
+        "kind": "diagram",
+        "range": {
+          "endLine": 81,
+          "startLine": 78,
+        },
+      },
+      {
+        "hash": "9126eff6d2a86e6b",
+        "kind": "diagram",
+        "range": {
+          "endLine": 86,
+          "startLine": 83,
+        },
+      },
+      {
+        "hash": "046ad5df90b3cf41",
+        "kind": "diagram",
+        "range": {
+          "endLine": 91,
+          "startLine": 88,
+        },
+      },
+      {
+        "hash": "df14aa931fc257fc",
+        "kind": "diagram",
+        "range": {
+          "endLine": 96,
+          "startLine": 93,
+        },
+      },
+      {
+        "hash": "8cc0cfbd5cbc9ba0",
+        "kind": "diagram",
+        "range": {
+          "endLine": 102,
+          "startLine": 98,
+        },
+      },
+      {
+        "hash": "45d5b3c8887c70e8",
+        "kind": "diagram",
+        "range": {
+          "endLine": 107,
+          "startLine": 104,
+        },
+      },
+      {
+        "hash": "335481d26f0d7bc3",
+        "kind": "diagram",
+        "range": {
+          "endLine": 112,
+          "startLine": 109,
+        },
+      },
+      {
+        "hash": "3e686739027e96fc",
+        "kind": "diagram",
+        "range": {
+          "endLine": 117,
+          "startLine": 114,
+        },
+      },
+      {
+        "hash": "9f273c537f911671",
+        "kind": "diagram",
+        "range": {
+          "endLine": 122,
+          "startLine": 119,
+        },
+      },
+      {
+        "hash": "4200fdcffd19bbd4",
+        "kind": "diagram",
+        "range": {
+          "endLine": 127,
+          "startLine": 124,
+        },
+      },
+      {
+        "hash": "98070bcaf736489e",
+        "kind": "diagram",
+        "range": {
+          "endLine": 132,
+          "startLine": 129,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": null,
+  },
 ]
 `;

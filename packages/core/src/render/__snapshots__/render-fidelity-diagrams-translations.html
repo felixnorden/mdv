@@ -1,0 +1,25 @@
+<h2 id="translations">Translations</h2>
+<p>A deprecated <code>sequence-diagrams</code> fence and its Mermaid twin draw the same
+picture. Copy returns what the author typed, not the translation.</p>
+<div data-mdv-diagram="sequence" data-mdv-diagram-syntax="sequence-diagrams" data-mdv-diagram-coverage="covered" data-mdv-reservation="270" style="min-height:270px"><div data-mdv-diagram-state="pending"></div><pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0" hidden><code><span class="line"><span>title T</span></span>
+<span class="line"><span>A->B: hello</span></span>
+<span class="line"><span>B-->A: ok</span></span>
+<span class="line"><span></span></span></code></pre></div>
+<div data-mdv-diagram="sequence" data-mdv-diagram-syntax="mermaid" data-mdv-diagram-coverage="covered" data-mdv-reservation="296" style="min-height:296px"><div data-mdv-diagram-state="pending"></div><pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0" hidden><code><span class="line"><span>sequenceDiagram</span></span>
+<span class="line"><span>  title T</span></span>
+<span class="line"><span>  A->>B: hello</span></span>
+<span class="line"><span>  B-->>A: ok</span></span>
+<span class="line"><span></span></span></code></pre></div>
+<p>A statement outside the published subset shows its source and one error line.</p>
+<div data-mdv-diagram-fallback="untranslatable" data-mdv-diagram="sequence" data-mdv-diagram-syntax="sequence-diagrams" data-mdv-diagram-coverage="covered"><pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0"><code><span class="line"><span>A->B: hi</span></span>
+<span class="line"><span>nonsense ::= (((</span></span>
+<span class="line"><span></span></span></code></pre><p data-mdv-diagram-error="true">This diagram uses a construct the translator cannot express; showing its source (line 2).</p></div>
+<p>The deprecated flowchart syntax translates to a Mermaid flowchart.</p>
+<div data-mdv-diagram="flowchart" data-mdv-diagram-syntax="flowchart" data-mdv-diagram-coverage="covered" data-mdv-reservation="270" style="min-height:270px"><div data-mdv-diagram-state="pending"></div><pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0" hidden><code><span class="line"><span>st=>start: Start</span></span>
+<span class="line"><span>op=>operation: Do</span></span>
+<span class="line"><span>st->op->e</span></span>
+<span class="line"><span></span></span></code></pre></div>
+<p>A flowchart statement outside the subset shows its source and one error line.</p>
+<div data-mdv-diagram-fallback="untranslatable" data-mdv-diagram="flowchart" data-mdv-diagram-syntax="flowchart" data-mdv-diagram-coverage="covered"><pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0"><code><span class="line"><span>op=>operation: Do</span></span>
+<span class="line"><span>op->missing</span></span>
+<span class="line"><span></span></span></code></pre><p data-mdv-diagram-error="true">This diagram uses a construct the translator cannot express; showing its source (line 2).</p></div>

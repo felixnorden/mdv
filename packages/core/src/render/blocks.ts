@@ -5,6 +5,8 @@ import { full as emoji } from "markdown-it-emoji";
 import MarkdownIt, { type MarkdownIt as MarkdownItInstance } from "markdown-it";
 
 import type { BlockKind, LineRange } from "../model.ts";
+import { classifyFence, type Classification } from "../diagram/classify.ts";
+import { translateFence, type Translation } from "../diagram/translate.ts";
 import {
   FOOTNOTE_ID_PATTERN,
   footnoteSectionRange,
@@ -40,7 +42,7 @@ export type MarkdownParser = {
   readonly renderInline?: (tokens: readonly Token[], env: Record<string, unknown>) => string;
 };
 
-export type HastBlockKind = Exclude<BlockKind, "frontMatter" | "code" | "html">;
+export type HastBlockKind = Exclude<BlockKind, "frontMatter" | "code" | "html" | "diagram">;
 
 /** A top-level block before sanitizing, highlighting, and hashing. */
 export type BlockSkeleton =
@@ -49,6 +51,13 @@ export type BlockSkeleton =
       readonly range: LineRange;
       readonly lang: string | null;
       readonly code: string;
+    }
+  | {
+      readonly kind: "diagram";
+      readonly range: LineRange;
+      readonly classification: Classification;
+      readonly source: string;
+      readonly translation: Translation | null;
     }
   | { readonly kind: "html"; readonly range: LineRange; readonly fragment: string }
   | {
@@ -128,12 +137,36 @@ export const collectBlocks = (
     lastLine = range.endLine;
 
     if (kind === "code") {
-      blocks.push({
-        kind: "code",
-        range,
-        lang: token.type === "code_block" ? null : readLang(token.info),
-        code: token.content,
-      });
+      // A diagram language is never a code block (C1); an indented code block is
+      // not a fence and keeps its code treatment.
+      const classification =
+        token.type === "fence"
+          ? classifyFence({
+              info: token.info,
+              content: token.content,
+              marker: markerOf(token.content),
+            })
+          : null;
+      if (classification !== null) {
+        const translation =
+          classification.coverage === "covered"
+            ? translateFence({ syntax: classification.syntax, source: token.content })
+            : null;
+        blocks.push({
+          kind: "diagram",
+          range,
+          classification,
+          source: token.content,
+          translation,
+        });
+      } else {
+        blocks.push({
+          kind: "code",
+          range,
+          lang: token.type === "code_block" ? null : readLang(token.info),
+          code: token.content,
+        });
+      }
     } else if (kind === "html") {
       blocks.push({ kind: "html", range, fragment: token.content });
     } else if (kind === "paragraph" && tocMarkerOf(tokens, index, end) !== null) {
@@ -294,6 +327,16 @@ const kindOf = (type: string): "code" | "html" | HastBlockKind => {
     default:
       return "other";
   }
+};
+
+/** `"open"` when the first non-empty line is `@startuml`; the only marker read. */
+export const markerOf = (content: string): "open" | null => {
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed === "") continue;
+    return trimmed === "@startuml" ? "open" : null;
+  }
+  return null;
 };
 
 const readLang = (info: string): string | null => {

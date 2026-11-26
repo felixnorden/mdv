@@ -32,6 +32,7 @@ const toWire = (block: Block, id: BlockId): WireBlock => ({
   kind: block.kind,
   range: block.range,
   hast: block.hast,
+  ...(block.diagram === undefined ? {} : { diagram: block.diagram }),
 });
 
 /**

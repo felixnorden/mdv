@@ -1,11 +1,11 @@
-import { Result } from "effect";
-import { SchemaAST } from "effect";
+import { Result, Schema, SchemaAST } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
   ClientMessageSchema,
   PROTOCOL_VERSION,
   ServerMessageSchema,
+  WireBlockSchema,
   decodeClientMessage,
   decodeServerMessage,
   encodeClientMessage,
@@ -212,6 +212,38 @@ describe("protocol", () => {
     expect(
       additiveViolations(PAGE_BASELINE, { ...PAGE_ADDITIVE, tags: ["session"] }, pageShapes(), []),
     ).toHaveLength(2);
+  });
+});
+
+describe("diagram block", () => {
+  const diagramBlock = {
+    ...block,
+    kind: "diagram" as const,
+    diagram: {
+      family: "flowchart",
+      syntax: "mermaid",
+      coverage: "covered" as const,
+      source: "flowchart TD\n",
+      translated: "flowchart TD\n",
+    },
+  };
+
+  it("decodes a diagram payload when every field is present", () => {
+    const decoded = Schema.decodeUnknownSync(WireBlockSchema)(structuredClone(diagramBlock));
+
+    expect(decoded.diagram).toEqual(diagramBlock.diagram);
+    expect(() =>
+      Schema.decodeUnknownSync(WireBlockSchema)({
+        ...diagramBlock,
+        diagram: { ...diagramBlock.diagram, coverage: "drawing" },
+      }),
+    ).toThrow();
+  });
+
+  it("decodes a diagram block whose payload is absent", () => {
+    const { diagram: _diagram, ...withoutPayload } = diagramBlock;
+
+    expect(() => Schema.decodeUnknownSync(WireBlockSchema)(withoutPayload)).not.toThrow();
   });
 });
 

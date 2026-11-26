@@ -12,7 +12,8 @@ describe("BlockKindSchema", () => {
     expect(decode("footnote")).toBe("footnote");
   });
 
-  it("rejects an unknown kind", () => {
-    expect(() => decode("diagram")).toThrow();
+  it("accepts the diagram kind and still rejects an unknown one", () => {
+    expect(decode("diagram")).toBe("diagram");
+    expect(() => decode("diagram-ish")).toThrow();
   });
 });

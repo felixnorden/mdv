@@ -24,6 +24,10 @@ const FIXTURE_NAMES = [
   "images-unresolvable",
   "nested/images-relative",
   "themes",
+  "diagrams-declared-language",
+  "diagrams-first-line",
+  "diagrams-translations",
+  "diagrams-uncovered",
 ] as const;
 
 const fixtureOf = (name: string): string =>

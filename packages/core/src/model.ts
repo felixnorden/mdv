@@ -19,6 +19,7 @@ export const BlockKindSchema = Schema.Literals([
   "math",
   "toc",
   "footnote",
+  "diagram",
 ]);
 export type BlockKind = Schema.Schema.Type<typeof BlockKindSchema>;
 

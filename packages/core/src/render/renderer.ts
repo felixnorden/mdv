@@ -5,11 +5,13 @@ import type { ElementContent } from "hast";
 import { collectBlocks, createMarkdownIt } from "./blocks.ts";
 import type { Block, DocumentModel } from "./document.ts";
 import { resolveImageSources } from "./assets.ts";
+import { fallbackBody, reservationBody } from "./diagram-body.ts";
 import { readFrontMatter } from "./front-matter.ts";
 import { hashBlock } from "./hash.ts";
 import { CodeHighlighting } from "./highlight.ts";
 import { optionsHash, type RenderOptions } from "./options.ts";
 import { sanitizeFragment } from "./raw-html.ts";
+import { reservationPx } from "../diagram/reservation.ts";
 
 export const RenderStageSchema = Schema.Literals([
   "frontMatter",
@@ -89,6 +91,65 @@ export class Renderer extends Context.Service<
         }
 
         for (const skeleton of skeletons) {
+          if (skeleton.kind === "diagram") {
+            const floor = reservationPx(
+              skeleton.classification.family,
+              skeleton.range.endLine - skeleton.range.startLine + 1,
+            );
+            const body = yield* (
+              skeleton.classification.coverage !== "covered"
+                ? fallbackBody(highlighting, {
+                    classification: skeleton.classification,
+                    source: skeleton.source,
+                    failure:
+                      skeleton.classification.coverage === "undrawn" ? "undrawn" : "uncovered",
+                  })
+                : skeleton.translation !== null && !skeleton.translation.ok
+                  ? fallbackBody(highlighting, {
+                      classification: skeleton.classification,
+                      source: skeleton.source,
+                      failure: "untranslatable",
+                      line: skeleton.translation.line,
+                    })
+                  : reservationBody(highlighting, {
+                      classification: skeleton.classification,
+                      floor,
+                      source: skeleton.source,
+                    })
+            ).pipe(
+              Effect.mapError(
+                (error) =>
+                  new RenderError({
+                    stage: "highlight",
+                    line: skeleton.range.startLine,
+                    message: error.message,
+                  }),
+              ),
+            );
+            blocks.push({
+              kind: "diagram",
+              range: skeleton.range,
+              hash: hashBlock(body, salt),
+              hast: body,
+              diagram: {
+                family: skeleton.classification.family,
+                syntax: skeleton.classification.syntax,
+                coverage: skeleton.classification.coverage,
+                source: skeleton.source,
+                translated:
+                  skeleton.translation !== null && skeleton.translation.ok
+                    ? skeleton.translation.text
+                    : skeleton.source,
+                ...(skeleton.translation !== null &&
+                skeleton.translation.ok &&
+                skeleton.translation.lines !== undefined
+                  ? { lines: skeleton.translation.lines }
+                  : {}),
+              },
+            });
+            continue;
+          }
+
           if (skeleton.kind === "code") {
             const pre = yield* highlighting
               .highlight({
