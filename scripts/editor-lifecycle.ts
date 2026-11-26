@@ -54,7 +54,7 @@ try {
   const bindEpoch = await waitForBind(firstLog);
   const bindMs = bindEpoch - started;
 
-  first.stdin.end();
+  void first.stdin.end();
   const exit = await waitExit(first, 5000);
   lines.cancel();
 

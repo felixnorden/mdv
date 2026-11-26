@@ -85,14 +85,17 @@ const startServer = () => {
   return { proc, lines };
 };
 
-const send = (proc: ReturnType<typeof startServer>["proc"], frames: readonly Uint8Array[]) => {
-  for (const frame of frames) proc.stdin.write(frame);
-  return proc.stdin.flush();
+const send = async (
+  proc: ReturnType<typeof startServer>["proc"],
+  frames: readonly Uint8Array[],
+): Promise<void> => {
+  for (const frame of frames) void proc.stdin.write(frame);
+  await Promise.resolve(proc.stdin.flush());
 };
 
 const stop = (proc: ReturnType<typeof startServer>["proc"]) => {
   try {
-    proc.stdin.end();
+    void proc.stdin.end();
   } catch {
     // Already gone.
   }

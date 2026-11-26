@@ -132,7 +132,7 @@ for (let run = 0; run < 20; run += 1) {
     bindSamples.push(bindEpoch - started);
     readySamples.push(readyMs);
     lines.cancel();
-    proc.stdin.end();
+    void proc.stdin.end();
     await waitExit(proc, 10_000);
   } catch (cause) {
     await kill(proc);

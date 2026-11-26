@@ -85,7 +85,7 @@ for (let run = 0; run < 20; run += 1) {
     const bindEpoch = await waitForBind(log, 10_000);
     bindSamples.push(bindEpoch - started);
     lines.cancel();
-    proc.stdin.end();
+    void proc.stdin.end();
     await waitExit(proc, 10_000);
   } catch (cause) {
     await kill(proc);

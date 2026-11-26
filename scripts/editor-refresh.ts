@@ -218,7 +218,7 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
 
   const notify = (message: unknown): void => {
     try {
-      proc.stdin.write(encodeMsgpack(message));
+      void proc.stdin.write(encodeMsgpack(message));
       void proc.stdin.flush();
     } catch {
       // The process may have exited already.

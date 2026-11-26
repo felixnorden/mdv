@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    // The Effect language service. `effect-tsgo patch` in the root `postinstall`
+    // script wires this into `tsc`, so `bun run check:types` reports Effect
+    // diagnostics and the editor gets the same quick fixes.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // @effect/vitest's test helpers are the documented harness, even
+        // though Effect marks them unstable. Allow only those two names.
+        "allowedUnstableApis": ["@effect/vitest#it", "@effect/vitest#layer"],
+        // Every package keeps the same severity table; a rule the gate should
+        // stop on is raised here, not in one package's tsconfig.
+        "diagnosticSeverity": {
+          "strictEffectProvide": "warning",
+          "globalJsonInEffect": "warning",
+          "floatingEffect": "error",
+          "catchAllTagDispatchToCatchTag": "warning",
+          "asyncFunction": "warning"
+        },
+        // Suggestions are part of the gate: they name a better Effect shape,
+        // and the work is not finished while one is ignored.
+        "includeSuggestionsInTsc": true,
+        "ignoreEffectSuggestionsInTscExitCode": false,
+        "ignoreEffectErrorsInTscExitCode": false
+      }
+    ]
+  }
+}

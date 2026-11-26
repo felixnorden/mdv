@@ -229,7 +229,7 @@ describe("diagram block", () => {
   };
 
   it("decodes a diagram payload when every field is present", () => {
-    const decoded = Schema.decodeUnknownSync(WireBlockSchema)(structuredClone(diagramBlock));
+    const decoded = Schema.decodeSync(WireBlockSchema)(structuredClone(diagramBlock));
 
     expect(decoded.diagram).toEqual(diagramBlock.diagram);
     expect(() =>
@@ -243,7 +243,7 @@ describe("diagram block", () => {
   it("decodes a diagram block whose payload is absent", () => {
     const { diagram: _diagram, ...withoutPayload } = diagramBlock;
 
-    expect(() => Schema.decodeUnknownSync(WireBlockSchema)(withoutPayload)).not.toThrow();
+    expect(() => Schema.decodeSync(WireBlockSchema)(withoutPayload)).not.toThrow();
   });
 });
 
