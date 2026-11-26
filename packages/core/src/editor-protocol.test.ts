@@ -232,7 +232,7 @@ describe("editor protocol", () => {
   });
 
   it("carries a path on open and no placement instruction", () => {
-    const open = decode(encodeEditorMessage(fixtures.open!));
+    const open = decode(encodeEditorMessage(fixtures.open));
 
     expect(open).toEqual(fixtures.open);
     expect(Object.keys(open)).toEqual(["_tag", "editorProtocolVersion", "path"]);
@@ -270,7 +270,7 @@ describe("editor protocol", () => {
       title: null,
       fileName: "a.md",
     });
-    const editorReady = encodeEditorMessage(fixtures.ready!);
+    const editorReady = encodeEditorMessage(fixtures.ready);
 
     expect(Result.isFailure(decodeEditorMessage(pageReady))).toBe(true);
     expect(Result.isFailure(decodeServerMessage(editorReady))).toBe(true);
@@ -345,7 +345,7 @@ describe("editor protocol", () => {
 
   it("decodes each export member and lists it as additive while the baseline holds", () => {
     for (const tag of ["export", "exportProgress", "exportResult", "exportCancel"] as const) {
-      expect(decode(encodeEditorMessage(fixtures[tag]!)), tag).toEqual(fixtures[tag]);
+      expect(decode(encodeEditorMessage(fixtures[tag])), tag).toEqual(fixtures[tag]);
     }
 
     const schemaShapes = shapes();

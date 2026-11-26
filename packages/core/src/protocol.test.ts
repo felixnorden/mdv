@@ -123,17 +123,17 @@ describe("protocol", () => {
   });
 
   it("pins a golden encoded frame per message", () => {
-    expect(encodeServerMessage(serverFixtures.ready!)).toBe(GOLDEN.ready);
-    expect(encodeServerMessage(serverFixtures.snapshot!)).toBe(GOLDEN.snapshot);
-    expect(encodeServerMessage(serverFixtures.patchWithOrder!)).toBe(GOLDEN.patchWithOrder);
-    expect(encodeServerMessage(serverFixtures.patchWithoutOrder!)).toBe(GOLDEN.patchWithoutOrder);
-    expect(encodeServerMessage(serverFixtures.error!)).toBe(GOLDEN.error);
-    expect(encodeClientMessage(clientFixtures.hello!)).toBe(GOLDEN.hello);
-    expect(encodeClientMessage(clientFixtures.ack!)).toBe(GOLDEN.ack);
-    expect(encodeClientMessage(clientFixtures.requestSnapshot!)).toBe(GOLDEN.requestSnapshot);
-    expect(encodeServerMessage(serverFixtures.session!)).toBe(GOLDEN.session);
-    expect(encodeServerMessage(serverFixtures.cursor!)).toBe(GOLDEN.cursor);
-    expect(encodeClientMessage(clientFixtures.link!)).toBe(GOLDEN.link);
+    expect(encodeServerMessage(serverFixtures.ready)).toBe(GOLDEN.ready);
+    expect(encodeServerMessage(serverFixtures.snapshot)).toBe(GOLDEN.snapshot);
+    expect(encodeServerMessage(serverFixtures.patchWithOrder)).toBe(GOLDEN.patchWithOrder);
+    expect(encodeServerMessage(serverFixtures.patchWithoutOrder)).toBe(GOLDEN.patchWithoutOrder);
+    expect(encodeServerMessage(serverFixtures.error)).toBe(GOLDEN.error);
+    expect(encodeClientMessage(clientFixtures.hello)).toBe(GOLDEN.hello);
+    expect(encodeClientMessage(clientFixtures.ack)).toBe(GOLDEN.ack);
+    expect(encodeClientMessage(clientFixtures.requestSnapshot)).toBe(GOLDEN.requestSnapshot);
+    expect(encodeServerMessage(serverFixtures.session)).toBe(GOLDEN.session);
+    expect(encodeServerMessage(serverFixtures.cursor)).toBe(GOLDEN.cursor);
+    expect(encodeClientMessage(clientFixtures.link)).toBe(GOLDEN.link);
   });
 
   it("keeps a link off the server direction", () => {

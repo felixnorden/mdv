@@ -27,7 +27,7 @@ export const RenderOptionsSchema = Schema.Struct({
   allowRemote: Schema.Boolean,
 });
 
-export type RenderOptions = Schema.Schema.Type<typeof RenderOptionsSchema>;
+export type RenderOptions = typeof RenderOptionsSchema.Type;
 
 export const defaultRenderOptions: RenderOptions = {
   html: true,

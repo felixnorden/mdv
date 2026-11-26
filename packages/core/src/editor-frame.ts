@@ -99,7 +99,7 @@ export const createFrameDecoder = (): FrameDecoder => {
     const reads: FrameRead[] = [];
 
     for (let index = 0; index < chunk.length; index += 1) {
-      const byte = chunk[index]!;
+      const byte = chunk[index];
 
       if (byte === FRAME_TERMINATOR) {
         reads.push(readOf(buffer.subarray(0, length)));

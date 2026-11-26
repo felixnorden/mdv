@@ -19,10 +19,10 @@ export const DiagramPayloadSchema = Schema.Struct({
   source: Schema.String,
   translated: Schema.String,
   // A translated line to its fence line; absent when the source is already Mermaid.
-  lines: Schema.optionalKey(Schema.Array(Schema.Number)),
+  lines: Schema.Number.pipe(Schema.Array, Schema.optionalKey),
   coverage: Schema.Literals(["covered", "undrawn", "uncovered"]),
 });
-export type DiagramPayload = Schema.Schema.Type<typeof DiagramPayloadSchema>;
+export type DiagramPayload = typeof DiagramPayloadSchema.Type;
 
 export const WireBlockSchema = Schema.Struct({
   id: BlockIdSchema,
@@ -34,7 +34,7 @@ export const WireBlockSchema = Schema.Struct({
   // Optional so the thirteen earlier kinds decode unchanged (D18).
   diagram: Schema.optionalKey(DiagramPayloadSchema),
 });
-export type WireBlock = Schema.Schema.Type<typeof WireBlockSchema>;
+export type WireBlock = typeof WireBlockSchema.Type;
 
 const ReadySchema = Schema.Struct({
   _tag: Schema.Literal("ready"),
@@ -56,7 +56,7 @@ const PatchSchema = Schema.Struct({
   seq: Schema.Number,
   title: Schema.NullOr(Schema.String),
   // Sent only when the id sequence changed: insert, delete, or reorder.
-  order: Schema.optionalKey(Schema.Array(BlockIdSchema)),
+  order: BlockIdSchema.pipe(Schema.Array, Schema.optionalKey),
   upserts: Schema.Array(WireBlockSchema),
   removed: Schema.Array(BlockIdSchema),
 });
@@ -124,15 +124,15 @@ export const ClientMessageSchema = Schema.Union([
   LinkSchema,
 ]);
 
-export type ServerMessage = Schema.Schema.Type<typeof ServerMessageSchema>;
-export type ClientMessage = Schema.Schema.Type<typeof ClientMessageSchema>;
-export type ReadyMessage = Schema.Schema.Type<typeof ReadySchema>;
-export type SnapshotMessage = Schema.Schema.Type<typeof SnapshotSchema>;
-export type PatchMessage = Schema.Schema.Type<typeof PatchSchema>;
-export type ErrorMessage = Schema.Schema.Type<typeof ErrorSchema>;
-export type SessionMessage = Schema.Schema.Type<typeof SessionSchema>;
-export type CursorMessage = Schema.Schema.Type<typeof CursorSchema>;
-export type LinkMessage = Schema.Schema.Type<typeof LinkSchema>;
+export type ServerMessage = typeof ServerMessageSchema.Type;
+export type ClientMessage = typeof ClientMessageSchema.Type;
+export type ReadyMessage = typeof ReadySchema.Type;
+export type SnapshotMessage = typeof SnapshotSchema.Type;
+export type PatchMessage = typeof PatchSchema.Type;
+export type ErrorMessage = typeof ErrorSchema.Type;
+export type SessionMessage = typeof SessionSchema.Type;
+export type CursorMessage = typeof CursorSchema.Type;
+export type LinkMessage = typeof LinkSchema.Type;
 export type DocumentUpdate = SnapshotMessage | PatchMessage;
 
 // Re-exported so the page prints the same sentences as the server (C6).

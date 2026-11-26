@@ -82,7 +82,7 @@ describe("diagram blocks", () => {
       tagName: "pre",
       properties: { hidden: true },
     });
-    expect(textOf([sourcePre as ElementContent])).toBe(body);
+    expect(textOf([sourcePre])).toBe(body);
     expect(region?.children.filter((child) => child.type === "text")).toEqual([]);
   });
 
@@ -187,8 +187,8 @@ describe("diagram blocks", () => {
     expect(pre).toMatchObject({ type: "element", tagName: "pre" });
     expect(String((pre as Element).properties?.class)).toContain("shiki");
     expect(String((pre as Element).properties?.class)).toContain("mdv-roles");
-    expect(textOf([pre as ElementContent])).toBe(body);
-    expect(textOf([error as ElementContent])).toBe(sentenceFor("uncovered"));
+    expect(textOf([pre])).toBe(body);
+    expect(textOf([error])).toBe(sentenceFor("uncovered"));
   });
 
   it("renders the undrawn sentence when a mermaid body names an undrawn family", async () => {
@@ -222,12 +222,12 @@ describe("diagram blocks", () => {
 
     const [pre, error] = fallback?.children ?? [];
     expect(pre).toMatchObject({ type: "element", tagName: "pre" });
-    expect(textOf([pre as ElementContent])).toBe("%% just a comment\n");
+    expect(textOf([pre])).toBe("%% just a comment\n");
     expect(error).toMatchObject({
       type: "element",
       tagName: "p",
       properties: { dataMdvDiagramError: "true" },
     });
-    expect(textOf([error as ElementContent])).toBe(sentenceFor("uncovered"));
+    expect(textOf([error])).toBe(sentenceFor("uncovered"));
   });
 });

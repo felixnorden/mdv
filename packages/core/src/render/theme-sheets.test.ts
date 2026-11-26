@@ -134,7 +134,7 @@ describe("theme sheets", () => {
       if (expected === undefined) continue;
 
       const mismatches = declarationMismatches(
-        sheetDeclarations(expected) as Record<string, string>,
+        sheetDeclarations(expected),
         parseSheet(file),
       );
       expect(mismatches, `${id}: ${mismatches.join(", ")}`).toEqual([]);

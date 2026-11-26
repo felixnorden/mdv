@@ -130,17 +130,17 @@ export const EditorMessageSchema = Schema.Union([
   ExportCancelSchema,
 ]);
 
-export type EditorMessage = Schema.Schema.Type<typeof EditorMessageSchema>;
-export type DocumentMessage = Schema.Schema.Type<typeof DocumentSchema>;
-export type ReadyMessage = Schema.Schema.Type<typeof ReadySchema>;
-export type ErrorMessage = Schema.Schema.Type<typeof ErrorSchema>;
-export type ConfigurationMessage = Schema.Schema.Type<typeof ConfigurationSchema>;
-export type CursorMessage = Schema.Schema.Type<typeof CursorSchema>;
-export type OpenMessage = Schema.Schema.Type<typeof OpenSchema>;
-export type ExportMessage = Schema.Schema.Type<typeof ExportSchema>;
-export type ExportProgressMessage = Schema.Schema.Type<typeof ExportProgressSchema>;
-export type ExportResultMessage = Schema.Schema.Type<typeof ExportResultSchema>;
-export type ExportCancelMessage = Schema.Schema.Type<typeof ExportCancelSchema>;
+export type EditorMessage = typeof EditorMessageSchema.Type;
+export type DocumentMessage = typeof DocumentSchema.Type;
+export type ReadyMessage = typeof ReadySchema.Type;
+export type ErrorMessage = typeof ErrorSchema.Type;
+export type ConfigurationMessage = typeof ConfigurationSchema.Type;
+export type CursorMessage = typeof CursorSchema.Type;
+export type OpenMessage = typeof OpenSchema.Type;
+export type ExportMessage = typeof ExportSchema.Type;
+export type ExportProgressMessage = typeof ExportProgressSchema.Type;
+export type ExportResultMessage = typeof ExportResultSchema.Type;
+export type ExportCancelMessage = typeof ExportCancelSchema.Type;
 /** The server's direction: ready, error, open, and the job's two reports. */
 export type ServerToEditorMessage =
   | ReadyMessage
@@ -187,7 +187,7 @@ export const decodeEditorMessage = (
 
   if (Result.isFailure(parsed)) {
     return Result.fail(
-      new EditorProtocolError({
+      EditorProtocolError.make({
         reason: "decode",
         message: "invalid editor frame: the payload is not JSON",
       }),
@@ -199,7 +199,7 @@ export const decodeEditorMessage = (
 
   if (version !== EDITOR_PROTOCOL_VERSION) {
     return Result.fail(
-      new EditorProtocolError({
+      EditorProtocolError.make({
         reason: "version",
         message: `editor protocol version mismatch: client ${versionText(version)}, server ${EDITOR_PROTOCOL_VERSION}`,
         ...(typeof version === "number" ? { clientVersion: version } : {}),
@@ -212,7 +212,7 @@ export const decodeEditorMessage = (
 
   if (Result.isFailure(decoded)) {
     return Result.fail(
-      new EditorProtocolError({
+      EditorProtocolError.make({
         reason: "decode",
         message: "invalid editor frame: the payload does not match the message set",
       }),

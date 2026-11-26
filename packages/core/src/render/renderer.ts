@@ -48,7 +48,7 @@ export class Renderer extends Context.Service<
       options: RenderOptions,
     ) => Effect.Effect<DocumentModel, RenderError>;
   }
->()("@mdv/core/Renderer") {
+>()("@mdv/core/render/renderer") {
   static readonly layer: Layer.Layer<Renderer, never, CodeHighlighting> = Layer.effect(
     Renderer,
     Effect.gen(function* () {
@@ -66,7 +66,7 @@ export class Renderer extends Context.Service<
         const collected = yield* Effect.try({
           try: () => collectDocument(markdownIt, body, options),
           catch: (cause) =>
-            new RenderError({
+            RenderError.make({
               stage: "parse",
               line: 1,
               message: describeCause(cause),
@@ -120,7 +120,7 @@ export class Renderer extends Context.Service<
             ).pipe(
               Effect.mapError(
                 (error) =>
-                  new RenderError({
+                  RenderError.make({
                     stage: "highlight",
                     line: skeleton.range.startLine,
                     message: error.message,
@@ -160,7 +160,7 @@ export class Renderer extends Context.Service<
               .pipe(
                 Effect.mapError(
                   (error) =>
-                    new RenderError({
+                    RenderError.make({
                       stage: "highlight",
                       line: skeleton.range.startLine,
                       message: error.message,
@@ -180,7 +180,7 @@ export class Renderer extends Context.Service<
             const hast = yield* Effect.try({
               try: () => sanitizeFragment(skeleton.fragment),
               catch: (cause) =>
-                new RenderError({
+                RenderError.make({
                   stage: "assemble",
                   line: skeleton.range.startLine,
                   message: describeCause(cause),
@@ -231,5 +231,5 @@ const resolveAssets = (
 ): Effect.Effect<ElementContent[], RenderError> =>
   Effect.try({
     try: () => resolveImageSources(hast, options),
-    catch: (cause) => new RenderError({ stage: "assets", line, message: describeCause(cause) }),
+    catch: (cause) => RenderError.make({ stage: "assets", line, message: describeCause(cause) }),
   });

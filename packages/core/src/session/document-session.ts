@@ -52,7 +52,7 @@ export class DocumentSession extends Context.Service<
       document: DocumentModel,
     ) => Effect.Effect<SessionResult, SessionError>;
   }
->()("@mdv/core/DocumentSession") {
+>()("@mdv/core/session/document-session/DocumentSession") {
   static readonly layer: Layer.Layer<DocumentSession> = Layer.effect(
     DocumentSession,
     Effect.gen(function* () {
@@ -84,7 +84,7 @@ export class DocumentSession extends Context.Service<
         const seen = new Set<string>();
         for (const block of previous.blocks) {
           if (seen.has(block.id)) {
-            return yield* new SessionError({
+            return yield* SessionError.make({
               reason: "duplicateId",
               message: `duplicate block id ${block.id}`,
             });
@@ -102,7 +102,7 @@ export class DocumentSession extends Context.Service<
           seq: (previous?.seq ?? 0) + 1,
           title: document.title,
           optionsHash: document.optionsHash,
-          blocks: document.blocks.map((block, index) => toWire(block, ids[index]!)),
+          blocks: document.blocks.map((block, index) => toWire(block, ids[index])),
         };
         const update: SnapshotMessage = {
           _tag: "snapshot",
@@ -115,7 +115,7 @@ export class DocumentSession extends Context.Service<
 
       const patch = Effect.fnUntraced(function* (previous: SessionState, document: DocumentModel) {
         const { ids, removed } = yield* assignIds(previous, document);
-        const blocks = document.blocks.map((block, index) => toWire(block, ids[index]!));
+        const blocks = document.blocks.map((block, index) => toWire(block, ids[index]));
         const previousById = new Map(previous.blocks.map((block) => [block.id, block] as const));
         const upserts = blocks.filter((block) => {
           const before = previousById.get(block.id);

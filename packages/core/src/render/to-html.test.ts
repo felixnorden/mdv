@@ -59,7 +59,7 @@ describe("documentToHtml", () => {
 
 describe("blockToHtml", () => {
   it("collapses a block to one line", () => {
-    const preview = blockToHtml(document.blocks[2]!);
+    const preview = blockToHtml(document.blocks[2]);
 
     expect(preview).not.toContain("\n");
     expect(preview).toContain("first line second line");

@@ -191,7 +191,7 @@ export class CodeHighlighting extends Context.Service<
     readonly highlight: (request: HighlightRequest) => Effect.Effect<Element, HighlightError>;
     readonly preload: (langs: readonly (string | null)[]) => Effect.Effect<void, HighlightError>;
   }
->()("@mdv/core/CodeHighlighting") {
+>()("@mdv/core/render/highlight/CodeHighlighting") {
   static readonly layer: Layer.Layer<CodeHighlighting> = Layer.unwrap(
     Effect.promise(async () => CodeHighlighting.layerOf(await createRealHighlighter())),
   );
@@ -206,7 +206,7 @@ export class CodeHighlighting extends Context.Service<
         yield* Effect.tryPromise({
           try: () => highlighter.loadLanguage(grammar),
           catch: (cause) =>
-            new HighlightError({
+            HighlightError.make({
               message: `failed to load grammar ${grammar}: ${describeCause(cause)}`,
             }),
         });
@@ -219,12 +219,12 @@ export class CodeHighlighting extends Context.Service<
             theme: ROLE_THEME.name,
           }),
         catch: (cause) =>
-          new HighlightError({ message: `failed to highlight: ${describeCause(cause)}` }),
+          HighlightError.make({ message: `failed to highlight: ${describeCause(cause)}` }),
       });
 
       const pre = findPre(root);
       if (pre === null) {
-        return yield* new HighlightError({ message: "highlighter returned no pre element" });
+        return yield* HighlightError.make({ message: "highlighter returned no pre element" });
       }
       return pre;
     });
@@ -243,7 +243,7 @@ export class CodeHighlighting extends Context.Service<
       yield* Effect.tryPromise({
         try: () => highlighter.loadLanguage(...missing),
         catch: (cause) =>
-          new HighlightError({
+          HighlightError.make({
             message: `failed to load grammars ${missing.join(", ")}: ${describeCause(cause)}`,
           }),
       });
@@ -275,7 +275,7 @@ const createRealHighlighter = async (): Promise<HighlighterPort> => {
       });
       // Grammar modules are independent, so the slow dynamic imports run in
       // parallel. Registration stays sequential: Shiki mutates one registry.
-      const modules = await Promise.all(missing.map((lang) => GRAMMARS[lang as GrammarKey]!()));
+      const modules = await Promise.all(missing.map((lang) => GRAMMARS[lang as GrammarKey]()));
 
       for (const [index, lang] of missing.entries()) {
         await highlighter.loadLanguage(modules[index] as never);

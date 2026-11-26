@@ -81,7 +81,8 @@ describe("DocumentSession", () => {
   it.effect("omits order when the id sequence is unchanged", () =>
     Effect.gen(function* () {
       const first = yield* apply(null, documentOf(["a", "b", "c"]));
-      const patch = patchOf(yield* apply(first.state, documentOf(["a", "b2", "c"])));
+      const next = yield* apply(first.state, documentOf(["a", "b2", "c"]));
+      const patch = patchOf(next);
 
       expect("order" in patch).toBe(false);
     }),
@@ -196,7 +197,8 @@ describe("DocumentSession", () => {
   it.effect("returns an empty-upsert patch for an unchanged document", () =>
     Effect.gen(function* () {
       const first = yield* apply(null, documentOf(["a", "b"]));
-      const patch = patchOf(yield* apply(first.state, documentOf(["a", "b"])));
+      const next = yield* apply(first.state, documentOf(["a", "b"]));
+      const patch = patchOf(next);
 
       expect(patch.upserts).toEqual([]);
       expect(patch.removed).toEqual([]);
@@ -248,7 +250,7 @@ describe("DocumentSession", () => {
   it.effect("fails with duplicateId when the previous state repeats an id", () =>
     Effect.gen(function* () {
       const first = yield* apply(null, documentOf(["a", "b"]));
-      const block = first.state.blocks[0]!;
+      const block = first.state.blocks[0];
       const corrupt: SessionState = { ...first.state, blocks: [block, block] };
 
       const error = yield* Effect.flip(apply(corrupt, documentOf(["a"])));
