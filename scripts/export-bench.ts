@@ -52,15 +52,15 @@ const machine = () => ({
 
 const measureOnce = async (row: Row, directory: string): Promise<number> => {
   const logFile = path.join(directory, "editor.log");
-  const process_ = spawnEditor(logFile);
-  const lines = lineReader(process_.stdout);
+  const editor = spawnEditor(logFile);
+  const lines = lineReader(editor.stdout);
   const text = readFileSync(path.join(root, row.fixture), "utf8");
   const source = path.join(root, row.fixture);
   const destination = path.join(directory, `${row.key}.pdf`);
 
   try {
     writeLine(
-      process_,
+      editor,
       `${JSON.stringify({
         _tag: "document",
         editorProtocolVersion: 1,
@@ -72,7 +72,7 @@ const measureOnce = async (row: Row, directory: string): Promise<number> => {
 
     const started = performance.now();
     writeLine(
-      process_,
+      editor,
       `${JSON.stringify({
         _tag: "export",
         editorProtocolVersion: 1,
@@ -94,7 +94,7 @@ const measureOnce = async (row: Row, directory: string): Promise<number> => {
     }
     return performance.now() - started;
   } finally {
-    process_.kill();
+    editor.kill();
     rmSync(destination, { force: true });
   }
 };

@@ -33,8 +33,8 @@ const exportOnce = async (options: {
   const directory = mkdtempSync(path.join(tmpdir(), "mdv-pdf-editor-"));
   const source = path.join(root, FIXTURE);
   const text = readFileSync(source, "utf8");
-  const process_ = spawnEditor(path.join(directory, "editor.log"));
-  const lines = lineReader(process_.stdout);
+  const editor = spawnEditor(path.join(directory, "editor.log"));
+  const lines = lineReader(editor.stdout);
   const entries =
     options.landscape === true
       ? [{ key: "export.page_size", value: "A4 landscape", source: "frame" }]
@@ -42,12 +42,12 @@ const exportOnce = async (options: {
 
   try {
     writeLine(
-      process_,
+      editor,
       `${JSON.stringify({ _tag: "document", editorProtocolVersion: 1, path: source, text })}\n`,
     );
     await waitForFrame<Frame>(lines, (frame) => frame._tag === "ready", 60_000);
     writeLine(
-      process_,
+      editor,
       `${JSON.stringify({
         _tag: "export",
         editorProtocolVersion: 1,
@@ -66,7 +66,7 @@ const exportOnce = async (options: {
     if (result._tag === "error") throw new Error(`export failed: ${result.message}`);
     if (result.outcome !== "written") throw new Error(`export ended ${result.outcome}`);
   } finally {
-    process_.kill();
+    editor.kill();
     rmSync(directory, { recursive: true, force: true });
   }
 };

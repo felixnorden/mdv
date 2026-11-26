@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+// @ts-check
 /**
  * Reports whether every skill listed in skills-lock.json is restored.
  *
@@ -16,8 +17,17 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lock = JSON.parse(readFileSync(path.join(root, "skills-lock.json"), "utf8"));
+if (typeof lock !== "object" || lock === null || !("skills" in lock)) {
+  throw new Error("skills-lock.json has no skills table");
+}
+const skills = lock.skills;
+if (typeof skills !== "object" || skills === null) {
+  throw new Error("skills-lock.json skills is not a table");
+}
 
-const names = Object.keys(lock.skills);
+/** @type {string[]} */
+const names = [];
+for (const name in skills) names.push(name);
 const missing = names.filter(
   (name) => !existsSync(path.join(root, ".agents", "skills", name, "SKILL.md")),
 );

@@ -124,19 +124,19 @@ const runAdapter = async () => {
   const seen: Record<string, unknown>[] = [];
   await withTimeout(
     new Promise<void>((resolve, reject) => {
-      ws.onerror = () => reject(new Error("the page socket failed"));
-      ws.onopen = () => {
+      ws.addEventListener("error", () => reject(new Error("the page socket failed")));
+      ws.addEventListener("open", () => {
         ws.send(hello());
         ws.send(ack());
-      };
-      ws.onmessage = (event) => {
+      });
+      ws.addEventListener("message", (event) => {
         const message = decode(String(event.data));
         seen.push(message);
         if (message._tag === "session" && message._tag !== "cursor") {
           void send(proc, [cursorFrame()]);
         }
         if (message._tag === "cursor") resolve();
-      };
+      });
     }),
     "the page cursor",
   );

@@ -54,7 +54,7 @@ const createRandom = (seed: number): (() => number) => {
   };
 };
 
-const word = (random: () => number): string => WORDS[Math.floor(random() * WORDS.length)]!;
+const word = (random: () => number): string => WORDS[Math.floor(random() * WORDS.length)];
 
 const sentence = (random: () => number, words: number): string =>
   Array.from({ length: words }, () => word(random)).join(" ");
@@ -84,7 +84,7 @@ const generate = (lineCount: number, seed: number, fenceLimit: number): string =
     const remaining = lineCount - lines.length;
 
     if (position % 100 === 0 && fences < fenceLimit && remaining > 7) {
-      const language = LANGUAGES[fences % LANGUAGES.length]!;
+      const language = LANGUAGES[fences % LANGUAGES.length];
       lines.push(`\`\`\`${language}`);
       for (let index = 0; index < 4; index += 1) {
         lines.push(codeLine(random, language));

@@ -185,6 +185,15 @@ const waitForClose = async (file: string, ms: number): Promise<readonly Record[]
   return readRecords(file);
 };
 
+const waitFor = async (label: string, predicate: () => boolean): Promise<void> => {
+  const deadline = Date.now() + DEADLINE_MS;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await Bun.sleep(POLL_MS);
+  }
+  throw new Error(`${label} timed out after ${DEADLINE_MS} ms`);
+};
+
 const emptyReport = (phase: string): DriverReport => ({
   phase,
   opener: [],
@@ -261,15 +270,6 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
       }
     }
     return last;
-  };
-
-  const waitFor = async (label: string, predicate: () => boolean): Promise<void> => {
-    const deadline = Date.now() + DEADLINE_MS;
-    while (Date.now() < deadline) {
-      if (predicate()) return;
-      await Bun.sleep(POLL_MS);
-    }
-    throw new Error(`${label} timed out after ${DEADLINE_MS} ms`);
   };
 
   const waitForReport = async (
