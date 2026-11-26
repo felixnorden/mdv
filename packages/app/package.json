@@ -20,7 +20,11 @@
   "dependencies": {
     "@effect/platform-bun": "catalog:",
     "@mdv/core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "hast-util-from-html": "catalog:",
+    "hast-util-sanitize": "catalog:",
+    "hast-util-to-html": "catalog:",
+    "pele": "catalog:"
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
@@ -30,6 +34,7 @@
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/bun": "catalog:",
+    "@types/hast": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

@@ -6,11 +6,13 @@
       "name": "mdv",
       "devDependencies": {
         "@effect/tsgo": "catalog:",
+        "@mdv/core": "workspace:*",
         "@tailwindcss/vite": "catalog:",
         "effect": "catalog:",
         "oxfmt": "0.74.0",
         "oxlint": "1.89.0",
         "oxlint-tsgolint": "7.0.2005",
+        "pele": "catalog:",
         "shiki": "catalog:",
         "skills": "1.7.0",
         "typescript": "catalog:",
@@ -24,6 +26,10 @@
         "@effect/platform-bun": "catalog:",
         "@mdv/core": "workspace:*",
         "effect": "catalog:",
+        "hast-util-from-html": "catalog:",
+        "hast-util-sanitize": "catalog:",
+        "hast-util-to-html": "catalog:",
+        "pele": "catalog:",
       },
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
@@ -33,6 +39,7 @@
         "@playwright/test": "catalog:",
         "@tailwindcss/vite": "catalog:",
         "@types/bun": "catalog:",
+        "@types/hast": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
@@ -115,6 +122,7 @@
     "markdown-it": "15.0.3",
     "markdown-it-deflist": "4.0.0",
     "markdown-it-emoji": "3.1.0",
+    "pele": "1.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shiki": "4.5.0",
@@ -572,6 +580,8 @@
     "oxlint-tsgolint": ["oxlint-tsgolint@7.0.2005", "", { "optionalDependencies": { "@oxlint-tsgolint/darwin-arm64": "7.0.2005", "@oxlint-tsgolint/darwin-x64": "7.0.2005", "@oxlint-tsgolint/linux-arm64": "7.0.2005", "@oxlint-tsgolint/linux-x64": "7.0.2005", "@oxlint-tsgolint/win32-arm64": "7.0.2005", "@oxlint-tsgolint/win32-x64": "7.0.2005" }, "bin": { "tsgolint": "./bin/tsgolint.js" } }, "sha512-6ccPGu4u4J9bwYPHXBFPee3RZrX3BboRdU7k14zRDDB1lvN3O7J/vPRFdaEfa1+CWx4xnQQOp4ctoaF66oO0uw=="],
 
     "parse5": ["parse5@7.3.0", "", { "dependencies": { "entities": "^6.0.0" } }, "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw=="],
+
+    "pele": ["pele@1.13.0", "", {}, "sha512-Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw=="],
 
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
 
