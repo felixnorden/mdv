@@ -272,11 +272,10 @@ const manifest = {
 const canonical = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(canonical);
   if (value !== null && typeof value === "object") {
-    const source = value as Record<string, unknown>;
     return Object.fromEntries(
-      Object.keys(source)
-        .sort()
-        .map((key) => [key, canonical(source[key])]),
+      Object.entries(value)
+        .toSorted(([left], [right]) => left.localeCompare(right))
+        .map(([key, entry]) => [key, canonical(entry)]),
     );
   }
   return value;
@@ -489,8 +488,9 @@ const vimString = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 const vimValue = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(vimValue).join(", ")}]`;
   if (value !== null && typeof value === "object") {
-    const source = value as Record<string, unknown>;
-    const entries = Object.keys(source).map((key) => `${vimString(key)}: ${vimValue(source[key])}`);
+    const entries = Object.entries(value).map(
+      ([key, entry]) => `${vimString(key)}: ${vimValue(entry)}`,
+    );
     return entries.length === 0 ? "{}" : `{${entries.join(", ")}}`;
   }
   if (typeof value === "string") return vimString(value);

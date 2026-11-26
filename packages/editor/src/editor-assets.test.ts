@@ -19,8 +19,8 @@ const vimFiles = (): readonly string[] => files(path.join(root, "vim"));
 
 const read = (relative: string): string => readFileSync(path.join(root, relative), "utf8");
 
-const handWritten = (files: readonly string[]): readonly string[] =>
-  files.filter((file) => !file.includes(`${path.sep}generated${path.sep}`));
+const handWritten = (list: readonly string[]): readonly string[] =>
+  list.filter((file) => !file.includes(`${path.sep}generated${path.sep}`));
 
 const describeFiles = (list: readonly string[]): string =>
   list.map((file) => path.relative(root, file)).join(", ");
