@@ -35,6 +35,10 @@ jobs:
       - name: Build
         run: bun run build
 
+      # No renderer byte may reach the entry closure; the figure is recorded.
+      - name: Bundle budget
+        run: bun run check:bundle
+
       # No credential is needed: the starter runs TypeScript on Bun and has no
       # deploy step. `check` covers types, lint, format, and tests.
       - name: Check
