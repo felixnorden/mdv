@@ -7,5 +7,15 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // `vitest doctor` measured threads at -36% on this suite. Isolation stays
+    // on: the files share no module state, but the pool keeps the guarantee.
+    pool: "threads",
+    // Vitest 5 types coverage as a test option, not a top-level Vite option.
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "json-summary"],
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/__snapshots__/**"],
+    },
   },
 });

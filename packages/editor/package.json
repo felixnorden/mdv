@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "check:types": "bun src/check-codec.ts && bun src/check-config-tables.ts && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@mdv/core": "workspace:*",

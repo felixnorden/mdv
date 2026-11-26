@@ -5,5 +5,26 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // `vitest doctor` measured threads at -63% on this suite. Isolation stays
+    // on: the server and watch files hold real resources per file.
+    pool: "threads",
+    // Vitest 5 types coverage as a test option, not a top-level Vite option.
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "json-summary"],
+      include: ["src/**/*.ts", "src/**/*.tsx"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/**/__snapshots__/**",
+        // Edges exercised by the Playwright, bench, and editor evidence suites.
+        "src/main.ts",
+        "src/bench.ts",
+        "src/browser.ts",
+        "src/dev-config.ts",
+        "src/editor-stdio.ts",
+        "src/client/main.tsx",
+      ],
+    },
   },
 });

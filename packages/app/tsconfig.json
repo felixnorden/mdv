@@ -22,7 +22,7 @@
         "allowedUnstableApis": ["@effect/vitest#it", "@effect/vitest#layer"],
         "diagnosticSeverity": {
           "strictEffectProvide": "warning",
-          "preferSchemaOverJson": "warning",
+          "globalJsonInEffect": "warning",
           "floatingEffect": "error",
           "catchAllTagDispatchToCatchTag": "warning",
           "asyncFunction": "warning"
