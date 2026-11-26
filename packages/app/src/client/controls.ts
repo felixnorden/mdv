@@ -46,6 +46,7 @@ export type ControlDeps = {
 
 const COPY_CODE = "[data-mdv-copy-code]";
 const COPY_TABLE = "[data-mdv-copy-table]";
+const COPY_DIAGRAM = "[data-mdv-copy-diagram]";
 const COPY_LINK = "[data-mdv-copy-link]";
 const LINK_INTENT = "[data-mdv-link='markdown']";
 const LABEL = "[data-mdv-label]";
@@ -57,7 +58,7 @@ const FLASH_MS = 1200;
 
 const STATE_ATTRIBUTE = "data-mdv-state";
 
-type Kind = "code" | "table" | "link";
+type Kind = "code" | "table" | "link" | "diagram";
 type FlashState = "copied" | "failed" | "empty";
 type Flash = { readonly generation: number; readonly handle?: unknown };
 
@@ -76,6 +77,7 @@ const controlAt = (target: unknown): { readonly control: Element; readonly kind:
     ["link", COPY_LINK],
     ["code", COPY_CODE],
     ["table", COPY_TABLE],
+    ["diagram", COPY_DIAGRAM],
   ] as const) {
     const control = closestControl(target, selector);
     if (control !== null) return { control, kind };
@@ -109,7 +111,7 @@ const payloadOf = (control: Element, kind: Kind, deps: ControlDeps): string | nu
   }
 
   const block = control.closest("[data-block-id]");
-  if (kind === "code") {
+  if (kind === "code" || kind === "diagram") {
     const text = block?.querySelector("code")?.textContent ?? "";
     return text === "" ? null : text;
   }

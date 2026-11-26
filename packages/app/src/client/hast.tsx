@@ -50,6 +50,7 @@ const ALLOWED_PROPERTIES = new Set([
   "align",
   "open",
   "tabIndex",
+  "hidden",
   "role",
   "xmlns",
   "viewBox",
@@ -59,7 +60,7 @@ const ALLOWED_PROPERTIES = new Set([
   "rel",
 ]);
 
-const BOOLEAN_PROPERTIES = new Set(["checked", "disabled"]);
+const BOOLEAN_PROPERTIES = new Set(["checked", "disabled", "hidden"]);
 
 /** dataFootnotes → data-footnotes, ariaHidden → aria-hidden, ariaLabel → aria-label. */
 const toHyphenated = (key: string): string =>

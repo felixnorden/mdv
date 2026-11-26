@@ -68,6 +68,28 @@ const iconControl = (selector: string, attribute: string, value: string) => {
   return { button, attributes };
 };
 
+/** A diagram control: its payload is the hidden source `<pre>`'s code text. */
+const diagramControl = (text: string, blockElement: boolean = true) => {
+  const attributes = new Map<string, string>();
+  const code = { textContent: text };
+  const block = {
+    querySelector: (selector: string) => (selector === "code" ? code : null),
+  };
+  const button: Record<string, unknown> = {
+    getAttribute: () => null,
+    setAttribute: (name: string, value: string) => attributes.set(name, value),
+    removeAttribute: (name: string) => attributes.delete(name),
+    querySelector: () => null,
+  };
+  button["closest"] = (selector: string) =>
+    selector === "[data-mdv-copy-diagram]"
+      ? button
+      : selector === "[data-block-id]" && blockElement
+        ? block
+        : null;
+  return { button, attributes, code };
+};
+
 const clipboardSpy = (fail = false) => {
   const writes: string[] = [];
   return {
@@ -426,5 +448,45 @@ describe("handleContentClick", () => {
 
     first?.callback();
     expect(label.textContent).toBe("Copied");
+  });
+
+  it("writes the hidden source when the diagram control is clicked", async () => {
+    const source = "flowchart TD\n  A --> B";
+    const { button } = diagramControl(source);
+    const { clipboard, writes } = clipboardSpy();
+    const { timers } = fakeTimers();
+
+    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
+    await Promise.resolve();
+
+    expect(writes).toEqual([source]);
+  });
+
+  it("reports nothing to copy when the block is gone", async () => {
+    const { button } = diagramControl("flowchart TD\n", false);
+    const { clipboard, writes } = clipboardSpy();
+    const { timers } = fakeTimers();
+    const status = { textContent: null as string | null };
+
+    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
+    await Promise.resolve();
+
+    expect(writes).toEqual([]);
+    expect(status.textContent).toBe("Nothing to copy");
+  });
+
+  it("flashes copied when the clipboard resolves", async () => {
+    const { button, attributes } = diagramControl("flowchart TD\n");
+    const { clipboard } = clipboardSpy();
+    const { timers, pending } = fakeTimers();
+
+    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
+    await Promise.resolve();
+
+    expect(attributes.get("data-mdv-state")).toBe("copied");
+
+    const [entry] = [...pending.values()];
+    entry?.callback();
+    expect(attributes.has("data-mdv-state")).toBe(false);
   });
 });

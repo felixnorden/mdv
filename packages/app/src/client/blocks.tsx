@@ -1,6 +1,7 @@
 import type { BlockId, WireBlock } from "@mdv/core/protocol";
-import { memo, type ReactNode } from "react";
+import { memo, useRef, type ReactNode } from "react";
 
+import { DiagramRegion } from "./diagram/region.tsx";
 import { HastNode, readTree, type HastElement, type HastNode as HastNodeType } from "./hast.tsx";
 
 const HEADING_TAGS = new Set(["h2", "h3", "h4", "h5", "h6"]);
@@ -71,15 +72,32 @@ const decorate = (node: HastElement, element: ReactNode): ReactNode =>
   HEADING_TAGS.has(node.tagName) ? withHeadingControl(node, element) : element;
 
 /** One cluster per block that has a payload; the overlay owns no document space. */
-const ActionCluster = ({ kind }: { readonly kind: "code" | "table" }) => {
-  const attribute = kind === "code" ? "data-mdv-copy-code" : "data-mdv-copy-table";
+const ActionCluster = ({
+  kind,
+  syntax,
+}: {
+  readonly kind: "code" | "table" | "diagram";
+  readonly syntax?: string;
+}) => {
+  const attribute =
+    kind === "code"
+      ? "data-mdv-copy-code"
+      : kind === "table"
+        ? "data-mdv-copy-table"
+        : "data-mdv-copy-diagram";
+  const label =
+    kind === "code"
+      ? "Copy code"
+      : kind === "table"
+        ? "Copy table"
+        : `Copy ${syntax ?? "diagram"} fence source`;
 
   return (
     <div data-mdv-actions="true">
       <button
         type="button"
         className="btn btn-sm btn-square btn-ghost"
-        aria-label={kind === "code" ? "Copy code" : "Copy table"}
+        aria-label={label}
         {...{ [attribute]: "true" }}
       >
         <CopyGlyph />
@@ -91,15 +109,22 @@ const ActionCluster = ({ kind }: { readonly kind: "code" | "table" }) => {
 
 const Block = memo(
   function Block({ block }: { readonly block: WireBlock }) {
+    const container = useRef<HTMLDivElement>(null);
     if (block.kind === "frontMatter") return null;
     const tree = readTree(block.hast);
     return (
-      <div data-block-id={block.id}>
+      <div data-block-id={block.id} ref={container}>
         {tree?.map((node, index) => (
           <HastNode key={index} node={node} decorate={decorate} />
         ))}
         {block.kind === "code" || block.kind === "table" ? (
           <ActionCluster kind={block.kind} />
+        ) : null}
+        {block.kind === "diagram" ? (
+          <ActionCluster kind="diagram" syntax={block.diagram?.syntax} />
+        ) : null}
+        {block.kind === "diagram" && block.diagram?.coverage === "covered" ? (
+          <DiagramRegion block={block} container={container} />
         ) : null}
       </div>
     );

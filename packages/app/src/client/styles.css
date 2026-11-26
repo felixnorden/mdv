@@ -14,6 +14,36 @@
   /* Reading presets are factors of the session value, never replacements. */
   --preview-width-factor: 1;
   --preview-scale: 1;
+  /* Diagram aliases: a second binding of these roles, never a palette. */
+  --pele-bg: var(--color-bg);
+  --pele-surface: var(--color-surface);
+  --pele-surface-alt: var(--color-surface);
+  --pele-fg: var(--color-fg);
+  --pele-fg-on-light: var(--color-fg);
+  --pele-fg-on-dark: var(--color-bg);
+  --pele-muted: var(--color-muted);
+  --pele-line: var(--color-border);
+  --pele-border: var(--color-border);
+  --pele-accent: var(--color-accent);
+  --pele-critical: var(--color-banner-bg);
+  --pele-error: var(--color-banner-bg);
+  --pele-radius: var(--radius);
+  --pele-font: inherit;
+  --pele-font-mono: ui-monospace, monospace;
+  /* Weights are numbers, not colours: title, heading, and bold labels. */
+  --pele-title-weight: 600;
+  --pele-heading-weight: 600;
+  --pele-bold-weight: 600;
+  /* Series are tints of one accent; the border stroke separates slices. */
+  --pele-series-1: color-mix(in oklab, var(--color-accent) 100%, var(--color-bg));
+  --pele-series-2: color-mix(in oklab, var(--color-accent) 85%, var(--color-bg));
+  --pele-series-3: color-mix(in oklab, var(--color-accent) 70%, var(--color-bg));
+  --pele-series-4: color-mix(in oklab, var(--color-accent) 55%, var(--color-bg));
+  --pele-series-5: color-mix(in oklab, var(--color-accent) 40%, var(--color-bg));
+  --pele-series-6: color-mix(in oklab, var(--color-accent) 30%, var(--color-bg));
+  --pele-series-7: color-mix(in oklab, var(--color-accent) 20%, var(--color-bg));
+  --pele-series-8: color-mix(in oklab, var(--color-accent) 10%, var(--color-bg));
+  /* --pele-zoom-* stays unbound: no zoom affordance ships. */
 }
 
 html {
@@ -613,4 +643,49 @@ a {
 [data-line-numbers="on"] .shiki .line:last-child:empty::before {
   content: none;
   counter-increment: none;
+}
+
+/* The pending surface is the server's node; the drawing replaces it. */
+[data-mdv-diagram-state="pending"] {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+
+/* One column: the pending node fills the server's floor, the drawing replaces it. */
+[data-mdv-diagram] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-mdv-diagram-state="pending"] {
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* Re-colour, never hide: the drawing's structure is the content. */
+@media (forced-colors: active) {
+  [data-mdv-diagram] svg :is(rect, circle, ellipse, polygon) {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  [data-mdv-diagram] svg :is(path, line, polyline) {
+    fill: none;
+    stroke: CanvasText;
+  }
+
+  [data-mdv-diagram] svg :is(text, tspan) {
+    fill: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+/* The skeleton is a still block; only its colour change is transitioned. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-mdv-diagram-state="pending"] {
+    transition: background-color 120ms ease-out;
+  }
 }

@@ -133,6 +133,20 @@ const fixtures = [
   linkParagraphOf(),
 ];
 
+const diagramOf = (
+  coverage: "covered" | "undrawn" | "uncovered",
+  syntax = "mermaid",
+): WireBlock => ({
+  ...block("diagram", "diagram", diagramBodyOf()),
+  diagram: {
+    family: "flowchart",
+    syntax,
+    coverage,
+    source: "flowchart TD\n",
+    translated: "flowchart TD\n",
+  },
+});
+
 const markupOf = (blocks: readonly WireBlock[]): string =>
   renderToStaticMarkup(
     <BlockList
@@ -141,7 +155,84 @@ const markupOf = (blocks: readonly WireBlock[]): string =>
     />,
   );
 
+const diagramBodyOf = (): WireBlock["hast"] => [
+  {
+    type: "element",
+    tagName: "div",
+    properties: {
+      dataMdvDiagram: "flowchart",
+      dataMdvDiagramSyntax: "mermaid",
+      dataMdvDiagramCoverage: "covered",
+      style: "min-height:180px",
+    },
+    children: [
+      {
+        type: "element",
+        tagName: "div",
+        properties: { dataMdvDiagramState: "pending" },
+        children: [],
+      },
+      {
+        type: "element",
+        tagName: "pre",
+        properties: { className: ["shiki", "mdv-roles"], hidden: true },
+        children: [
+          {
+            type: "element",
+            tagName: "code",
+            properties: {},
+            children: [{ type: "text", value: "flowchart TD\n" }],
+          },
+        ],
+      },
+    ],
+  },
+];
+
 describe("BlockList", () => {
+  it("renders only the server body when the diagram payload is absent", () => {
+    const diagram = block("diagram", "diagram", diagramBodyOf());
+
+    const markup = markupOf([diagram]);
+
+    expect(markup).toContain('data-mdv-diagram="flowchart"');
+    expect(markup).toContain('data-mdv-diagram-state="pending"');
+    expect(markup).toContain("min-height:180px");
+    expect(markup).toMatch(/<pre[^>]*\shidden/u);
+    expect(markup).not.toContain("<svg xmlns");
+    expect(markup).not.toContain("data-mdv-diagram-rendered");
+  });
+
+  it("renders exactly one control when the kind is diagram", () => {
+    const markup = markupOf([diagramOf("covered")]);
+
+    expect(markup.match(/<button/gu)).toHaveLength(1);
+    expect(markup).toContain('data-mdv-actions="true"');
+    expect(markup).toContain('data-mdv-copy-diagram="true"');
+    expect(markup).not.toContain("data-mdv-copy-code");
+    expect(markup).not.toContain("data-mdv-copy-table");
+  });
+
+  it("names the declared syntax when the fence declared sequence-diagrams", () => {
+    const markup = markupOf([diagramOf("covered", "sequence-diagrams")]);
+
+    expect(markup).toContain('aria-label="Copy sequence-diagrams fence source"');
+  });
+
+  it("keeps the control while the diagram is unresolved", () => {
+    const markup = markupOf([diagramOf("covered")]);
+
+    expect(markup).toContain("data-mdv-copy-diagram");
+    expect(markup).toContain('data-mdv-diagram-state="pending"');
+  });
+
+  it("renders the control when the diagram is already a fallback", () => {
+    const markup = markupOf([diagramOf("uncovered")]);
+
+    expect(markup.match(/data-mdv-copy-diagram/gu)).toHaveLength(1);
+    expect(markup).toContain('aria-label="Copy mermaid fence source"');
+  });
+
   it("renders one element per ordered block", () => {
     const markup = markupOf(fixtures);
 
