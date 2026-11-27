@@ -11,8 +11,8 @@ const clientDir = fileURLToPath(new URL(".", import.meta.url));
 /**
  * CSS Color 4 named colours, aliases included. `transparent`, `currentcolor`,
  * and `inherit` are keywords rather than colour literals and are not listed.
- * The scan is deliberately limited to the client component files: styles.css is
- * the only theme file, and a colour there is expected.
+ * The scan covers the client sources and the one app stylesheet: styles.css
+ * holds role aliases and no colour value, and daisyui.css holds the palette.
  */
 const NAMED_COLOURS = [
   "aliceblue",

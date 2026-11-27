@@ -24,7 +24,7 @@ const SCALE_LABELS: Record<ScalePreset, string> = {
   large: "Large",
 };
 
-/** Three rules of increasing length: the width preset as a picture. */
+/** Three rules whose middle grows with the preset: a width as a picture. */
 const WIDTH_GLYPHS: Record<WidthPreset, readonly [number, number, number]> = {
   narrow: [9, 12, 9],
   normal: [13, 17, 13],

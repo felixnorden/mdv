@@ -955,3 +955,78 @@ test("the sheet keeps the tab order inside itself", async ({ page }) => {
     copy.stop();
   }
 });
+
+test("the docked column keeps the prose measure from 64rem up", async ({ page }) => {
+  const server = await startEditorPage({
+    document: {
+      path: join(tmpdir(), "column-measure.md"),
+      text: "# Guide\n\n## First\n\nA paragraph long enough to measure the reading column.\n\n## Second\n\nText.\n",
+    },
+  });
+
+  try {
+    // 64rem is the narrowest docked width: the column costs 320px and the
+    // default gutter would leave 622px, under the 40rem measure.
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto(server.url);
+    await page.waitForSelector(".preview-body p");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
+
+    const prose = await page
+      .locator(".preview-body p")
+      .first()
+      .evaluate((element) => Math.round(element.getBoundingClientRect().width));
+    expect(prose).toBeGreaterThanOrEqual(640);
+  } finally {
+    await server.stop();
+  }
+});
+
+test("a pressed toolbar toggle paints a ring, not only a tint", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(server.url);
+    await page.waitForSelector(".mdv-toolbar .mdv-button--icon");
+
+    const toggle = page.getByRole("button", { name: "Line numbers", exact: true });
+    const ring = (): Promise<{ width: number; colour: string; paint: number }> =>
+      toggle.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          width: Number.parseFloat(style.borderTopWidth),
+          colour: style.borderTopColor,
+          paint: element.getBoundingClientRect().width,
+        };
+      });
+
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    const off = await ring();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const on = await ring();
+
+    // The ring is a shape: the outline exists only while the toggle is on.
+    expect(off.width).toBe(1);
+    expect(off.colour).toBe("rgba(0, 0, 0, 0)");
+    expect(on.width).toBe(1);
+    expect(on.colour).not.toBe("rgba(0, 0, 0, 0)");
+    // The paint and the 44px region survive the border.
+    expect(off.paint).toBe(32);
+    expect(on.paint).toBe(32);
+    const hit = await page.evaluate(() => {
+      const button = document.querySelector('button[aria-label="Line numbers"]');
+      if (button === null) return false;
+      const box = button.getBoundingClientRect();
+      const found = document.elementFromPoint(box.left + box.width / 2, box.top - 5);
+      return found !== null && (found === button || button.contains(found));
+    });
+    expect(hit).toBe(true);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});

@@ -257,7 +257,7 @@ test("the panel names are distinct and disjoint from the affordance names", asyn
       ),
     );
 
-    // The exact multiset: Close, two selects, two joins of three.
+    // The exact multiset: Close, two dropdowns, two joins of three.
     const expected = [...PANEL_NAMES].toSorted();
     expect(names.toSorted()).toEqual(expected);
     expect(new Set(names).size, "no name repeats outside the two joins").toBe(

@@ -86,8 +86,10 @@ document (column 1)   inspector (column 2, when open)
 - The gutter is the rail's, not the breakpoint's. A document with fewer than two headings renders
   no rail, leaves `data-outline` off, and keeps the whole width.
 - The docked inspector costs 320px. Below 78.5rem the rail steps aside while the inspector is
-  open, because 248px of gutter plus 320px of column would leave less than the 40rem measure. The
-  prose measure never changes; only the frame yields.
+  open, because 248px of gutter plus 320px of column would leave less than the 40rem measure. While
+  the column is docked from 64rem to 78.5rem the gutter tightens to `--space-5` on both sides, since
+  the default gutter would leave 622px at 64rem. The prose measure never changes; only the frame
+  yields.
 - No horizontal scroll is allowed at any width; `overflow-x: clip` on `html` and `body`.
 
 ### Toolbar
@@ -236,7 +238,8 @@ Measured pairs (browser arithmetic, `palette.test.ts`):
 Selection has one tint. `--tint-selected` (12% of the accent, mixed with transparent) fills the
 current rail row and a pressed control; `--tint-selected-hover` (18%) deepens it on hover. Because
 the mix composites over the surface, one value works in both schemes. `palette.test.ts` measures
-foreground and accent text on both tints in both schemes: the lowest pair is 5.25:1.
+foreground and accent text on both tints in both schemes: the lowest pair is 5.84:1 (the accent on
+the 18% tint in the light scheme).
 
 Thresholds: 4.5:1 for text, 3:1 for the focus ring and other non-text signals. Borders are
 decorative hairlines and are not a state signal; a control is never identified by its border alone.
@@ -325,15 +328,16 @@ daisyUI remains the theme and token source, not the control library.
 - Every button carries a 44×44px hit region, whatever its paint height.
 - Variants: primary (one per surface), secondary (default), plain, destructive. Style carries
   hierarchy; size never does.
-- States: default, hover (10% foreground mix), focus-visible (2px accent ring), pressed
-  (`translateY(1px)` plus the selection tint when `aria-pressed`), disabled (45% opacity, no
-  pointer), busy (`aria-busy`, progress cursor).
+- States: default, hover (10% foreground mix), focus-visible (2px accent ring), pressed (a 1px
+  accent ring plus the selection tint when `aria-pressed`), active (`translateY(1px)`), disabled
+  (45% opacity, no pointer), busy (`aria-busy`, progress cursor).
 - Rules: verb labels in sentence case; no icon-only button without an `aria-label`; a destructive
   action is never primary; an ellipsis follows a label that opens another surface.
 
 ### Icon button
 
-- Anatomy: 32px square, 16px glyph, 1.5 stroke, one state tint.
+- Anatomy: 32px square, 16px glyph, 1.5 stroke, one state tint. The border is always drawn, so the
+  pressed ring (1px accent) costs no geometry, and `::after` still measures the padding box.
 - Behaviour: a plain action has no `aria-pressed`; a toggle always does. A disclosure uses
   `aria-expanded` + `aria-controls`, never `aria-pressed`.
 - Hit region: `::after` extends to 44×44px. Adjacent icon buttons keep at least 12px between
@@ -344,8 +348,10 @@ daisyUI remains the theme and token source, not the control library.
   box (`100%`), so the 44px region survives it.
 - Glyphs are strokes on one 24 viewBox at 1.5 weight, never fills. A filled glyph is drift.
 - Edge cases: a document copy control uses the compact size (32px paint, 44px region) and sits 4px
-  inside the block's top-right corner. The region overlaps the block's corner on purpose; a code
-  fence reserves no strip. A table header cell reserves the target width for it.
+  inside the block's top-right corner. A heading's chip is the exception: it follows the text on
+  the heading's own row, so the row reads as a label with its control. The region overlaps the
+  block's corner on purpose; a code fence reserves no strip. A table header cell reserves the target
+  width for it.
 
 ### Segmented control
 
@@ -366,9 +372,10 @@ daisyUI remains the theme and token source, not the control library.
   `role="option"` with `aria-selected`. The name is the field label; the current value is
   `aria-describedby`.
 - Behaviour: ArrowDown/Up open at the selected row; Home/End, Enter/Space, Escape, and Tab work as a
-  listbox; an outside press closes; focus returns to the trigger. The list is fixed to the trigger's
-  rect, so the panel's scroll cannot clip it. Type-ahead stays out: no list holds more than six
-  options.
+  listbox; an outside press closes. Escape and a chosen option return focus to the trigger; Tab
+  closes the list and continues to the next stop. The list is fixed to the trigger's rect, so the
+  panel's scroll cannot clip it. Type-ahead stays out: the longest list (the dark code
+  themes) holds seven options, short enough to scan.
 - Rules: the accessible name is the field's visible label, never an invented second name; the
   current value is the description. Two fields never share a label on one surface. Values are the
   offered list; an unknown stored value falls back to the slot default (the readers
@@ -586,7 +593,8 @@ What the gate proves today:
 | Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                      |
 | Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                      |
 | Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                      |
-| Fence edge, table alignment, and the code-theme background     | `e2e-a11y/design-system.spec.ts`                                      |
+| Fence edge and table alignment                                 | `e2e-a11y/design-system.spec.ts`                                      |
+| The code-theme background stays with the theme                 | `e2e-a11y/themes.spec.ts`, `e2e-a11y/contrast.spec.ts`                |
 | Outline rail: jump, active row, 44px rows, leading gutter      | `e2e-a11y/design-system.spec.ts`                                      |
 | Axe, focus rings, contrast, typography hierarchy               | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`     |
 
@@ -663,6 +671,11 @@ Still owed, and a violation is a bug:
 
 ## Change log
 
+- 2026-12-07: third review pass. The docked column tightens its gutter from 64rem to 78.5rem, so the
+  prose keeps 40rem at every docked width (622px → 640px at 1024). A pressed toggle paints a 1px
+  accent ring, so its state no longer rests on hue. The skip link meets the 44px target. The tint
+  floor reads 5.84:1, the longest dropdown list (seven code themes) is stated, and the Tab, heading
+  chip, and code-theme-background sentences now match the code and the gate.
 - 2026-12-06: second review pass. The rail's gutter is reserved only when the rail renders
   (`data-outline`), and the rail steps aside while the docked inspector is open below 78.5rem, so
   the 40rem measure holds at every width. The sheet contains the tab order at both edges. The

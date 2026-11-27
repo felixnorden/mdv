@@ -182,6 +182,10 @@ a {
   inset-block-start: var(--space-2);
   inset-inline-start: var(--space-2);
   z-index: var(--layer-skip);
+  display: inline-flex;
+  align-items: center;
+  /* The first tab stop is a control too: its target meets the 44px rule. */
+  min-block-size: var(--hit-target);
   padding: var(--space-2) var(--space-3);
   color: var(--color-bg);
   background: var(--color-fg);
@@ -537,9 +541,15 @@ a {
   .preview-shell[data-inspector="open"] .mdv-toc {
     display: none;
   }
+}
 
+/* The column costs 320px, and the default gutter would leave 622px at 64rem.
+   While the column is docked, one space step each side keeps the measure from
+   64rem up: 1024 - 320 - 48 = 656, so the prose stays 640. The rule stops at
+   64rem, where the sheet takes over and the document must not shift. */
+@media (min-width: 64rem) and (max-width: 78.49rem) {
   .preview-shell[data-inspector="open"] .preview-main {
-    padding-inline-start: var(--content-gutter);
+    padding-inline: var(--space-5);
   }
 }
 
@@ -610,12 +620,13 @@ a {
 }
 
 /* 32px of paint, a 44px hit region. The region is sized from the padding box,
-   so a hairline on the chip costs no target. */
+   so a hairline on the chip costs no target. The border is always drawn, so a
+   state ring costs no geometry. */
 .mdv-button--icon {
   inline-size: var(--control-md);
   min-block-size: var(--control-md);
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
 }
 
 .mdv-button--icon::after {
@@ -668,8 +679,10 @@ a {
   transform: translateY(1px);
 }
 
+/* The ring is the shape signal: on and off read without the hue. */
 .mdv-button[aria-pressed="true"] {
   color: var(--color-accent);
+  border-color: var(--color-accent);
   background: color-mix(in oklab, var(--color-accent) var(--tint-selected), transparent);
 }
 

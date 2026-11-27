@@ -35,17 +35,12 @@ const TestApp = (props: Partial<Omit<AppProps, "state">> & Pick<AppProps, "state
 const render = (props: Partial<Omit<AppProps, "state">> & Pick<AppProps, "state">): string =>
   renderToStaticMarkup(<TestApp {...props} />);
 
-/** A button's aria-label or its text, and a select's explicit accessible name. */
-const controlNames = (markup: string): readonly string[] => {
-  const buttons = [...markup.matchAll(/<button[^>]*>[\s\S]*?<\/button>/gu)].map((match) => {
+/** A button's aria-label or its text. The system has no other named control. */
+const controlNames = (markup: string): readonly string[] =>
+  [...markup.matchAll(/<button[^>]*>[\s\S]*?<\/button>/gu)].map((match) => {
     const label = /aria-label="([^"]+)"/u.exec(match[0])?.[1];
     return label ?? match[0].replace(/^<button[^>]*>|<\/button>$/gu, "");
   });
-  const selects = [...markup.matchAll(/<select[^>]*aria-label="([^"]+)"/gu)].map(
-    (match) => match[1] ?? "",
-  );
-  return [...buttons, ...selects];
-};
 
 const panelOf = (markup: string): string => {
   const start = markup.indexOf('id="preview-panel"');
