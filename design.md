@@ -329,7 +329,8 @@ daisyUI remains the theme and token source, not the control library.
 - Variants: primary (one per surface), secondary (default), plain, destructive. Style carries
   hierarchy; size never does.
 - States: default, hover (10% foreground mix), focus-visible (2px accent ring), pressed (a 1px
-  accent ring plus the selection tint when `aria-pressed`), active (`translateY(1px)`), disabled
+  accent ring, 2px under forced colours, plus the selection tint when `aria-pressed`), active
+  (`translateY(1px)`), disabled
   (45% opacity, no pointer), busy (`aria-busy`, progress cursor).
 - Rules: verb labels in sentence case; no icon-only button without an `aria-label`; a destructive
   action is never primary; an ellipsis follows a label that opens another surface.
@@ -563,7 +564,8 @@ Still owed, and a violation is a bug:
   applies. AR-5 (200% zoom) remains open and must be proved before release.
 - Reduced motion: the sheet, the switch, the press, and the skeleton all fall back to instant.
 - Forced colours: diagrams re-colour to Canvas/CanvasText and keep their geometry; chrome uses
-  system colours.
+  system colours. System colours paint the rest-state border too, so a pressed toggle draws its
+  ring at 2px rather than 1px: the state stays a shape, not a hue.
 
 ## Enforcement
 
@@ -594,7 +596,8 @@ What the gate proves today:
 | Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                      |
 | Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                      |
 | Fence edge and table alignment                                 | `e2e-a11y/design-system.spec.ts`                                      |
-| The code-theme background stays with the theme                 | `e2e-a11y/themes.spec.ts`, `e2e-a11y/contrast.spec.ts`                |
+| The code-theme background stays with the theme                 | `src/client/styles.test.ts`                                           |
+| A pressed toggle keeps a shape cue, forced colours included    | `e2e-a11y/design-system.spec.ts`                                      |
 | Outline rail: jump, active row, 44px rows, leading gutter      | `e2e-a11y/design-system.spec.ts`                                      |
 | Axe, focus rings, contrast, typography hierarchy               | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`     |
 
@@ -663,7 +666,8 @@ Still owed, and a violation is a bug:
 16. **The dropdown is the one authored listbox.** A native `<select>` cannot carry the system's
     typography, chevron, or colours, so the control is a button plus an APG listbox. The listbox is
     always in the DOM and `hidden` when closed (a valid `aria-controls`), fixed to the trigger while
-    open (the inspector scrolls), and hands focus back to the trigger on close. Its menu shadow is
+    open (the inspector scrolls), and hands focus back to the trigger on Escape, a choice, or an
+    outside press; Tab closes the list and continues to the next stop. Its menu shadow is
     `--shadow-menu`, the one other elevation besides the sheet.
 17. **The appearance toggle keeps both glyphs.** A swap that unmounts one icon and mounts the
     other cannot turn; both live in a 1rem grid, so the exchange is a 90° rotation plus a fade at
@@ -671,6 +675,11 @@ Still owed, and a violation is a bug:
 
 ## Change log
 
+- 2026-12-08: fourth review pass. A pressed toggle draws its ring at 2px under forced colours,
+  where system colours paint the rest-state border too, so the state never rests on hue alone. The
+  dropdown decision states focus return per close path (Tab continues to the next stop), and the
+  code-theme-background row cites the static fence proof instead of two files that measure token
+  colours and role pairs.
 - 2026-12-07: third review pass. The docked column tightens its gutter from 64rem to 78.5rem, so the
   prose keeps 40rem at every docked width (622px → 640px at 1024). A pressed toggle paints a 1px
   accent ring, so its state no longer rests on hue. The skip link meets the 44px target. The tint

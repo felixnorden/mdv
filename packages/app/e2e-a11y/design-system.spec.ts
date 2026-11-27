@@ -1025,6 +1025,17 @@ test("a pressed toolbar toggle paints a ring, not only a tint", async ({ page })
       return found !== null && (found === button || button.contains(found));
     });
     expect(hit).toBe(true);
+
+    // System colours paint the rest-state border too, so the pressed state
+    // keeps a heavier ring rather than resting on the hue alone.
+    await page.emulateMedia({ forcedColors: "active" });
+    const restBorder = (): Promise<number> =>
+      page
+        .getByRole("button", { name: "Settings", exact: true })
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).borderTopWidth));
+    await expect.poll(async () => (await ring()).width).toBe(2);
+    expect(await restBorder()).toBe(1);
+    expect((await ring()).paint).toBe(32);
   } finally {
     await server.stop();
     copy.stop();

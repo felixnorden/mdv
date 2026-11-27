@@ -1391,6 +1391,13 @@ a {
 
 /* Re-colour, never hide: the drawing's structure is the content. */
 @media (forced-colors: active) {
+  /* System colours paint the rest-state border too, so a 1px ring would differ
+     only by hue. The heavier pressed border keeps the state a shape; the
+     44px region follows the padding box. */
+  .mdv-button[aria-pressed="true"] {
+    border-width: 2px;
+  }
+
   [data-mdv-diagram] svg :is(rect, circle, ellipse, polygon) {
     fill: Canvas;
     stroke: CanvasText;
