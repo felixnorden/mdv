@@ -122,10 +122,8 @@ export type DropdownOption = {
 };
 
 export type DropdownProps = {
-  /** The visible field label; the listbox takes its name from it. */
+  /** The visible field label; it names the trigger and the listbox. */
   readonly label: string;
-  /** The stable accessible name of the trigger. */
-  readonly name: string;
   readonly value: string;
   readonly options: readonly DropdownOption[];
   readonly onChange: (value: string) => void;
@@ -143,7 +141,6 @@ const LIST_GAP = 4;
  */
 export const Dropdown = ({
   label,
-  name,
   value,
   options,
   onChange,
@@ -262,7 +259,7 @@ export const Dropdown = ({
   };
 
   return (
-    <div className="mdv-field mdv-dropdown" data-dropdown={name}>
+    <div className="mdv-field mdv-dropdown" data-dropdown={label}>
       <span className="mdv-field__label" id={labelId}>
         {label}
       </span>
@@ -271,7 +268,7 @@ export const Dropdown = ({
         type="button"
         id={`${listId}-trigger`}
         className="mdv-dropdown__trigger"
-        aria-label={name}
+        aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}

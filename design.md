@@ -25,7 +25,7 @@ lists-and-tables, text-fields. The mapping below names what each page decided.
 
 | HIG guidance                                                                            | What it decided here                                                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, a separate 40rem prose measure, and one breakpoint at 64rem           |
+| Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, a separate 40rem prose measure, and two breakpoints                   |
 | Typography: 17pt body, 11pt floor, named text styles, avoid light weights               | The eleven-step scale in rem, body 17px, caption 11px, weights 400/500/600 only       |
 | Color: semantic roles, light and dark variants, never colour alone                      | Ten colour roles aliased onto theme tokens; state plus shape, never colour only       |
 | Buttons: 44×44pt hit region, one or two prominent buttons, style over size, verb labels | 32px paint with a 44px hit region, one primary variant, sentence-case verbs           |
@@ -45,7 +45,7 @@ no glass material is shipped; the system uses the system font stack and its own 
 
 ## Principles
 
-1. **The document is the task.** Chrome earns its pixels. The toolbar holds identity and four
+1. **The document is the task.** Chrome earns its pixels. The toolbar holds identity and three
    actions; everything else waits in the inspector.
 2. **One measure, always.** The prose measure is 40rem and does not depend on the inspector. Wide
    blocks may use the frame; prose never grows to fill it.
@@ -77,7 +77,12 @@ document (column 1)   inspector (column 2, when open)
   become `inert`, and the page stops scrolling.
 - Container: `--content-gutter: clamp(1rem, 4vw, 3rem)`. The frame is capped by the session width;
   the prose is capped by `--measure: 40rem`.
-- One breakpoint: 64rem (`(max-width: 63.99rem)` in CSS and in `useNarrow`).
+- Two breakpoints: 64rem for the sheet (`(max-width: 63.99rem)` in CSS and in `useNarrow`), and
+  72rem for the outline rail.
+- At 72rem and above the rail owns a leading gutter: `.preview-main` reserves
+  `--outline-width` + `--space-5`, so the frame starts to its right. The session width is a
+  maximum; the frame takes the smaller of it and the room beside the rail. The prose measure never
+  changes.
 - No horizontal scroll is allowed at any width; `overflow-x: clip` on `html` and `body`.
 
 ### Toolbar
@@ -131,8 +136,10 @@ document (column 1)   inspector (column 2, when open)
   headings renders nothing.
 - A click scrolls the heading clear of the sticky toolbar (`scroll-margin-block-start`), honours
   `scroll.smooth` and reduced motion, and writes the hash.
-- Hidden under 72rem: at 64rem the frame starts about 192px from the edge, so a 224px rail would
-  cover the prose. The rail never shifts the document; it is fixed and reserves no reading space.
+- At 72rem and above the rail owns the leading gutter. `.preview-main` reserves the rail's width
+  plus a space step, so the frame centres to its right and no fence, table, or figure ever passes
+  under it; the 40rem prose measure is untouched. Under 72rem the rail is hidden and the frame
+  keeps the whole width.
 
 ### Skip link
 
@@ -172,8 +179,9 @@ Rules:
 ## Space, radius, motion
 
 - Space: 4, 8, 12, 16, 24, 32, 48, 64 (`--space-1`…`--space-8`). Every gap and padding uses one.
-- Radius: 8px controls (`--radius-sm`), 12px cards and code (`--radius-md` = `--radius`), 16px only
-  for a future large surface, full pill for the switch. One radius per nesting level.
+- Radius: 8px controls (`--radius-sm`), 12px cards and code (`--radius-md` = `--radius`), 16px for
+  the outline rail and a future large surface, full pill for the switch. One radius per nesting
+  level.
 - Motion: `--dur-micro` 100ms (hover colour, switch, copy confirmation), `--dur-short` 160ms
   (sheet entrance), `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`.
 - Hover and selection read as colour: buttons, segments, dropdown rows, rail rows, and the switch
@@ -184,8 +192,8 @@ Rules:
   used once, for a single 32px control; nothing else spins.
 - Nothing else enters: the dropdown appears at once (a menu that fades delays focus feedback), the
   sheet does not animate out, and the rail never changes shape.
-- Only `transform` and `opacity` animate. Never `width`, `height`, `top`, `left`, and never
-  `transition: all`.
+- Only `transform` and `opacity` carry continuous motion; state colour fades at `--dur-micro`, as
+  above. Never animate `width`, `height`, `top`, or `left`, and never `transition: all`.
 - Under `prefers-reduced-motion: reduce` no hover colour fades, the copy confirmation appears
   without its pop, the appearance glyphs swap instantly, the sheet does not travel, the switch
   does not slide, the press does not translate, and the diagram skeleton does not fade.
@@ -395,9 +403,9 @@ daisyUI remains the theme and token source, not the control library.
 
 ### Outline rail
 
-- Anatomy: a nav labelled "On this page", a decorative list glyph that becomes the title when
-  open, then one anchor per listed heading with a tick and a label (`aria-hidden`; the name comes
-  from the link's `aria-label`).
+- Anatomy: a nav labelled "On this page", a decorative list glyph and the title at the top, then
+  one anchor per listed heading with a tick and a label (`aria-hidden`; the name comes from the
+  link's `aria-label`).
 - States: expanded at rest (224px, labels, surface, hairline), active (`aria-current="location"`,
   fg, semibold, accent tick, shared selection tint). One shape: hover and focus never resize it.
 - Placement: a sibling of `main`, never inside it. The rail is chrome, so the preview's reading
@@ -461,8 +469,10 @@ editor keys above are the document defaults; the inspector shows the effective v
 
 ## Export surface
 
-Built in `packages/core/src/export` and the editor's export flow (EX-1 to EX-10, TH-7). This system
-owns the tokens, the type, and the print surface; the flow itself follows the requirements.
+The core exporter ships (`packages/core/src/export`, the `export` command, and the editor's export
+message). The sheet below is the specification for the toolbar surface: it is not built, and the
+specimen marks it "Not wired". This system owns the tokens, the type, and the print surface; the
+flow follows the requirements (EX-1 to EX-10, TH-7).
 
 1. **Entry.** One primary "Export" in the toolbar's trailing edge once the surface exists, and the
    `:MarkdownExport` command. Not a second prominent button.
@@ -492,7 +502,7 @@ owns the tokens, the type, and the print surface; the flow itself follows the re
 
 ## Print contract
 
-Built in `packages/core/src/export/print-surface.ts`.
+Built in `packages/core/src/export/print-surface.ts`:
 
 - `@media print` hides `header.mdv-toolbar`, `nav.mdv-toc`, `aside.mdv-inspector`, `.mdv-sheet`,
   `.mdv-scrim`, `.mdv-skip-link`, `.preview-status`, `[data-mdv-actions]`, and
@@ -500,14 +510,20 @@ Built in `packages/core/src/export/print-surface.ts`.
   sidebar.
 - Page setup comes from the export options: size, orientation, margins. Defaults: A4, portrait,
   20mm.
-- The printed document keeps the reading measure, the type scale, and the selected theme. Print in
-  the light theme unless the reader chose otherwise; `print-color-adjust: exact` only for the
-  chosen theme.
-- Breaks: `break-inside: avoid` on fences, tables, figures, and blockquotes where they fit;
-  `break-after: avoid` on headings; `orphans: 2; widows: 2`. A block that cannot fit may break.
-- Links print in the accent with an underline. Target URLs append only when "Link URLs" is on.
-- No header or footer unless requested; no timestamp unless the footer requests one.
-- No shadows, no scrims, no sticky positioning, no hover-only content.
+- `break-inside: avoid` on fences, tables, and figures.
+- The body and fences keep the theme's background and foreground roles.
+- Links print in the accent with an underline, from the page's own link rule.
+- No shadows, no scrims, no sticky positioning, no hover-only content: the chrome rule removes the
+  only surfaces that carry them.
+
+Still owed, and a violation is a bug:
+
+- `break-inside: avoid` on blockquotes where they fit; `break-after: avoid` on headings;
+  `orphans: 2; widows: 2`.
+- `print-color-adjust: exact` for the chosen theme.
+- Header and footer rendering. The options exist (`export.header`, `export.footer`); nothing
+  renders them yet, so "no header or footer unless requested" holds only because none is built.
+- Target URLs appended when "Link URLs" is on.
 
 ## Accessibility contract
 
@@ -550,6 +566,7 @@ What the gate proves today:
 | No `transition: all`; every duration uses a token              | `src/client/design-system.test.ts`                                    |
 | Motion is opt-in or explicitly off under reduced motion        | `src/client/design-system.test.ts`                                    |
 | One focus ring painted from the focus token                    | `src/client/design-system.test.ts`                                    |
+| Every glyph is a stroke on one 24 grid, never a filled shape   | `src/client/design-system.test.ts`                                    |
 | The hit-target token is at least 44px                          | `src/client/design-system.test.ts`                                    |
 | Controls use the system primitives, never daisyUI components   | `src/client/design-system.test.ts`, `blocks.test.tsx`                 |
 | Control names, aria state, group labelling                     | `src/client/system/controls.test.tsx`                                 |
@@ -557,14 +574,14 @@ What the gate proves today:
 | App shell: one h1, two groups, inspector states, inert sheet   | `src/client/app.test.tsx`                                             |
 | Inspector state and storage                                    | `src/client/inspector-state.test.ts`                                  |
 | One `h1` in a live page; the tab names the document            | `e2e-a11y/design-system.spec.ts`                                      |
-| Skip link lands in the document; every control is 44px         | `e2e-a11y/design-system.spec.ts`                                      |
+| Skip link lands in the document; controls keep a 44px region   | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip)   |
 | Sheet: inert toolbar, scroll lock, mounted closed panel        | `src/client/system/chrome.test.tsx`, `e2e-a11y/design-system.spec.ts` |
 | The inspector is a column; the prose measure does not move     | `e2e-a11y/design-system.spec.ts`                                      |
 | Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                      |
 | Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                      |
 | Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                      |
 | Fence edge, table alignment, and the code-theme background     | `e2e-a11y/design-system.spec.ts`                                      |
-| Outline rail: jump, active row, 44px rows, focus reveal        | `e2e-a11y/design-system.spec.ts`                                      |
+| Outline rail: jump, active row, 44px rows, leading gutter      | `e2e-a11y/design-system.spec.ts`                                      |
 | Axe, focus rings, contrast, typography hierarchy               | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`     |
 
 `bun run check:design` runs the static rules alone; `bun run check` runs them with everything else.
@@ -575,16 +592,18 @@ Still owed, and a violation is a bug:
   surfaces need an audit.
 - Segmented controls hold 2–5 segments; toolbars hold at most three groups. The controls test covers
   the semantics, not the counts.
-- The print contract's `@media print` rules exist before the export ships. Deferred with the export
-  flow (decision 9).
+- The print contract's owed rules (`orphans`/`widows`, heading `break-after`, blockquote
+  avoidance, `print-color-adjust`, and header/footer rendering) must land before print is called
+  done.
 
 ## Decisions
 
 1. **Measure over frame.** The session width is the frame; prose is capped at 40rem. The reading
-   presets now change the frame (and wide blocks), not the prose column. Requirement TH-6 still
-   holds for the frame; the reading rule is the system's. The pinned defaults (900px/16px) give a
-   frame of about 100 characters at 16px, so the measure cap is what keeps the text readable.
-   Recommended amendment: `preview.width` 640px and `preview.font_size` 17px in §5.3.
+   presets now change the frame (and wide blocks), not the prose column. Above 72rem the rail's
+   gutter caps the frame, so the rail never covers a block. Requirement TH-6 still holds for the
+   frame; the reading rule is the system's. The pinned defaults (900px/16px) give a frame of about
+   100 characters at 16px, so the measure cap is what keeps the text readable. Recommended
+   amendment: `preview.width` 640px and `preview.font_size` 17px in §5.3.
 2. **`h1` demotion.** `hast.tsx` renders a document `h1` as `h2`. The toolbar keeps the page's only
    `h1`, the reading scale starts below it, and core goldens stay byte-identical.
 3. **Inspector default closed.** The document is the task. The Settings button stays visible at all
@@ -607,9 +626,10 @@ Still owed, and a violation is a bug:
 10. **`check:design` is inside the gate.** The static invariants above run in `bun run check`, so a
     violation blocks the branch. The browser proofs stay in `check:a11y`.
 11. **The outline rail is chrome, not a sidebar.** It floats expanded in the leading gutter and
-    never takes reading space. One shape at rest: it never resizes on hover or focus, so nothing
-    shifts under the pointer. Under 72rem it is hidden rather than turned into a sheet: the task is
-    reading, and a sheet would cover the text it points at.
+    never takes reading space from the prose. At 72rem and above the frame reserves the rail's
+    gutter, so no fence or table passes under it; under 72rem the rail is hidden rather than turned
+    into a sheet. One shape at rest: it never resizes on hover or focus, so nothing shifts under
+    the pointer.
 12. **The sheet is mounted while closed.** `hidden` keeps it out of the page but leaves
     `#preview-panel` in the DOM, so `aria-controls` resolves in both shapes. Opening a sheet makes
     the toolbar `inert` and locks page scroll; the panel itself contains the tab order.
@@ -635,6 +655,13 @@ Still owed, and a violation is a bug:
 
 ## Change log
 
+- 2026-12-05: review fixes. The rail reserves its leading gutter at 72rem, so no wide block
+  passes under it; the frame yields the room, the prose measure does not. The width glyph is stroked on the 24
+  grid and the source rule now scans `system/`. The specimen uses `CloseIcon` and 12px icon gaps,
+  and its rail note matches the expanded rail. A sheet that loads open takes focus. The dropdown's
+  accessible name is its visible label, and the dead text-label copy path is gone. The print and
+  export sections separate what ships from what is owed, and the breakpoint, radius, motion, and
+  toolbar counts now match the code.
 - 2026-12-04: rebased onto the export feature. The print surface hides the new chrome
   (`header.mdv-toolbar`, `nav.mdv-toc`, `aside.mdv-inspector`, `.mdv-sheet`, `.mdv-scrim`,
   `.mdv-skip-link`, `.preview-status`) instead of the retired header and sidebar; the export and

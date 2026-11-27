@@ -511,11 +511,20 @@ a {
   background: var(--color-accent);
 }
 
-/* The expanded rail needs a 224px gutter beside the 40rem frame. Under 72rem
-   the frame starts too close to the edge, so the rail would cover the text. */
+/* Under 72rem there is no room for the rail and the gutter it needs, so it
+   steps aside; the frame keeps the whole width. */
 @media (max-width: 71.99rem) {
   .mdv-toc {
     display: none;
+  }
+}
+
+/* At 72rem and above the rail owns the leading gutter: the frame starts to its
+   right, so no fence, table, or figure passes under the rail. The prose measure
+   is unchanged; the frame centres in the width that remains. */
+@media (min-width: 72rem) {
+  .preview-main {
+    padding-inline-start: calc(var(--outline-width) + var(--space-5));
   }
 }
 
@@ -1486,6 +1495,12 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* Adjacent icon buttons keep 12px between 32px paints, so the 44px regions
+   meet without overlapping. */
+.specimen__row--icons {
+  gap: var(--space-3);
 }
 
 .specimen__grid {

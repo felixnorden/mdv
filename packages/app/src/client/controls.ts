@@ -47,9 +47,6 @@ const COPY_TABLE = "[data-mdv-copy-table]";
 const COPY_DIAGRAM = "[data-mdv-copy-diagram]";
 const COPY_LINK = "[data-mdv-copy-link]";
 const LINK_INTENT = "[data-mdv-link='markdown']";
-const LABEL = "[data-mdv-label]";
-const CONTROL_LABEL = "Copy";
-const COPIED_LABEL = "Copied";
 const FAILED_LABEL = "Copy failed";
 const EMPTY_LABEL = "Nothing to copy";
 const FLASH_MS = 1200;
@@ -125,26 +122,10 @@ const payloadOf = (control: Element, kind: Kind, deps: ControlDeps): string | nu
   return rowsOf(block);
 };
 
-/** Text controls flash a label span; icon controls swap their glyph. */
+/** Every copy affordance is an icon chip: the flash swaps the glyph. */
 const showState = (control: Element, state: FlashState | null): void => {
-  const label = control.querySelector(LABEL);
-  if (label !== null) {
-    label.textContent =
-      state === null
-        ? CONTROL_LABEL
-        : state === "copied"
-          ? COPIED_LABEL
-          : state === "failed"
-            ? FAILED_LABEL
-            : EMPTY_LABEL;
-    return;
-  }
-
-  if (state === "copied" || state === "failed" || state === "empty") {
-    control.setAttribute(STATE_ATTRIBUTE, state);
-  } else {
-    control.removeAttribute(STATE_ATTRIBUTE);
-  }
+  if (state === null) control.removeAttribute(STATE_ATTRIBUTE);
+  else control.setAttribute(STATE_ATTRIBUTE, state);
 };
 
 /** Write the live region and clear it after 4s; the latest message owns the clear. */

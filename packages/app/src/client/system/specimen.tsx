@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { Banner, Toolbar } from "./chrome";
 import { Button, Dropdown, Group, IconButton, Segmented, Switch } from "./controls";
-import { HashIcon, MoonIcon, PanelIcon } from "./icons";
+import { CloseIcon, HashIcon, MoonIcon, PanelIcon } from "./icons";
 import { TableOfContents } from "./toc";
 
 const noop = () => {};
@@ -117,7 +117,7 @@ export const Specimen = () => (
         <Button disabled>Disabled</Button>
         <Button aria-busy="true">Exporting…</Button>
       </div>
-      <div className="specimen__row">
+      <div className="specimen__row specimen__row--icons">
         <IconButton label="Dark mode" title="Dark mode" pressed onClick={noop}>
           <MoonIcon />
         </IconButton>
@@ -153,7 +153,6 @@ export const Specimen = () => (
         <div className="specimen__frame">
           <Dropdown
             label="Page theme"
-            name="Page theme"
             value="mdv-light"
             options={[
               { value: "mdv-light", label: "Light" },
@@ -208,13 +207,12 @@ export const Specimen = () => (
         <div className="mdv-inspector__head">
           <h3 className="mdv-inspector__title">Settings</h3>
           <IconButton label="Close" onClick={noop}>
-            <PanelIcon />
+            <CloseIcon />
           </IconButton>
         </div>
         <Group title="Appearance" level={4}>
           <Dropdown
             label="Page theme"
-            name="Page theme"
             value="mdv-light"
             options={[
               { value: "mdv-light", label: "Light" },
@@ -248,8 +246,8 @@ export const Specimen = () => (
         Outline
       </h2>
       <p className="specimen__note">
-        The rail floats in the leading gutter. Ticks always show; hover or focus opens the labels. A
-        click jumps to the section with the toolbar's clearance.
+        The rail owns the leading gutter with its labels always visible; a click jumps to the
+        section with the toolbar's clearance.
       </p>
       <div className="specimen__stage">
         <TableOfContents
@@ -331,7 +329,6 @@ export const Specimen = () => (
           />
           <Dropdown
             label="Theme mode"
-            name="Theme mode"
             value="system"
             options={[
               { value: "system", label: "System" },
@@ -373,7 +370,6 @@ export const Specimen = () => (
         <div className="specimen__grid">
           <Dropdown
             label="Page size"
-            name="Page size"
             value="a4"
             options={[
               { value: "a4", label: "A4" },
@@ -383,7 +379,6 @@ export const Specimen = () => (
           />
           <Dropdown
             label="Orientation"
-            name="Orientation"
             value="portrait"
             options={[
               { value: "portrait", label: "Portrait" },
@@ -393,7 +388,6 @@ export const Specimen = () => (
           />
           <Dropdown
             label="Theme"
-            name="Export theme"
             value="mdv-light"
             options={[
               { value: "mdv-light", label: "Light" },

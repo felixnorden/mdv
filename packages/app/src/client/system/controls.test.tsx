@@ -108,7 +108,6 @@ describe("Dropdown", () => {
     renderToStaticMarkup(
       <Dropdown
         label="Code theme"
-        name="Code theme"
         value="github-light"
         dataAttributes={{ "data-theme-select": "light" }}
         options={[

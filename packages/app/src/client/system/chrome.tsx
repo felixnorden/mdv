@@ -66,12 +66,15 @@ export const Inspector = ({
   const first = useRef(true);
   const wasOpen = useRef(open);
 
-  // Move focus into the sheet on open and back to its toggle on close. The
-  // first render never steals focus from the page.
+  // Move focus into the sheet on open and back to its toggle on close. A sheet
+  // that mounts open (a stored choice, a reload under 64rem) takes focus too.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       wasOpen.current = open;
+      if (modal && open) {
+        document.querySelector<HTMLElement>(`#preview-panel .mdv-inspector__close`)?.focus();
+      }
       return;
     }
     if (!modal) {

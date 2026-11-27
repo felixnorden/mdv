@@ -5,8 +5,10 @@
  * rest of the a11y suite.
  */
 import { expect, test } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-server.ts";
 
 const REM = 16;
 
@@ -141,7 +143,7 @@ test("the tab names the document and the skip link lands in it", async ({ page }
   }
 });
 
-test("every control carries a 44px target", async ({ page }) => {
+test("the dropdown and a segment keep their 44px targets", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
@@ -764,6 +766,89 @@ test("the outline rail sits expanded in the gutter and lands the section", async
     await expect(nav).toBeHidden();
     await page.setViewportSize({ width: 1200, height: 900 });
     await expect(nav).toBeVisible();
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});
+
+test("the rail owns a leading gutter, so no wide block passes under it", async ({ page }) => {
+  // A 1200px session is wider than the room beside the rail at 72rem: the frame
+  // must centre in what remains, never slide under the rail.
+  const server = await startEditorPage({
+    configuration: [{ key: "preview.width", value: "1200px", source: "setup:preview.width" }],
+    document: {
+      path: join(tmpdir(), "rail-gutter.md"),
+      text: "# Guide\n\n## First\n\n```js\nconst measure = 1;\n```\n\n## Second\n\nText.\n",
+    },
+  });
+
+  try {
+    await page.setViewportSize({ width: 1152, height: 900 });
+    await page.goto(server.url);
+    await page.waitForSelector(".mdv-toc__link");
+
+    const geometry = await page.evaluate(() => {
+      const rail = document.querySelector(".mdv-toc")?.getBoundingClientRect();
+      const frame = document.querySelector(".preview-document")?.getBoundingClientRect();
+      const fence = document.querySelector(".preview-body pre")?.getBoundingClientRect();
+      return {
+        railRight: Math.round(rail?.right ?? 0),
+        frameLeft: Math.round(frame?.left ?? 0),
+        fenceLeft: Math.round(fence?.left ?? 0),
+        frameWidth: Math.round(frame?.width ?? 0),
+      };
+    });
+
+    // A space step of clearance, for the frame and for the widest block in it.
+    expect(geometry.railRight).toBe(232);
+    expect(geometry.frameLeft).toBeGreaterThanOrEqual(geometry.railRight + 8);
+    expect(geometry.fenceLeft).toBeGreaterThanOrEqual(geometry.railRight + 8);
+    // The frame gives way to the gutter rather than covering the 40rem prose.
+    expect(geometry.frameWidth).toBeLessThan(1200);
+
+    // A window with room keeps the session width and still clears the rail.
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.round(
+            document.querySelector(".preview-document")?.getBoundingClientRect().width ?? 0,
+          ),
+        ),
+      )
+      .toBe(1200);
+    expect(
+      await page.evaluate(() => {
+        const rail = document.querySelector(".mdv-toc")?.getBoundingClientRect();
+        const frame = document.querySelector(".preview-document")?.getBoundingClientRect();
+        return Math.round((frame?.left ?? 0) - (rail?.right ?? 0));
+      }),
+    ).toBeGreaterThanOrEqual(8);
+  } finally {
+    await server.stop();
+  }
+});
+
+test("a sheet that loads open puts focus in the sheet", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    await page.setViewportSize({ width: 600, height: 900 });
+    // The stored choice is what the toolbar writes; a reload must honour it.
+    await page.addInitScript(() => {
+      try {
+        sessionStorage.setItem("preview-inspector", "open");
+      } catch {
+        // No origin yet: the next document runs this script again.
+      }
+    });
+    await page.goto(server.url);
+
+    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
+    await expect(page.locator(".mdv-toolbar")).toHaveAttribute("inert", "");
+    await expect(page.locator("#preview-panel .mdv-inspector__close")).toBeFocused();
   } finally {
     await server.stop();
     copy.stop();

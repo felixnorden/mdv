@@ -21,7 +21,7 @@ describe("Toolbar", () => {
     expect(markup.indexOf("Kitchen Sink")).toBeLessThan(markup.indexOf("Settings"));
   });
 
-  it("hosts exactly one polite live region, before the actions", () => {
+  it("hosts exactly one polite live region for the page", () => {
     const markup = renderToStaticMarkup(
       <Toolbar title={null} fileName={null} actions={<button type="button">Settings</button>} />,
     );

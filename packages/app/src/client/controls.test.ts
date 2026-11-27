@@ -11,26 +11,30 @@ type ClickTarget = Parameters<typeof handleContentClick>[0]["target"];
 
 const targetOf = (control: unknown): ClickTarget => control;
 
-/** A text control: a block-level cluster whose label span carries the message. */
+/** A code control: a block-level cluster whose icon flashes the state. */
 const fence = (text: string) => {
-  const label = { textContent: "Copy" };
+  const attributes = new Map<string, string>();
   const code = { textContent: text };
   const block = {
     querySelector: (selector: string) => (selector === "code" ? code : null),
   };
   const button: Record<string, unknown> = {
     getAttribute: () => null,
-    setAttribute: () => {},
-    removeAttribute: () => {},
-    querySelector: (selector: string) => (selector === "[data-mdv-label]" ? label : null),
+    setAttribute: (name: string, value: string) => {
+      attributes.set(name, value);
+    },
+    removeAttribute: (name: string) => {
+      attributes.delete(name);
+    },
+    querySelector: () => null,
   };
   button["closest"] = (selector: string) =>
     selector === "[data-mdv-copy-code]" ? button : selector === "[data-block-id]" ? block : null;
-  return { button, code, block, label };
+  return { button, code, block, attributes };
 };
 
 const table = (rows: readonly (readonly string[])[]) => {
-  const label = { textContent: "Copy" };
+  const attributes = new Map<string, string>();
   const block = {
     querySelectorAll: (selector: string) =>
       selector === "tr"
@@ -42,16 +46,20 @@ const table = (rows: readonly (readonly string[])[]) => {
   };
   const button: Record<string, unknown> = {
     getAttribute: () => null,
-    setAttribute: () => {},
-    removeAttribute: () => {},
-    querySelector: (selector: string) => (selector === "[data-mdv-label]" ? label : null),
+    setAttribute: (name: string, value: string) => {
+      attributes.set(name, value);
+    },
+    removeAttribute: (name: string) => {
+      attributes.delete(name);
+    },
+    querySelector: () => null,
   };
   button["closest"] = (selector: string) =>
     selector === "[data-mdv-copy-table]" ? button : selector === "[data-block-id]" ? block : null;
-  return { button, block, label };
+  return { button, block, attributes };
 };
 
-/** An icon control: no label span, so the flash swaps the glyph attribute. */
+/** An icon control: the flash swaps the glyph attribute. */
 const iconControl = (selector: string, attribute: string, value: string) => {
   const attributes = new Map<string, string>();
   const button: Record<string, unknown> = {
@@ -364,11 +372,11 @@ describe("handleContentClick", () => {
     await Promise.resolve();
 
     expect(writes).toEqual(["second\n"]);
-    expect(first.label.textContent).toBe("Copy");
+    expect(first.attributes.has("data-mdv-state")).toBe(false);
   });
 
   it("separates a failure from an empty payload", async () => {
-    const { button, label } = fence("code\n");
+    const { button, attributes } = fence("code\n");
     const { clipboard } = clipboardSpy(true);
     const { timers } = fakeTimers();
     const status = { textContent: null };
@@ -377,7 +385,7 @@ describe("handleContentClick", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(label.textContent).toBe("Copy failed");
+    expect(attributes.get("data-mdv-state")).toBe("failed");
     expect(status.textContent).toBe("Copy failed");
 
     const empty = fence("");
@@ -389,26 +397,26 @@ describe("handleContentClick", () => {
     );
     await Promise.resolve();
 
-    expect(empty.label.textContent).toBe("Nothing to copy");
+    expect(empty.attributes.get("data-mdv-state")).toBe("empty");
     expect(emptyStatus.textContent).toBe("Nothing to copy");
     expect(emptyClipboard.writes).toEqual([]);
   });
 
-  it("shows Copied on success and restores the kind's own label", async () => {
-    const { button, label } = fence("code\n");
+  it("flashes copied on success and restores it when the timer fires", async () => {
+    const { button, attributes } = fence("code\n");
     const { clipboard } = clipboardSpy();
     const { timers, pending } = fakeTimers();
 
     handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
     await Promise.resolve();
 
-    expect(label.textContent).toBe("Copied");
+    expect(attributes.get("data-mdv-state")).toBe("copied");
     // The flash and the 4s status clear both schedule a timer.
     expect(pending.size).toBe(2);
 
     const [entry] = [...pending.values()];
     entry?.callback();
-    expect(label.textContent).toBe("Copy");
+    expect(attributes.has("data-mdv-state")).toBe(false);
   });
 
   it("swaps the icon glyph on success and restores it when the timer fires", async () => {
@@ -449,7 +457,7 @@ describe("handleContentClick", () => {
   });
 
   it("does not restore a newer flash with an older generation", async () => {
-    const { button, label } = fence("code\n");
+    const { button, attributes } = fence("code\n");
     const { clipboard } = clipboardSpy();
     const { timers, pending } = fakeTimers();
     const deps = depsOf(clipboard, timers);
@@ -463,7 +471,7 @@ describe("handleContentClick", () => {
     expect(pending.size).toBe(3);
 
     first?.callback();
-    expect(label.textContent).toBe("Copied");
+    expect(attributes.get("data-mdv-state")).toBe("copied");
   });
 
   it("announces copy success and clears the live region after four seconds", async () => {

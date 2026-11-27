@@ -26,9 +26,9 @@ const SCALE_LABELS: Record<ScalePreset, string> = {
 
 /** Three rules of increasing length: the width preset as a picture. */
 const WIDTH_GLYPHS: Record<WidthPreset, readonly [number, number, number]> = {
-  narrow: [6, 8, 6],
-  normal: [10, 12, 10],
-  wide: [14, 16, 14],
+  narrow: [9, 12, 9],
+  normal: [13, 17, 13],
+  wide: [17, 21, 17],
 };
 
 const SCALE_GLYPHS: Record<ScalePreset, string> = {
@@ -64,7 +64,6 @@ export const InspectorPanel = ({
     <Group title="Appearance">
       <Dropdown
         label="Page theme"
-        name="Page theme"
         value={pageTheme}
         dataAttributes={{ "data-page-theme-select": mode }}
         options={pageThemesFor(mode).map((theme) => ({ value: theme.name, label: theme.label }))}
@@ -72,7 +71,6 @@ export const InspectorPanel = ({
       />
       <Dropdown
         label="Code theme"
-        name="Code theme"
         value={display[mode].id}
         dataAttributes={{ "data-theme-select": mode }}
         options={optionsForMode(mode).map((option) => ({ value: option.id, label: option.label }))}

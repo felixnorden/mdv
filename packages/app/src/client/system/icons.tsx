@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from "react";
 
-/** The system's glyphs. One stroke weight, one 16px box, no emoji. */
+/** The system's glyphs. One stroke weight, one 24 viewBox, no emoji. */
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -92,16 +92,12 @@ export const ListIcon = () => (
 
 /** Three rules of increasing length: a width preset as a picture. */
 export const WidthGlyph = ({ lines }: { readonly lines: readonly [number, number, number] }) => (
-  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+  <IconFrame>
     {lines.map((width, index) => (
-      <rect
+      <path
         key={index}
-        x={(16 - width) / 2}
-        y={4 + index * 4}
-        width={width}
-        height="1.5"
-        rx="0.75"
+        d={`M${String((24 - width) / 2)} ${String(6 + index * 6)}h${String(width)}`}
       />
     ))}
-  </svg>
+  </IconFrame>
 );

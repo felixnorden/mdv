@@ -233,6 +233,24 @@ describe("the design system's source rules", () => {
     expect(source).toContain('from "./system/icons.tsx"');
   });
 
+  it("draws every system glyph on the one stroke grid", () => {
+    const systemDir = path.join(clientDir, "system");
+    const sources = readdirSync(systemDir)
+      .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+      .map((name) => [name, readFileSync(path.join(systemDir, name), "utf8")] as const);
+
+    expect(sources.length).toBeGreaterThan(3);
+    for (const [name, source] of sources) {
+      // A filled glyph or a second box is drift in the system layer too, not
+      // only in the document's overlay controls.
+      expect(source, name).not.toContain('fill="currentColor"');
+      for (const tag of source.matchAll(/<svg\b[^>]*>/gu)) {
+        if (!tag[0].includes("viewBox")) continue;
+        expect(tag[0], name).toContain('viewBox="0 0 24 24"');
+      }
+    }
+  });
+
   it("builds controls from the system primitives, not daisyUI components", () => {
     const files = clientTsx();
     expect(files.length).toBeGreaterThan(10);
