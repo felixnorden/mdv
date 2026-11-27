@@ -1,3 +1,10 @@
+/*
+ * mdv design system. design.md is the specification; this file is the
+ * implementation. The palette lives in daisyui.css and is proved by
+ * palette.test.ts. Chrome sizes are in rem; prose sizes are in em, so the font
+ * scale preset zooms the document without resizing the panel.
+ */
+
 :root {
   /* Aliases only: no palette value lives in this file. */
   --color-bg: var(--color-base-100);
@@ -6,14 +13,104 @@
   --color-muted: color-mix(in oklab, var(--color-base-content) 75%, var(--color-base-100));
   --color-border: var(--color-base-300);
   --color-accent: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
+
+  /* One selection tint, shared by current rows and pressed controls. It mixes
+     with transparent, so it composites over the surface in either scheme. */
+  --tint-selected: 12%;
+  --tint-selected-hover: 18%;
   --color-banner-bg: var(--color-warning);
   --color-banner-fg: var(--color-warning-content);
   --color-button-bg: var(--color-base-200);
   --radius: var(--radius-box);
-  --preview-measure: 56rem;
+
+  /* Type: the HIG text styles, iOS Large. Sizes are rem, so the browser's own
+     text-size setting scales the chrome. The last two are the 11px floor. */
+  --text-large-title: 2.125rem;
+  --leading-large-title: 2.5625rem;
+  --text-title1: 1.75rem;
+  --leading-title1: 2.125rem;
+  --text-title2: 1.375rem;
+  --leading-title2: 1.75rem;
+  --text-title3: 1.25rem;
+  --leading-title3: 1.5625rem;
+  --text-headline: 1.0625rem;
+  --leading-headline: 1.375rem;
+  --text-body: 1.0625rem;
+  --leading-body: 1.375rem;
+  --text-callout: 1rem;
+  --leading-callout: 1.3125rem;
+  --text-subhead: 0.9375rem;
+  --leading-subhead: 1.25rem;
+  --text-footnote: 0.8125rem;
+  --leading-footnote: 1.125rem;
+  --text-caption1: 0.75rem;
+  --leading-caption1: 1rem;
+  --text-caption2: 0.6875rem;
+  --leading-caption2: 0.8125rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Code face: one stack for fences, inline code, and line numbers. */
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    monospace;
+
+  /* Space: 4pt steps. One gap below the hero is wrong here: the panel and the
+     document share one rhythm. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* One radius per nesting level. */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-pill: 999rem;
+
+  /* Motion: state, never decoration. */
+  --dur-micro: 100ms;
+  --dur-short: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Controls: 32px visual, 44px hit region (HIG's 44x44pt). */
+  --control-sm: 1.75rem;
+  --control-md: 2rem;
+  --control-lg: 2.25rem;
+  --hit-target: 2.75rem;
+
+  /* Elevation: the sheet, and the menus that must float over content. */
+  --shadow-popover: 0 0.75rem 2.5rem color-mix(in oklab, var(--color-fg) 18%, transparent);
+  --shadow-menu: 0 0.5rem 1.5rem color-mix(in oklab, var(--color-fg) 14%, transparent);
+
+  /* Layout. The frame follows the session width; the prose measure does not. */
+  --toolbar-height: 3.5rem;
+  --inspector-width: 20rem;
+  --sheet-width: 22rem;
+  /* One plane per fixed surface. */
+  --layer-outline: 20;
+  --layer-toolbar: 30;
+  --layer-scrim: 35;
+  --layer-sheet: 40;
+  --layer-dropdown: 45;
+  --layer-skip: 50;
+  /* Wide enough for a heading, narrow enough for the leading gutter. */
+  --outline-width: 14rem;
+  --content-gutter: clamp(var(--space-4), 4vw, var(--space-7));
+  --preview-measure: 40rem;
+  --measure: 40rem;
+  --focus-ring: 2px;
+  --focus-offset: 2px;
+
   /* Reading presets are factors of the session value, never replacements. */
   --preview-width-factor: 1;
   --preview-scale: 1;
+
   /* Diagram aliases: a second binding of these roles, never a palette. */
   --pele-bg: var(--color-bg);
   --pele-surface: var(--color-surface);
@@ -29,7 +126,7 @@
   --pele-error: var(--color-banner-bg);
   --pele-radius: var(--radius);
   --pele-font: inherit;
-  --pele-font-mono: ui-monospace, monospace;
+  --pele-font-mono: var(--font-mono);
   /* Weights are numbers, not colours: title, heading, and bold labels. */
   --pele-title-weight: 600;
   --pele-heading-weight: 600;
@@ -49,6 +146,7 @@
 html {
   /* Native anchoring is Chromium-only and must not compete with the explicit restore. */
   overflow-anchor: none;
+  overflow-x: clip;
 }
 
 * {
@@ -57,9 +155,11 @@ html {
 
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--color-bg);
   color: var(--color-fg);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 
@@ -70,34 +170,765 @@ a {
   text-underline-offset: 0.15em;
 }
 
+/* The system's one focus treatment: instant, 2px, offset. */
+:where(a, button, select, summary, input, textarea, [tabindex]):focus-visible {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
+}
+
+/* Skip link: the first tab stop, visible only while focused. */
+.mdv-skip-link {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: var(--layer-skip);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-bg);
+  background: var(--color-fg);
+  border-radius: var(--radius-sm);
+  transform: translateY(calc(-1 * (var(--space-8) + var(--hit-target))));
+}
+
+.mdv-skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* ---------- Shell ---------- */
+
+.preview-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-block-size: 100dvh;
+}
+
+/* The inspector is a column, not an overlay: the document keeps its measure. */
+.preview-shell[data-inspector="open"] {
+  grid-template-columns: minmax(0, 1fr) var(--inspector-width);
+}
+
+.preview-main {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  padding-inline: var(--content-gutter);
+  padding-block-end: var(--space-8);
+}
+
+/* The frame follows the session width; the reading preset scales it. */
+.preview-document {
+  max-inline-size: calc(var(--preview-width, var(--preview-measure)) * var(--preview-width-factor));
+  margin-inline: auto;
+  padding-block-start: var(--space-6);
+}
+
+/* ---------- Toolbar ---------- */
+
+.mdv-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--layer-toolbar);
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-block-size: var(--toolbar-height);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.mdv-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mdv-toolbar__identity {
+  flex: 1 1 12rem;
+  gap: var(--space-3);
+}
+
+.mdv-toolbar__actions {
+  justify-content: flex-end;
+  /* Two 44px hit regions from 32px paints need 12px between paints. */
+  gap: var(--space-3);
+}
+
+.preview-title {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-headline);
+  min-width: 0;
+}
+
+.preview-file-name {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+  min-width: 0;
+}
+
+/* The polite live region stays in the tree for assistive tech, but it never
+   paints: a copy confirmation must not move the page. */
+.preview-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+/* The appearance toggle keeps both glyphs mounted; the incoming one turns in
+   and the outgoing one turns away, with no layout step. */
+.mdv-mode-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.mdv-mode-icon svg {
+  grid-area: 1 / 1;
+}
+
+.mdv-mode-icon [data-mode-glyph="moon"] {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.6);
+}
+
+.mdv-mode-icon[data-mode-icon="moon"] [data-mode-glyph="sun"] {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.6);
+}
+
+.mdv-mode-icon[data-mode-icon="moon"] [data-mode-glyph="moon"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mdv-mode-icon svg {
+    transition:
+      transform var(--dur-short) var(--ease-standard),
+      opacity var(--dur-short) var(--ease-standard);
+  }
+}
+
+/* ---------- Inspector ---------- */
+
+.mdv-inspector {
+  position: sticky;
+  inset-block-start: var(--toolbar-height);
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  inline-size: var(--inspector-width);
+  max-block-size: calc(100dvh - var(--toolbar-height));
+  padding: var(--space-4);
+  overflow: hidden auto;
+  background: var(--color-surface);
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.mdv-inspector[hidden] {
+  display: none;
+}
+
+.mdv-inspector__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.mdv-inspector__title {
+  margin: 0;
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-subhead);
+}
+
+.mdv-inspector__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mdv-inspector__group-title {
+  margin: 0 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-footnote);
+}
+
+.mdv-inspector__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mdv-inspector__row > .mdv-field {
+  flex: 1 1 0;
+}
+
+.mdv-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mdv-field__label,
+.mdv-inspector__description {
+  color: var(--color-muted);
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+}
+
+/* ---------- Outline ---------- */
+
+/* The rail is chrome, so it never takes reading space: it floats expanded in
+   the leading gutter, one 44px row per heading. A fixed card has one shape at
+   rest, so it never shifts under the pointer. */
+.mdv-toc {
+  position: fixed;
+  inset-block-start: calc(var(--toolbar-height) + var(--space-6));
+  inset-inline-start: var(--space-2);
+  z-index: var(--layer-outline);
+  inline-size: var(--outline-width);
+  max-block-size: calc(100dvh - var(--toolbar-height) - var(--space-8));
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.mdv-toc__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-block-size: var(--hit-target);
+  padding-inline: var(--space-2);
+  color: var(--color-muted);
+}
+
+.mdv-toc__eyebrow svg {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+
+/* The title names the rail; the glyph is its mark. */
+.mdv-toc__title {
+  display: block;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.mdv-toc__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mdv-toc__link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-block-size: var(--hit-target);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-footnote);
+  text-decoration: none;
+}
+
+.mdv-toc__link:hover {
+  background: color-mix(in oklab, var(--color-fg) 8%, transparent);
+}
+
+.mdv-toc__tick {
+  flex: none;
+  inline-size: var(--space-3);
+  block-size: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.mdv-toc__link[data-level="3"] .mdv-toc__tick {
+  inline-size: var(--space-2);
+}
+
+/* The label is decorative; the link's name is its aria-label. */
+.mdv-toc__label {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A subsection steps in, so the rail reads as a hierarchy at a glance. */
+.mdv-toc__link[data-level="3"] .mdv-toc__label {
+  padding-inline-start: var(--space-4);
+}
+
+.mdv-toc__link[aria-current="location"] {
+  color: var(--color-fg);
+  font-weight: var(--weight-semibold);
+  /* The fill paints the row's full 44px target, so the height is legible
+     without shrinking the target or relying on the tick alone. */
+  background: color-mix(in oklab, var(--color-accent) var(--tint-selected), transparent);
+}
+
+.mdv-toc__link[aria-current="location"] .mdv-toc__tick {
+  background: var(--color-accent);
+}
+
+/* The expanded rail needs a 224px gutter beside the 40rem frame. Under 72rem
+   the frame starts too close to the edge, so the rail would cover the text. */
+@media (max-width: 71.99rem) {
+  .mdv-toc {
+    display: none;
+  }
+}
+
+/* ---------- Sheet ---------- */
+
+.mdv-sheet[hidden] {
+  display: none;
+}
+
+.mdv-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-scrim);
+  padding: 0;
+  border: 0;
+  background: color-mix(in oklab, var(--color-fg) 35%, transparent);
+}
+
+.mdv-sheet {
+  position: fixed;
+  inset-block-start: var(--toolbar-height);
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  z-index: var(--layer-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  inline-size: min(var(--sheet-width), 92vw);
+  padding: var(--space-4);
+  overflow: hidden auto;
+  background: var(--color-surface);
+  border-inline-start: 1px solid var(--color-border);
+  box-shadow: var(--shadow-popover);
+}
+
+/* ---------- Controls ---------- */
+
+.mdv-button {
+  --button-bg: transparent;
+  --button-fg: var(--color-fg);
+  --button-border: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-lg);
+  padding-inline: var(--space-3);
+  color: var(--button-fg);
+  font: inherit;
+  font-size: var(--text-callout);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  text-wrap: nowrap;
+  background: var(--button-bg);
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Every button paints its documented height and carries a 44px region. */
+.mdv-button::after {
+  content: "";
+  position: absolute;
+  inset-block: calc((var(--hit-target) - 100%) / -2);
+  inset-inline: 0;
+}
+
+/* 32px of paint, a 44px hit region. The region is sized from the padding box,
+   so a hairline on the chip costs no target. */
+.mdv-button--icon {
+  inline-size: var(--control-md);
+  min-block-size: var(--control-md);
+  padding: 0;
+  border: 0;
+}
+
+.mdv-button--icon::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--hit-target) - 100%) / -2);
+  border-radius: var(--radius-sm);
+}
+
+/* An icon on a surface keeps an edge: the overlay chips sit on fences, tables,
+   and headings, whose backdrops vary with the code theme. */
+.mdv-button--icon.mdv-button--secondary {
+  border: 1px solid var(--button-border);
+}
+
+.mdv-button--sm:not(.mdv-button--icon) {
+  min-block-size: var(--control-md);
+  font-size: var(--text-subhead);
+  padding-inline: var(--space-2);
+}
+
+.mdv-button--primary {
+  --button-bg: var(--color-primary);
+  --button-fg: var(--color-primary-content);
+}
+
+.mdv-button--secondary {
+  --button-bg: var(--color-surface);
+  --button-border: var(--color-border);
+}
+
+.mdv-button--destructive {
+  --button-bg: var(--color-error);
+  --button-fg: var(--color-error-content);
+}
+
+.mdv-button:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in oklab, var(--button-bg) 90%, var(--color-fg));
+}
+
+.mdv-button--primary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in oklab, var(--color-primary) 90%, var(--color-fg));
+}
+
+.mdv-button--secondary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in oklab, var(--color-surface) 70%, var(--color-fg));
+}
+
+.mdv-button:active:not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(1px);
+}
+
+.mdv-button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) var(--tint-selected), transparent);
+}
+
+.mdv-button[aria-pressed="true"]:hover {
+  background: color-mix(in oklab, var(--color-accent) var(--tint-selected-hover), transparent);
+}
+
+.mdv-button:disabled,
+.mdv-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.mdv-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.mdv-button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+/* A dropdown is a button and a list, not a native select: one shape everywhere. */
+.mdv-dropdown {
+  position: relative;
+}
+
+.mdv-dropdown__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--hit-target);
+  padding-inline: var(--space-2) var(--space-3);
+  color: var(--color-fg);
+  font: inherit;
+  font-size: var(--text-callout);
+  text-align: start;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.mdv-dropdown__trigger:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--color-border) 50%, var(--color-fg));
+}
+
+.mdv-dropdown__trigger[aria-expanded="true"] {
+  border-color: var(--color-accent);
+}
+
+.mdv-dropdown__trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.mdv-dropdown__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mdv-dropdown__trigger svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--color-muted);
+}
+
+/* Fixed to the trigger's rect, so the panel's scroll cannot clip it. */
+.mdv-dropdown__popup {
+  position: fixed;
+  z-index: var(--layer-dropdown);
+  max-block-size: min(18rem, 60dvh);
+  padding: var(--space-1);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+
+.mdv-dropdown__option {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--hit-target);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-callout);
+  cursor: pointer;
+}
+
+.mdv-dropdown__option[data-active="true"] {
+  background: color-mix(in oklab, var(--color-fg) 8%, transparent);
+}
+
+.mdv-dropdown__option[aria-selected="true"] {
+  color: var(--color-accent);
+  font-weight: var(--weight-medium);
+}
+
+/* A segmented control is a single choice: one pressed segment, equal widths,
+   no more than five. */
+.mdv-segmented {
+  display: flex;
+  gap: 2px;
+  inline-size: 100%;
+  padding: 2px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.mdv-segment {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: calc(var(--control-lg) - 0.375rem);
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  cursor: pointer;
+}
+
+/* A 30px segment still carries a 44px region; the track hides no pointer. */
+.mdv-segment::after {
+  content: "";
+  position: absolute;
+  inset-block: calc((var(--hit-target) - 100%) / -2);
+  inset-inline: 0;
+}
+
+.mdv-segment:hover:not(:disabled) {
+  color: var(--color-fg);
+  background: color-mix(in oklab, var(--color-bg) 55%, transparent);
+}
+
+.mdv-segment[aria-pressed="true"] {
+  color: var(--color-fg);
+  background: var(--color-bg);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-fg) 16%, transparent);
+}
+
+.mdv-segment:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.mdv-segment svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* A switch is for an on/off setting in a list row; the toolbar uses an icon
+   button that behaves like a toggle instead. */
+.mdv-switch {
+  position: relative;
+  flex: none;
+  inline-size: var(--hit-target);
+  block-size: var(--control-sm);
+  padding: 0;
+  background: color-mix(in oklab, var(--color-fg) 22%, var(--color-bg));
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+/* The knob is 24px inside a 28px track; the region is a separate 44px box. */
+.mdv-switch::before {
+  content: "";
+  position: absolute;
+  inset-block: calc((var(--hit-target) - 100%) / -2);
+  inset-inline: 0;
+}
+
+.mdv-switch::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--space-1) / 2);
+  inset-inline-start: calc(var(--space-1) / 2);
+  inline-size: calc(var(--control-sm) - var(--space-1));
+  block-size: calc(var(--control-sm) - var(--space-1));
+  background: var(--color-bg);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-fg) 30%, transparent);
+  transform: translateX(0);
+  transition: transform var(--dur-micro) var(--ease-standard);
+}
+
+.mdv-switch[aria-checked="true"] {
+  background: var(--color-accent);
+}
+
+.mdv-switch[aria-checked="true"]::after {
+  transform: translateX(calc(var(--hit-target) - var(--control-sm)));
+}
+
+.mdv-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ---------- Banner ---------- */
+
+.mdv-banner {
+  padding: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-4);
+  color: var(--color-banner-fg);
+  font-size: var(--text-callout);
+  line-height: var(--leading-callout);
+  background: var(--color-banner-bg);
+  border-radius: var(--radius-sm);
+}
+
+.mdv-banner--error {
+  color: var(--color-error-content);
+  background: var(--color-error);
+}
+
+.mdv-banner--success {
+  color: var(--color-success-content);
+  background: var(--color-success);
+}
+
+.preview-body {
+  /* The session size is the base; the reading preset zooms it. */
+  font-size: calc(var(--preview-font-size, var(--text-body)) * var(--preview-scale));
+  line-height: 1.6;
+}
+
+/* Every prose block keeps the reading measure; a fence, table, or diagram may
+   use the whole frame. */
+.preview-body > [data-block-id] {
+  max-inline-size: var(--measure);
+  margin-inline: auto;
+}
+
+.preview-body > [data-block-id]:is(:has(pre), :has(table), :has([data-mdv-diagram]), :has(figure)) {
+  max-inline-size: 100%;
+}
+
 /* Preflight removes the browser's element typography; this layer authors a
-   deliberate one. Every prose size is in `em`, so the font-scale preset zooms
-   the document while the panel keeps its own size. */
+   deliberate one. Ratios are the HIG text styles against a 17px body. */
 .preview-body :is(h2, h3, h4, h5, h6) {
   margin-block: 1.5em 0.5em;
   line-height: 1.25;
+  /* A hash jump or a rail click lands the heading clear of the sticky bar. */
+  scroll-margin-block-start: calc(var(--toolbar-height) + var(--space-4));
 }
 
 .preview-body h2 {
-  font-size: 1.5em;
+  font-size: 1.294em;
 }
 
 .preview-body h3 {
-  font-size: 1.25em;
+  font-size: 1.176em;
 }
 
 .preview-body h4 {
-  font-size: 1.125em;
+  font-size: 1em;
+  font-weight: var(--weight-semibold);
 }
 
 .preview-body h5 {
-  font-size: 1em;
-  font-weight: 600;
+  font-size: 0.882em;
+  font-weight: var(--weight-semibold);
 }
 
 .preview-body h6 {
-  font-size: 0.875em;
-  font-weight: 600;
+  font-size: 0.765em;
+  font-weight: var(--weight-semibold);
   color: var(--color-muted);
 }
 
@@ -144,20 +975,21 @@ a {
 .preview-body .task-list-item > input[type="checkbox"] {
   width: 1rem;
   height: 1rem;
-  margin: 0 0.5rem 0 0;
+  margin: 0 var(--space-2) 0 0;
   vertical-align: middle;
   accent-color: var(--color-accent);
 }
 
 .preview-body code:not(pre code) {
   padding: 0.1em 0.35em;
+  font-family: var(--font-mono);
   font-size: 0.9em;
   background: var(--color-surface);
-  border-radius: calc(var(--radius) / 2);
+  border-radius: var(--radius-sm);
 }
 
 .preview-body th {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   background: var(--color-surface);
 }
 
@@ -173,7 +1005,7 @@ a {
 
 .preview-body figcaption {
   color: var(--color-muted);
-  font-size: 0.875em;
+  font-size: 0.8125em;
 }
 
 [data-width="narrow"] {
@@ -192,265 +1024,48 @@ a {
   --preview-scale: 1.15;
 }
 
-.preview-shell {
-  /* The session width is the base; the reading preset zooms it. */
-  max-width: calc(var(--preview-width, var(--preview-measure)) * var(--preview-width-factor));
-  margin: 0 auto;
-  padding: 2rem 1.5rem 0;
-}
-
-.preview-body {
-  /* The session size is the base; the reading preset zooms it. */
-  font-size: calc(var(--preview-font-size, 1rem) * var(--preview-scale));
-}
-
-.preview-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding-bottom: 0.75rem;
-  margin-bottom: 1.5rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.preview-identity {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-/* The panel floats at the inline-end screen edge, and its height follows its
-   content, so opening it never narrows the document. */
-.preview-sidebar {
-  position: fixed;
-  inset-block-start: 6.5rem;
-  inset-block-end: auto;
-  inset-inline-end: 1rem;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  width: 18rem;
-  max-height: calc(100dvh - 7.5rem);
-  padding: 1rem;
-  overflow: hidden auto;
-  font-size: 0.875rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: 0 0.5rem 2rem color-mix(in oklab, var(--color-base-content) 26%, transparent);
-}
-
-/* The toggle sits at the top-inline-end of the card, in both states. */
-.preview-panel-toggle {
-  align-self: flex-end;
-}
-
-/* The card's box is animated from `sidebar.tsx`, because its height follows
-   the content and CSS cannot transition that. The new body fades in only
-   after the box has settled, so no control reflows while it travels. */
-.preview-shell[data-animated="true"] .preview-sidebar > :not(.preview-panel-toggle) {
-  animation: preview-panel-enter 120ms ease-out 160ms both;
-}
-
-@keyframes preview-panel-enter {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-/* The rail is content-sized: the toggle and the two switches, nothing more.
-   Every child keeps its inline-end edge, so nothing jumps when the card
-   widens or narrows. */
-.preview-sidebar[data-state="rail"] {
-  align-items: flex-end;
-  gap: 0.5rem;
-  width: 3.25rem;
-  padding: 0.5rem;
-}
-
-/* A box smaller than its content would grow a scrollbar mid-morph. */
-.preview-sidebar[data-morphing="true"] {
-  overflow: hidden;
-}
-
-/* The rail's inline padding is half the panel's, so the toggle would hop by
-   half a step when the state flips. It stays visible across both states, so it
-   is the one control that must glide instead. */
-.preview-shell[data-animated="true"] .preview-sidebar[data-state="open"] .preview-panel-toggle {
-  animation: preview-toggle-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-
-.preview-shell[data-animated="true"] .preview-sidebar[data-state="rail"] .preview-panel-toggle {
-  animation: preview-toggle-out 160ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-
-@keyframes preview-toggle-in {
-  from {
-    transform: translateX(0.5rem);
-  }
-}
-
-@keyframes preview-toggle-out {
-  from {
-    transform: translateX(-0.5rem);
-  }
-}
-
-.preview-status {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--color-muted);
-}
-
-.preview-main {
-  min-width: 0;
-  padding-bottom: 4rem;
-}
-
-.preview-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.preview-group-title {
-  margin: 0 0 0.25rem;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.preview-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-  font-size: 0.875rem;
-}
-
-.preview-field select {
-  width: 100%;
-}
-
-.preview-field-label {
-  font-size: 0.875rem;
-}
-
-.preview-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.preview-row .preview-field {
-  flex: 1;
-}
-
-/* A row whose button sits level with the select box, below the label. */
-.preview-row-end {
-  align-items: flex-end;
-}
-
-.preview-field .join {
-  width: 100%;
-}
-
+/* A segmented glyph and the line-number hash: icon-sized content. */
 .preview-preset-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.preview-hash {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1;
-}
+/* ---------- Narrow screens ---------- */
 
-/* The backdrop only exists while the drawer covers the document. */
-.preview-backdrop {
-  display: none;
-  padding: 0;
-  border: 0;
-  background: color-mix(in oklab, var(--color-base-content) 35%, transparent);
-}
-
-/* Below 60rem the floating card would cover too much text, so it keeps the
-   same shape and gains a scrim behind it. */
-@media (max-width: 59.99rem) {
-  .preview-sidebar {
-    inset-block-start: 4.5rem;
-    max-height: calc(100dvh - 5.5rem);
-    width: min(20rem, 86vw);
-  }
-
-  .preview-shell[data-sidebar="open"] .preview-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-    animation: preview-scrim-in 180ms ease-out;
+@media (max-width: 63.99rem) {
+  /* The sheet overlays the document, because there is no room for a column. */
+  .preview-shell[data-inspector="open"] {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@keyframes preview-scrim-in {
-  from {
-    opacity: 0;
+@media (max-width: 39.99rem) {
+  .preview-file-name {
+    display: none;
+  }
+
+  .mdv-toolbar {
+    padding-inline: var(--space-3);
   }
 }
 
-/* Motion is decoration here: every state stays usable without it. */
-@media (prefers-reduced-motion: reduce) {
-  .preview-sidebar > *,
-  .preview-shell[data-animated="true"] .preview-sidebar > *,
-  .preview-shell[data-sidebar="open"] .preview-backdrop {
-    transition: none;
-    animation: none;
-  }
-}
+/* ---------- Document detail ---------- */
 
-:where(a, button, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.preview-file-name {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
-.preview-title {
-  margin: 0;
-  font-size: 1.75rem;
-}
-
-.preview-banner {
-  padding: 0.75rem 1rem;
-  margin-bottom: 1rem;
-  color: var(--color-banner-fg);
-  background: var(--color-banner-bg);
-  border-radius: var(--radius);
-}
-
+/* The fence is a card: 12px radius, a hairline, and space-scale padding. The
+   code inside is prose, so it scales with the preset one step under the body. */
 .preview-body pre {
-  padding: 1em;
+  padding: var(--space-3) var(--space-4);
   overflow-x: auto;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  tab-size: 4;
+}
+
+.preview-body pre code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: 1.5;
 }
 
 .preview-body img {
@@ -476,7 +1091,7 @@ a {
 
 .preview-body blockquote {
   margin-inline: 0;
-  padding-inline-start: 1rem;
+  padding-inline-start: 1em;
   color: var(--color-muted);
   border-inline-start: 4px solid var(--color-border);
 }
@@ -494,24 +1109,24 @@ a {
 
 @media (prefers-reduced-motion: no-preference) {
   :is([data-mdv-actions], [data-mdv-copy-link]) {
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--dur-micro) var(--ease-standard);
   }
 }
 
 [data-mdv-actions] {
   position: absolute;
-  inset-block-start: 0.25rem;
-  inset-inline-end: 0.25rem;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
   display: flex;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 /* A nested heading has no row of its own, so its control falls back to the
    block's top-right corner. */
 [data-mdv-copy-link] {
   position: absolute;
-  inset-block-start: 0.25rem;
-  inset-inline-end: 0.25rem;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
 }
 
 /* A heading carries its control on its own line, right after the text. The
@@ -520,28 +1135,28 @@ a {
 [data-block-id]:has(> :is(h2, h3, h4, h5, h6)) {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin-block: 1.5em 0.5em;
 }
 
 [data-block-id]:has(> h2) {
-  font-size: 1.5em;
+  font-size: 1.294em;
 }
 
 [data-block-id]:has(> h3) {
-  font-size: 1.25em;
+  font-size: 1.176em;
 }
 
 [data-block-id]:has(> h4) {
-  font-size: 1.125em;
-}
-
-[data-block-id]:has(> h5) {
   font-size: 1em;
 }
 
+[data-block-id]:has(> h5) {
+  font-size: 0.882em;
+}
+
 [data-block-id]:has(> h6) {
-  font-size: 0.875em;
+  font-size: 0.765em;
 }
 
 [data-block-id]:has(> :is(h2, h3, h4, h5, h6)) > :is(h2, h3, h4, h5, h6) {
@@ -567,28 +1182,20 @@ a {
 }
 
 /* A table is only as wide as its cells: shrink the block to it, so the control
-   lands inside the table's corner rather than the measure's. */
-[data-block-id]:has(> table) {
+   lands inside the table's corner rather than the measure's. The shrink-wrapped
+   block still starts at the prose column's edge, not its centre. Scoped to the
+   column so it outranks the block's auto margins. */
+.preview-body > [data-block-id]:has(> table) {
   width: fit-content;
-  max-width: 100%;
+  max-inline-size: calc(100% - max(0px, calc((100% - var(--measure)) / 2)));
+  margin-inline: 0;
+  margin-inline-start: max(0px, calc((100% - var(--measure)) / 2));
 }
 
 /* A table has no padding to host the control, so the header row keeps its
    top-right cell clear for it. */
 .preview-body table tr:first-child > :last-child {
-  padding-inline-end: 2.75rem;
-}
-
-/* A translucent page surface keeps the overlay readable over a fence's first line. */
-[data-mdv-actions] .btn {
-  background: color-mix(in oklab, var(--color-base-100) 85%, transparent);
-}
-
-/* daisyUI sizes the button from its own scale; the glyph gets a fixed size so a
-   larger button does not only add padding. */
-:is([data-mdv-actions] .btn, [data-mdv-copy-link]) [data-mdv-icon] {
-  width: 1rem;
-  height: 1rem;
+  padding-inline-end: var(--hit-target);
 }
 
 [data-block-id]:hover :is([data-mdv-actions], [data-mdv-copy-link]),
@@ -597,16 +1204,27 @@ a {
   pointer-events: auto;
 }
 
-[data-mdv-state="copied"] [data-mdv-icon="copy"] {
+/* One glyph at a time: copy at rest, check on success, alert when there is
+   nothing to copy or the write fails. The live region stays off-screen. */
+[data-mdv-icon="check"],
+[data-mdv-icon="alert"] {
   display: none;
 }
 
-[data-mdv-icon="check"] {
+:is([data-mdv-state="copied"], [data-mdv-state="failed"], [data-mdv-state="empty"])
+  [data-mdv-icon="copy"] {
   display: none;
 }
 
-[data-mdv-state="copied"] [data-mdv-icon="check"] {
+[data-mdv-state="copied"] [data-mdv-icon="check"],
+:is([data-mdv-state="failed"], [data-mdv-state="empty"]) [data-mdv-icon="alert"] {
   display: inline;
+}
+
+/* A failed write shows in place: the error role plus the alert glyph. */
+.mdv-button[data-mdv-state="failed"] {
+  color: var(--color-error);
+  border-color: color-mix(in oklab, var(--color-error) 55%, var(--color-border));
 }
 
 /* No hover means no reveal gesture: every control stays visible. */
@@ -635,6 +1253,7 @@ a {
   min-width: 1.75em;
   margin-inline-end: 0.75em;
   color: var(--mdv-token-comment);
+  font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
@@ -665,6 +1284,74 @@ a {
   min-block-size: 0;
 }
 
+/* ---------- Motion ---------- */
+
+/* Hover, selection, and the copy confirmation are colour and opacity; a press
+   lands immediately, so it never waits on a curve. */
+@media (prefers-reduced-motion: no-preference) {
+  .mdv-button,
+  .mdv-segment,
+  .mdv-dropdown__trigger,
+  .mdv-dropdown__option,
+  .mdv-toc__link,
+  .mdv-switch {
+    transition:
+      background-color var(--dur-micro) var(--ease-standard),
+      border-color var(--dur-micro) var(--ease-standard),
+      color var(--dur-micro) var(--ease-standard);
+  }
+
+  [data-mdv-state="copied"] [data-mdv-icon="check"] {
+    animation: mdv-confirm var(--dur-micro) var(--ease-standard);
+  }
+}
+
+@keyframes mdv-confirm {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* The sheet is the one thing that enters. Transform and opacity only. */
+@media (prefers-reduced-motion: no-preference) {
+  .mdv-sheet {
+    animation: mdv-sheet-in var(--dur-short) var(--ease-standard) both;
+  }
+
+  .mdv-sheet[hidden] {
+    display: none;
+  }
+
+  .mdv-scrim {
+    animation: mdv-scrim-in var(--dur-short) var(--ease-standard) both;
+  }
+}
+
+@keyframes mdv-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--hit-target) - var(--control-sm)));
+  }
+}
+
+@keyframes mdv-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Motion is decoration here: every state stays usable without it. */
+@media (prefers-reduced-motion: reduce) {
+  .mdv-switch::after {
+    transition: none;
+  }
+
+  .mdv-button:active:not(:disabled, [aria-disabled="true"]) {
+    transform: none;
+  }
+}
+
 /* Re-colour, never hide: the drawing's structure is the content. */
 @media (forced-colors: active) {
   [data-mdv-diagram] svg :is(rect, circle, ellipse, polygon) {
@@ -686,6 +1373,182 @@ a {
 /* The skeleton is a still block; only its colour change is transitioned. */
 @media (prefers-reduced-motion: no-preference) {
   [data-mdv-diagram-state="pending"] {
-    transition: background-color 120ms ease-out;
+    transition: background-color var(--dur-micro) var(--ease-standard);
   }
+}
+
+.preview-scale-glyph--small {
+  font-size: var(--text-footnote);
+}
+
+.preview-scale-glyph--normal {
+  font-size: var(--text-subhead);
+}
+
+.preview-scale-glyph--large {
+  font-size: var(--text-callout);
+}
+
+/* ---------- Specimen ---------- */
+
+/* The rail is fixed on the page; the specimen shows it inside a stage. */
+.specimen__frame--inspector {
+  max-inline-size: var(--inspector-width);
+}
+
+.specimen__stage {
+  position: relative;
+  min-block-size: 25rem;
+  padding: var(--space-4) var(--outline-width);
+  overflow: hidden;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.specimen__stage .mdv-toc {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  display: block;
+  /* The stage shows every row; the page rail scrolls when it must. */
+  max-block-size: none;
+}
+
+.mdv-button.is-hover {
+  background: color-mix(in oklab, var(--button-bg) 90%, var(--color-fg));
+}
+
+.mdv-button--primary.is-hover {
+  background: color-mix(in oklab, var(--color-primary) 90%, var(--color-fg));
+}
+
+.mdv-button--secondary.is-hover {
+  background: color-mix(in oklab, var(--color-surface) 70%, var(--color-fg));
+}
+
+.mdv-button.is-focus {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
+}
+
+.mdv-button.is-active {
+  transform: translateY(1px);
+}
+
+.mdv-progress {
+  overflow: hidden;
+  block-size: var(--space-2);
+  background: color-mix(in oklab, var(--color-fg) 12%, var(--color-bg));
+  border-radius: var(--radius-pill);
+}
+
+.mdv-progress > span {
+  display: block;
+  block-size: 100%;
+  inline-size: var(--progress, 0%);
+  background: var(--color-accent);
+  border-radius: inherit;
+}
+
+.specimen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-inline-size: 72rem;
+  padding: var(--space-6) var(--content-gutter) var(--space-8);
+  margin-inline: auto;
+}
+
+.specimen__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.specimen__title {
+  margin: 0;
+  font-size: var(--text-title2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-title2);
+}
+
+.specimen__note {
+  max-inline-size: 40rem;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+}
+
+.specimen__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.specimen__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3);
+}
+
+.specimen__frame {
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.specimen__swatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--text-footnote);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.specimen__chip {
+  block-size: var(--space-7);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.specimen__type-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.specimen__type-label {
+  color: var(--color-muted);
+  font-size: var(--text-caption1);
+  line-height: var(--leading-caption1);
+}
+
+.specimen__spec {
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.specimen__caption {
+  color: var(--color-muted);
+  font-size: var(--text-caption1);
+  line-height: var(--leading-caption1);
+}
+
+/* A document h1 is demoted to h2 by hast.tsx. This rule is defensive: raw
+   HTML that slips through still lands on the reading scale, never on the
+   browser's 2em default. */
+.preview-body h1 {
+  margin-block: 1.5em 0.5em;
+  font-size: 1.647em;
+  line-height: 1.25;
 }

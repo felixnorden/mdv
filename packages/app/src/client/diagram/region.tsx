@@ -61,6 +61,8 @@ export const applyState = (
     source.hidden = false;
     const line = elements.createElement("p");
     line.setAttribute("data-mdv-diagram-error", "true");
+    // The line appears after the load, so it must announce itself.
+    line.setAttribute("role", "status");
     line.textContent = sentenceFor(state.failure, state.line);
     region.append(line);
     region.dataset.mdvDiagramState = "failed";

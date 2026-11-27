@@ -19,6 +19,12 @@ bun run build:server          # writes gitignored packages/editor/bin
 bun run editor:bench:installed
 ```
 
+The design system's static rules run alone through:
+
+```sh
+bun run check:design
+```
+
 Do not add npm, pnpm, or a second lockfile.
 
 ## Invariants
@@ -35,3 +41,11 @@ Do not add npm, pnpm, or a second lockfile.
 - `Effect.provide` belongs at the app entrypoint, and only there.
 - `.agents/skills` is gitignored. Run `bun run skills:check`; sync only when it
   fails.
+
+## Interface
+
+The interface follows `design.md`. Read it before changing chrome, a control, or
+the reading surface. Colours live in `packages/app/src/client/daisyui.css`; sizes
+come from the tokens in `styles.css`. Do not add a control recipe outside
+`packages/app/src/client/system/`. `bun run check:design` proves the scales,
+motion, and focus rules from source.

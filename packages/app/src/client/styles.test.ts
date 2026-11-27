@@ -170,7 +170,8 @@ const COLOUR_LITERAL = new RegExp(
     "#[0-9a-fA-F]{3,8}\\b",
     "\\brgba?\\(",
     "\\bhsla?\\(",
-    `\\b(?:${NAMED_COLOURS.join("|")})\\b`,
+    // A named colour is a value, never a property: `white-space` is not white.
+    `(?<![\\w-])(?:${NAMED_COLOURS.join("|")})(?![\\w-])`,
   ].join("|"),
   "iu",
 );

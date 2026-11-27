@@ -7,16 +7,21 @@ import { bootView } from "./boot.ts";
 import { handleContentClick, installImageFallback, type ControlDeps } from "./controls.ts";
 import { readDisplay, toggleLineNumbers, withTheme } from "./display.ts";
 import {
+  readInspectorState,
+  toggleInspectorState,
+  type InspectorState,
+} from "./inspector-state.ts";
+import {
   pageThemeOf,
   readStoredColorMode,
   setPageTheme,
   systemColorMode,
   toggleColorMode,
 } from "./page-theme.ts";
-import { THEME_MODE_KEY, resolveSessionTheme, sheetLinks } from "./session.ts";
-import { readSidebarState, toggleSidebarState, type SidebarState } from "./sidebar-state.ts";
+import { THEME_MODE_KEY, headingOf, resolveSessionTheme, sheetLinks } from "./session.ts";
 import { connectClient } from "./socket.ts";
 import { applyServerMessage, connectionOpened, emptyPreviewState } from "./store.ts";
+import { Specimen } from "./system/specimen.tsx";
 import { syncThemeSheets } from "./theme-sheets.ts";
 import { useCursorPlacement, useScrollAnchor } from "./scroll.ts";
 import { setPreset } from "./view-presets.ts";
@@ -28,6 +33,8 @@ import "./daisyui.css";
 import "katex/dist/katex.min.css";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./styles.css";
+
+const NARROW_QUERY = "(max-width: 63.99rem)";
 
 const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("missing #root");
@@ -49,17 +56,31 @@ const storage = (): Storage => window.sessionStorage;
 
 const matchMedia = (query: string): { readonly matches: boolean } => window.matchMedia(query);
 
+/** True while the inspector must be a sheet rather than a column. */
+const useNarrow = (): boolean => {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
+
+  useEffect(() => {
+    const query = window.matchMedia(NARROW_QUERY);
+    const onChange = (): void => setNarrow(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  return narrow;
+};
+
 const Live = () => {
   const [state, setState] = useState(emptyPreviewState);
   const [display, setDisplay] = useState(() => booted.display);
   const [slots, setSlots] = useState(() => booted.slots);
   const [view, setView] = useState<View>(() => booted.view);
-  const [sidebar, setSidebar] = useState<SidebarState>(() =>
-    // The panel floats over the page, so the rail is the resting state.
-    readSidebarState({ storage: storage(), defaultState: "rail" }),
+  const narrow = useNarrow();
+  // The document is the task, so the inspector starts closed. The toolbar
+  // button is always visible, which keeps it discoverable.
+  const [inspector, setInspector] = useState<InspectorState>(() =>
+    readInspectorState({ storage: storage(), defaultState: "closed" }),
   );
-  // Motion starts with the first toggle, not with the first paint.
-  const [animated, setAnimated] = useState(false);
   // One counter for the banner, counted on the close and reset by the same event
   // that resets the socket's delay: the first decoded message.
   const [reconnecting, setReconnecting] = useState<{ attempts: number } | null>(null);
@@ -72,10 +93,13 @@ const Live = () => {
   const beginPatch = useScrollAnchor(container, state.lastSeq);
   useCursorPlacement(container, state.cursor, state.session, state.lastSeq);
 
-  const toggleSidebar = (): void => {
-    setAnimated(true);
-    const next = toggleSidebarState(sidebar, { storage: storage() });
-    setSidebar(next);
+  // The tab names the document, not the app. The toolbar keeps the same string.
+  useEffect(() => {
+    document.title = headingOf(state.session, state.title, state.fileName) ?? "Preview";
+  }, [state.fileName, state.session, state.title]);
+
+  const toggleInspector = (): void => {
+    setInspector((current) => toggleInspectorState(current, { storage: storage() }));
   };
 
   // The view is the one source of the four root attributes.
@@ -104,21 +128,32 @@ const Live = () => {
     );
   }, [state.session, slots]);
 
-  // Escape closes the panel, except while a native form control owns the key.
+  // Escape closes the sheet, never the docked column. A native picker owns the
+  // key while it is open, so the guard leaves it alone.
   useEffect(() => {
+    if (!narrow || inspector !== "open") return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || sidebar !== "open" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("select, input, textarea") !== null) {
         return;
       }
-      setAnimated(true);
-      const next = toggleSidebarState(sidebar, { storage: storage() });
-      setSidebar(next);
+      toggleInspector();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [sidebar]);
+  }, [inspector, narrow]);
+
+  // A modal sheet owns the page; the document behind it must not scroll.
+  useEffect(() => {
+    if (!narrow || inspector !== "open") return undefined;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = previous;
+    };
+  }, [inspector, narrow]);
 
   useEffect(() => {
     const element = container.current;
@@ -173,9 +208,9 @@ const Live = () => {
     <App
       state={state}
       display={display}
-      sidebar={sidebar}
-      animated={animated}
-      onToggleSidebar={toggleSidebar}
+      inspector={inspector}
+      modal={narrow}
+      onToggleInspector={toggleInspector}
       containerRef={container}
       statusRef={status}
       reconnecting={reconnecting}
@@ -209,4 +244,8 @@ const Live = () => {
   );
 };
 
-createRoot(rootElement).render(<Live />);
+// The specimen is a review surface, not a second app: no socket, no document.
+const specimen = new URLSearchParams(window.location.search).has("specimen");
+if (specimen) document.title = "mdv design system";
+
+createRoot(rootElement).render(specimen ? <Specimen /> : <Live />);

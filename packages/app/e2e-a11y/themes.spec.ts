@@ -9,7 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e/preview-server.ts";
-import { openPanel } from "./panel.ts";
+import { chooseCodeTheme, openPanel } from "./panel.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -72,12 +72,7 @@ test("repaints both modes without a reload and without replacing a block", async
     });
     const lightDefault = await fenceColours(page);
 
-    await page.selectOption('[data-theme-select="light"]', "light-plus");
-    await page.waitForFunction(
-      () =>
-        document.querySelector<HTMLSelectElement>('[data-theme-select="light"]')?.value ===
-        "light-plus",
-    );
+    await chooseCodeTheme(page, "light", "light-plus");
     const lightChosen = await waitForRepaint(page, lightDefault);
 
     expect(lightChosen).toHaveLength(lightDefault.length);
@@ -87,12 +82,7 @@ test("repaints both modes without a reload and without replacing a block", async
 
     await setMode(page, "dark");
     const darkDefault = await fenceColours(page);
-    await page.selectOption('[data-theme-select="dark"]', "dark-plus");
-    await page.waitForFunction(
-      () =>
-        document.querySelector<HTMLSelectElement>('[data-theme-select="dark"]')?.value ===
-        "dark-plus",
-    );
+    await chooseCodeTheme(page, "dark", "dark-plus");
     const darkChosen = await waitForRepaint(page, darkDefault);
 
     for (const [index, colours] of darkChosen.entries()) {
@@ -102,12 +92,7 @@ test("repaints both modes without a reload and without replacing a block", async
     // Regression: a second choice must repaint. Hoisted links used to keep the
     // first sheet alive, so later choices were silently ignored.
     await setMode(page, "light");
-    await page.selectOption('[data-theme-select="light"]', "github-light-default");
-    await page.waitForFunction(
-      () =>
-        document.querySelector<HTMLSelectElement>('[data-theme-select="light"]')?.value ===
-        "github-light-default",
-    );
+    await chooseCodeTheme(page, "light", "github-light-default");
     const lightAgain = await waitForRepaint(page, lightChosen);
     for (const [index, colours] of lightAgain.entries()) {
       expect(colours, `light fence ${index} after a second choice`).not.toEqual(lightChosen[index]);
@@ -151,12 +136,7 @@ test("a non-default page theme keeps every code role resolving", async ({ page }
     const afterPageTheme = await fenceColours(page);
     expect(afterPageTheme).toEqual(before);
 
-    await page.selectOption('[data-theme-select="light"]', "light-plus");
-    await page.waitForFunction(
-      () =>
-        document.querySelector<HTMLSelectElement>('[data-theme-select="light"]')?.value ===
-        "light-plus",
-    );
+    await chooseCodeTheme(page, "light", "light-plus");
     const afterCodeTheme = await waitForRepaint(page, before);
     expect(afterCodeTheme).not.toEqual(before);
     console.log(
@@ -222,6 +202,21 @@ test("numbers N lines and copies the exact source", async ({ page }) => {
 const backgroundOf = (control: Locator): Promise<string> =>
   control.evaluate((element) => getComputedStyle(element).backgroundColor);
 
+/**
+ * Chromium serialises the same mix to the last digit differently on a probe and
+ * on an element. Compare components with a tolerance instead of the string.
+ */
+const sameColour = (actual: string, expected: string): boolean => {
+  const numbers = (value: string): readonly number[] =>
+    (value.match(/-?\d+(?:\.\d+)?/gu) ?? []).map(Number);
+  const left = numbers(actual);
+  const right = numbers(expected);
+  return (
+    left.length === right.length &&
+    left.every((value, index) => Math.abs(value - (right[index] ?? 0)) < 0.002)
+  );
+};
+
 /** The colour the panel's state utilities declare, resolved by the browser. */
 const tokenBackground = (page: Page, share: number): Promise<string> =>
   page.evaluate((percent) => {
@@ -233,98 +228,112 @@ const tokenBackground = (page: Page, share: number): Promise<string> =>
     return colour;
   }, share);
 
-/** Which swap child the mode button shows: the moon on, the sun off, or the reverse. */
-const iconOpacities = (page: Page): Promise<{ readonly on: string; readonly off: string }> =>
-  page.evaluate(() => {
-    const opacity = (selector: string) => {
-      const icon = document.querySelector(selector);
-      return icon === null ? "" : getComputedStyle(icon).opacity;
-    };
-    return { on: opacity(".preview-sidebar .swap-on"), off: opacity(".preview-sidebar .swap-off") };
-  });
+/** The resolved colour of `--color-accent` at `share` percent over transparent. */
+const accentBackground = (page: Page, share: number): Promise<string> =>
+  page.evaluate((percent) => {
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = `color-mix(in oklab, var(--color-accent) ${String(percent)}%, transparent)`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, share);
 
-test("the panel paints hover and pressed states from the page theme", async ({ page }) => {
+test("the toolbar toggles paint hover and pressed from the page theme", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
   try {
     await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
-    await openPanel(page);
 
     const mode = page.getByRole("button", { name: "Dark mode" });
     const numbers = page.getByRole("button", { name: "Line numbers" });
+    const rest = "rgba(0, 0, 0, 0)";
     const hoverTokens: string[] = [];
     const pressedTokens: string[] = [];
+    // The test follows the token, so a retuned tint never breaks the proof.
+    const tintPercent = await page.evaluate(() =>
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--tint-selected"),
+      ),
+    );
+    const tintHoverPercent = await page.evaluate(() =>
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--tint-selected-hover"),
+      ),
+    );
 
     for (const scheme of ["light", "dark"] as const) {
       await setMode(page, scheme);
       await page.mouse.move(0, 0);
 
       // The mode chip is a toggle: light rests empty, dark rests pressed.
-      const pressedToken = await tokenBackground(page, 20);
+      const pressedToken = await accentBackground(page, tintPercent);
       await expect
-        .poll(() => backgroundOf(mode), { message: `${scheme} rest` })
-        .toBe(scheme === "dark" ? pressedToken : "rgba(0, 0, 0, 0)");
+        .poll(
+          async () =>
+            scheme === "dark"
+              ? sameColour(await backgroundOf(mode), pressedToken)
+              : (await backgroundOf(mode)) === rest,
+          { message: `${scheme} rest` },
+        )
+        .toBe(true);
       pressedTokens.push(pressedToken);
+      await expect(
+        page.locator(`[data-mode-icon="${scheme === "dark" ? "moon" : "sun"}"]`),
+      ).toHaveCount(1);
 
       // Hover the unpressed chip: one tint in both schemes, one token each.
-      await expect
-        .poll(() => backgroundOf(numbers), { message: `${scheme} unpressed` })
-        .toBe("rgba(0, 0, 0, 0)");
+      await expect.poll(() => backgroundOf(numbers), { message: `${scheme} unpressed` }).toBe(rest);
       const hoverToken = await tokenBackground(page, 10);
       await numbers.hover();
       await expect
-        .poll(() => backgroundOf(numbers), { message: `${scheme} hover` })
-        .toBe(hoverToken);
+        .poll(async () => sameColour(await backgroundOf(numbers), hoverToken), {
+          message: `${scheme} hover`,
+        })
+        .toBe(true);
       hoverTokens.push(hoverToken);
 
       // Pressed keeps its tint after the pointer leaves the chip.
       await numbers.click();
       await page.mouse.move(0, 0);
       await expect
-        .poll(() => backgroundOf(numbers), { message: `${scheme} pressed` })
-        .toBe(pressedToken);
+        .poll(async () => sameColour(await backgroundOf(numbers), pressedToken), {
+          message: `${scheme} pressed`,
+        })
+        .toBe(true);
+
+      // Pressed plus hovered: the stronger tint wins over the plain pressed one.
+      const compositeToken = await accentBackground(page, tintHoverPercent);
+      await numbers.hover();
+      await expect
+        .poll(async () => sameColour(await backgroundOf(numbers), compositeToken), {
+          message: `${scheme} pressed hover`,
+        })
+        .toBe(true);
 
       // Restore the document for the next scheme.
       await numbers.click();
       await page.mouse.move(0, 0);
-      await expect
-        .poll(() => backgroundOf(numbers), { message: `${scheme} released` })
-        .toBe("rgba(0, 0, 0, 0)");
-
-      // Pressed plus hovered: the stronger tint wins over the plain pressed one.
-      if (scheme === "dark") {
-        const compositeToken = await tokenBackground(page, 25);
-        await mode.hover();
-        await expect
-          .poll(() => backgroundOf(mode), { message: "dark pressed hover" })
-          .toBe(compositeToken);
-        await page.mouse.move(0, 0);
-      }
+      await expect.poll(() => backgroundOf(numbers), { message: `${scheme} released` }).toBe(rest);
     }
 
-    // One class, two resolutions: the token comes from the theme, not a fixed colour.
+    // One recipe, two resolutions: the tokens come from the theme, not a fixed colour.
     expect(hoverTokens).toHaveLength(2);
     expect(pressedTokens).toHaveLength(2);
     expect(hoverTokens[0]).not.toBe(hoverTokens[1]);
     expect(pressedTokens[0]).not.toBe(pressedTokens[1]);
 
-    for (const scheme of ["light", "dark"] as const) {
-      await setMode(page, scheme);
-      const wanted = scheme === "dark" ? { on: "1", off: "0" } : { on: "0", off: "1" };
-      await expect.poll(() => iconOpacities(page), { message: `${scheme} icon` }).toEqual(wanted);
-    }
-
     const titles = await page.evaluate(() =>
-      [...document.querySelectorAll(".preview-sidebar .preview-group-title")].map((title) =>
+      [...document.querySelectorAll(".mdv-inspector__group-title")].map((title) =>
         (title.textContent ?? "").trim(),
       ),
     );
     expect(titles).toEqual(["Appearance", "Reading"]);
 
     console.log(
-      `panel states: hover ${hoverTokens.join(" / ")}; pressed ${pressedTokens.join(" / ")}`,
+      `toolbar states: hover ${hoverTokens.join(" / ")}; pressed ${pressedTokens.join(" / ")}`,
     );
   } finally {
     await server.stop();

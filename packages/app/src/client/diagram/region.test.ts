@@ -87,6 +87,7 @@ describe("applyState", () => {
     };
     expect(line.textContent).toBe(sentenceFor("rejected", 4));
     expect(line.attributes["data-mdv-diagram-error"]).toBe("true");
+    expect(line.attributes["role"]).toBe("status");
     expect(recorded.regionState["mdvDiagramState"]).toBe("failed");
     expect(recorded.style).toEqual({});
   });

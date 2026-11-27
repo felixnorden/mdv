@@ -3,58 +3,16 @@ import { memo, useRef, type ReactNode } from "react";
 
 import { DiagramRegion } from "./diagram/region.tsx";
 import { HastNode, readTree, type HastElement, type HastNode as HastNodeType } from "./hast.tsx";
+import { IconButton } from "./system/controls.tsx";
+import { AlertIcon, CheckIcon, CopyIcon } from "./system/icons.tsx";
 
-const HEADING_TAGS = new Set(["h2", "h3", "h4", "h5", "h6"]);
+const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 
 const textOf = (node: HastNodeType): string =>
   node.type === "text" ? node.value : (node.children ?? []).map(textOf).join("");
 
-/** The copy glyph; hidden when the control shows the check. */
-const CopyGlyph = () => (
-  <svg
-    data-mdv-icon="copy"
-    aria-hidden="true"
-    focusable="false"
-    viewBox="0 0 16 16"
-    width="1em"
-    height="1em"
-    fill="currentColor"
-  >
-    <path d="M5 1h7a2 2 0 0 1 2 2v7h-2V4a1 1 0 0 0-1-1H5V1Z" />
-    <path d="M3 4h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
-  </svg>
-);
-
-/** The success glyph; the one icon control swaps it in for `data-mdv-state`. */
-const CheckGlyph = () => (
-  <svg
-    data-mdv-icon="check"
-    aria-hidden="true"
-    focusable="false"
-    viewBox="0 0 16 16"
-    width="1em"
-    height="1em"
-    fill="currentColor"
-  >
-    <path d="M6.2 13 1.6 8.4l1.5-1.5 3.1 3.1L13 2.9l1.5 1.5L6.2 13Z" />
-  </svg>
-);
-
-/** An icon-only control: no text, so the name comes from `aria-label` alone. */
-const IconControl = ({
-  label,
-  data,
-}: {
-  readonly label: string;
-  readonly data: Readonly<Record<string, string>>;
-}) => (
-  <button type="button" className="btn btn-sm btn-square btn-ghost" aria-label={label} {...data}>
-    <CopyGlyph />
-    <CheckGlyph />
-  </button>
-);
-
-/** The control is a sibling, so the heading element's bytes and id are untouched. */
+/** An icon-only control: no text, so the name comes from `aria-label` alone.
+ * The control is a sibling, so the heading element's bytes and id are untouched. */
 const withHeadingControl = (node: HastElement, element: ReactNode): ReactNode => {
   const id = node.properties?.id;
   if (!HEADING_TAGS.has(node.tagName) || typeof id !== "string") return element;
@@ -62,7 +20,16 @@ const withHeadingControl = (node: HastElement, element: ReactNode): ReactNode =>
   return (
     <>
       {element}
-      <IconControl label={`Copy link to ${textOf(node)}`} data={{ "data-mdv-copy-link": id }} />
+      <IconButton
+        label={`Copy link to ${textOf(node)}`}
+        title={`Copy link to ${textOf(node)}`}
+        variant="secondary"
+        {...{ "data-mdv-copy-link": id }}
+      >
+        <CopyIcon data-mdv-icon="copy" />
+        <CheckIcon data-mdv-icon="check" />
+        <AlertIcon data-mdv-icon="alert" />
+      </IconButton>
     </>
   );
 };
@@ -94,15 +61,11 @@ const ActionCluster = ({
 
   return (
     <div data-mdv-actions="true">
-      <button
-        type="button"
-        className="btn btn-sm btn-square btn-ghost"
-        aria-label={label}
-        {...{ [attribute]: "true" }}
-      >
-        <CopyGlyph />
-        <CheckGlyph />
-      </button>
+      <IconButton label={label} title={label} variant="secondary" {...{ [attribute]: "true" }}>
+        <CopyIcon data-mdv-icon="copy" />
+        <CheckIcon data-mdv-icon="check" />
+        <AlertIcon data-mdv-icon="alert" />
+      </IconButton>
     </div>
   );
 };

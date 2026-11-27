@@ -110,6 +110,41 @@ export const contrastRatio = (foreground: string, background: string): number | 
   return (high + 0.05) / (low + 0.05);
 };
 
+/** sRGB → OKLab, the space `color-mix(in oklab, …)` interpolates in. */
+const toOklab = ({ r, g, b }: Rgb): readonly [number, number, number] => {
+  const linear = (channel: number): number => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const [red, green, blue] = [linear(r), linear(g), linear(b)];
+  const l = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const m = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const s = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+};
+
+/**
+ * `color-mix(in oklab, left leftPercent%, right)` as an 8-bit rgb string.
+ * The palette test proves the aliases styles.css declares; the browser suite
+ * still samples the resolved value.
+ */
+export const mixOklab = (left: string, leftPercent: number, right: string): string | null => {
+  const first = parseColor(left);
+  const second = parseColor(right);
+  if (first === null || second === null) return null;
+
+  const weight = leftPercent / 100;
+  const a = toOklab(first);
+  const b = toOklab(second);
+  const mixed = a.map((value, index) => value * weight + (b[index] ?? 0) * (1 - weight));
+  const rgb = oklabToRgb(mixed[0] ?? 0, mixed[1] ?? 0, mixed[2] ?? 0);
+  return `rgb(${rgb.r} ${rgb.g} ${rgb.b})`;
+};
+
 /** A text pair the page declares in CSS, named by its custom properties. */
 export type DeclaredTextPair = {
   readonly foreground: string;

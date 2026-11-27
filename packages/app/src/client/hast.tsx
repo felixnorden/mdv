@@ -267,6 +267,13 @@ const withMappedReferences = (
 
 export type HastDecoration = (node: HastElement, element: ReactNode) => ReactNode;
 
+/**
+ * The toolbar owns the page's h1. A document h1 becomes a section head, so the
+ * page never carries two level-one headings and the reading scale starts where
+ * the toolbar ends.
+ */
+const renderedTag = (tagName: string): string => (tagName === "h1" ? "h2" : tagName);
+
 export const HastNode = ({
   node,
   decorate,
@@ -277,7 +284,7 @@ export const HastNode = ({
   if (node.type === "text") return node.value;
 
   const element = createElement(
-    node.tagName,
+    renderedTag(node.tagName),
     toReactProperties(withMappedReferences(node.tagName, node.properties ?? {})),
     VOID_ELEMENTS.has(node.tagName)
       ? undefined

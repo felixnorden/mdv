@@ -53,6 +53,15 @@ const COPIED_LABEL = "Copied";
 const FAILED_LABEL = "Copy failed";
 const EMPTY_LABEL = "Nothing to copy";
 const FLASH_MS = 1200;
+const STATUS_MS = 4000;
+
+/** Success is announced too: the glyph swap alone is a visual signal. */
+const KIND_STATUS: Record<Kind, string> = {
+  code: "Copied code",
+  table: "Copied table",
+  link: "Copied link",
+  diagram: "Copied source",
+};
 
 const STATE_ATTRIBUTE = "data-mdv-state";
 
@@ -131,8 +140,23 @@ const showState = (control: Element, state: FlashState | null): void => {
     return;
   }
 
-  if (state === "copied") control.setAttribute(STATE_ATTRIBUTE, "copied");
-  else control.removeAttribute(STATE_ATTRIBUTE);
+  if (state === "copied" || state === "failed" || state === "empty") {
+    control.setAttribute(STATE_ATTRIBUTE, state);
+  } else {
+    control.removeAttribute(STATE_ATTRIBUTE);
+  }
+};
+
+/** Write the live region and clear it after 4s; the latest message owns the clear. */
+let announced = 0;
+
+const announce = (deps: ControlDeps, message: string): void => {
+  announced += 1;
+  const generation = announced;
+  deps.status.textContent = message;
+  deps.timers.setTimeout(() => {
+    if (generation === announced) deps.status.textContent = "";
+  }, STATUS_MS);
 };
 
 /** Start a generation and cancel the pending restore it supersedes. */
@@ -185,15 +209,18 @@ export const handleContentClick = (
 
   if (payload === null) {
     flash(control, deps, generation, "empty");
-    deps.status.textContent = EMPTY_LABEL;
+    announce(deps, EMPTY_LABEL);
     return;
   }
 
   void deps.clipboard.writeText(payload).then(
-    () => flash(control, deps, generation, "copied"),
+    () => {
+      flash(control, deps, generation, "copied");
+      announce(deps, KIND_STATUS[kind]);
+    },
     () => {
       flash(control, deps, generation, "failed");
-      deps.status.textContent = FAILED_LABEL;
+      announce(deps, FAILED_LABEL);
     },
   );
 };

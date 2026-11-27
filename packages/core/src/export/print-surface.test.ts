@@ -18,19 +18,25 @@ const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/iu;
 const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
 
 describe("print surface", () => {
-  it("hides the page header, the control overlay, and the sidebar by their attributes", () => {
+  it("hides the toolbar, inspector, rail, overlays, and copy affordances", () => {
     const css = printSurface(options);
 
     for (const selector of [
-      "header[data-mdv-header]",
+      "header.mdv-toolbar",
+      "nav.mdv-toc",
+      "aside.mdv-inspector",
+      ".mdv-sheet",
+      ".mdv-scrim",
+      ".mdv-skip-link",
+      ".preview-status",
       "[data-mdv-actions]",
-      "aside[data-mdv-sidebar]",
+      "[data-mdv-copy-link]",
     ]) {
       expect(occurrences(css, selector), selector).toBe(1);
     }
 
     const hidden = css.split("\n").filter((line) => line.includes("display: none"));
-    expect(hidden).toHaveLength(3);
+    expect(hidden).toHaveLength(2);
   });
 
   it("keeps code, table, and figure blocks off a page boundary", () => {

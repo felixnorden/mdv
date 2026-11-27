@@ -74,6 +74,8 @@ test("width and font size change the computed layout", async ({ page }) => {
 });
 
 test("the reading joins zoom a configured width and font size", async ({ page }) => {
+  // A 1600px viewport leaves room for the docked inspector and the wide frame.
+  await page.setViewportSize({ width: 1600, height: 900 });
   // A live session always sends a width and a font size, so the presets must
   // modulate those values instead of being shadowed by them.
   const server = await startEditorPage({
@@ -88,7 +90,7 @@ test("the reading joins zoom a configured width and font size", async ({ page })
     const sample = () =>
       page.evaluate(() => {
         const body = document.querySelector(".preview-body");
-        const shell = document.querySelector(".preview-shell");
+        const shell = document.querySelector(".preview-document");
         return {
           width: shell === null ? 0 : shell.getBoundingClientRect().width,
           fontSize: body === null ? "" : getComputedStyle(body).fontSize,
@@ -124,15 +126,15 @@ test("a configured theme applies and a manual toggle survives a reload", async (
 
   try {
     await page.goto(server.url);
-    await page.waitForSelector(".preview-panel-toggle");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "mdv-light");
 
-    await page.getByRole("button", { name: "Dark" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.getByRole("button", { name: "Dark mode", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "mdv-dark");
 
     await page.reload();
-    await page.waitForSelector(".preview-panel-toggle");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "mdv-dark");
   } finally {
     await server.stop();
   }
@@ -160,7 +162,7 @@ test("a configured code sheet wins over the theme sheet in both modes", async ({
       .evaluate((element) => getComputedStyle(element).outlineColor);
     expect(color).toBe("rgb(1, 2, 3)");
 
-    await page.getByRole("button", { name: "Dark" }).click();
+    await page.getByRole("button", { name: "Dark mode", exact: true }).click();
     const after = await page
       .locator(".preview-body pre code")
       .evaluate((element) => getComputedStyle(element).outlineColor);

@@ -9,9 +9,8 @@ import type { ExportOptions } from "./options.ts";
 export const printSurface = (options: ExportOptions): string =>
   [
     "@media print {",
-    "  header[data-mdv-header] { display: none; }",
-    "  [data-mdv-actions] { display: none; }",
-    "  aside[data-mdv-sidebar] { display: none; }",
+    "  header.mdv-toolbar, nav.mdv-toc, aside.mdv-inspector, .mdv-sheet, .mdv-scrim, .mdv-skip-link, .preview-status { display: none; }",
+    "  [data-mdv-actions], [data-mdv-copy-link] { display: none; }",
     `  ${pageBoxCss({ pageSize: options.pageSize, margins: options.margins })}`,
     "  pre { break-inside: avoid; }",
     "  table { break-inside: avoid; }",

@@ -12,6 +12,7 @@
     "bench": "bun src/bench.ts",
     "build": "vite build && bun scripts/build-export-families.ts",
     "check:types": "tsc --noEmit",
+    "check:design": "vitest run src/client/design-system.test.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "preview": "bun src/main.ts preview",

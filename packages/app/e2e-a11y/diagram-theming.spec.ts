@@ -83,14 +83,14 @@ test("diagram colours follow the toggle and keep the drawing node", async ({ pag
   try {
     await page.goto(server.url);
     await page.waitForSelector(FLOWCHART);
-    await setTheme(page, "light");
+    await setTheme(page, "mdv-light");
     const before = await rolesAndShapes(page, FLOWCHART);
     await page.evaluate((selector) => {
       (window as unknown as { __svg?: Element }).__svg =
         document.querySelector(selector) ?? undefined;
     }, FLOWCHART);
 
-    await setTheme(page, "dark");
+    await setTheme(page, "mdv-dark");
     await afterPaint(page);
     const after = await rolesAndShapes(page, FLOWCHART);
     const sameNode = await page.evaluate((selector) => {

@@ -32,6 +32,7 @@ export const startPreview = async (
 
   const url = await new Promise<string>((resolveUrl, rejectUrl) => {
     let buffer = "";
+    let errors = "";
     const timer = setTimeout(() => rejectUrl(new Error(`no URL from preview: ${buffer}`)), 30_000);
     child.stdout?.on("data", (chunk: Buffer) => {
       buffer += chunk.toString();
@@ -41,9 +42,13 @@ export const startPreview = async (
         resolveUrl(match[0].endsWith("/") ? match[0] : `${match[0]}/`);
       }
     });
+    // A start failure prints to stderr, not stdout: keep it for the message.
+    child.stderr?.on("data", (chunk: Buffer) => {
+      errors += chunk.toString();
+    });
     child.on("exit", (code) => {
       clearTimeout(timer);
-      rejectUrl(new Error(`preview exited with ${code}: ${buffer}`));
+      rejectUrl(new Error(`preview exited with ${String(code)}: ${buffer}${errors}`));
     });
   });
 

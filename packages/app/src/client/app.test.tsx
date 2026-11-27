@@ -11,42 +11,29 @@ import type { Presets } from "./view-presets.ts";
 const display = defaultDisplay();
 const presets: Presets = { width: "normal", scale: "normal" };
 
-const PANEL_NAMES = [
-  "Dark mode",
-  "Page theme",
-  "Narrow",
-  "Normal",
-  "Wide",
-  "Small",
-  // One per axis: the width join and the scale join each offer a "Normal".
-  "Normal",
-  "Large",
-  "Code theme",
-  "Line numbers",
-] as const;
-
-/** The header's one control, at the top of the panel in both states. */
-const TOGGLE_NAME = "Settings";
-
-const RAIL_NAMES = [TOGGLE_NAME, "Dark mode", "Line numbers"] as const;
+const noop = () => {};
 
 const DEFAULTS: Omit<AppProps, "state"> = {
   display,
-  onThemeChange: () => {},
-  onToggleLineNumbers: () => {},
+  onThemeChange: noop,
+  onToggleLineNumbers: noop,
   mode: "light",
-  pageTheme: "light",
+  pageTheme: "mdv-light",
   presets,
-  sidebar: "open",
-  onToggleSidebar: () => {},
-  onToggleMode: () => {},
-  onPageThemeChange: () => {},
-  onPresetChange: () => {},
+  inspector: "closed",
+  modal: false,
+  onToggleInspector: noop,
+  onToggleMode: noop,
+  onPageThemeChange: noop,
+  onPresetChange: noop,
 };
 
 const TestApp = (props: Partial<Omit<AppProps, "state">> & Pick<AppProps, "state">) => (
   <App {...DEFAULTS} {...props} />
 );
+
+const render = (props: Partial<Omit<AppProps, "state">> & Pick<AppProps, "state">): string =>
+  renderToStaticMarkup(<TestApp {...props} />);
 
 /** A button's aria-label or its text, and a select's explicit accessible name. */
 const controlNames = (markup: string): readonly string[] => {
@@ -60,10 +47,12 @@ const controlNames = (markup: string): readonly string[] => {
   return [...buttons, ...selects];
 };
 
-/** The panel's own markup, from its id to its closing tag. */
 const panelOf = (markup: string): string => {
   const start = markup.indexOf('id="preview-panel"');
-  return start === -1 ? "" : markup.slice(start, markup.indexOf("</aside>", start));
+  if (start === -1) return "";
+  // The panel is the element between the toolbar and the document landmark.
+  const end = markup.indexOf("<main", start);
+  return markup.slice(start, end === -1 ? markup.length : end);
 };
 
 const blockOf = (id: string, text: string): WireBlock => ({
@@ -111,262 +100,255 @@ const sessionState = (overrides: Partial<PreviewState["session"]> = {}): Preview
 
 describe("App", () => {
   it("renders the title and the error banner together", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp
-        state={stateOf({
-          title: "Kitchen Sink",
-          banner: { stage: "render", message: "boom" },
-        })}
-      />,
-    );
+    const markup = render({
+      state: stateOf({
+        title: "Kitchen Sink",
+        banner: { stage: "render", message: "boom" },
+      }),
+    });
 
     expect(markup).toContain("Kitchen Sink");
     expect(markup).toContain("render: boom");
+    expect(markup).toContain("mdv-banner--error");
   });
 
   it("renders the file name from ready beside the title", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf({ fileName: "kitchen-sink.md", title: "Kitchen Sink" })} />,
-    );
+    const markup = render({
+      state: stateOf({ fileName: "kitchen-sink.md", title: "Kitchen Sink" }),
+    });
 
     expect(markup).toContain("kitchen-sink.md");
     expect(markup).toContain("Kitchen Sink");
+    expect(markup.indexOf("Kitchen Sink")).toBeLessThan(markup.indexOf("kitchen-sink.md"));
   });
 
-  it("renders the banner outside main", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp
-        state={stateOf({
-          ...blockState(),
-          title: "Kitchen Sink",
-          fileName: "kitchen-sink.md",
-        })}
-      />,
-    );
+  it("keeps the banner inside main and before the article", () => {
+    const markup = render({
+      state: stateOf({ banner: { stage: "watch", message: "unreadable" } }),
+    });
+    const main = markup.slice(markup.indexOf("<main"), markup.indexOf("</main>"));
 
-    expect(markup.indexOf("<header")).toBeLessThan(markup.indexOf("<main"));
-    expect(markup.slice(markup.indexOf("<main"))).not.toContain("<header");
+    expect(main).toContain('role="alert"');
+    expect(main.indexOf('role="alert"')).toBeLessThan(main.indexOf("<article"));
   });
 
   it("uses the title as the only h1", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf({ title: "Kitchen Sink", fileName: "kitchen-sink.md" })} />,
-    );
+    const markup = render({
+      state: stateOf({ title: "Kitchen Sink", fileName: "kitchen-sink.md" }),
+    });
     const heading = /<h1[^>]*>(.*?)<\/h1>/u.exec(markup);
 
     expect(markup.match(/<h1/gu)?.length).toBe(1);
     expect(heading?.[1]).toBe("Kitchen Sink");
-    expect(markup.replace(/<h1[^>]*>.*?<\/h1>/u, "")).toContain("kitchen-sink.md");
   });
 
   it("uses the file name as the h1 when there is no title", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf({ fileName: "kitchen-sink.md" })} />,
-    );
+    const markup = render({ state: stateOf({ fileName: "kitchen-sink.md" }) });
 
     expect(markup.match(/<h1/gu)?.length).toBe(1);
     expect(/<h1[^>]*>(.*?)<\/h1>/u.exec(markup)?.[1]).toBe("kitchen-sink.md");
   });
 
   it("does not repeat the file name when it is the h1", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf({ fileName: "kitchen-sink.md" })} />,
-    );
+    const markup = render({ state: stateOf({ fileName: "kitchen-sink.md" }) });
 
     expect(markup.split("kitchen-sink.md").length).toBe(2);
   });
 
   it("renders no h1 before ready", () => {
-    const markup = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
-
-    expect(markup).not.toContain("<h1");
-  });
-
-  it("keeps the banner inside main", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf({ banner: { stage: "watch", message: "unreadable" } })} />,
-    );
-    const main = markup.slice(markup.indexOf("<main"), markup.indexOf("</main>"));
-
-    expect(markup.indexOf('role="alert"')).toBeGreaterThan(markup.indexOf("<main"));
-    expect(main).toContain('role="alert"');
+    expect(render({ state: emptyPreviewState })).not.toContain("<h1");
   });
 
   it("renders the file name as text, never as Markdown", () => {
-    const markup = renderToStaticMarkup(<TestApp state={stateOf({ fileName: "a_b_<c>.md" })} />);
+    const markup = render({ state: stateOf({ fileName: "a_b_<c>.md" }) });
 
     expect(markup).toContain("a_b_&lt;c&gt;.md");
     expect(markup).not.toContain("<b>");
   });
 
   it("leaves the code-theme sheets to the head and renders no link", () => {
-    const markup = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
+    const markup = render({ state: emptyPreviewState });
 
-    // React's hoisted links keep every href they have seen; theme-sheets.ts owns them.
     expect(markup).not.toContain("<link");
-    expect(markup).toContain('data-animated="false"');
+    expect(markup).toContain('data-inspector="closed"');
   });
 
-  it("keeps two selects: page theme in the mode row, and the active code theme", () => {
-    const light = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
-    const dark = renderToStaticMarkup(<TestApp state={emptyPreviewState} mode="dark" />);
+  it("puts the three quick controls on the toolbar and no field there", () => {
+    const markup = render({ state: emptyPreviewState });
+    const header = markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"));
 
-    for (const [markup, slot] of [
-      [light, "light"],
-      [dark, "dark"],
+    expect(controlNames(header)).toEqual(["Dark mode", "Line numbers", "Settings"]);
+    expect(header).not.toContain("<select");
+    expect(header).not.toContain("<input");
+    expect(header).toContain('aria-live="polite"');
+  });
+
+  it("wires the Settings button to the panel's state", () => {
+    const closed = render({ state: emptyPreviewState });
+    const open = render({ state: emptyPreviewState, inspector: "open" });
+    const toggleOf = (markup: string): string =>
+      /<button[^>]*aria-label="Settings"[^>]*>/u.exec(markup)?.[0] ?? "";
+
+    for (const [markup, expanded] of [
+      [closed, "false"],
+      [open, "true"],
     ] as const) {
-      const selectors = markup.match(/<select[^>]*>[\s\S]*?<\/select>/gu) ?? [];
-      expect(selectors).toHaveLength(2);
-      const code = selectors.find((selector) => selector.includes("data-theme-select"));
-      expect(code, `${slot} code theme select`).toContain(`data-theme-select="${slot}"`);
-      expect(code).toContain('aria-label="Code theme"');
-      const ids = [...(code ?? "").matchAll(/<option value="([^"]+)"/gu)].map((m) => m[1]);
-      expect(ids).toEqual(optionsForMode(slot).map((option) => option.id));
-      expect(code).toContain(`value="${display[slot].id}"`);
+      const toggle = toggleOf(markup);
+      expect(toggle).toContain(`aria-expanded="${expanded}"`);
+      expect(toggle).toContain('aria-controls="preview-panel"');
+      expect(toggle).toContain('data-inspector-toggle="true"');
     }
-
-    // The mode button and the page theme select share one row.
-    expect(light).toMatch(
-      /<div class="preview-row"><button[^>]*aria-label="Dark mode"[\s\S]*?<select[^>]*data-page-theme-select="light"[^>]*>/u,
-    );
-    // No visible Page theme label: the row itself is the context.
-    expect(light).not.toContain(">Page theme</label>");
   });
 
-  it("renders the panel's named controls in two titled sections, in order", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf({ title: "Kitchen Sink", fileName: "kitchen-sink.md" })} />,
-    );
-
+  it("keeps the closed inspector in the tree, hidden and out of the document", () => {
+    const markup = render({ state: emptyPreviewState });
     const panel = panelOf(markup);
-    expect(controlNames(panel).toSorted()).toEqual([...PANEL_NAMES, TOGGLE_NAME].toSorted());
+    const main = markup.slice(markup.indexOf("<main"));
 
+    expect(panel).toContain("mdv-inspector");
+    expect(panel).toContain('data-state="closed"');
+    expect(panel).toContain('hidden=""');
+    expect(panel).toContain('aria-label="Settings"');
+    expect(main).not.toContain('id="preview-panel"');
+  });
+
+  it("shows two titled groups in the open inspector, in order", () => {
+    const markup = render({ state: emptyPreviewState, inspector: "open" });
+    const panel = panelOf(markup);
     const groups = [
-      ...panel.matchAll(/<section class="preview-group"[^>]*>([\s\S]*?)<\/section>/gu),
+      ...panel.matchAll(/<section class="mdv-inspector__group"[^>]*>([\s\S]*?)<\/section>/gu),
     ];
-    expect(groups).toHaveLength(2);
-    expect(groups[0]?.[1]).toContain(">Appearance</h2>");
-    expect(groups[1]?.[1]).toContain(">Reading</h2>");
 
-    // One area per section, in the order the panel paints them.
+    expect(controlNames(panel).toSorted()).toEqual(
+      [
+        "Close",
+        "Code theme",
+        "Page theme",
+        "Narrow",
+        "Normal",
+        "Wide",
+        "Small",
+        "Normal",
+        "Large",
+      ].toSorted(),
+    );
+    expect(groups).toHaveLength(2);
+    expect(groups[0]?.[1]).toContain(">Appearance</h3>");
+    expect(groups[1]?.[1]).toContain(">Reading</h3>");
+
     const order = [
-      panel.indexOf(">Appearance</h2>"),
+      panel.indexOf(">Appearance</h3>"),
       panel.indexOf('aria-label="Page theme"'),
-      panel.indexOf(">Code theme</label>"),
-      panel.indexOf('aria-label="Line numbers"'),
-      panel.indexOf(">Reading</h2>"),
-      panel.indexOf(">Reading width</span>"),
-      panel.indexOf(">Font scale</span>"),
+      panel.indexOf('aria-label="Code theme"'),
+      panel.indexOf(">Reading</h3>"),
+      panel.indexOf(">Reading width</legend>"),
+      panel.indexOf(">Font scale</legend>"),
     ];
     for (const [index, at] of order.entries()) {
       expect(at, `control ${index} is present`).toBeGreaterThanOrEqual(0);
     }
     expect([...order].toSorted((left, right) => left - right)).toEqual(order);
+    expect(panel).not.toMatch(/<aside[^>]*hidden/u);
   });
 
-  it("shows line numbers as a hash button with a tooltip, not as text", () => {
-    const markup = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
+  it("docks the panel without a scrim and leaves the document interactive", () => {
+    const markup = render({ state: emptyPreviewState, inspector: "open", modal: false });
 
-    expect(markup).toMatch(/<button[^>]*aria-label="Line numbers"[^>]*title="Line numbers"/u);
-    expect(markup).not.toContain(">Line numbers<");
-    expect(markup).toMatch(
-      /aria-label="Line numbers"[^>]*>[\s\S]*?<span class="preview-hash"[^>]*>#<\/span>/u,
-    );
+    expect(markup).toContain("<aside");
+    expect(markup).not.toContain('role="dialog"');
+    expect(markup).not.toContain("mdv-scrim");
+    expect(markup).not.toContain("inert");
   });
 
-  it("puts the header first, then the panel, then the document", () => {
-    const markup = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
-    const header = markup.indexOf("<header");
-    const panel = markup.indexOf('id="preview-panel"');
-    const main = markup.indexOf("<main");
-    const headerMarkup = markup.slice(header, markup.indexOf("</header>"));
+  it("turns the panel into a labelled modal sheet under 64rem", () => {
+    const markup = render({ state: stateOf(blockState()), inspector: "open", modal: true });
+    const panel = panelOf(markup);
 
-    expect(header).toBeGreaterThanOrEqual(0);
-    expect(header).toBeLessThan(panel);
-    expect(panel).toBeLessThan(main);
-    // The panel is a sibling of main, never inside the document's landmark.
-    expect(markup.slice(main)).not.toContain('id="preview-panel"');
-    expect(markup).toContain('aria-live="polite"');
-    expect(markup.indexOf('aria-live="polite"')).toBeLessThan(panel);
-    // The header holds no control: the toggle travels with the panel.
-    expect(headerMarkup).not.toContain("<button");
-    expect(panelOf(markup)).toContain(`aria-label="${TOGGLE_NAME}"`);
+    expect(panel).toContain('role="dialog"');
+    expect(panel).toContain('aria-modal="true"');
+    expect(panel).toContain("mdv-sheet");
+    expect(markup).toContain("mdv-scrim");
+    expect(markup).not.toContain("<aside");
+    expect(markup).toMatch(/<main[^>]*inert/u);
   });
 
-  it("collapses to a rail that keeps the toggle and the two switches", () => {
-    const open = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
-    const rail = renderToStaticMarkup(<TestApp state={emptyPreviewState} sidebar="rail" />);
+  it("keeps the closed sheet mounted but hidden, so aria-controls never dangles", () => {
+    const markup = render({ state: emptyPreviewState, inspector: "closed", modal: true });
 
-    expect(panelOf(open).match(/<select/gu)).toHaveLength(2);
-    expect(panelOf(rail).match(/<select/gu)).toBeNull();
-    expect(controlNames(panelOf(rail)).toSorted()).toEqual([...RAIL_NAMES].toSorted());
-    expect(rail).toMatch(/<aside[^>]*data-state="rail"/u);
-    expect(rail).not.toContain("preview-group-title");
-    expect(rail).not.toMatch(/>Dark mode</u);
+    expect(markup).toContain('id="preview-panel"');
+    expect(markup).toContain('role="dialog"');
+    expect(markup).toContain('data-state="closed"');
+    expect(markup).toMatch(/id="preview-panel"[^>]*hidden/u);
+    expect(markup).not.toContain("mdv-scrim");
+    expect(markup).not.toContain("inert");
   });
 
-  it("wires the Settings toggle to the panel's state", () => {
-    const open = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
-    const rail = renderToStaticMarkup(<TestApp state={emptyPreviewState} sidebar="rail" />);
+  it("takes the toolbar out of the tab order while the sheet is open", () => {
+    const markup = render({ state: emptyPreviewState, inspector: "open", modal: true });
 
-    expect(open).toMatch(
-      /<button[^>]*aria-label="Settings"[^>]*aria-expanded="true"[^>]*aria-controls="preview-panel"/u,
-    );
-    expect(rail).toMatch(
-      /<button[^>]*aria-label="Settings"[^>]*aria-expanded="false"[^>]*aria-controls="preview-panel"/u,
-    );
+    expect(markup).toMatch(/<header class="mdv-toolbar"[^>]*inert/u);
+    expect(markup).toContain("mdv-scrim");
   });
 
-  it("toggles the mode from a sun/moon swap that announces its state", () => {
-    const light = renderToStaticMarkup(<TestApp state={emptyPreviewState} mode="light" />);
-    const dark = renderToStaticMarkup(<TestApp state={emptyPreviewState} mode="dark" />);
+  it("presses the dark-mode toggle and swaps its glyph with the mode", () => {
+    const light = render({ state: emptyPreviewState, mode: "light" });
+    const dark = render({ state: emptyPreviewState, mode: "dark" });
 
     expect(light).toMatch(/<button[^>]*aria-label="Dark mode"[^>]*aria-pressed="false"/u);
     expect(dark).toMatch(/<button[^>]*aria-label="Dark mode"[^>]*aria-pressed="true"/u);
-
-    // The icon carries the mode; the name carries the action.
-    expect(light).not.toContain(">Dark mode</span>");
-    expect(light).toContain('class="swap swap-rotate"');
-    expect(dark).toContain('class="swap swap-rotate swap-active"');
-    expect(light).toContain('class="swap-off size-4 fill-current"');
-    expect(light).toContain('class="swap-on size-4 fill-current"');
+    expect(light).not.toContain(">Dark mode<");
+    expect(light).toContain('<circle cx="12" cy="12" r="4"');
+    expect(dark).toContain("M20 14.5A8.5");
   });
 
-  it("offers the page-theme picker only the active slot's scheme", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={emptyPreviewState} mode="dark" pageTheme="dim" />,
-    );
-    const select = /<select[^>]*data-page-theme-select="dark"[^>]*>[\s\S]*?<\/select>/u.exec(
-      markup,
-    )?.[0];
+  /** The markup from one dropdown's trigger to the next control. */
+  const dropdownOf = (markup: string, name: string): string => {
+    const start = markup.indexOf(`aria-label="${name}"`);
+    const next = markup.indexOf("aria-label=", start + 1);
+    return markup.slice(start, next === -1 ? undefined : next);
+  };
 
-    expect(select).toBeDefined();
-    const labels = [...(select ?? "").matchAll(/<option[^>]*>([^<]+)<\/option>/gu)].map(
-      (match) => match[1],
-    );
-    expect(labels).toEqual(pageThemesFor("dark").map((theme) => theme.label));
-    expect(select).toContain('value="dim"');
+  it("offers the page-theme dropdown only the active slot's scheme", () => {
+    const markup = render({
+      state: emptyPreviewState,
+      mode: "dark",
+      pageTheme: "mdv-dark",
+    });
+    const field = dropdownOf(markup, "Page theme");
+    const values = [...field.matchAll(/data-option-value="([^"]+)"/gu)].map((match) => match[1]);
+
+    expect(values).toEqual(pageThemesFor("dark").map((theme) => theme.name));
+    expect(field).toContain('data-value="mdv-dark"');
+    expect(field).toContain('data-page-theme-select="dark"');
   });
 
-  it("labels the code theme visibly and names the page theme without a label", () => {
-    const markup = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
+  it("labels both dropdowns visibly and names them stably", () => {
+    const markup = render({ state: emptyPreviewState });
 
-    expect(markup).toMatch(/Code theme<\/label><select[^>]*aria-label="Code theme"/u);
-    // The mode row gives the page theme its context; a second label would repeat it.
-    expect(markup).toMatch(/<select[^>]*aria-label="Page theme"/u);
-    expect(markup).not.toContain(">Page theme</label>");
+    expect(markup).toMatch(/<span class="mdv-field__label"[^>]*>Page theme<\/span>/u);
+    expect(markup).toContain('aria-label="Page theme"');
+    expect(markup).toMatch(/<span class="mdv-field__label"[^>]*>Code theme<\/span>/u);
+    expect(markup).toContain('aria-label="Code theme"');
   });
 
-  it("offers width and scale as three-way joins instead of dropdowns", () => {
-    const markup = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
+  it("offers the active slot's code themes", () => {
+    const markup = render({ state: emptyPreviewState, mode: "light" });
+    const field = dropdownOf(markup, "Code theme");
+    const ids = [...field.matchAll(/data-option-value="([^"]+)"/gu)].map((match) => match[1]);
+
+    expect(ids).toEqual(optionsForMode("light").map((option) => option.id));
+    expect(field).toContain(`data-value="${display.light.id}"`);
+  });
+
+  it("offers width and scale as three-way segments instead of dropdowns", () => {
+    const markup = render({ state: emptyPreviewState });
     const join = (axis: string): string =>
       new RegExp(`data-preset-axis="${axis}">([\\s\\S]*?)</div>`, "u").exec(markup)?.[1] ?? "";
     const width = join("width");
     const scale = join("scale");
 
-    expect(markup).toMatch(/<div class="join w-full" role="group" aria-labelledby="[^"]+"/u);
-    expect(markup).toContain(">Reading width</span>");
-    expect(markup).toContain(">Font scale</span>");
+    expect(markup).toContain(">Reading width</legend>");
+    expect(markup).toContain(">Font scale</legend>");
 
     for (const [axis, names] of [
       ["width", ["Narrow", "Normal", "Wide"]],
@@ -378,22 +360,15 @@ describe("App", () => {
       for (const name of names) expect(group).toContain(`aria-label="${name}"`);
     }
 
-    // The stored value is the only pressed segment on its axis.
     expect(width).toMatch(/aria-label="Normal"[^>]*aria-pressed="true"/u);
     expect(width).toMatch(/aria-label="Narrow"[^>]*aria-pressed="false"/u);
-    expect(width).toMatch(/aria-label="Wide"[^>]*aria-pressed="false"/u);
     expect(scale.match(/aria-pressed="true"/gu)).toHaveLength(1);
   });
 
   it("hosts exactly one polite live region and keeps the banner an alert", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp
-        state={stateOf({
-          ...blockState(),
-          banner: { stage: "render", message: "boom" },
-        })}
-      />,
-    );
+    const markup = render({
+      state: stateOf({ ...blockState(), banner: { stage: "render", message: "boom" } }),
+    });
 
     expect(markup.match(/aria-live=/gu)?.length).toBe(1);
     expect(markup).toContain('aria-live="polite"');
@@ -401,22 +376,32 @@ describe("App", () => {
   });
 
   it("renders the line-number toggle and the container attribute", () => {
-    const off = renderToStaticMarkup(<TestApp state={emptyPreviewState} />);
+    const off = render({ state: emptyPreviewState });
     expect(off).toContain('aria-pressed="false"');
     expect(off).toContain("Line numbers");
     expect(off).not.toContain("data-line-numbers=");
 
-    const on = renderToStaticMarkup(
-      <TestApp state={emptyPreviewState} display={{ ...display, lineNumbers: true }} />,
-    );
+    const on = render({
+      state: emptyPreviewState,
+      display: { ...display, lineNumbers: true },
+    });
     expect(on).toContain('aria-pressed="true"');
     expect(on).toContain('data-line-numbers="on"');
   });
 
+  it("puts the skip link first inside the banner landmark", () => {
+    const markup = render({ state: emptyPreviewState });
+    const header = markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"));
+
+    expect(header.indexOf("mdv-skip-link")).toBeLessThan(header.indexOf("mdv-toolbar__identity"));
+    expect(header.indexOf("mdv-skip-link")).toBeLessThan(header.indexOf("mdv-toolbar__actions"));
+    expect(markup).toContain('href="#preview-document"');
+    expect(markup).toContain('id="preview-main"');
+    expect(markup).toContain('id="preview-document"');
+  });
+
   it("the reconnecting banner replaces the ended copy and keeps the document", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf(blockState())} reconnecting={{ attempts: 1 }} />,
-    );
+    const markup = render({ state: stateOf(blockState()), reconnecting: { attempts: 1 } });
 
     expect(markup).toContain('role="alert"');
     expect(markup).toMatch(/reconnecting/i);
@@ -426,27 +411,21 @@ describe("App", () => {
   });
 
   it("the banner names the restart command from the sixth attempt", () => {
-    const fifth = renderToStaticMarkup(
-      <TestApp state={emptyPreviewState} reconnecting={{ attempts: 5 }} />,
-    );
-    const sixth = renderToStaticMarkup(
-      <TestApp state={emptyPreviewState} reconnecting={{ attempts: 6 }} />,
-    );
+    const fifth = render({ state: emptyPreviewState, reconnecting: { attempts: 5 } });
+    const sixth = render({ state: emptyPreviewState, reconnecting: { attempts: 6 } });
 
     expect(fifth).not.toMatch(/MarkdownPreview/u);
     expect(sixth).toMatch(/MarkdownPreview/u);
   });
 
   it("an error banner wins over the reconnecting banner", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp
-        state={stateOf({
-          ...blockState(),
-          banner: { stage: "protocol", message: "version mismatch" },
-        })}
-        reconnecting={{ attempts: 6 }}
-      />,
-    );
+    const markup = render({
+      state: stateOf({
+        ...blockState(),
+        banner: { stage: "protocol", message: "version mismatch" },
+      }),
+      reconnecting: { attempts: 6 },
+    });
 
     expect(markup.match(/role="alert"/gu)).toHaveLength(1);
     expect(markup).toContain("protocol: version mismatch");
@@ -454,9 +433,7 @@ describe("App", () => {
   });
 
   it("a cleared banner returns with the next document", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={stateOf(blockState())} reconnecting={null} />,
-    );
+    const markup = render({ state: stateOf(blockState()), reconnecting: null });
 
     expect(markup).not.toContain('role="alert"');
     expect(markup).not.toMatch(/reconnecting/i);
@@ -477,8 +454,8 @@ describe("App", () => {
   });
 
   it("hides the file-name line and keeps the heading", () => {
-    const shown = renderToStaticMarkup(<TestApp state={sessionState()} />);
-    const hidden = renderToStaticMarkup(<TestApp state={sessionState({ showFileName: false })} />);
+    const shown = render({ state: sessionState() });
+    const hidden = render({ state: sessionState({ showFileName: false }) });
 
     expect(shown).toContain('class="preview-file-name"');
     expect(shown).toContain("notes.md");
@@ -488,26 +465,63 @@ describe("App", () => {
   });
 
   it("applies width and font size as CSS custom properties", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp state={sessionState({ width: "1200px", fontSize: "18px" })} />,
-    );
+    const markup = render({ state: sessionState({ width: "1200px", fontSize: "18px" }) });
 
     expect(markup).toContain("--preview-width:1200px");
     expect(markup).toContain("--preview-font-size:18px");
   });
 
   it("leaves the session's configured sheets to the head too", () => {
-    const markup = renderToStaticMarkup(
-      <TestApp
-        state={sessionState({
-          markdownCss: "/stylesheet/markdown/aaaaaaaaaaaaaaaa",
-          codeCss: "/stylesheet/code/bbbbbbbbbbbbbbbb",
-        })}
-      />,
-    );
+    const markup = render({
+      state: sessionState({
+        markdownCss: "/stylesheet/markdown/aaaaaaaaaaaaaaaa",
+        codeCss: "/stylesheet/code/bbbbbbbbbbbbbbbb",
+      }),
+    });
 
-    // `theme-sheets.ts` owns the pinned cascade; React would keep every href.
     expect(markup).not.toContain("<link");
     expect(markup).not.toContain("data-slot");
+  });
+});
+
+describe("outline rail", () => {
+  const headingBlock = (id: string, text: string): WireBlock => ({
+    id: id as BlockId,
+    hash: id,
+    kind: "heading",
+    range: { startLine: 1, endLine: 1 },
+    hast: [
+      {
+        type: "element",
+        tagName: "h2",
+        properties: { id },
+        children: [{ type: "text", value: text }],
+      },
+    ],
+  });
+
+  const sections = (count: number): Pick<PreviewState, "order" | "blocks"> => {
+    const blocks = Array.from({ length: count }, (_, index) =>
+      headingBlock(`section-${String(index)}`, `Section ${String(index + 1)}`),
+    );
+    return {
+      order: blocks.map((block) => block.id),
+      blocks: new Map(blocks.map((b) => [b.id, b])),
+    };
+  };
+
+  it("lists two or more sections in a labelled nav", () => {
+    const markup = render({ state: stateOf(sections(2)) });
+
+    expect(markup).toContain('aria-label="On this page"');
+    expect(markup).toContain('href="#section-0"');
+    expect(markup).toContain('href="#section-1"');
+    expect(markup).toContain('aria-label="Section 2"');
+  });
+
+  it("stays out of the way with a single section", () => {
+    const markup = render({ state: stateOf(sections(1)) });
+
+    expect(markup).not.toContain("On this page");
   });
 });

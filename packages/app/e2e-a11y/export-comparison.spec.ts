@@ -17,8 +17,9 @@ const shapeOf = (page: import("@playwright/test").Page) =>
   page.evaluate(() => {
     const main = document.querySelector("main");
     if (main === null) return { text: "", tags: [] as string[] };
-    const article = main.children.length === 1 ? main.firstElementChild : null;
-    const root = article !== null && article.tagName === "ARTICLE" ? article : main;
+    // The preview nests its reading surface in the document column; the export
+    // writes the blocks straight into main. Compare the article either way.
+    const root = main.querySelector("article") ?? main;
     const tags = [...root.children].map((node) => {
       const inner = node.hasAttribute("data-block-id") ? node.firstElementChild : node;
       return (inner ?? node).tagName.toLowerCase();

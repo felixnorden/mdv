@@ -56,28 +56,23 @@ describe("PAGE_THEMES", () => {
     }
   });
 
-  it("names only daisyUI built-in themes", () => {
-    const builtIn = new Set([
-      "light",
-      "dark",
+  it("names the two project themes and the four daisyUI presets", () => {
+    expect(PAGE_THEMES.map((theme) => theme.name)).toEqual([
+      "mdv-light",
       "corporate",
       "garden",
+      "mdv-dark",
       "dim",
       "dracula",
-      "nord",
-      "lofi",
-      "night",
     ]);
-
-    expect(PAGE_THEMES.every((theme) => builtIn.has(theme.name))).toBe(true);
     expect(new Set(PAGE_THEMES.map((theme) => theme.name)).size).toBe(PAGE_THEMES.length);
   });
 });
 
 describe("defaultPageTheme", () => {
-  it("returns daisyUI's own default pair", () => {
-    expect(defaultPageTheme("light")).toBe("light");
-    expect(defaultPageTheme("dark")).toBe("dark");
+  it("returns the project's default pair", () => {
+    expect(defaultPageTheme("light")).toBe("mdv-light");
+    expect(defaultPageTheme("dark")).toBe("mdv-dark");
   });
 });
 
@@ -105,7 +100,7 @@ describe("readPageTheme", () => {
       [PAGE_THEME_DARK_KEY]: "solarized",
     });
 
-    expect(readPageTheme({ storage })).toEqual({ light: "light", dark: "dark" });
+    expect(readPageTheme({ storage })).toEqual({ light: "mdv-light", dark: "mdv-dark" });
   });
 });
 
@@ -128,15 +123,17 @@ describe("setPageTheme", () => {
   it("revises exactly one slot key", () => {
     const { storage, writes } = fakeStorage();
 
-    const next = setPageTheme({ light: "light", dark: "dark" }, "dark", "dracula", { storage });
+    const next = setPageTheme({ light: "mdv-light", dark: "mdv-dark" }, "dark", "dracula", {
+      storage,
+    });
 
-    expect(next).toEqual({ light: "light", dark: "dracula" });
+    expect(next).toEqual({ light: "mdv-light", dark: "dracula" });
     expect(writes).toEqual([[PAGE_THEME_DARK_KEY, "dracula"]]);
   });
 
   it("ignores a name that declares the other scheme", () => {
     const { storage, writes } = fakeStorage();
-    const slots = { light: "light", dark: "dark" };
+    const slots = { light: "mdv-light", dark: "mdv-dark" };
 
     expect(setPageTheme(slots, "dark", "garden", { storage })).toBe(slots);
     expect(writes).toEqual([]);

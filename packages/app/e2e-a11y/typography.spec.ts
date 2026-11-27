@@ -48,7 +48,7 @@ const roleColour = (page: Page, role: string): Promise<string> =>
     return colour;
   }, role);
 
-test("headings sit above body text and below the page title", async ({ page }) => {
+test("headings sit above body text under a compact toolbar title", async ({ page }) => {
   await withDocument(page, TYPOGRAPHY, async () => {
     const sizes = await page.evaluate(() => {
       const size = (selector: string): number => {
@@ -64,9 +64,12 @@ test("headings sit above body text and below the page title", async ({ page }) =
     });
 
     console.log(`sizes: title ${sizes.title} h2 ${sizes.h2} h3 ${sizes.h3} body ${sizes.body}`);
-    expect(sizes.title).toBeGreaterThan(sizes.h2);
+    // The toolbar title is the compact context style, not a display heading;
+    // the document's own h2 is the largest text on the page.
     expect(sizes.h2).toBeGreaterThan(sizes.h3);
     expect(sizes.h3).toBeGreaterThan(sizes.body);
+    expect(sizes.title).toBeGreaterThanOrEqual(sizes.body);
+    expect(sizes.title).toBeLessThan(sizes.h2);
 
     const muted = await roleColour(page, "--color-muted");
     const h6 = await page.evaluate(() => {

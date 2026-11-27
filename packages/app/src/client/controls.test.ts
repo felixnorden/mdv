@@ -403,7 +403,8 @@ describe("handleContentClick", () => {
     await Promise.resolve();
 
     expect(label.textContent).toBe("Copied");
-    expect(pending.size).toBe(1);
+    // The flash and the 4s status clear both schedule a timer.
+    expect(pending.size).toBe(2);
 
     const [entry] = [...pending.values()];
     entry?.callback();
@@ -429,6 +430,24 @@ describe("handleContentClick", () => {
     expect(attributes.has("data-mdv-state")).toBe(false);
   });
 
+  it("shows the alert state on the icon control when the write fails", async () => {
+    const { button, attributes } = iconControl(
+      "[data-mdv-copy-link]",
+      "data-mdv-copy-link",
+      "same-1",
+    );
+    const { clipboard } = clipboardSpy(true);
+    const { timers } = fakeTimers();
+    const status = { textContent: null };
+
+    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(attributes.get("data-mdv-state")).toBe("failed");
+    expect(status.textContent).toBe("Copy failed");
+  });
+
   it("does not restore a newer flash with an older generation", async () => {
     const { button, label } = fence("code\n");
     const { clipboard } = clipboardSpy();
@@ -441,10 +460,43 @@ describe("handleContentClick", () => {
 
     handleContentClick({ target: targetOf(button) }, deps);
     await Promise.resolve();
-    expect(pending.size).toBe(1);
+    expect(pending.size).toBe(3);
 
     first?.callback();
     expect(label.textContent).toBe("Copied");
+  });
+
+  it("announces copy success and clears the live region after four seconds", async () => {
+    const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", "same-1");
+    const { clipboard } = clipboardSpy();
+    const { timers, pending } = fakeTimers();
+    const status = { textContent: null as string | null };
+
+    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
+    await Promise.resolve();
+
+    expect(status.textContent).toBe("Copied link");
+
+    const clear = [...pending.values()].find((entry) => entry.ms === 4000);
+    clear?.callback();
+    expect(status.textContent).toBe("");
+  });
+
+  it("lets only the latest announcement clear the live region", async () => {
+    const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", "same-1");
+    const { clipboard } = clipboardSpy();
+    const { timers, pending } = fakeTimers();
+    const status = { textContent: null as string | null };
+    const deps = depsOf(clipboard, timers, status);
+
+    handleContentClick({ target: targetOf(button) }, deps);
+    await Promise.resolve();
+    const [firstClear] = [...pending.values()].filter((entry) => entry.ms === 4000);
+
+    handleContentClick({ target: targetOf(button) }, deps);
+    await Promise.resolve();
+    firstClear?.callback();
+    expect(status.textContent).toBe("Copied link");
   });
 
   it("writes the hidden source when the diagram control is clicked", async () => {

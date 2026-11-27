@@ -270,6 +270,22 @@ describe("BlockList", () => {
     expect(markupOf([codeOf()])).toContain('class="shiki mdv-roles"');
   });
 
+  it("demotes a document h1 to h2 so the toolbar keeps the only h1", () => {
+    const top = block("top", "heading", [
+      {
+        type: "element",
+        tagName: "h1",
+        properties: { id: "top" },
+        children: [{ type: "text", value: "Top" }],
+      },
+    ]);
+    const markup = markupOf([top]);
+
+    expect(markup).toContain('<h2 id="top">Top</h2>');
+    expect(markup).not.toContain("<h1");
+    expect(markup).toContain('data-mdv-copy-link="top"');
+  });
+
   it("renders one control per heading, after the heading, nested included", () => {
     const withoutId = block("plainHeading", "heading", [
       {
@@ -305,7 +321,7 @@ describe("BlockList", () => {
     expect(markup).not.toContain('data-mdv-copy-link="undefined"');
   });
 
-  it("gives every copy control the same square, slightly larger button", () => {
+  it("gives every copy control the system icon button", () => {
     const markup = markupOf([
       headingOf("heading", "Heading"),
       codeOf(),
@@ -317,8 +333,22 @@ describe("BlockList", () => {
     // One heading link, one code, one table.
     expect(buttons).toHaveLength(3);
     for (const button of buttons) {
-      expect(button).toContain('class="btn btn-sm btn-square btn-ghost"');
+      // The overlay chip is the system's secondary surface, not a bare icon.
+      expect(button).toContain('class="mdv-button mdv-button--secondary mdv-button--icon"');
+      expect(button).not.toContain("mdv-button--sm");
+      expect(button).not.toContain("btn-square");
     }
+  });
+
+  it("draws every copy control with the system's stroke glyphs", () => {
+    const markup = markupOf([headingOf("heading", "Heading"), codeOf()]);
+
+    // One stroke weight: no filled glyph inside a control.
+    expect(markup).not.toContain('fill="currentColor"');
+    expect(markup.match(/data-mdv-icon="copy"/gu)).toHaveLength(2);
+    expect(markup.match(/data-mdv-icon="check"/gu)).toHaveLength(2);
+    expect(markup.match(/data-mdv-icon="alert"/gu)).toHaveLength(2);
+    expect(markup.match(/stroke="currentColor"/gu)?.length ?? 0).toBeGreaterThanOrEqual(6);
   });
 
   it("restyles the heading control as an icon without moving it", () => {

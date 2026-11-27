@@ -72,7 +72,7 @@ describe("prePaintScript", () => {
     });
 
     expect(Object.fromEntries(attributes)).toEqual({
-      "data-theme": "light",
+      "data-theme": "mdv-light",
       "data-color-mode": "light",
       "data-width": "normal",
       "data-scale": "small",
@@ -88,7 +88,7 @@ describe("prePaintScript", () => {
     const attributes = runSnippet({ throws: true });
 
     expect(Object.fromEntries(attributes)).toEqual({
-      "data-theme": "light",
+      "data-theme": "mdv-light",
       "data-color-mode": "light",
       "data-width": "normal",
       "data-scale": "normal",

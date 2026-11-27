@@ -12,8 +12,9 @@ import { openPanel, PANEL_TOGGLE } from "./panel.ts";
 const TAGS = ["wcag2a", "wcag2aa", "best-practice"];
 
 const PANEL_NAMES = [
-  "Dark mode",
+  "Close",
   "Page theme",
+  "Code theme",
   "Narrow",
   "Normal",
   "Wide",
@@ -21,12 +22,16 @@ const PANEL_NAMES = [
   // One per axis: the width join and the scale join each offer a "Normal".
   "Normal",
   "Large",
-  "Code theme",
-  "Line numbers",
 ] as const;
 
-/** The header's one control, which opens and closes the panel. */
-const CHROME_NAMES = [...PANEL_NAMES, PANEL_TOGGLE] as const;
+/** Every chrome tab stop, in DOM order: skip link, toolbar, then the panel. */
+const CHROME_NAMES = [
+  "Skip to document",
+  "Dark mode",
+  "Line numbers",
+  PANEL_TOGGLE,
+  ...PANEL_NAMES,
+] as const;
 
 const AFFORDANCE_PREFIXES = ["Copy link to"] as const;
 
@@ -203,17 +208,34 @@ test("every panel control passes axe and shows a visible focus ring", async ({ p
     });
 
     const rings: Ring[] = [];
-    for (let index = 0; index < 20; index += 1) {
+    const outline: Ring[] = [];
+    for (let index = 0; index < 40; index += 1) {
       await page.keyboard.press("Tab");
       const ring = await ringOf(page);
       if (ring === null) continue;
+      // The outline rail is chrome over the document, walked on its own below.
+      const inOutline = await page.evaluate(
+        () => document.activeElement?.closest(".mdv-toc") != null,
+      );
+      if (inOutline) {
+        outline.push(ring);
+        continue;
+      }
       rings.push(ring);
       if (ring.inBody && ring.tag === "a") break;
     }
 
+    // Every rail row is a tab stop and paints the one focus ring.
+    expect(outline.length, "the rail rows join the tab order").toBeGreaterThan(1);
+    for (const ring of outline) {
+      expect(ring.outlineWidth, `${ring.name} outline width`).toBeGreaterThan(0);
+      expect(ring.outlineStyle, `${ring.name} outline style`).not.toBe("none");
+    }
+
     const chrome = rings.filter((ring) => !ring.inBody);
     expect(chrome.map((ring) => ring.name).toSorted()).toEqual([...CHROME_NAMES].toSorted());
-    expect(chrome[0]?.name, "the panel toggle comes first").toBe(PANEL_TOGGLE);
+    expect(chrome[0]?.name, "the skip link comes first").toBe("Skip to document");
+    expect(chrome[1]?.name, "then the toolbar").toBe("Dark mode");
 
     const link = rings.find((ring) => ring.inBody && ring.tag === "a");
     expect(link, "Tab reaches one document link").toBeDefined();
@@ -230,19 +252,18 @@ test("the panel names are distinct and disjoint from the affordance names", asyn
     await openPanel(page);
 
     const names = await page.evaluate(() =>
-      [...document.querySelectorAll(".preview-sidebar button, .preview-sidebar select")].map(
+      [...document.querySelectorAll("#preview-panel button")].map(
         (control) => control.getAttribute("aria-label") ?? (control.textContent ?? "").trim(),
       ),
     );
 
-    // The exact multiset: two joins, three selects, two switches, one toggle.
-    const expected = [...PANEL_NAMES, PANEL_TOGGLE].toSorted();
+    // The exact multiset: Close, two selects, two joins of three.
+    const expected = [...PANEL_NAMES].toSorted();
     expect(names.toSorted()).toEqual(expected);
     expect(new Set(names).size, "no name repeats outside the two joins").toBe(
       new Set(expected).size,
     );
     for (const name of PANEL_NAMES) expect(names).toContain(name);
-    expect(names).toContain(PANEL_TOGGLE);
     for (const name of names) {
       expect(name.startsWith("Copy "), `${name} is not an affordance`).toBe(false);
       for (const prefix of AFFORDANCE_PREFIXES) expect(name.startsWith(prefix)).toBe(false);
@@ -382,69 +403,6 @@ for (const affordance of AFFORDANCES) {
   });
 }
 
-test("the floating panel rests as a rail and never narrows the document", async ({ page }) => {
-  await withDocument(page, "fixtures/kitchen-sink.md", async () => {
-    const toggle = page.getByRole("button", { name: PANEL_TOGGLE, exact: true });
-    const panel = page.locator("#preview-panel");
-    const paper = () =>
-      page.locator(".preview-body").evaluate((element) => element.getBoundingClientRect().width);
-
-    // A first visit rests as a rail: the paper keeps the full measure.
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(panel).toHaveAttribute("data-state", "rail");
-    await expect(page.locator(".preview-sidebar select")).toHaveCount(0);
-    await expect(toggle).toBeVisible();
-    await expect(page.getByRole("button", { name: "Dark mode" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Line numbers" })).toBeVisible();
-    const railPaper = await paper();
-
-    const box = (): Promise<{ gap: number; width: number; height: number; fixed: boolean }> =>
-      panel.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          gap: window.innerWidth - rect.right,
-          width: rect.width,
-          height: rect.height,
-          fixed: getComputedStyle(element).position === "fixed",
-        };
-      });
-    const rail = await box();
-    expect(rail.fixed).toBe(true);
-    expect(rail.gap).toBeCloseTo(16, 0);
-    expect(rail.width).toBeLessThan(64);
-    expect(rail.width).toBeGreaterThan(32);
-    // The rail is content-sized, never a full-height column.
-    expect(rail.height).toBeLessThan(240);
-
-    await openPanel(page);
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator(".preview-sidebar select")).toHaveCount(2);
-    // The width travels; measure once it settles so the card is not mid-morph.
-    await expect.poll(async () => (await box()).width).toBeGreaterThan(280);
-    const open = await box();
-    const viewport = await page.evaluate(() => window.innerHeight);
-    const openPaper = await paper();
-    console.log(
-      `panel floats at the screen edge; rail ${Math.round(rail.width)}x${Math.round(rail.height)}, open ${Math.round(open.width)}x${Math.round(open.height)} of ${viewport}; paper ${Math.round(railPaper)}px rail and ${Math.round(openPaper)}px open`,
-    );
-    expect(openPaper).toBe(railPaper);
-    expect(open.height).toBeGreaterThan(rail.height);
-    expect(open.height).toBeLessThan(viewport);
-
-    await toggle.click();
-    await expect(panel).toHaveAttribute("data-state", "rail");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(await page.evaluate(() => sessionStorage.getItem("preview-sidebar"))).toBe("rail");
-
-    await page.reload();
-    await page.waitForSelector("[data-block-id]");
-    await expect(panel).toHaveAttribute("data-state", "rail");
-
-    await openPanel(page);
-    expect(await page.evaluate(() => sessionStorage.getItem("preview-sidebar"))).toBe("open");
-  });
-});
-
 test("the reading joins apply and remember the chosen preset", async ({ page }) => {
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     await openPanel(page);
@@ -486,123 +444,76 @@ test("the reading joins apply and remember the chosen preset", async ({ page }) 
   });
 });
 
-test("the card morphs its width and height together instead of popping", async ({ page }) => {
+test("the inspector is a column and the prose measure never narrows", async ({ page }) => {
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
+    const toggle = page.getByRole("button", { name: PANEL_TOGGLE, exact: true });
     const panel = page.locator("#preview-panel");
-    const rail = await panel.evaluate((element) => element.getBoundingClientRect().height);
-    const railToggle = await panel.evaluate(
-      (element) =>
-        element.querySelector(".preview-panel-toggle")?.getBoundingClientRect().left ?? 0,
-    );
+    const prose = (): Promise<number> =>
+      page.locator(".preview-body").evaluate((element) => element.getBoundingClientRect().width);
 
-    // Sample every frame from the click: the box, the toggle's edge, and
-    // whether the body has started to appear.
-    const frames = await panel.evaluate(async (element) => {
-      const samples: {
-        width: number;
-        height: number;
-        toggleLeft: number;
-        body: number | null;
-      }[] = [];
-      const toggle = element.querySelector<HTMLElement>(".preview-panel-toggle");
-      toggle?.click();
-      await new Promise<void>((resolve) => {
-        const start = performance.now();
-        const tick = (): void => {
-          const box = element.getBoundingClientRect();
-          const button = toggle?.getBoundingClientRect();
-          const group = element.querySelector(".preview-group");
-          samples.push({
-            width: box.width,
-            height: box.height,
-            toggleLeft: button?.left ?? box.left,
-            body: group === null ? null : Number(getComputedStyle(group).opacity),
-          });
-          if (performance.now() - start < 320) requestAnimationFrame(tick);
-          else resolve();
-        };
-        requestAnimationFrame(tick);
-      });
-      return samples;
+    // A first visit is closed, and the Settings button stays visible.
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toHaveAttribute("data-state", "closed");
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dark mode" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Line numbers" })).toBeVisible();
+    const closed = await prose();
+
+    await openPanel(page);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#preview-panel .mdv-dropdown__trigger")).toHaveCount(2);
+
+    // The panel is a grid column, so the prose keeps its measure.
+    const open = await prose();
+    const box = await panel.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        position: getComputedStyle(element).position,
+        width: rect.width,
+        right: rect.right,
+        viewport: window.innerWidth,
+      };
     });
-
-    const open = frames.at(-1);
-    expect(open).toBeDefined();
-    const openHeight = open?.height ?? 0;
-    const openWidth = open?.width ?? 0;
-    const heights = frames.map((frame) => frame.height);
-
-    // The box is taller than the rail, and no frame overshoots the settled box.
-    expect(openHeight).toBeGreaterThan(rail + 8);
-    expect(Math.max(...heights)).toBeLessThanOrEqual(openHeight + 1);
-    // The height travels: some frame sits between the two sizes.
-    expect(
-      frames.some((frame) => frame.height > rail + 8 && frame.height < openHeight - 8),
-      `heights: ${heights.map((height) => Math.round(height)).join(",")}`,
-    ).toBe(true);
-
-    // Width grows monotonically, and the toggle starts where it was: no hop.
-    for (const [index, frame] of frames.entries()) {
-      if (index === 0) continue;
-      expect(frame.width, `frame ${index} width`).toBeGreaterThanOrEqual(
-        (frames[index - 1]?.width ?? 0) - 1,
-      );
-      expect(
-        Math.abs(frame.toggleLeft - (frames[index - 1]?.toggleLeft ?? 0)),
-        `frame ${index} toggle step`,
-      ).toBeLessThanOrEqual(6);
-    }
-    expect(Math.abs((frames[0]?.toggleLeft ?? 0) - railToggle)).toBeLessThanOrEqual(2);
-
-    // The body waits for the box: while the card is still small, nothing shows.
-    for (const frame of frames) {
-      if (frame.width < openWidth * 0.9) expect(frame.body ?? 0).toBeLessThan(0.1);
-    }
-
-    await expect
-      .poll(() => panel.evaluate((element) => element.getBoundingClientRect().height))
-      .toBeCloseTo(openHeight, 0);
-    // Clipping is only for the morph: the card scrolls again once it settles.
-    await expect(panel).not.toHaveAttribute("data-morphing");
     console.log(
-      `panel morph: rail ${Math.round(rail)} -> open ${Math.round(openWidth)}x${Math.round(openHeight)} over ${frames.length} frames`,
+      `inspector ${Math.round(box.width)}px ${box.position}; prose ${closed}px closed, ${open}px open`,
     );
+
+    expect(open).toBe(closed);
+    expect(box.position).toBe("sticky");
+    expect(box.width).toBeCloseTo(320, 0);
+    expect(box.right).toBeCloseTo(box.viewport, 0);
+
+    expect(await page.evaluate(() => sessionStorage.getItem("preview-inspector"))).toBe("open");
   });
 });
 
-test("the card floats over the document at a narrow viewport and closes on Escape or the backdrop", async ({
+test("the narrow inspector is a modal sheet that closes on Escape or the scrim", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     const toggle = page.getByRole("button", { name: PANEL_TOGGLE, exact: true });
-    const panel = page.locator("#preview-panel");
 
-    // A first visit rests as a rail instead of covering the text.
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(panel).toHaveAttribute("data-state", "rail");
-    await expect(toggle).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
-      "the rail adds no horizontal scroll",
+      "the closed button adds no horizontal scroll",
     ).toBeLessThanOrEqual(360);
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    // Wait for the width transition, then every control is inside the card.
-    await expect
-      .poll(() => panel.evaluate((element) => element.getBoundingClientRect().width))
-      .toBeGreaterThan(300);
+    const sheet = page.getByRole("dialog", { name: "Settings" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute("aria-modal", "true");
+    await expect(page.locator(".mdv-scrim")).toHaveCount(1);
 
     const boxes = await page.evaluate(() =>
-      [...document.querySelectorAll(".preview-sidebar button, .preview-sidebar select")].map(
-        (control) => {
-          const box = control.getBoundingClientRect();
-          return [box.left, box.right, box.top, box.bottom] as const;
-        },
-      ),
+      [...document.querySelectorAll("#preview-panel button")].map((control) => {
+        const box = control.getBoundingClientRect();
+        return [box.left, box.right, box.top, box.bottom] as const;
+      }),
     );
-    expect(boxes).toHaveLength(PANEL_NAMES.length + 1);
+    expect(boxes).toHaveLength(PANEL_NAMES.length);
     for (const [left, right, top, bottom] of boxes) {
       expect(left).toBeGreaterThanOrEqual(0);
       expect(right).toBeLessThanOrEqual(360.5);
@@ -610,22 +521,18 @@ test("the card floats over the document at a narrow viewport and closes on Escap
       expect(bottom).toBeLessThanOrEqual(800.5);
     }
 
-    const height = await panel.evaluate((element) => element.getBoundingClientRect().height);
-    console.log(`narrow card height: ${Math.round(height)} of 800`);
-    expect(height).toBeLessThan(800);
-
     const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    console.log(`axe card: ${results.violations.length} violations`);
+    console.log(`axe sheet: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
 
     await page.keyboard.press("Escape");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(panel).toHaveAttribute("data-state", "rail");
+    await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
+    await expect(toggle).toBeFocused();
 
     await toggle.click();
-    await expect(panel).toHaveAttribute("data-state", "open");
-    await page.locator(".preview-backdrop").click({ position: { x: 10, y: 10 } });
+    await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+    await page.locator(".mdv-scrim").click({ position: { x: 10, y: 10 } });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(panel).toHaveAttribute("data-state", "rail");
   });
 });

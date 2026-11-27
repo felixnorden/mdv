@@ -1,14 +1,81 @@
 @import "tailwindcss";
 
 @plugin "daisyui" {
-  themes:
-    light --default,
-    dark --prefersdark,
-    corporate,
-    garden,
-    dim,
-    dracula;
+  themes: corporate, garden, dim, dracula;
   root: ":root";
   exclude: rootscrollgutter, rootscrolllock, scrollbar, checkbox, radio;
   logs: false;
+}
+
+/*
+ * The project palette: the only colour values in the app. Every role in
+ * styles.css aliases these tokens. Values are tuned for reading and verified
+ * by palette.test.ts (text 4.5:1, focus 3:1).
+ */
+@plugin "daisyui/theme" {
+  name: "mdv-light";
+  default: true;
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97.2% 0.004 250);
+  --color-base-300: oklch(88.5% 0.009 250);
+  --color-base-content: oklch(18% 0.008 250);
+  --color-primary: oklch(55% 0.19 258);
+  --color-primary-content: oklch(99% 0.005 258);
+  --color-secondary: oklch(48% 0.02 250);
+  --color-secondary-content: oklch(99% 0 0);
+  --color-accent: oklch(55% 0.19 258);
+  --color-accent-content: oklch(99% 0.005 258);
+  --color-neutral: oklch(18% 0.008 250);
+  --color-neutral-content: oklch(98% 0 0);
+  --color-info: oklch(50% 0.13 245);
+  --color-info-content: oklch(99% 0.005 245);
+  --color-success: oklch(48% 0.13 155);
+  --color-success-content: oklch(99% 0.005 155);
+  --color-warning: oklch(78% 0.15 75);
+  --color-warning-content: oklch(24% 0.06 75);
+  --color-error: oklch(50% 0.2 25);
+  --color-error-content: oklch(99% 0.01 25);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "mdv-dark";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: oklch(16% 0.006 260);
+  --color-base-200: oklch(20% 0.007 260);
+  --color-base-300: oklch(31% 0.009 260);
+  --color-base-content: oklch(94.5% 0.004 260);
+  --color-primary: oklch(75% 0.155 255);
+  --color-primary-content: oklch(18% 0.03 255);
+  --color-secondary: oklch(80% 0.02 260);
+  --color-secondary-content: oklch(18% 0.01 260);
+  --color-accent: oklch(75% 0.155 255);
+  --color-accent-content: oklch(18% 0.03 255);
+  --color-neutral: oklch(94.5% 0.004 260);
+  --color-neutral-content: oklch(16% 0 0);
+  --color-info: oklch(75% 0.13 245);
+  --color-info-content: oklch(18% 0.03 245);
+  --color-success: oklch(74% 0.15 155);
+  --color-success-content: oklch(18% 0.03 155);
+  --color-warning: oklch(80% 0.14 78);
+  --color-warning-content: oklch(22% 0.05 78);
+  --color-error: oklch(72% 0.17 25);
+  --color-error-content: oklch(18% 0.04 25);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }

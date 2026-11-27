@@ -60,11 +60,11 @@ describe("bootView", () => {
       root,
     });
 
-    expect(booted.slots).toEqual({ light: "light", dark: "dark" });
+    expect(booted.slots).toEqual({ light: "mdv-light", dark: "mdv-dark" });
     expect(booted.mode).toBe("dark");
     expect(booted.presets).toEqual({ width: "wide", scale: "normal" });
     expect(calls).toEqual([
-      ["data-theme", "dark"],
+      ["data-theme", "mdv-dark"],
       ["data-color-mode", "dark"],
       ["data-width", "wide"],
       ["data-scale", "normal"],
