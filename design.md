@@ -25,7 +25,7 @@ lists-and-tables, text-fields. The mapping below names what each page decided.
 
 | HIG guidance                                                                            | What it decided here                                                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, a separate 40rem prose measure, and two breakpoints                   |
+| Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, a separate 40rem prose measure, and four width rules                  |
 | Typography: 17pt body, 11pt floor, named text styles, avoid light weights               | The eleven-step scale in rem, body 17px, caption 11px, weights 400/500/600 only       |
 | Color: semantic roles, light and dark variants, never colour alone                      | Ten colour roles aliased onto theme tokens; state plus shape, never colour only       |
 | Buttons: 44×44pt hit region, one or two prominent buttons, style over size, verb labels | 32px paint with a 44px hit region, one primary variant, sentence-case verbs           |
@@ -77,12 +77,17 @@ document (column 1)   inspector (column 2, when open)
   become `inert`, and the page stops scrolling.
 - Container: `--content-gutter: clamp(1rem, 4vw, 3rem)`. The frame is capped by the session width;
   the prose is capped by `--measure: 40rem`.
-- Two breakpoints: 64rem for the sheet (`(max-width: 63.99rem)` in CSS and in `useNarrow`), and
-  72rem for the outline rail.
-- At 72rem and above the rail owns a leading gutter: `.preview-main` reserves
+- Width rules: 40rem hides the file name; 64rem turns the inspector into a sheet
+  (`(max-width: 63.99rem)` in CSS and in `useNarrow`); 72rem shows the outline rail; 78.5rem keeps
+  it while the inspector is docked.
+- At 72rem and above a rail that renders owns a leading gutter: `.preview-main` reserves
   `--outline-width` + `--space-5`, so the frame starts to its right. The session width is a
-  maximum; the frame takes the smaller of it and the room beside the rail. The prose measure never
-  changes.
+  maximum; the frame takes the smaller of it and the room beside the rail.
+- The gutter is the rail's, not the breakpoint's. A document with fewer than two headings renders
+  no rail, leaves `data-outline` off, and keeps the whole width.
+- The docked inspector costs 320px. Below 78.5rem the rail steps aside while the inspector is
+  open, because 248px of gutter plus 320px of column would leave less than the 40rem measure. The
+  prose measure never changes; only the frame yields.
 - No horizontal scroll is allowed at any width; `overflow-x: clip` on `html` and `body`.
 
 ### Toolbar
@@ -138,8 +143,9 @@ document (column 1)   inspector (column 2, when open)
   `scroll.smooth` and reduced motion, and writes the hash.
 - At 72rem and above the rail owns the leading gutter. `.preview-main` reserves the rail's width
   plus a space step, so the frame centres to its right and no fence, table, or figure ever passes
-  under it; the 40rem prose measure is untouched. Under 72rem the rail is hidden and the frame
-  keeps the whole width.
+  under it; the 40rem prose measure is untouched. Under 72rem, with fewer than two headings, or
+  while the docked inspector is open below 78.5rem, the rail is hidden and the frame keeps that
+  space.
 
 ### Skip link
 
@@ -363,8 +369,9 @@ daisyUI remains the theme and token source, not the control library.
   listbox; an outside press closes; focus returns to the trigger. The list is fixed to the trigger's
   rect, so the panel's scroll cannot clip it. Type-ahead stays out: no list holds more than six
   options.
-- Rules: a stable accessible name always exists; a visible label repeats it, never replaces it.
-  Values are the offered list; an unknown stored value falls back to the slot default (the readers
+- Rules: the accessible name is the field's visible label, never an invented second name; the
+  current value is the description. Two fields never share a label on one surface. Values are the
+  offered list; an unknown stored value falls back to the slot default (the readers
   already do this). The listbox is always mounted and `hidden` while closed, so `aria-controls`
   always resolves.
 - States: default, hover (border mix), open (accent border), focus-visible (the list takes the one
@@ -480,13 +487,13 @@ flow follows the requirements (EX-1 to EX-10, TH-7).
    destination, page setup, options. Footer: Cancel leading, Export trailing. Cancel and Done are
    paired; Escape and the scrim cancel.
 3. **Format.** Segmented: PDF (default) and HTML. Format decides which options stay visible: page
-   size and orientation for PDF; "one file" and "link URLs" for HTML.
+   size and orientation for PDF; "one file" for HTML.
 4. **Destination.** A text field with the resolved path and a secondary "Choose…" action. The
    default is next to the source file. An invalid directory shows the field error and disables
    Export.
 5. **Options.** Page size (A4, Letter, Legal), orientation, margins (default/none/custom), theme
-   (current page theme), code theme (current slot), table of contents, header, footer, link URLs.
-   Defaults are the current preview's state, so the export matches what the reader sees.
+   (current page theme), code theme (current slot), table of contents, header, footer. Defaults are
+   the current preview's state, so the export matches what the reader sees.
 6. **Progress.** Determinate, accurate, moving: a bar plus "Page 3 of 12" (or "Asset 4 of 9").
    Cancel remains enabled. Cancelling removes the partial file, returns to the form, and keeps the
    values. Determinism: two exports of the same input produce the same page count and text; no
@@ -523,7 +530,6 @@ Still owed, and a violation is a bug:
 - `print-color-adjust: exact` for the chosen theme.
 - Header and footer rendering. The options exist (`export.header`, `export.footer`); nothing
   renders them yet, so "no header or footer unless requested" holds only because none is built.
-- Target URLs appended when "Link URLs" is on.
 
 ## Accessibility contract
 
@@ -531,7 +537,7 @@ Still owed, and a violation is a bug:
   sheet is `dialog` with `aria-modal`. Exactly one `h1`; panel groups are `h3`.
 - Focus: every interactive element has an instant, visible ring (2px accent, 2px offset). The skip
   link is first. The sheet moves focus in and returns it to its toggle; while it is open the toolbar
-  is `inert`, so focus cannot leave the sheet.
+  is `inert`, `main` is `inert`, and Tab wraps at both edges, so focus cannot leave the sheet.
 - Keyboard: native controls wherever one exists. The dropdown is the one authored listbox: it keeps
   the APG key set and never traps focus. Escape closes it, and closes the sheet, never the docked
   column, and never while a native picker is open. The outline rail is a labelled `nav` of real
@@ -566,7 +572,7 @@ What the gate proves today:
 | No `transition: all`; every duration uses a token              | `src/client/design-system.test.ts`                                    |
 | Motion is opt-in or explicitly off under reduced motion        | `src/client/design-system.test.ts`                                    |
 | One focus ring painted from the focus token                    | `src/client/design-system.test.ts`                                    |
-| Every glyph is a stroke on one 24 grid, never a filled shape   | `src/client/design-system.test.ts`                                    |
+| Every system glyph declares the 24 grid and paints no fill     | `src/client/design-system.test.ts`                                    |
 | The hit-target token is at least 44px                          | `src/client/design-system.test.ts`                                    |
 | Controls use the system primitives, never daisyUI components   | `src/client/design-system.test.ts`, `blocks.test.tsx`                 |
 | Control names, aria state, group labelling                     | `src/client/system/controls.test.tsx`                                 |
@@ -627,12 +633,14 @@ Still owed, and a violation is a bug:
     violation blocks the branch. The browser proofs stay in `check:a11y`.
 11. **The outline rail is chrome, not a sidebar.** It floats expanded in the leading gutter and
     never takes reading space from the prose. At 72rem and above the frame reserves the rail's
-    gutter, so no fence or table passes under it; under 72rem the rail is hidden rather than turned
-    into a sheet. One shape at rest: it never resizes on hover or focus, so nothing shifts under
-    the pointer.
+    gutter, so no fence or table passes under it; the gutter is reserved only when the rail
+    renders, and the rail steps aside under 72rem, for a document with fewer than two headings, and
+    while the docked inspector is open below 78.5rem — never at the cost of the 40rem measure. One
+    shape at rest: it never resizes on hover or focus, so nothing shifts under the pointer.
 12. **The sheet is mounted while closed.** `hidden` keeps it out of the page but leaves
     `#preview-panel` in the DOM, so `aria-controls` resolves in both shapes. Opening a sheet makes
-    the toolbar `inert` and locks page scroll; the panel itself contains the tab order.
+    the toolbar and `main` `inert` and locks page scroll; the panel contains the tab order, wrapping
+    Tab at the last control back to Close and Shift+Tab at Close to the last control.
 13. **One selection tint.** `--tint-selected` (12% accent) marks the current rail row and a pressed
     control; `--tint-selected-hover` (18%) deepens it. Two roles, one value, measured in both
     schemes, instead of a separate blue per component.
@@ -655,6 +663,13 @@ Still owed, and a violation is a bug:
 
 ## Change log
 
+- 2026-12-06: second review pass. The rail's gutter is reserved only when the rail renders
+  (`data-outline`), and the rail steps aside while the docked inspector is open below 78.5rem, so
+  the 40rem measure holds at every width. The sheet contains the tab order at both edges. The
+  specimen carries `aria-pressed` on its toggles, gives its two fields distinct labels, and drops
+  the link-URLs switch that no requirement defines. The glyph gate now demands the 24 grid on
+  every svg and no fill anywhere in `system/`, and the stale width-glyph, rail, and copy comments
+  are gone.
 - 2026-12-05: review fixes. The rail reserves its leading gutter at 72rem, so no wide block
   passes under it; the frame yields the room, the prose measure does not. The width glyph is stroked on the 24
   grid and the source rule now scans `system/`. The specimen uses `CloseIcon` and 12px icon gaps,

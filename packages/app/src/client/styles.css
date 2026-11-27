@@ -519,12 +519,27 @@ a {
   }
 }
 
-/* At 72rem and above the rail owns the leading gutter: the frame starts to its
-   right, so no fence, table, or figure passes under the rail. The prose measure
-   is unchanged; the frame centres in the width that remains. */
+/* At 72rem and above a rail that renders owns the leading gutter: the frame
+   starts to its right, so no fence, table, or figure passes under the rail.
+   The prose measure is unchanged; the frame centres in the width that
+   remains. A document with fewer than two headings has no rail, so it keeps
+   the whole width. */
 @media (min-width: 72rem) {
-  .preview-main {
+  .preview-shell[data-outline="on"] .preview-main {
     padding-inline-start: calc(var(--outline-width) + var(--space-5));
+  }
+}
+
+/* The gutter costs 248px and the docked inspector 320px. Below 78.5rem the
+   two plus the 40rem measure do not fit, so the rail steps aside while the
+   inspector is open: the prose keeps its measure and only the frame yields. */
+@media (max-width: 78.49rem) {
+  .preview-shell[data-inspector="open"] .mdv-toc {
+    display: none;
+  }
+
+  .preview-shell[data-inspector="open"] .preview-main {
+    padding-inline-start: var(--content-gutter);
   }
 }
 

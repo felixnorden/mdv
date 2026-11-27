@@ -90,7 +90,7 @@ export const ListIcon = () => (
   </IconFrame>
 );
 
-/** Three rules of increasing length: a width preset as a picture. */
+/** Three rules whose middle grows with the preset: a width as a picture. */
 export const WidthGlyph = ({ lines }: { readonly lines: readonly [number, number, number] }) => (
   <IconFrame>
     {lines.map((width, index) => (

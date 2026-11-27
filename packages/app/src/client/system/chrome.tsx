@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useId, useRef } from "react";
 
 import { cx } from "./cx";
@@ -50,6 +50,10 @@ export type InspectorProps = {
   readonly title?: string;
 };
 
+/** The tab stops a modal sheet contains, in document order. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
  * The trailing edge. Docked, it is a grid column: the document keeps its
  * measure. Under 64rem it becomes a modal sheet with a scrim, so the document
@@ -65,6 +69,7 @@ export const Inspector = ({
   const headingId = useId();
   const first = useRef(true);
   const wasOpen = useRef(open);
+  const sheet = useRef<HTMLElement>(null);
 
   // Move focus into the sheet on open and back to its toggle on close. A sheet
   // that mounts open (a stored choice, a reload under 64rem) takes focus too.
@@ -100,6 +105,25 @@ export const Inspector = ({
     </div>
   );
 
+  // A modal sheet contains the tab order: Tab from the last stop returns to the
+  // first, and Shift+Tab from the first returns to the last. `main` and the
+  // toolbar are inert, so nothing outside is reachable either.
+  const onSheetKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.key !== "Tab") return;
+    const stops = [...(sheet.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    const firstStop = stops[0];
+    const lastStop = stops[stops.length - 1];
+    if (firstStop === undefined || lastStop === undefined) return;
+    const active = document.activeElement;
+    if (!event.shiftKey && active === lastStop) {
+      event.preventDefault();
+      firstStop.focus();
+    } else if (event.shiftKey && active === firstStop) {
+      event.preventDefault();
+      lastStop.focus();
+    }
+  };
+
   if (modal) {
     // The panel stays mounted while closed, so the toolbar's aria-controls
     // always points at a real node; `hidden` keeps it out of the page.
@@ -116,12 +140,14 @@ export const Inspector = ({
         ) : null}
         <section
           id="preview-panel"
+          ref={sheet}
           className="mdv-sheet"
           role="dialog"
           aria-modal="true"
           aria-labelledby={headingId}
           data-state={open ? "open" : "closed"}
           hidden={!open}
+          onKeyDown={onSheetKeyDown}
         >
           {head}
           {children}

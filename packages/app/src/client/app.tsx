@@ -73,6 +73,8 @@ export const App = ({
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       style={layoutStyleOf(state.session) as CSSProperties | undefined}
       data-inspector={inspector}
+      // The rail's gutter is reserved only when the rail itself renders.
+      data-outline={outline.length >= 2 ? "on" : undefined}
     >
       <DocumentToolbar
         heading={heading}

@@ -524,4 +524,11 @@ describe("outline rail", () => {
 
     expect(markup).not.toContain("On this page");
   });
+
+  it("reserves the leading gutter only when the rail renders", () => {
+    // The CSS gate reads this attribute; leaving it off keeps a short document
+    // from losing 248px to a rail that is not there.
+    expect(render({ state: stateOf(sections(1)) })).not.toContain('data-outline="on"');
+    expect(render({ state: stateOf(sections(2)) })).toContain('data-outline="on"');
+  });
 });

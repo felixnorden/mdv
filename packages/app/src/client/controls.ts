@@ -149,7 +149,7 @@ const beginFlash = (control: Element, deps: ControlDeps): number => {
   return generation;
 };
 
-/** Show a state, then restore the control's own label unless a newer flash won. */
+/** Show a state, then clear it unless a newer flash won. */
 const flash = (
   control: Element,
   deps: ControlDeps,

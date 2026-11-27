@@ -854,3 +854,104 @@ test("a sheet that loads open puts focus in the sheet", async ({ page }) => {
     copy.stop();
   }
 });
+
+test("a document without a rail keeps the whole width", async ({ page }) => {
+  // The gutter is the rail's, not the breakpoint's: with fewer than two
+  // headings the rail renders nothing, so the frame must stay centred.
+  const server = await startEditorPage({
+    document: {
+      path: join(tmpdir(), "single-heading.md"),
+      text: "# Only one heading\n\nOne paragraph, so no outline row.\n",
+    },
+  });
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(server.url);
+    await page.waitForSelector(".preview-body");
+
+    await expect(page.locator(".mdv-toc")).toHaveCount(0);
+    const geometry = await page.evaluate(() => {
+      const main = document.querySelector(".preview-main");
+      const frame = document.querySelector(".preview-document")?.getBoundingClientRect();
+      return {
+        padStart: main === null ? null : getComputedStyle(main).paddingInlineStart,
+        left: Math.round(frame?.left ?? 0),
+        right: Math.round(frame?.right ?? 0),
+        viewport: window.innerWidth,
+      };
+    });
+
+    // The content gutter alone, so the two margins match.
+    expect(geometry.padStart).toBe("48px");
+    expect(Math.abs(geometry.left - (geometry.viewport - geometry.right))).toBeLessThanOrEqual(1);
+  } finally {
+    await server.stop();
+  }
+});
+
+test("the rail yields so the prose keeps its measure when the inspector is open", async ({
+  page,
+}) => {
+  const server = await startEditorPage({
+    document: {
+      path: join(tmpdir(), "rail-measure.md"),
+      text: "# Guide\n\n## First\n\nA paragraph long enough to measure the reading column.\n\n## Second\n\nText.\n",
+    },
+  });
+
+  try {
+    await page.setViewportSize({ width: 1152, height: 900 });
+    await page.addInitScript(() => {
+      try {
+        sessionStorage.setItem("preview-inspector", "open");
+      } catch {
+        // No origin yet: the next document runs this script again.
+      }
+    });
+    await page.goto(server.url);
+    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
+
+    const proseOf = (): Promise<number> =>
+      page
+        .locator(".preview-body p")
+        .first()
+        .evaluate((element) => Math.round(element.getBoundingClientRect().width));
+
+    // 248px of gutter plus a 320px column would leave 538px here.
+    await expect(page.locator(".mdv-toc")).toBeHidden();
+    expect(await proseOf()).toBeGreaterThanOrEqual(640);
+
+    // From 78.5rem both fit, so the rail returns with the measure intact.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.locator(".mdv-toc")).toBeVisible();
+    await expect.poll(proseOf).toBeGreaterThanOrEqual(640);
+  } finally {
+    await server.stop();
+  }
+});
+
+test("the sheet keeps the tab order inside itself", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+  const stops = page.locator(
+    '#preview-panel a[href], #preview-panel button:not([disabled]), #preview-panel input:not([disabled]), #preview-panel select:not([disabled]), #preview-panel textarea:not([disabled]), #preview-panel [tabindex]:not([tabindex="-1"])',
+  );
+
+  try {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto(server.url);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
+
+    // Tab from the last stop wraps to Close; Shift+Tab from Close returns.
+    await stops.last().focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#preview-panel .mdv-inspector__close")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(stops.last()).toBeFocused();
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});

@@ -15,9 +15,9 @@ export type TableOfContentsProps = {
 };
 
 /**
- * The outline rail. It sits outside the reading flow at the leading edge and
- * shows its labels on hover or focus, so the document keeps the whole column.
- * A link is a real anchor: without JavaScript it still jumps.
+ * The outline rail. It sits fixed in the leading gutter with its labels always
+ * visible, expanded at rest, and one 44px row per heading. A link is a real
+ * anchor: without JavaScript it still jumps.
  */
 export const TableOfContents = ({ entries, activeId, onNavigate }: TableOfContentsProps) => {
   // One section is not an outline; the rail stays out of the way.

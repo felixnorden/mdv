@@ -121,7 +121,7 @@ export const Specimen = () => (
         <IconButton label="Dark mode" title="Dark mode" pressed onClick={noop}>
           <MoonIcon />
         </IconButton>
-        <IconButton label="Line numbers" title="Line numbers" onClick={noop}>
+        <IconButton label="Line numbers" title="Line numbers" pressed={false} onClick={noop}>
           <HashIcon />
         </IconButton>
         <IconButton label="Settings" title="Settings" onClick={noop}>
@@ -152,12 +152,11 @@ export const Specimen = () => (
         </div>
         <div className="specimen__frame">
           <Dropdown
-            label="Page theme"
-            value="mdv-light"
+            label="Code theme"
+            value="github-light"
             options={[
-              { value: "mdv-light", label: "Light" },
-              { value: "corporate", label: "Corporate" },
-              { value: "garden", label: "Garden" },
+              { value: "github-light", label: "Light" },
+              { value: "github-dark", label: "Dark" },
             ]}
             onChange={noop}
           />
@@ -190,10 +189,10 @@ export const Specimen = () => (
           fileName="fixtures/kitchen-sink.md"
           actions={
             <>
-              <IconButton label="Dark mode" title="Dark mode" onClick={noop}>
+              <IconButton label="Dark mode" title="Dark mode" pressed onClick={noop}>
                 <MoonIcon />
               </IconButton>
-              <IconButton label="Line numbers" title="Line numbers" onClick={noop}>
+              <IconButton label="Line numbers" title="Line numbers" pressed={false} onClick={noop}>
                 <HashIcon />
               </IconButton>
               <IconButton label="Settings" title="Settings" onClick={noop}>
@@ -397,12 +396,6 @@ export const Specimen = () => (
           />
         </div>
         <Switch label="Table of contents" checked onChange={noop} />
-        <Switch
-          label="Link URLs"
-          description="Print the target after each external link"
-          checked={false}
-          onChange={noop}
-        />
         <div className="mdv-field">
           <span className="mdv-field__label">Progress</span>
           <div
