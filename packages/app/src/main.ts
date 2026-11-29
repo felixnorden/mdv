@@ -226,12 +226,12 @@ const runServer = (file: string, open: boolean) =>
             return yield* Effect.die(new Error("render did not produce a document"));
           }
           const source = yield* Ref.get(initialSource);
-          const fileProducer = fileSource(absolute);
+          const fileProducer = yield* fileSource(absolute);
 
           const previewLayer = PreviewSession.layer({
             events: fileProducer.events,
             read: fileProducer.read,
-            initialContentHash: hashSource(source),
+            initialContentHash: yield* hashSource(source),
             initialDocument: document,
             render: (next) => renderer.render(next, defaultRenderOptions),
           }).pipe(Layer.provide(DocumentSession.layer));
@@ -326,7 +326,7 @@ const runEditor = (
         text: string,
       ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError, Digest.Digest>;
       readonly open: (path: string) => Effect.Effect<void>;
-    }): Effect.Effect<PageHandle, never, Digest.Digest> =>
+    }): Effect.Effect<PageHandle, never, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
         const localRoot = options.path === "" ? null : dirname(options.path);
         const frameProducer = yield* createFrameSource({ render: options.render });
@@ -353,9 +353,9 @@ const runEditor = (
             Effect.gen(function* () {
               const file = sheets[slot];
               if (file === null) return null;
-              const bytes = yield* Effect.sync(() => readFileSync(file.path)).pipe(Effect.option);
-              if (Option.isNone(bytes)) return null;
-              return yield* stylesheetAddress(slot, bytes.value).pipe(
+              const bytes = yield* readBytes(file.path);
+              if (bytes === null) return null;
+              return yield* stylesheetAddress(slot, bytes).pipe(
                 Effect.provideContext(digestContext),
               );
             });
@@ -546,14 +546,20 @@ const failureMessage = async (effect: Effect.Effect<unknown, Error>): Promise<st
     : String(error);
 };
 
+/** A missing or unreadable file is a null address, never a session fault. */
+const readBytes = (file: string): Effect.Effect<Uint8Array | null> =>
+  Effect.exit(Effect.sync(() => readFileSync(file))).pipe(
+    Effect.map((read) => (Exit.isSuccess(read) ? read.value : null)),
+  );
+
 const stylesheet = (
   slot: "markdown" | "code",
   file: string,
 ): Effect.Effect<string | null, never, Digest.Digest> =>
   Effect.gen(function* () {
-    const bytes = yield* Effect.sync(() => readFileSync(file)).pipe(Effect.option);
-    if (Option.isNone(bytes)) return null;
-    return yield* stylesheetAddress(slot, bytes.value);
+    const bytes = yield* readBytes(file);
+    if (bytes === null) return null;
+    return yield* stylesheetAddress(slot, bytes);
   });
 
 const printExportBytes = (input: {

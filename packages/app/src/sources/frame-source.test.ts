@@ -1,12 +1,12 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { it } from "@effect/vitest";
+import { layer } from "@effect/vitest";
 import { DocumentSession, type DocumentModel } from "@mdv/core";
 import { EDITOR_PROTOCOL_VERSION, type DocumentMessage } from "@mdv/core/editor-protocol";
 import { Effect, Fiber, Layer, Ref, Stream } from "effect";
-import { Digest } from "effect/crypto";
-import { describe, expect } from "vitest";
+import { expect } from "vitest";
 
+import { testPlatform } from "../test-platform.ts";
 import { PreviewSession } from "../preview-session.ts";
 import { createFrameSource } from "./frame-source.ts";
 
@@ -31,8 +31,8 @@ const modelOf = (source: string): DocumentModel => ({
   ],
 });
 
-describe("createFrameSource", () => {
-  it.effect("emits one snapshot per pushed document and reads nothing", () =>
+layer(testPlatform)("createFrameSource", (tests) => {
+  tests.effect("emits one snapshot per pushed document and reads nothing", () =>
     Effect.gen(function* () {
       const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
 
@@ -47,7 +47,7 @@ describe("createFrameSource", () => {
     }),
   );
 
-  it.effect("drops a push whose text is unchanged", () =>
+  tests.effect("drops a push whose text is unchanged", () =>
     Effect.gen(function* () {
       const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
       const seen = yield* Ref.make(0);
@@ -69,7 +69,7 @@ describe("createFrameSource", () => {
     }),
   );
 
-  it.effect("renders pushed text instead of the file on disk", () =>
+  tests.effect("renders pushed text instead of the file on disk", () =>
     Effect.gen(function* () {
       const renders: string[] = [];
       let reads = 0;
@@ -87,7 +87,7 @@ describe("createFrameSource", () => {
             reads += 1;
             return { source: "from disk", contentHash: "disk" };
           }),
-      }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, Digest.layerWebCrypto)));
+      }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
 
       const updates = yield* Effect.gen(function* () {
         const preview = yield* PreviewSession;
@@ -106,7 +106,7 @@ describe("createFrameSource", () => {
     }),
   );
 
-  it.effect("tolerates an empty path and binds no local root", () =>
+  tests.effect("tolerates an empty path and binds no local root", () =>
     Effect.gen(function* () {
       const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
 
@@ -119,7 +119,7 @@ describe("createFrameSource", () => {
     }),
   );
 
-  it.effect("a rebound document moves the local root", () =>
+  tests.effect("a rebound document moves the local root", () =>
     Effect.gen(function* () {
       const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
 

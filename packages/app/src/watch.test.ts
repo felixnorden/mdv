@@ -1,111 +1,78 @@
+// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
-import { Effect, Fiber, Stream } from "effect";
+import { Effect, Fiber, Layer, Queue, Stream } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import * as PlatformError from "effect/PlatformError";
 import { describe, expect } from "vitest";
 
-import { watchDirectory, type WatchFn } from "./watch.ts";
+import { saveEventsOf, watchDirectory } from "./watch.ts";
 
-const fakeWatcher = () => {
-  let listener: ((event: string, filename: string | null) => void) | undefined;
-  let onError: ((error: unknown) => void) | undefined;
-  let closes = 0;
+const fileSystemOf = (
+  watch: (path: string) => Stream.Stream<FileSystem.WatchEvent, PlatformError.PlatformError>,
+) => Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ watch }));
 
-  const watchFn: WatchFn = (_dir, nextListener) => {
-    listener = nextListener;
-    return {
-      on: (event, nextErrorListener) => {
-        if (event === "error") onError = nextErrorListener;
-      },
-      close: () => {
-        closes += 1;
-      },
-    };
-  };
+const notFound = (): PlatformError.PlatformError =>
+  PlatformError.systemError({
+    _tag: "NotFound",
+    module: "FileSystem",
+    method: "watch",
+    description: "no such directory",
+  });
 
-  return {
-    watchFn,
-    emit: (event: string, filename: string | null) => listener?.(event, filename),
-    fail: (error: unknown) => onError?.(error),
-    get closes() {
-      return closes;
-    },
-  };
-};
+describe("saveEventsOf", () => {
+  it.effect("maps the platform's three events onto the coalescer's one shape", () => {
+    const events: ReadonlyArray<FileSystem.WatchEvent> = [
+      { _tag: "Create", path: "/docs/a.md" },
+      { _tag: "Update", path: "/docs/b.md" },
+      { _tag: "Remove", path: "/docs/c.md" },
+    ];
+
+    return saveEventsOf(Stream.fromIterable(events), "/docs").pipe(
+      Stream.runCollect,
+      Effect.map((saved) => {
+        expect(saved).toEqual([
+          { path: "/docs/a.md", event: "Create" },
+          { path: "/docs/b.md", event: "Update" },
+          { path: "/docs/c.md", event: "Remove" },
+        ]);
+      }),
+    );
+  });
+});
 
 describe("watchDirectory", () => {
-  it.effect("emits one event per watcher event, with the joined path", () =>
+  it.effect("emits one save event when the file system reports an update", () =>
     Effect.gen(function* () {
-      const fake = fakeWatcher();
-      const fiber = yield* watchDirectory("/docs", fake.watchFn).pipe(
-        Stream.take(3),
-        Stream.runCollect,
-        Effect.forkChild,
-      );
+      const queue = yield* Queue.unbounded<FileSystem.WatchEvent>();
 
-      yield* Effect.yieldNow;
-      fake.emit("rename", "a.md");
-      fake.emit("rename", "b.md");
-      fake.emit("change", "c.md");
+      const saved = yield* Effect.gen(function* () {
+        const fiber = yield* watchDirectory("/docs").pipe(
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.forkChild,
+        );
 
-      const joined = yield* Fiber.join(fiber);
-      expect(joined).toEqual([
-        { path: "/docs/a.md", event: "rename" },
-        { path: "/docs/b.md", event: "rename" },
-        { path: "/docs/c.md", event: "change" },
-      ]);
+        yield* Effect.yieldNow;
+        yield* Queue.offer(queue, { _tag: "Update", path: "/docs/a.md" });
+
+        return yield* Fiber.join(fiber);
+      }).pipe(Effect.provide(fileSystemOf(() => Stream.fromQueue(queue))));
+
+      expect(saved).toEqual([{ path: "/docs/a.md", event: "Update" }]);
     }),
   );
 
-  it.effect("maps a null filename to the watched directory without throwing", () =>
-    Effect.gen(function* () {
-      const fake = fakeWatcher();
-      const fiber = yield* watchDirectory("/docs", fake.watchFn).pipe(
-        Stream.take(1),
-        Stream.runCollect,
-        Effect.forkChild,
-      );
+  it.effect(
+    "reports a missing directory as one WatchError when the platform reports NotFound",
+    () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(watchDirectory("/docs").pipe(Stream.runCollect));
 
-      yield* Effect.yieldNow;
-      fake.emit("change", null);
-
-      const joined = yield* Fiber.join(fiber);
-      expect(joined).toEqual([{ path: "/docs", event: "change" }]);
-    }),
-  );
-
-  it.effect("closes the underlying watcher when the stream ends", () =>
-    Effect.gen(function* () {
-      const fake = fakeWatcher();
-      const fiber = yield* watchDirectory("/docs", fake.watchFn).pipe(
-        Stream.take(1),
-        Stream.runCollect,
-        Effect.forkChild,
-      );
-
-      yield* Effect.yieldNow;
-      fake.emit("change", "a.md");
-      yield* Fiber.join(fiber);
-
-      expect(fake.closes).toBe(1);
-    }),
-  );
-
-  it.effect("surfaces a watcher error as WatchError", () =>
-    Effect.gen(function* () {
-      const fake = fakeWatcher();
-      const fiber = yield* watchDirectory("/docs", fake.watchFn).pipe(
-        Stream.runCollect,
-        Effect.flip,
-        Effect.forkChild,
-      );
-
-      yield* Effect.yieldNow;
-      fake.fail(new Error("emitter failed"));
-
-      const error = yield* Fiber.join(fiber);
-      expect(error._tag).toBe("WatchError");
-      expect(error.path).toBe("/docs");
-      expect(error.reason).toBe("other");
-      expect(error.message).toContain("emitter failed");
-    }),
+        expect(error._tag).toBe("WatchError");
+        expect(error.path).toBe("/docs");
+        expect(error.reason).toBe("missing");
+        expect(error.message).toContain("no such directory");
+      }).pipe(Effect.provide(fileSystemOf(() => Stream.fail(notFound())))),
   );
 });

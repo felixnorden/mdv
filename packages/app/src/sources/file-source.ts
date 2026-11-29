@@ -1,49 +1,45 @@
-import { Effect, type Stream } from "effect";
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
+// @effect-diagnostics unstableApiUsage:off
+import { Effect, Path, type Stream } from "effect";
+import { Digest } from "effect/crypto";
+import * as FileSystem from "effect/FileSystem";
 
 import { coalesce, type CoalesceEvent, type SourceSnapshot } from "../coalesce.ts";
-import { watchDirectory, WatchError } from "../watch.ts";
+import { watchDirectory, watchErrorOf, WatchError } from "../watch.ts";
 
-export const hashSource = (source: string): string =>
-  createHash("sha256").update(source).digest("hex");
-
-const reasonOf = (cause: unknown): "missing" | "permission" | "other" => {
-  const code =
-    typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code) : "";
-  if (code === "ENOENT") return "missing";
-  if (code === "EACCES" || code === "EPERM") return "permission";
-  return "other";
-};
+/** The content hash: the digest service's hex, never a second hash implementation. */
+export const hashSource = (source: string): Effect.Effect<string, never, Digest.Digest> =>
+  Effect.gen(function* () {
+    const digest = yield* Digest.Digest;
+    return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(source));
+  });
 
 /** The file source: always the target file, never the event path. */
-export const readSnapshot = (file: string): Effect.Effect<SourceSnapshot, WatchError> =>
-  Effect.try({
-    try: () => {
-      const source = readFileSync(file, "utf8");
-      return { source, contentHash: hashSource(source) };
-    },
-    catch: (cause) =>
-      WatchError.make({
-        path: file,
-        reason: reasonOf(cause),
-        message: cause instanceof Error ? cause.message : String(cause),
-      }),
+export const readSnapshot = (
+  file: string,
+): Effect.Effect<SourceSnapshot, WatchError, FileSystem.FileSystem | Digest.Digest> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const source = yield* fileSystem.readFileString(file).pipe(Effect.mapError(watchErrorOf(file)));
+
+    return { source, contentHash: yield* hashSource(source) };
   });
 
 export type FileSource = {
-  readonly events: Stream.Stream<CoalesceEvent, WatchError>;
-  readonly read: () => Effect.Effect<SourceSnapshot, WatchError>;
+  readonly events: Stream.Stream<CoalesceEvent, WatchError, FileSystem.FileSystem | Digest.Digest>;
+  readonly read: () => Effect.Effect<
+    SourceSnapshot,
+    WatchError,
+    FileSystem.FileSystem | Digest.Digest
+  >;
   readonly localRoot: string;
 };
 
 /** The standalone command's one producer: watch the directory and read the file. */
-export const fileSource = (file: string): FileSource => {
-  const read = () => readSnapshot(file);
-  return {
-    events: coalesce(watchDirectory(dirname(file)), read),
-    read,
-    localRoot: dirname(file),
-  };
-};
+export const fileSource = (file: string): Effect.Effect<FileSource, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const directory = path.dirname(file);
+    const read = () => readSnapshot(file);
+
+    return { events: coalesce(watchDirectory(directory), read), read, localRoot: directory };
+  });

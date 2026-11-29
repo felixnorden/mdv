@@ -3,11 +3,11 @@
 import { it } from "@effect/vitest";
 import { DocumentSession, RenderError, type DocumentModel } from "@mdv/core";
 import { Effect, Fiber, Layer, Queue, Stream } from "effect";
-import { Digest } from "effect/crypto";
 import { describe, expect } from "vitest";
 
 import type { CoalesceEvent } from "./coalesce.ts";
 import { PreviewSession } from "./preview-session.ts";
+import { testPlatform } from "./test-platform.ts";
 import { WatchError } from "./watch.ts";
 
 const documentOf = (
@@ -45,7 +45,7 @@ const layerOf = (
     initialContentHash: "initial",
     initialDocument: null,
     render: render(documents),
-  }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, Digest.layerWebCrypto)));
+  }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
 
 const collectUpdates = (count: number) =>
   Effect.gen(function* () {

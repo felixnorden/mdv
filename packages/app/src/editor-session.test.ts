@@ -22,7 +22,7 @@ import {
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
-import { Cause, Context, Effect, Fiber, Layer, Queue, Scope, Stream } from "effect";
+import { Cause, Context, Effect, Fiber, Layer, Path, Queue, Scope, Stream } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
@@ -634,7 +634,7 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const source = yield* createFrameSource({
         render: () => Effect.succeed(modelOf()),
-      });
+      }).pipe(Effect.provide(testPlatform));
       yield* runSession({
         chunks: [
           [encodeFrame(documentOf("# one\n", "/docs/a.md"))],
@@ -710,7 +710,11 @@ describe("runEditorSession", () => {
 
       const run = yield* Effect.gen(function* () {
         const httpContext = yield* Effect.context<
-          HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Digest.Digest
+          | HttpServer.HttpServer
+          | HttpPlatform.HttpPlatform
+          | FileSystem.FileSystem
+          | Digest.Digest
+          | Path.Path
         >();
         let snapshot: Effect.Effect<ServerMessage | null> = Effect.succeed(null);
 
@@ -739,7 +743,7 @@ describe("runEditorSession", () => {
               currentCursor: Effect.succeed(null),
               stylesheets: Effect.succeed({ markdown: null, code: null }),
               updates: preview.updates,
-            }).pipe(Effect.provideContext(httpContext));
+            });
 
             return {
               url: handle.url,
@@ -752,7 +756,7 @@ describe("runEditorSession", () => {
               ),
               setStylesheet: () => Effect.void,
             };
-          });
+          }).pipe(Effect.provideContext(httpContext));
 
         const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
         const written: ServerToEditorMessage[] = [];

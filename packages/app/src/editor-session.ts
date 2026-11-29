@@ -65,7 +65,7 @@ export type EditorSessionDeps = {
     readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
     /** SS-7: the resolved path, handed back to the entrypoint's sink. */
     readonly open: (path: string) => Effect.Effect<void>;
-  }) => Effect.Effect<PageHandle, PageError, Digest.Digest>;
+  }) => Effect.Effect<PageHandle, PageError, Digest.Digest | FileSystem.FileSystem | Path.Path>;
   readonly render: (
     text: string,
     options: RenderOptions,
@@ -333,7 +333,9 @@ export const runEditorSession = (
         if (displayChanged) yield* pushSession();
       });
 
-    const onDocument = (message: DocumentMessage): Effect.Effect<void, never, Digest.Digest> =>
+    const onDocument = (
+      message: DocumentMessage,
+    ): Effect.Effect<void, never, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
         if (phase === "starting") {
           const bound = yield* Effect.result(

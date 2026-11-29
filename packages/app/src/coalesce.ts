@@ -19,11 +19,11 @@ export type CoalesceEvent =
  * pending read, the newest content wins, ENOENT is a no-op, and a source event
  * is emitted only when the content hash changed.
  */
-export const coalesce = (
-  events: Stream.Stream<SaveEvent, WatchError>,
-  read: () => Effect.Effect<SourceSnapshot, WatchError>,
-): Stream.Stream<CoalesceEvent, WatchError> =>
-  Stream.callback<CoalesceEvent, WatchError>((output) =>
+export const coalesce = <R>(
+  events: Stream.Stream<SaveEvent, WatchError, R>,
+  read: () => Effect.Effect<SourceSnapshot, WatchError, R>,
+): Stream.Stream<CoalesceEvent, WatchError, R> =>
+  Stream.callback<CoalesceEvent, WatchError, R>((output) =>
     Effect.gen(function* () {
       const wake = yield* Queue.sliding<void>(1);
       const pending = yield* Ref.make(0);

@@ -140,6 +140,7 @@ describe("optionsHash", () => {
           { allowRemote: false },
         ] as const,
         (variation) => saltOf({ ...defaultRenderOptions, ...variation }),
+        { concurrency: 1 },
       );
       const base = yield* saltOf(defaultRenderOptions);
       const distinct = new Set([base, ...variations]);

@@ -8,8 +8,16 @@ import { Digest } from "effect/crypto";
 import type { WatchError } from "./watch.ts";
 
 export type PreviewSessionDeps = {
-  readonly events: Stream.Stream<CoalesceEvent, WatchError>;
-  readonly read: () => Effect.Effect<SourceSnapshot, WatchError>;
+  readonly events: Stream.Stream<
+    CoalesceEvent,
+    WatchError,
+    import("effect/FileSystem").FileSystem | import("effect/crypto").Digest.Digest
+  >;
+  readonly read: () => Effect.Effect<
+    SourceSnapshot,
+    WatchError,
+    import("effect/FileSystem").FileSystem | import("effect/crypto").Digest.Digest
+  >;
   /** The content hash of the source the startup render used. */
   readonly initialContentHash: string;
   /** The document the startup render produced; yields the first snapshot. */
@@ -40,15 +48,22 @@ export class PreviewSession extends Context.Service<
 >()("@mdv/preview/preview-session/PreviewSession") {
   static readonly layer = (
     deps: PreviewSessionDeps,
-  ): Layer.Layer<PreviewSession, never, DocumentSession | import("effect/crypto").Digest.Digest> =>
+  ): Layer.Layer<
+    PreviewSession,
+    never,
+    DocumentSession | import("effect/FileSystem").FileSystem | import("effect/crypto").Digest.Digest
+  > =>
     Layer.effect(
       PreviewSession,
       Effect.gen(function* () {
         const session = yield* DocumentSession;
-        // The renderer's digest, read once at the layer's own edge.
-        const digest = yield* Digest.Digest;
+        // The platform services the stored effects need, read once at the
+        // layer's own edge: a captured effect cannot ask the ambient context.
+        const platform = yield* Effect.context<
+          import("effect/FileSystem").FileSystem | Digest.Digest
+        >();
         const render = (source: string) =>
-          deps.render(source).pipe(Effect.provideService(Digest.Digest, digest));
+          deps.render(source).pipe(Effect.provideContext(platform));
         const stateRef = yield* Ref.make<import("@mdv/core").SessionState | null>(null);
         const documentRef = yield* Ref.make<DocumentModel | null>(null);
         const contentHash = yield* Ref.make(deps.initialContentHash);
@@ -158,7 +173,7 @@ export class PreviewSession extends Context.Service<
         return PreviewSession.of({
           updates: Stream.fromQueue(output),
           currentSnapshot,
-          readOnce,
+          readOnce: readOnce.pipe(Effect.provideContext(platform)),
           state: Ref.get(stateRef),
           lastDocument: Ref.get(documentRef),
         });
