@@ -75,6 +75,7 @@
         "yaml": "catalog:",
       },
       "devDependencies": {
+        "@effect/platform-node": "catalog:",
         "@effect/tsgo": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/hast": "catalog:",

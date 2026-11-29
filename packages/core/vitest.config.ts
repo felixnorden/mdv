@@ -15,7 +15,12 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text-summary", "json-summary"],
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/**/__snapshots__/**"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/**/__snapshots__/**",
+        // The renderer's test edge: the Node platform and the WebCrypto crypto services.
+        "src/render/test-layer.ts",
+      ],
     },
   },
 });

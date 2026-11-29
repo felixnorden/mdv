@@ -24,6 +24,7 @@ import {
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage as PageCursorMessage, SessionMessage } from "@mdv/core/protocol";
 import { Deferred, Effect, Equal, Fiber, FileSystem, Path, Result, Schema, Stream } from "effect";
+import { Digest, SecureRandom } from "effect/crypto";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import type * as HttpServer from "effect/http/HttpServer";
 import { basename } from "node:path";
@@ -61,14 +62,14 @@ export type EditorSessionDeps = {
   readonly startPage: (options: {
     readonly fileName: string;
     readonly path: string;
-    readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+    readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
     /** SS-7: the resolved path, handed back to the entrypoint's sink. */
     readonly open: (path: string) => Effect.Effect<void>;
-  }) => Effect.Effect<PageHandle, PageError>;
+  }) => Effect.Effect<PageHandle, PageError, Digest.Digest>;
   readonly render: (
     text: string,
     options: RenderOptions,
-  ) => Effect.Effect<DocumentModel, RenderError>;
+  ) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
   readonly ensureClient: Effect.Effect<void, BuildError>;
   readonly stylesheet: (slot: "markdown" | "code", path: string) => Effect.Effect<string | null>;
   readonly resolveCursor: (input: {
@@ -90,12 +91,14 @@ export type EditorSessionDeps = {
   readonly sessionId: string;
 };
 
-/** Every service the export path needs; the entrypoint provides all four. */
+/** Every service the export and render paths need; the entrypoint provides all six. */
 export type ExportServices =
   | Path.Path
   | FileSystem.FileSystem
   | HttpServer.HttpServer
-  | HttpPlatform.HttpPlatform;
+  | HttpPlatform.HttpPlatform
+  | SecureRandom.SecureRandom
+  | Digest.Digest;
 
 /** Only `eof` exits `0`; every other reason exits `1` at the entrypoint. */
 export type SessionCompletionReason = "eof" | "fatal" | "mismatch" | "bind" | "client" | "render";
@@ -277,7 +280,9 @@ export const runEditorSession = (
         yield* page.pushSession(member);
       });
 
-    const applyConfiguration = (message: ConfigurationMessage): Effect.Effect<void> =>
+    const applyConfiguration = (
+      message: ConfigurationMessage,
+    ): Effect.Effect<void, never, Digest.Digest> =>
       Effect.gen(function* () {
         const raw: unknown = message.values;
         if (!Array.isArray(raw)) {
@@ -328,7 +333,7 @@ export const runEditorSession = (
         if (displayChanged) yield* pushSession();
       });
 
-    const onDocument = (message: DocumentMessage): Effect.Effect<void> =>
+    const onDocument = (message: DocumentMessage): Effect.Effect<void, never, Digest.Digest> =>
       Effect.gen(function* () {
         if (phase === "starting") {
           const bound = yield* Effect.result(

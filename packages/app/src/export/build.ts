@@ -10,6 +10,7 @@ import {
   type ExportOptions,
 } from "@mdv/core/export";
 import { Effect, FileSystem, Path, Schema } from "effect";
+import { Digest } from "effect/crypto";
 
 import { resolveDocument, type FetchRemoteImage, type UserSheets } from "./resolver.ts";
 import { familyBundlesOf } from "./families.ts";
@@ -37,7 +38,7 @@ export type BuildInput = {
   readonly source: string;
   readonly destination: string;
   readonly options: ExportOptions;
-  readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+  readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
   readonly clientDir: string;
   readonly roots: {
     readonly sourceRoot: string | null;
@@ -62,7 +63,7 @@ export type BuildResult = {
  */
 export const buildHtmlExport = (
   input: BuildInput,
-): Effect.Effect<BuildResult, ExportFailure, Path.Path | FileSystem.FileSystem> =>
+): Effect.Effect<BuildResult, ExportFailure, Path.Path | FileSystem.FileSystem | Digest.Digest> =>
   Effect.gen(function* () {
     const model = yield* input
       .render(input.source)

@@ -9,6 +9,7 @@ import { readFrontMatter } from "./front-matter.ts";
 import { CodeHighlighting } from "./highlight.ts";
 import { defaultRenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
+import { rendererTestLayer } from "./test-layer.ts";
 
 const fixture = readFileSync(
   new URL("../../../../fixtures/render-fidelity/heading-structure.md", import.meta.url),
@@ -53,7 +54,14 @@ describe("heading demotion on the fixture", () => {
       Effect.gen(function* () {
         const renderer = yield* Renderer;
         return yield* renderer.render(source, defaultRenderOptions);
-      }).pipe(Effect.provide(Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)))),
+      }).pipe(
+        Effect.provide([
+          Renderer.layer.pipe(
+            Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer)),
+          ),
+          rendererTestLayer,
+        ]),
+      ),
     );
 
     const rendered = document.blocks.flatMap((block) =>

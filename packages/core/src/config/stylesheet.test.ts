@@ -1,25 +1,60 @@
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off
+import { it } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+import { Digest } from "effect/crypto";
+import { describe, expect } from "vitest";
 
 import { stylesheetAddress } from "./stylesheet.ts";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
+/** A digest double answering one fixed hex. */
+const digestOf = (hex: string) =>
+  Layer.succeed(
+    Digest.Digest,
+    Digest.Digest.of({
+      digest: () => Effect.succeed(new Uint8Array()),
+      digestHex: () => Effect.succeed(hex),
+    }),
+  );
+
 describe("stylesheet address", () => {
-  it("names the slot and the content hash, never a path or file name", () => {
-    expect(stylesheetAddress("markdown", bytes("body { color: red }"))).toMatch(
-      /^\/stylesheet\/markdown\/[0-9a-f]{16}$/u,
-    );
-  });
+  it.effect("uses the digest service's hex", () =>
+    Effect.gen(function* () {
+      const address = yield* stylesheetAddress("markdown", bytes("body{}")).pipe(
+        Effect.provide(digestOf("a".repeat(64))),
+      );
 
-  it("changes when the content changes and stays for the same content", () => {
-    const first = stylesheetAddress("code", bytes("a { color: red }"));
-    expect(stylesheetAddress("code", bytes("a { color: red }"))).toBe(first);
-    expect(stylesheetAddress("code", bytes("a { color: blue }"))).not.toBe(first);
-  });
+      expect(address).toBe(`/stylesheet/markdown/${"a".repeat(16)}`);
+    }),
+  );
 
-  it("keeps the two slots apart", () => {
-    expect(stylesheetAddress("markdown", bytes("x"))).not.toBe(
-      stylesheetAddress("code", bytes("x")),
-    );
-  });
+  it.effect("names the slot and the content hash, never a path or file name", () =>
+    Effect.gen(function* () {
+      const address = yield* stylesheetAddress("markdown", bytes("body { color: red }"));
+
+      expect(address).toMatch(/^\/stylesheet\/markdown\/[0-9a-f]{16}$/u);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
+
+  it.effect("changes when the content changes and stays for the same content", () =>
+    Effect.gen(function* () {
+      const first = yield* stylesheetAddress("code", bytes("a { color: red }"));
+      const same = yield* stylesheetAddress("code", bytes("a { color: red }"));
+      const changed = yield* stylesheetAddress("code", bytes("a { color: blue }"));
+
+      expect(same).toBe(first);
+      expect(changed).not.toBe(first);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
+
+  it.effect("keeps the two slots apart", () =>
+    Effect.gen(function* () {
+      const markdown = yield* stylesheetAddress("markdown", bytes("x"));
+      const code = yield* stylesheetAddress("code", bytes("x"));
+
+      expect(markdown).not.toBe(code);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
 });

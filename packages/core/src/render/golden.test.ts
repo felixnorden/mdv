@@ -8,6 +8,7 @@ import type { DocumentModel } from "./document.ts";
 import { CodeHighlighting } from "./highlight.ts";
 import { defaultRenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
+import { rendererTestLayer } from "./test-layer.ts";
 import { documentToHtml } from "./to-html.ts";
 
 const FIXTURE_NAMES = [
@@ -33,7 +34,10 @@ const FIXTURE_NAMES = [
 const fixtureOf = (name: string): string =>
   readFileSync(new URL(`../../../../fixtures/render-fidelity/${name}.md`, import.meta.url), "utf8");
 
-const layer = Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer));
+const layer = Layer.mergeAll(
+  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  rendererTestLayer,
+);
 
 const render = (source: string) =>
   Effect.runPromise(

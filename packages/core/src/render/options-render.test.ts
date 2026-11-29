@@ -1,6 +1,8 @@
+// @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import { Effect, Layer } from "effect";
+import { Digest } from "effect/crypto";
 import type { Element } from "hast";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -9,6 +11,7 @@ import type { DocumentModel } from "./document.ts";
 import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
 import { defaultRenderOptions, optionsHash, type RenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
+import { rendererTestLayer } from "./test-layer.ts";
 import { documentToHtml } from "./to-html.ts";
 
 const fixtureOf = (name: string): string =>
@@ -34,7 +37,12 @@ const stubPort: HighlighterPort = {
   loadLanguage: async () => {},
 };
 
-const layer = Renderer.layer.pipe(Layer.provide(CodeHighlighting.layerOf(stubPort)));
+const layer = Layer.mergeAll(
+  Renderer.layer.pipe(
+    Layer.provide(Layer.mergeAll(CodeHighlighting.layerOf(stubPort), rendererTestLayer)),
+  ),
+  rendererTestLayer,
+);
 
 const render = (source: string, options: RenderOptions = defaultRenderOptions) =>
   Effect.runPromise(
@@ -169,7 +177,13 @@ describe("fallback fence and xhtmlOut", () => {
     // re-serialised before it is hashed.
     expect(documentToHtml(on)).toBe(documentToHtml(off));
     expect(on.blocks.map((block) => block.hash)).toEqual(off.blocks.map((block) => block.hash));
-    expect(on.optionsHash).toBe(optionsHash({ ...defaultRenderOptions, xhtmlOut: true }));
+    expect(on.optionsHash).toBe(
+      await Effect.runPromise(
+        optionsHash({ ...defaultRenderOptions, xhtmlOut: true }).pipe(
+          Effect.provide(Digest.layerWebCrypto),
+        ),
+      ),
+    );
     expect(on.optionsHash).toBe(off.optionsHash);
   });
 });

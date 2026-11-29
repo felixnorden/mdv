@@ -9,8 +9,12 @@ import type { Block } from "./document.ts";
 import { CodeHighlighting } from "./highlight.ts";
 import { defaultRenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
+import { rendererTestLayer } from "./test-layer.ts";
 
-const layer = Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer));
+const layer = Layer.mergeAll(
+  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  rendererTestLayer,
+);
 
 const render = (source: string) =>
   Effect.runPromise(

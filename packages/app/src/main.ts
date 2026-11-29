@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics asyncFunction:off
-import { BunFileSystem, BunHttpServer, BunPath } from "@effect/platform-bun";
+import { BunHttpServer } from "@effect/platform-bun";
 import {
   CodeHighlighting,
   defaultRenderOptions,
@@ -36,6 +36,7 @@ import {
   Scope,
 } from "effect";
 import * as FileSystem from "effect/FileSystem";
+import { Digest, SecureRandom } from "effect/crypto";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -47,6 +48,7 @@ import { fileURLToPath } from "node:url";
 import appPackage from "../package.json" with { type: "json" };
 
 import { openBrowser } from "./browser.ts";
+import { platformLayer } from "./platform.ts";
 import { resolveAsset } from "./assets.ts";
 import { buildHtmlExport, ExportFailure } from "./export/build.ts";
 import { capturePdf } from "./export/capture.ts";
@@ -290,13 +292,20 @@ const runEditor = (
 ): Effect.Effect<
   number,
   never,
-  Renderer | HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+  | Renderer
+  | HttpServer.HttpServer
+  | HttpPlatform.HttpPlatform
+  | FileSystem.FileSystem
+  | Path.Path
+  | Digest.Digest
+  | SecureRandom.SecureRandom
 > =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
     const httpContext = yield* Effect.context<
       HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
     >();
+    const digestContext = yield* Effect.context<Digest.Digest>();
 
     const directory = yield* editorLogDirectory;
     const path = logFile ?? logFilePath({ directory: directory.dir, pid: process.pid });
@@ -315,9 +324,9 @@ const runEditor = (
       readonly path: string;
       readonly render: (
         text: string,
-      ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError>;
+      ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError, Digest.Digest>;
       readonly open: (path: string) => Effect.Effect<void>;
-    }): Effect.Effect<PageHandle> =>
+    }): Effect.Effect<PageHandle, never, Digest.Digest> =>
       Effect.gen(function* () {
         const localRoot = options.path === "" ? null : dirname(options.path);
         const frameProducer = yield* createFrameSource({ render: options.render });
@@ -340,19 +349,20 @@ const runEditor = (
           const member = yield* Ref.get(sessionRef);
           if (member === null) return null;
           const sheets = yield* Ref.get(stylesheetsRef);
-          const addressOf = (slot: "markdown" | "code"): string | null => {
-            const file = sheets[slot];
-            if (file === null) return null;
-            try {
-              return stylesheetAddress(slot, readFileSync(file.path));
-            } catch {
-              return null;
-            }
-          };
+          const addressOf = (slot: "markdown" | "code"): Effect.Effect<string | null> =>
+            Effect.gen(function* () {
+              const file = sheets[slot];
+              if (file === null) return null;
+              const bytes = yield* Effect.sync(() => readFileSync(file.path)).pipe(Effect.option);
+              if (Option.isNone(bytes)) return null;
+              return yield* stylesheetAddress(slot, bytes.value).pipe(
+                Effect.provideContext(digestContext),
+              );
+            });
           return {
             ...member,
-            markdownCss: member.markdownCss === null ? null : addressOf("markdown"),
-            codeCss: member.codeCss === null ? null : addressOf("code"),
+            markdownCss: member.markdownCss === null ? null : yield* addressOf("markdown"),
+            codeCss: member.codeCss === null ? null : yield* addressOf("code"),
           };
         });
 
@@ -420,7 +430,7 @@ const runEditor = (
     }): Effect.Effect<
       { readonly bytes: Uint8Array; readonly fetchedRemote: boolean },
       ExportFailure,
-      Path.Path | FileSystem.FileSystem
+      Path.Path | FileSystem.FileSystem | Digest.Digest
     > =>
       Effect.gen(function* () {
         const options = yield* Effect.fromResult(exportOptionsOf(input.request.options)).pipe(
@@ -464,7 +474,7 @@ const runEditor = (
       startPage,
       render: (text, options) => renderer.render(text, options),
       ensureClient,
-      stylesheet,
+      stylesheet: (slot, file) => stylesheet(slot, file).pipe(Effect.provideContext(digestContext)),
       export: (input, report, cancel) =>
         runExportJob(
           {
@@ -481,7 +491,7 @@ const runEditor = (
             discover: (browser) => discover({ browser }),
             origin: (originInput) =>
               startExportOrigin(originInput).pipe(Effect.provideContext(httpContext)),
-            token: mintSessionId,
+            token: () => mintSessionId,
             print: (printInput) => capturePdf({}, printInput),
           },
           input.request,
@@ -493,7 +503,7 @@ const runEditor = (
         return resolved === null ? null : { _tag: "cursor", ...resolved };
       },
       sink,
-      sessionId: mintSessionId(),
+      sessionId: yield* mintSessionId,
     });
 
     return reason === "eof" ? 0 : 1;
@@ -512,10 +522,9 @@ if (editorCommand !== null) {
 }
 
 const baseLayer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)),
+  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, platformLayer))),
   DocumentSession.layer,
-  BunFileSystem.layer,
-  BunPath.layer,
+  platformLayer,
 );
 
 const httpLayer = BunHttpServer.layer({
@@ -537,13 +546,14 @@ const failureMessage = async (effect: Effect.Effect<unknown, Error>): Promise<st
     : String(error);
 };
 
-const stylesheet = (slot: "markdown" | "code", file: string): Effect.Effect<string | null> =>
-  Effect.sync(() => {
-    try {
-      return stylesheetAddress(slot, readFileSync(file));
-    } catch {
-      return null;
-    }
+const stylesheet = (
+  slot: "markdown" | "code",
+  file: string,
+): Effect.Effect<string | null, never, Digest.Digest> =>
+  Effect.gen(function* () {
+    const bytes = yield* Effect.sync(() => readFileSync(file)).pipe(Effect.option);
+    if (Option.isNone(bytes)) return null;
+    return yield* stylesheetAddress(slot, bytes.value);
   });
 
 const printExportBytes = (input: {
@@ -554,12 +564,16 @@ const printExportBytes = (input: {
 }): Effect.Effect<
   Uint8Array,
   UsageError,
-  HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+  | HttpServer.HttpServer
+  | HttpPlatform.HttpPlatform
+  | FileSystem.FileSystem
+  | Path.Path
+  | SecureRandom.SecureRandom
 > =>
   Effect.gen(function* () {
     const found = yield* discover({ browser: null });
     if (!found.ok) return yield* UsageError.make({ message: found.message });
-    const token = mintSessionId();
+    const token = yield* mintSessionId;
     const context = yield* Effect.context<
       HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
     >();

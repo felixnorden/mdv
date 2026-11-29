@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
-import { NodeFileSystem, NodeHttpServer, NodePath } from "@effect/platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
 import {
   DocumentSession,
   RenderError,
@@ -26,6 +26,7 @@ import { Cause, Context, Effect, Fiber, Layer, Queue, Scope, Stream } from "effe
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
+import { Digest } from "effect/crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,6 +37,7 @@ import { BuildError } from "./lifecycle.ts";
 import { PreviewSession } from "./preview-session.ts";
 import { startServer } from "./server.ts";
 import { createFrameSource } from "./sources/frame-source.ts";
+import { testPlatform } from "./test-platform.ts";
 
 const documentOf = (text: string, path = "/docs/a.md"): DocumentMessage => ({
   _tag: "document",
@@ -116,13 +118,13 @@ type HarnessOptions = {
   readonly startPage?: (options: {
     readonly fileName: string;
     readonly path: string;
-    readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+    readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
     readonly open: (path: string) => Effect.Effect<void>;
   }) => Effect.Effect<PageHandle, PageError>;
   readonly render?: (
     text: string,
     options: RenderOptions,
-  ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError>;
+  ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError, Digest.Digest>;
   readonly ensureClient?: Effect.Effect<void, BuildError>;
   readonly stylesheet?: (slot: "markdown" | "code", path: string) => Effect.Effect<string | null>;
   readonly export?: (
@@ -244,9 +246,7 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
 
 /** One session with the platform layers every export path needs. */
 const runSession = (options: HarnessOptions = {}) =>
-  runSessionMachine(options).pipe(
-    Effect.provide([NodeFileSystem.layer, NodePath.layer, NodeHttpServer.layerTest]),
-  );
+  runSessionMachine(options).pipe(Effect.provide([testPlatform, NodeHttpServer.layerTest]));
 
 describe("runEditorSession", () => {
   it.effect("answers ready after one document frame", () =>
@@ -710,14 +710,14 @@ describe("runEditorSession", () => {
 
       const run = yield* Effect.gen(function* () {
         const httpContext = yield* Effect.context<
-          HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem
+          HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Digest.Digest
         >();
         let snapshot: Effect.Effect<ServerMessage | null> = Effect.succeed(null);
 
         const startPage = (options: {
           fileName: string;
           path: string;
-          render: (text: string) => Effect.Effect<DocumentModel, RenderError>;
+          render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
         }) =>
           Effect.gen(function* () {
             const source = yield* createFrameSource({ render: options.render });
@@ -802,7 +802,7 @@ describe("runEditorSession", () => {
           status: response.status,
           body: yield* Effect.promise(() => response.text()),
         };
-      }).pipe(Effect.provide(NodeHttpServer.layerTest));
+      }).pipe(Effect.provide(Layer.merge(testPlatform, NodeHttpServer.layerTest)));
 
       expect(run.status).toBe(200);
       expect(run.body).toBe("page");

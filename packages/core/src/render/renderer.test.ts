@@ -1,7 +1,9 @@
+// @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import { assert, it, layer } from "@effect/vitest";
 import { Effect, Layer } from "effect";
+import { Digest } from "effect/crypto";
 import type { Element } from "hast";
 import { readFileSync } from "node:fs";
 import { describe, expect } from "vitest";
@@ -12,6 +14,7 @@ import { readFrontMatter } from "./front-matter.ts";
 import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
 import { defaultRenderOptions, optionsHash } from "./options.ts";
 import { Renderer, RenderError } from "./renderer.ts";
+import { rendererTestLayer } from "./test-layer.ts";
 import type { DocumentModel } from "./document.ts";
 
 const kitchenSink = readFileSync(
@@ -41,7 +44,12 @@ const stubPort = (overrides: Partial<HighlighterPort> = {}): HighlighterPort => 
 });
 
 const stubLayer = (port: HighlighterPort = stubPort()) =>
-  Renderer.layer.pipe(Layer.provide(CodeHighlighting.layerOf(port)));
+  Layer.mergeAll(
+    Renderer.layer.pipe(
+      Layer.provide(Layer.mergeAll(CodeHighlighting.layerOf(port), rendererTestLayer)),
+    ),
+    rendererTestLayer,
+  );
 
 const preloadState: { loaded: string[]; loads: string[][] } = { loaded: [], loads: [] };
 const preloadPort = stubPort({
@@ -52,7 +60,25 @@ const preloadPort = stubPort({
   },
 });
 
-const realLayer = Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer));
+const realLayer = Layer.mergeAll(
+  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  rendererTestLayer,
+);
+
+/** A digest double that records every call and answers one fixed hex. */
+const recordingDigest = (hex = "0123456789abcdef" + "f".repeat(48)) => {
+  const calls: Array<{ readonly algorithm: Digest.Algorithm; readonly data: Uint8Array }> = [];
+  const service = Digest.Digest.of({
+    digest: () => Effect.succeed(new Uint8Array()),
+    digestHex: (algorithm, data) =>
+      Effect.sync(() => {
+        calls.push({ algorithm, data });
+        return hex;
+      }),
+  });
+
+  return { calls, hex, layer: Layer.succeed(Digest.Digest, service) };
+};
 
 const render = (source: string, options = defaultRenderOptions) =>
   Effect.gen(function* () {
@@ -117,8 +143,9 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
   tests.effect("puts the option hash on the document", () =>
     Effect.gen(function* () {
       const document = yield* render(kitchenSink);
+      const expected = yield* optionsHash(defaultRenderOptions);
 
-      assert.strictEqual(document.optionsHash, optionsHash(defaultRenderOptions));
+      assert.strictEqual(document.optionsHash, expected);
     }),
   );
 
@@ -207,6 +234,26 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
       assert.strictEqual(elementsOf(document, "b").length, 1);
       assert.isUndefined(elementsOf(document, "b")[0]?.properties.onclick);
       assert.strictEqual(documentToHtml(document).includes("bold"), true);
+    }),
+  );
+});
+
+layer(stubLayer())("renderer with a recording digest", (tests) => {
+  tests.effect("asks the digest service once for the salt and once per block", () =>
+    Effect.gen(function* () {
+      const recording = recordingDigest();
+      const document = yield* render("---\ntitle: T\n---\n# One\n\nA paragraph.").pipe(
+        Effect.provide(recording.layer),
+      );
+
+      assert.strictEqual(recording.calls.length, document.blocks.length + 1);
+      for (const call of recording.calls) {
+        assert.strictEqual(call.algorithm.name, "SHA-256");
+      }
+      assert.strictEqual(document.optionsHash, recording.hex.slice(0, 16));
+      for (const block of document.blocks) {
+        assert.strictEqual(block.hash, recording.hex.slice(0, 16));
+      }
     }),
   );
 });

@@ -15,6 +15,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { platformLayer } from "./platform.ts";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const FIXTURES = [
@@ -26,9 +28,10 @@ const FIXTURES = [
 
 const RUNS = 5;
 
-const layer = Layer.merge(
-  Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)),
+const layer = Layer.mergeAll(
+  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, platformLayer))),
   DocumentSession.layer,
+  platformLayer,
 );
 
 const median = (values: readonly number[]): number => {

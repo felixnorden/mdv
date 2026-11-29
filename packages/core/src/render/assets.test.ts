@@ -16,6 +16,7 @@ import type { DocumentModel } from "./document.ts";
 import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
 import { defaultRenderOptions, type RenderOptions } from "./options.ts";
 import { RenderStageSchema, Renderer } from "./renderer.ts";
+import { rendererTestLayer } from "./test-layer.ts";
 import { documentToHtml } from "./to-html.ts";
 
 const fixtureOf = (name: string): string =>
@@ -57,7 +58,12 @@ const stubPort: HighlighterPort = {
   loadLanguage: async () => {},
 };
 
-const layer = Renderer.layer.pipe(Layer.provide(CodeHighlighting.layerOf(stubPort)));
+const layer = Layer.mergeAll(
+  Renderer.layer.pipe(
+    Layer.provide(Layer.mergeAll(CodeHighlighting.layerOf(stubPort), rendererTestLayer)),
+  ),
+  rendererTestLayer,
+);
 
 const render = (source: string, options: RenderOptions = defaultRenderOptions) =>
   Effect.runPromise(

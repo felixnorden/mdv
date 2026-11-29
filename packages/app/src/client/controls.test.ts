@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { handleContentClick, type ControlDeps } from "./controls.ts";
+import { testPlatform } from "../test-platform.ts";
 
 type ClickTarget = Parameters<typeof handleContentClick>[0]["target"];
 
@@ -343,7 +344,12 @@ describe("handleContentClick", () => {
       Effect.gen(function* () {
         const renderer = yield* Renderer;
         return yield* renderer.render(source, defaultRenderOptions);
-      }).pipe(Effect.provide(Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)))),
+      }).pipe(
+        Effect.provide([
+          Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, testPlatform))),
+          testPlatform,
+        ]),
+      ),
     );
     const ids = headingIdsOf(document.blocks.flatMap((block) => block.hast));
     const duplicates = ids.filter((id) => id.startsWith("same"));

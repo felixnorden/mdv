@@ -1,10 +1,17 @@
-import { randomUUID } from "node:crypto";
+// @effect-diagnostics unstableApiUsage:off
+import { Effect } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 /**
  * One mint site, one opaque value. PT-5 later attaches a token to the page
  * address; no consumer parses, rebuilds, or logs this id.
  */
-export const mintSessionId = (): string => randomUUID();
+export const mintSessionId: Effect.Effect<string, never, SecureRandom.SecureRandom> = Effect.gen(
+  function* () {
+    const random = yield* SecureRandom.SecureRandom;
+    return yield* random.uuidV4();
+  },
+);
 
 export type TokenAndOrigin = {
   readonly expected: string;

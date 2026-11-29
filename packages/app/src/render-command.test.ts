@@ -1,6 +1,8 @@
 import { layer } from "@effect/vitest";
+// @effect-diagnostics unstableApiUsage:off
 import { Renderer, RenderError, type DocumentModel } from "@mdv/core";
 import { Effect, Layer } from "effect";
+import { Digest } from "effect/crypto";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
@@ -33,13 +35,18 @@ const document: DocumentModel = {
   ],
 };
 
-const okLayer = Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(document) }));
+const platform = Digest.layerWebCrypto;
+
+const okLayer = Layer.merge(
+  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(document) })),
+  platform,
+);
 
 const failingError = RenderError.make({ stage: "highlight", line: 7, message: "boom" });
 
-const failingLayer = Layer.succeed(
-  Renderer,
-  Renderer.of({ render: () => Effect.fail(failingError) }),
+const failingLayer = Layer.merge(
+  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.fail(failingError) })),
+  platform,
 );
 
 const longDocument: DocumentModel = {
@@ -62,9 +69,9 @@ const longDocument: DocumentModel = {
   ],
 };
 
-const longLayer = Layer.succeed(
-  Renderer,
-  Renderer.of({ render: () => Effect.succeed(longDocument) }),
+const longLayer = Layer.merge(
+  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(longDocument) })),
+  platform,
 );
 
 layer(okLayer)("runRender", (tests) => {

@@ -1,5 +1,10 @@
+// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off
+import { it } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+import { Digest } from "effect/crypto";
 import type { ElementContent } from "hast";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { hashBlock } from "./hash.ts";
 import { optionsHash, defaultRenderOptions } from "./options.ts";
@@ -15,31 +20,80 @@ const tree = (value: string): ElementContent[] => [
   },
 ];
 
-const salt = optionsHash(defaultRenderOptions);
+/** A digest double answering one fixed hex and recording every call. */
+const digestOf = (hex: string) => {
+  const calls: Array<{ readonly algorithm: Digest.Algorithm; readonly data: Uint8Array }> = [];
+  const service = Digest.Digest.of({
+    digest: () => Effect.succeed(new Uint8Array()),
+    digestHex: (algorithm, data) =>
+      Effect.sync(() => {
+        calls.push({ algorithm, data });
+        return hex;
+      }),
+  });
+
+  return { calls, layer: Layer.succeed(Digest.Digest, service) };
+};
+
+const saltOf = optionsHash(defaultRenderOptions).pipe(Effect.provide(Digest.layerWebCrypto));
 
 describe("hashBlock", () => {
-  it("is stable for the same subtree and salt", () => {
-    const first = hashBlock(tree("hello"), salt);
-    const second = hashBlock(tree("hello"), salt);
+  it.effect("slices the digest service's hex to sixteen characters", () =>
+    Effect.gen(function* () {
+      const recording = digestOf("f".repeat(64));
 
-    expect(first).toBe(second);
-    expect(first).toMatch(/^[0-9a-f]{16}$/);
-  });
+      const hash = yield* hashBlock(tree("hi"), "salt").pipe(Effect.provide(recording.layer));
 
-  it("changes when the salt changes", () => {
-    const otherSalt = optionsHash({ ...defaultRenderOptions, breaks: true });
+      expect(hash).toBe("ffffffffffffffff");
+      expect(recording.calls).toHaveLength(1);
+      expect(recording.calls[0]?.algorithm.name).toBe("SHA-256");
+    }),
+  );
 
-    expect(hashBlock(tree("hello"), salt)).not.toBe(hashBlock(tree("hello"), otherSalt));
-  });
+  it.effect("is stable for the same subtree and salt", () =>
+    Effect.gen(function* () {
+      const salt = yield* saltOf;
+      const first = yield* hashBlock(tree("hello"), salt);
+      const second = yield* hashBlock(tree("hello"), salt);
 
-  it("changes when the subtree text changes", () => {
-    expect(hashBlock(tree("hello"), salt)).not.toBe(hashBlock(tree("hello!"), salt));
-  });
+      expect(first).toBe(second);
+      expect(first).toMatch(/^[0-9a-f]{16}$/);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
 
-  it("is order-sensitive", () => {
-    const first = tree("a").concat(tree("b"));
-    const second = tree("b").concat(tree("a"));
+  it.effect("changes when the salt changes", () =>
+    Effect.gen(function* () {
+      const salt = yield* saltOf;
+      const otherSalt = yield* optionsHash({ ...defaultRenderOptions, breaks: true });
 
-    expect(hashBlock(first, salt)).not.toBe(hashBlock(second, salt));
-  });
+      const here = yield* hashBlock(tree("hello"), salt);
+      const elsewhere = yield* hashBlock(tree("hello"), otherSalt);
+
+      expect(here).not.toBe(elsewhere);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
+
+  it.effect("changes when the subtree text changes", () =>
+    Effect.gen(function* () {
+      const salt = yield* saltOf;
+
+      const first = yield* hashBlock(tree("hello"), salt);
+      const second = yield* hashBlock(tree("hello!"), salt);
+
+      expect(first).not.toBe(second);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
+
+  it.effect("is order-sensitive", () =>
+    Effect.gen(function* () {
+      const salt = yield* saltOf;
+      const first = tree("a").concat(tree("b"));
+      const second = tree("b").concat(tree("a"));
+
+      const firstHash = yield* hashBlock(first, salt);
+      const secondHash = yield* hashBlock(second, salt);
+
+      expect(firstHash).not.toBe(secondHash);
+    }).pipe(Effect.provide(Digest.layerWebCrypto)),
+  );
 });

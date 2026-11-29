@@ -1,3 +1,4 @@
+// @effect-diagnostics unstableApiUsage:off
 import {
   blockToHtml,
   defaultRenderOptions,
@@ -7,6 +8,7 @@ import {
   type RenderError,
 } from "@mdv/core";
 import { Effect, Schema } from "effect";
+import { Digest } from "effect/crypto";
 import { readFileSync } from "node:fs";
 
 export class ReadError extends Schema.TaggedError<ReadError, { readonly brand: unique symbol }>()(
@@ -53,7 +55,7 @@ const formatDocument = (document: DocumentModel): string[] => {
 
 export const runRender = (
   deps: RenderCommandDeps,
-): Effect.Effect<DocumentModel, ReadError | RenderError, Renderer> =>
+): Effect.Effect<DocumentModel, ReadError | RenderError, Renderer | Digest.Digest> =>
   Effect.gen(function* () {
     const readFile = deps.readFile ?? readFileFromDisk;
     const source = yield* readFile(deps.file);

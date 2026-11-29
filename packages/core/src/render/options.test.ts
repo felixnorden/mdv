@@ -1,4 +1,7 @@
-import { Result, Schema } from "effect";
+// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off
+import { Effect, Result, Schema } from "effect";
+import { Digest } from "effect/crypto";
 import { it } from "@effect/vitest";
 import { describe, expect } from "vitest";
 
@@ -10,6 +13,10 @@ import {
 } from "./options.ts";
 
 const decode = (input: unknown) => Schema.decodeUnknownResult(RenderOptionsSchema)(input);
+
+/** The salt with the WebCrypto digest, so a test reads one string per record. */
+const saltOf = (options: RenderOptions) =>
+  optionsHash(options).pipe(Effect.provide(Digest.layerWebCrypto));
 
 /**
  * The generator cannot satisfy the four-unit `quotes` filter, so generation
@@ -83,57 +90,72 @@ describe("RenderOptionsSchema", () => {
 });
 
 describe("optionsHash", () => {
-  it("is stable for the same record and changes when one option changes", () => {
-    const a = optionsHash(defaultRenderOptions);
-    const a2 = optionsHash({ ...defaultRenderOptions });
-    const b = optionsHash({ ...defaultRenderOptions, breaks: true });
+  it.effect("is stable for the same record and changes when one option changes", () =>
+    Effect.gen(function* () {
+      const a = yield* saltOf(defaultRenderOptions);
+      const a2 = yield* saltOf({ ...defaultRenderOptions });
+      const b = yield* saltOf({ ...defaultRenderOptions, breaks: true });
 
-    expect(a).toMatch(/^[0-9a-f]{16}$/);
-    expect(a).toBe(a2);
-    expect(a).not.toBe(b);
-  });
+      expect(a).toMatch(/^[0-9a-f]{16}$/);
+      expect(a).toBe(a2);
+      expect(a).not.toBe(b);
+    }),
+  );
 
-  it("hashes the canonical nine-member tuple, not the record's key order", () => {
-    const canonical = { ...defaultRenderOptions };
-    const reordered = {
-      allowRemote: defaultRenderOptions.allowRemote,
-      imageRoot: defaultRenderOptions.imageRoot,
-      tocListType: defaultRenderOptions.tocListType,
-      xhtmlOut: defaultRenderOptions.xhtmlOut,
-      langPrefix: defaultRenderOptions.langPrefix,
-      quotes: defaultRenderOptions.quotes,
-      typographer: defaultRenderOptions.typographer,
-      breaks: defaultRenderOptions.breaks,
-      linkify: defaultRenderOptions.linkify,
-      html: defaultRenderOptions.html,
-    };
+  it.effect("hashes the canonical nine-member tuple, not the record's key order", () =>
+    Effect.gen(function* () {
+      const canonical = { ...defaultRenderOptions };
+      const reordered = {
+        allowRemote: defaultRenderOptions.allowRemote,
+        imageRoot: defaultRenderOptions.imageRoot,
+        tocListType: defaultRenderOptions.tocListType,
+        xhtmlOut: defaultRenderOptions.xhtmlOut,
+        langPrefix: defaultRenderOptions.langPrefix,
+        quotes: defaultRenderOptions.quotes,
+        typographer: defaultRenderOptions.typographer,
+        breaks: defaultRenderOptions.breaks,
+        linkify: defaultRenderOptions.linkify,
+        html: defaultRenderOptions.html,
+      };
 
-    expect(optionsHash(reordered)).toBe(optionsHash(canonical));
-  });
+      const reorderedSalt = yield* saltOf(reordered);
+      const canonicalSalt = yield* saltOf(canonical);
 
-  it("changes the salt for each of the nine members", () => {
-    const variations = [
-      { html: false },
-      { linkify: false },
-      { breaks: true },
-      { typographer: true },
-      { quotes: "«»„‚" },
-      { langPrefix: "lang-" },
-      { tocListType: "ul" as const },
-      { imageRoot: "/tmp/assets" },
-      { allowRemote: false },
-    ].map((variation) => optionsHash({ ...defaultRenderOptions, ...variation }));
-    const distinct = new Set([optionsHash(defaultRenderOptions), ...variations]);
+      expect(reorderedSalt).toBe(canonicalSalt);
+    }),
+  );
 
-    expect(distinct.size).toBe(10);
-  });
+  it.effect("changes the salt for each of the nine members", () =>
+    Effect.gen(function* () {
+      const variations = yield* Effect.forEach(
+        [
+          { html: false },
+          { linkify: false },
+          { breaks: true },
+          { typographer: true },
+          { quotes: "«»„‚" },
+          { langPrefix: "lang-" },
+          { tocListType: "ul" as const },
+          { imageRoot: "/tmp/assets" },
+          { allowRemote: false },
+        ] as const,
+        (variation) => saltOf({ ...defaultRenderOptions, ...variation }),
+      );
+      const base = yield* saltOf(defaultRenderOptions);
+      const distinct = new Set([base, ...variations]);
 
-  it("keeps xhtmlOut out of the salt", () => {
-    const off = optionsHash(defaultRenderOptions);
-    const on = optionsHash({ ...defaultRenderOptions, xhtmlOut: true });
+      expect(distinct.size).toBe(10);
+    }),
+  );
 
-    expect(on).toBe(off);
-  });
+  it.effect("keeps xhtmlOut out of the salt", () =>
+    Effect.gen(function* () {
+      const off = yield* saltOf(defaultRenderOptions);
+      const on = yield* saltOf({ ...defaultRenderOptions, xhtmlOut: true });
+
+      expect(on).toBe(off);
+    }),
+  );
 
   /** One valid alternate value per hashed member, derived from the generated record. */
   const SALT_MUTATIONS: ReadonlyArray<
@@ -162,30 +184,41 @@ describe("optionsHash", () => {
     ["allowRemote", (options) => ({ ...options, allowRemote: !options.allowRemote })],
   ];
 
-  it.prop(
+  it.effect.prop(
     "changes the salt when any of the nine members changes",
     [ArbitraryOptions],
-    ([options]) => {
-      const base = optionsHash(options);
+    ([options]) =>
+      Effect.gen(function* () {
+        const base = yield* saltOf(options);
 
-      for (const [name, mutate] of SALT_MUTATIONS) {
-        expect(optionsHash(mutate(options)), name).not.toBe(base);
-      }
-    },
+        for (const [name, mutate] of SALT_MUTATIONS) {
+          const changed = yield* saltOf(mutate(options));
+          expect(changed, name).not.toBe(base);
+        }
+      }),
   );
 
-  it.prop("keeps xhtmlOut out of the salt for any options", [ArbitraryOptions], ([options]) => {
-    const flipped = { ...options, xhtmlOut: !options.xhtmlOut };
+  it.effect.prop(
+    "keeps xhtmlOut out of the salt for any options",
+    [ArbitraryOptions],
+    ([options]) =>
+      Effect.gen(function* () {
+        const flipped = { ...options, xhtmlOut: !options.xhtmlOut };
+        const off = yield* saltOf(options);
+        const on = yield* saltOf(flipped);
 
-    expect(optionsHash(flipped)).toBe(optionsHash(options));
-  });
+        expect(on).toBe(off);
+      }),
+  );
 
-  it("distinguishes an unset image root from an empty one", () => {
-    const unset = optionsHash({ ...defaultRenderOptions, imageRoot: null });
-    const empty = optionsHash({ ...defaultRenderOptions, imageRoot: "" });
+  it.effect("distinguishes an unset image root from an empty one", () =>
+    Effect.gen(function* () {
+      const unset = yield* saltOf({ ...defaultRenderOptions, imageRoot: null });
+      const empty = yield* saltOf({ ...defaultRenderOptions, imageRoot: "" });
 
-    expect(unset).not.toBe(empty);
-  });
+      expect(unset).not.toBe(empty);
+    }),
+  );
 
   it("defaults the TOC list type to ol", () => {
     expect(defaultRenderOptions.tocListType).toBe("ol");

@@ -1,5 +1,6 @@
-import { Schema } from "effect";
-import { createHash } from "node:crypto";
+// @effect-diagnostics unstableApiUsage:off
+import { Effect, Schema } from "effect";
+import { Digest } from "effect/crypto";
 
 /**
  * The render options: every markdown-it option that changes the output, plus the
@@ -54,20 +55,24 @@ export const quoteCharacters = (quotes: string): string[] =>
  * `JSON.stringify`, whose key order depends on how the record was built.
  * Nine members: `xhtmlOut` is decoded, validated, and provably inert.
  */
-export const optionsHash = (options: RenderOptions): string =>
-  createHash("sha256")
-    .update(
-      [
-        options.html,
-        options.linkify,
-        options.breaks,
-        options.typographer,
-        options.quotes,
-        options.langPrefix,
-        options.tocListType,
-        String(options.imageRoot),
-        options.allowRemote,
-      ].join("\u0000"),
-    )
-    .digest("hex")
-    .slice(0, 16);
+export const optionsHash = (options: RenderOptions): Effect.Effect<string, never, Digest.Digest> =>
+  Effect.gen(function* () {
+    const digest = yield* Digest.Digest;
+    const hex = yield* digest.digestHex(
+      Digest.sha256,
+      new TextEncoder().encode(
+        [
+          options.html,
+          options.linkify,
+          options.breaks,
+          options.typographer,
+          options.quotes,
+          options.langPrefix,
+          options.tocListType,
+          String(options.imageRoot),
+          options.allowRemote,
+        ].join("\u0000"),
+      ),
+    );
+    return hex.slice(0, 16);
+  });

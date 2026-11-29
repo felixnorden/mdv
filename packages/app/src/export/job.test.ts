@@ -8,6 +8,7 @@ import {
 } from "@mdv/core/editor-protocol";
 import { NodeFileSystem, NodeHttpServer, NodePath } from "@effect/platform-node";
 import { Deferred, Effect, Fiber, Layer, Ref, Result } from "effect";
+import { Digest, SecureRandom } from "effect/crypto";
 import { describe, expect } from "vitest";
 
 import { ExportFailure } from "./build.ts";
@@ -81,7 +82,7 @@ const harness = (
           url: "http://127.0.0.1:1/?token=test",
           close: Effect.void,
         }),
-      token: () => "test-token",
+      token: () => Effect.succeed("test-token"),
       print: () => Effect.succeed(new Uint8Array([37, 80, 68, 70])),
       ...overrides,
     };
@@ -98,6 +99,8 @@ const layer = Layer.mergeAll(
   NodeFileSystem.layer,
   NodePath.layer,
   NodeHttpServer.layerTest.pipe(Layer.orDie),
+  SecureRandom.layerWebCrypto,
+  Digest.layerWebCrypto,
 );
 
 const runJob = (

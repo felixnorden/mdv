@@ -3,18 +3,49 @@
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { writeOutput, WriteError } from "./writer.ts";
 
-const layer = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+const layer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, SecureRandom.layerWebCrypto);
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), "mdv-export-writer-"));
 
+/** A secure-random double: sixteen fixed bytes, so its UUIDv4 is fixed too. */
+const fixedRandom = (): SecureRandom.SecureRandom["Service"] =>
+  SecureRandom.make(() => Uint8Array.from({ length: 16 }, (_, index) => index));
+
 describe("output writer", () => {
+  it.effect("names the temporary file with the id the secure-random service minted", () =>
+    Effect.gen(function* () {
+      const dir = temporary();
+      const destination = join(dir, "a.html");
+      const random = fixedRandom();
+      const expected = yield* random.uuidV4();
+      const written: string[] = [];
+
+      const result = yield* writeOutput({
+        destination,
+        bytes: new Uint8Array([1, 2, 3]),
+        deps: {
+          writeFile: (path, bytes) =>
+            Effect.sync(() => {
+              written.push(path);
+              writeFileSync(path, bytes);
+            }),
+        },
+      }).pipe(Effect.provideService(SecureRandom.SecureRandom, random));
+
+      expect(result.bytes).toBe(3);
+      expect(basename(written[0] ?? "")).toMatch(new RegExp(`^\\.mdv-export-${expected}-`));
+      expect(existsSync(destination)).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("renames the temporary file into place only when the bytes are whole", () =>
     Effect.gen(function* () {
       const dir = temporary();

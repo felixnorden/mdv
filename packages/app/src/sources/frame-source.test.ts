@@ -1,8 +1,10 @@
 // @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { DocumentSession, type DocumentModel } from "@mdv/core";
 import { EDITOR_PROTOCOL_VERSION, type DocumentMessage } from "@mdv/core/editor-protocol";
 import { Effect, Fiber, Layer, Ref, Stream } from "effect";
+import { Digest } from "effect/crypto";
 import { describe, expect } from "vitest";
 
 import { PreviewSession } from "../preview-session.ts";
@@ -85,7 +87,7 @@ describe("createFrameSource", () => {
             reads += 1;
             return { source: "from disk", contentHash: "disk" };
           }),
-      }).pipe(Layer.provide(DocumentSession.layer));
+      }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, Digest.layerWebCrypto)));
 
       const updates = yield* Effect.gen(function* () {
         const preview = yield* PreviewSession;

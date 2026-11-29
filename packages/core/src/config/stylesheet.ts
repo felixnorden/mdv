@@ -1,4 +1,6 @@
-import { createHash } from "node:crypto";
+// @effect-diagnostics unstableApiUsage:off
+import { Effect } from "effect";
+import { Digest } from "effect/crypto";
 
 /**
  * A configured stylesheet's address: the slot and the first 16 hex of the
@@ -6,5 +8,12 @@ import { createHash } from "node:crypto";
  */
 export type StylesheetSlot = "markdown" | "code";
 
-export const stylesheetAddress = (slot: StylesheetSlot, bytes: Uint8Array): string =>
-  `/stylesheet/${slot}/${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}`;
+export const stylesheetAddress = (
+  slot: StylesheetSlot,
+  bytes: Uint8Array,
+): Effect.Effect<string, never, Digest.Digest> =>
+  Effect.gen(function* () {
+    const digest = yield* Digest.Digest;
+    const hex = yield* digest.digestHex(Digest.sha256, bytes);
+    return `/stylesheet/${slot}/${hex.slice(0, 16)}`;
+  });

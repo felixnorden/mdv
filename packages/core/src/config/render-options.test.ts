@@ -1,3 +1,7 @@
+// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics asyncFunction:off
+import { Effect } from "effect";
+import { Digest } from "effect/crypto";
 import { describe, expect, it } from "vitest";
 
 import { defaultRenderOptions, optionsHash } from "../render/options.ts";
@@ -54,7 +58,7 @@ describe("render option projection", () => {
     expect(options).toEqual(defaultRenderOptions);
   });
 
-  it("a changed render value changes the options hash and an unchanged one does not", () => {
+  it("a changed render value changes the options hash and an unchanged one does not", async () => {
     const first = projectRenderOptions(
       configOf([
         { key: "render.markdown_it", value: { breaks: true }, source: "setup:render.markdown_it" },
@@ -71,8 +75,11 @@ describe("render option projection", () => {
       ]),
     );
 
-    expect(optionsHash(first)).not.toBe(optionsHash(second));
-    expect(optionsHash(first)).toBe(optionsHash(same));
+    const saltOf = (options: Parameters<typeof optionsHash>[0]) =>
+      Effect.runPromise(optionsHash(options).pipe(Effect.provide(Digest.layerWebCrypto)));
+
+    expect(await saltOf(first)).not.toBe(await saltOf(second));
+    expect(await saltOf(first)).toBe(await saltOf(same));
   });
 
   it("ignores a markdown_it value that is not an object", () => {

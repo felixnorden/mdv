@@ -8,6 +8,7 @@ import type { DocumentModel } from "../render/document.ts";
 import { CodeHighlighting } from "../render/highlight.ts";
 import { defaultRenderOptions } from "../render/options.ts";
 import { Renderer } from "../render/renderer.ts";
+import { rendererTestLayer } from "../render/test-layer.ts";
 import { documentToHtml } from "../render/to-html.ts";
 import { buildExportDocument } from "./document.ts";
 import type { ExportOptions } from "./options.ts";
@@ -37,7 +38,10 @@ const parts = {
 const fixtureOf = (name: string): string =>
   readFileSync(new URL(`../../../../fixtures/export/${name}.md`, import.meta.url), "utf8");
 
-const layer = Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer));
+const layer = Layer.mergeAll(
+  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  rendererTestLayer,
+);
 
 const render = (source: string): Promise<DocumentModel> =>
   Effect.runPromise(

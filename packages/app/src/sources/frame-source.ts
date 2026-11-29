@@ -1,3 +1,4 @@
+// @effect-diagnostics unstableApiUsage:off
 import type { DocumentModel, RenderError } from "@mdv/core";
 import type { DocumentMessage } from "@mdv/core/editor-protocol";
 import { Effect, Queue, Ref, Stream } from "effect";
@@ -26,7 +27,9 @@ export type FrameSource = {
  * `coalesce`.
  */
 export const createFrameSource = (options: {
-  readonly render: (source: string) => Effect.Effect<DocumentModel, RenderError>;
+  readonly render: (
+    source: string,
+  ) => Effect.Effect<DocumentModel, RenderError, import("effect/crypto").Digest.Digest>;
 }): Effect.Effect<FrameSource> =>
   Effect.gen(function* () {
     const events = yield* Queue.unbounded<CoalesceEvent>();

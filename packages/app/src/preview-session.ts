@@ -1,7 +1,10 @@
 import { DocumentSession, type DocumentModel, type ServerMessage } from "@mdv/core";
+// @effect-diagnostics unstableApiUsage:off
 import { Context, Effect, Layer, Queue, Ref, Stream } from "effect";
 
 import type { CoalesceEvent, SourceSnapshot } from "./coalesce.ts";
+import { Digest } from "effect/crypto";
+
 import type { WatchError } from "./watch.ts";
 
 export type PreviewSessionDeps = {
@@ -13,7 +16,11 @@ export type PreviewSessionDeps = {
   readonly initialDocument: DocumentModel | null;
   readonly render: (
     source: string,
-  ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError>;
+  ) => Effect.Effect<
+    DocumentModel,
+    import("@mdv/core").RenderError,
+    import("effect/crypto").Digest.Digest
+  >;
 };
 
 /**
@@ -33,11 +40,15 @@ export class PreviewSession extends Context.Service<
 >()("@mdv/preview/preview-session/PreviewSession") {
   static readonly layer = (
     deps: PreviewSessionDeps,
-  ): Layer.Layer<PreviewSession, never, DocumentSession> =>
+  ): Layer.Layer<PreviewSession, never, DocumentSession | import("effect/crypto").Digest.Digest> =>
     Layer.effect(
       PreviewSession,
       Effect.gen(function* () {
         const session = yield* DocumentSession;
+        // The renderer's digest, read once at the layer's own edge.
+        const digest = yield* Digest.Digest;
+        const render = (source: string) =>
+          deps.render(source).pipe(Effect.provideService(Digest.Digest, digest));
         const stateRef = yield* Ref.make<import("@mdv/core").SessionState | null>(null);
         const documentRef = yield* Ref.make<DocumentModel | null>(null);
         const contentHash = yield* Ref.make(deps.initialContentHash);
@@ -69,7 +80,7 @@ export class PreviewSession extends Context.Service<
           if (snapshot.contentHash === previous) return;
           yield* Ref.set(contentHash, snapshot.contentHash);
 
-          const rendered = yield* Effect.match(deps.render(snapshot.source), {
+          const rendered = yield* Effect.match(render(snapshot.source), {
             onFailure: (error) => ({ _tag: "error" as const, error }),
             onSuccess: (document) => ({ _tag: "document" as const, document }),
           });

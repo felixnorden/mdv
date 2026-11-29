@@ -17,6 +17,8 @@ export default defineConfig({
         "src/**/*.test.ts",
         "src/**/*.test.tsx",
         "src/**/__snapshots__/**",
+        // The test provider: the Node platform and the WebCrypto crypto services.
+        "src/test-platform.ts",
         // Edges exercised by the Playwright, bench, and editor evidence suites.
         "src/main.ts",
         "src/bench.ts",

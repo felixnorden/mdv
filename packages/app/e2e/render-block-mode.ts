@@ -8,6 +8,8 @@ import { CodeHighlighting, defaultRenderOptions, documentToHtml, Renderer } from
 import { Effect, Layer } from "effect";
 import { readFileSync } from "node:fs";
 
+import { platformLayer } from "../src/platform.ts";
+
 const file = process.argv[2];
 if (file === undefined) throw new Error("usage: render-block-mode.ts <fixture>");
 
@@ -16,7 +18,12 @@ const document = await Effect.runPromise(
   Effect.gen(function* () {
     const renderer = yield* Renderer;
     return yield* renderer.render(source, { ...defaultRenderOptions, allowRemote: false });
-  }).pipe(Effect.provide(Renderer.layer.pipe(Layer.provide(CodeHighlighting.layer)))),
+  }).pipe(
+    Effect.provide([
+      Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, platformLayer))),
+      platformLayer,
+    ]),
+  ),
 );
 
 process.stdout.write(documentToHtml(document));

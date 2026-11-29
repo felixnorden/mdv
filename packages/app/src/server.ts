@@ -10,6 +10,7 @@ import {
   type SessionMessage,
 } from "@mdv/core/protocol";
 import { Effect, Exit, Fiber, Queue, Result, Scope, Stream } from "effect";
+import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -217,7 +218,11 @@ const serveStylesheet = (
   stylesheets: Effect.Effect<StylesheetMap>,
   slot: "markdown" | "code",
   hash: string,
-): Effect.Effect<HttpServerResponse.HttpServerResponse, never, FileSystem.FileSystem> =>
+): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  FileSystem.FileSystem | Digest.Digest
+> =>
   Effect.gen(function* () {
     const file = (yield* stylesheets)[slot];
     if (file === null) return notFound();
@@ -225,7 +230,8 @@ const serveStylesheet = (
     const fs = yield* FileSystem.FileSystem;
     const bytes = yield* fs.readFile(file.path).pipe(Effect.orElseSucceed(() => null));
     if (bytes === null) return notFound();
-    if (stylesheetAddress(slot, bytes).slice(`/stylesheet/${slot}/`.length) !== hash) {
+    const address = yield* stylesheetAddress(slot, bytes);
+    if (address.slice(`/stylesheet/${slot}/`.length) !== hash) {
       return notFound();
     }
 
@@ -309,7 +315,7 @@ export const startServer = (
 ): Effect.Effect<
   ServerHandle,
   never,
-  HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem
+  HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Digest.Digest
 > =>
   Effect.gen(function* () {
     const hub = createClientHub();

@@ -1,6 +1,8 @@
+// @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics strictEffectProvide:off
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Digest } from "effect/crypto";
 import { describe, expect } from "vitest";
 
 import type { DocumentModel } from "../render/document.ts";
@@ -171,12 +173,19 @@ describe("DocumentSession", () => {
     Effect.gen(function* () {
       const first = yield* apply(
         null,
-        documentOf(["a"], { optionsHash: optionsHash(defaultRenderOptions) }),
+        documentOf(["a"], {
+          optionsHash: yield* optionsHash(defaultRenderOptions).pipe(
+            Effect.provide(Digest.layerWebCrypto),
+          ),
+        }),
       );
       const second = yield* apply(
         first.state,
         documentOf(["a"], {
-          optionsHash: optionsHash({ ...defaultRenderOptions, tocListType: "ul" }),
+          optionsHash: yield* optionsHash({
+            ...defaultRenderOptions,
+            tocListType: "ul",
+          }).pipe(Effect.provide(Digest.layerWebCrypto)),
         }),
       );
 

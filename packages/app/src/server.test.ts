@@ -10,7 +10,8 @@ import {
 } from "@mdv/core/protocol";
 import { stylesheetAddress } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Effect, Result, Stream } from "effect";
+import { Effect, Layer, Result, Stream } from "effect";
+import { Digest } from "effect/crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { join } from "node:path";
@@ -359,7 +360,7 @@ describe("startServer asset routes", () => {
           updates: Stream.empty,
         });
         return yield* use(running.url);
-      }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+      }).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, Digest.layerWebCrypto))),
     );
   };
 
@@ -406,8 +407,8 @@ describe("startServer asset routes", () => {
     await drain(response);
   });
 
-  const withStylesheet = <A>(
-    use: (url: string, address: string, dir: string) => Effect.Effect<A>,
+  const withStylesheet = async <A>(
+    use: (url: string, address: string, dir: string) => Effect.Effect<A, never, Digest.Digest>,
   ): Promise<A> => {
     const clientDir = makeRoot();
     writeFileSync(join(clientDir, "index.html"), "page");
@@ -415,7 +416,11 @@ describe("startServer asset routes", () => {
     const file = join(dir, "custom.css");
     writeFileSync(file, ".custom { color: red }");
     writeFileSync(join(dir, "sibling.css"), ".sibling { color: blue }");
-    const address = stylesheetAddress("markdown", new Uint8Array(readFileSync(file)));
+    const address = await Effect.runPromise(
+      stylesheetAddress("markdown", new Uint8Array(readFileSync(file))).pipe(
+        Effect.provide(Digest.layerWebCrypto),
+      ),
+    );
 
     return Effect.runPromise(
       Effect.gen(function* () {
@@ -432,7 +437,7 @@ describe("startServer asset routes", () => {
           updates: Stream.empty,
         });
         return yield* use(running.url, address, dir);
-      }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+      }).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, Digest.layerWebCrypto))),
     );
   };
 
@@ -440,14 +445,11 @@ describe("startServer asset routes", () => {
     const result = await withStylesheet((url, address, dir) =>
       Effect.gen(function* () {
         const served = yield* Effect.promise(() => fetch(new URL(address, url)));
-        const sibling = yield* Effect.promise(() =>
-          fetch(
-            new URL(
-              stylesheetAddress("markdown", new Uint8Array(readFileSync(join(dir, "sibling.css")))),
-              url,
-            ),
-          ),
+        const siblingAddress = yield* stylesheetAddress(
+          "markdown",
+          new Uint8Array(readFileSync(join(dir, "sibling.css"))),
         );
+        const sibling = yield* Effect.promise(() => fetch(new URL(siblingAddress, url)));
         const madeUpSlot = yield* Effect.promise(() =>
           fetch(new URL("/stylesheet/other/aaaaaaaaaaaaaaaa", url)),
         );

@@ -9,6 +9,7 @@ import {
 } from "@mdv/core/editor-protocol";
 import { exportOptionsOf } from "@mdv/core/export";
 import { Effect, FileSystem, Path, Ref, Result } from "effect";
+import { Digest, SecureRandom } from "effect/crypto";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import type * as HttpServer from "effect/http/HttpServer";
 
@@ -38,11 +39,19 @@ export type ExportJobDeps = {
   readonly build: (
     input: { readonly request: ExportMessage; readonly sourceBytes: number },
     stage: (name: ExportStage) => Effect.Effect<void>,
-  ) => Effect.Effect<ExportBuildOutput, ExportFailure, Path.Path | FileSystem.FileSystem>;
+  ) => Effect.Effect<
+    ExportBuildOutput,
+    ExportFailure,
+    Path.Path | FileSystem.FileSystem | Digest.Digest
+  >;
   readonly write: (input: {
     readonly destination: string;
     readonly bytes: Uint8Array;
-  }) => Effect.Effect<{ readonly bytes: number }, WriteError, Path.Path | FileSystem.FileSystem>;
+  }) => Effect.Effect<
+    { readonly bytes: number },
+    WriteError,
+    Path.Path | FileSystem.FileSystem | SecureRandom.SecureRandom
+  >;
   readonly teardown: Effect.Effect<void>;
   readonly now: Effect.Effect<number>;
   readonly deadlineOf: (bytes: number, fetchedRemote: boolean) => number;
@@ -64,7 +73,7 @@ export type ExportJobDeps = {
     never,
     HttpServer.HttpServer | HttpPlatform.HttpPlatform
   >;
-  readonly token: () => string;
+  readonly token: () => Effect.Effect<string, never, SecureRandom.SecureRandom>;
   readonly print: (input: {
     readonly executable: string;
     readonly url: string;
@@ -90,7 +99,12 @@ export const runExportJob = (
 ): Effect.Effect<
   ExportResultMessage,
   ExportFailure,
-  Path.Path | FileSystem.FileSystem | HttpServer.HttpServer | HttpPlatform.HttpPlatform
+  | Path.Path
+  | FileSystem.FileSystem
+  | HttpServer.HttpServer
+  | HttpPlatform.HttpPlatform
+  | SecureRandom.SecureRandom
+  | Digest.Digest
 > =>
   Effect.gen(function* () {
     const running = yield* Ref.get(deps.state);
@@ -184,7 +198,7 @@ export const runExportJob = (
           const footer = Result.isSuccess(parsed) ? parsed.success.footer : false;
 
           yield* enterStage("launch");
-          const token = deps.token();
+          const token = yield* deps.token();
           const printed = yield* Effect.scoped(
             Effect.gen(function* () {
               const origin = yield* Effect.acquireRelease(

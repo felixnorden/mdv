@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 
 export class WriteError extends Schema.TaggedError<WriteError, { readonly brand: unique symbol }>()(
   "WriteError",
@@ -32,10 +32,15 @@ export const writeOutput = (input: {
   readonly destination: string;
   readonly bytes: Uint8Array;
   readonly deps?: WriteDeps;
-}): Effect.Effect<{ readonly bytes: number }, WriteError, FileSystem.FileSystem | Path.Path> =>
+}): Effect.Effect<
+  { readonly bytes: number },
+  WriteError,
+  FileSystem.FileSystem | Path.Path | SecureRandom.SecureRandom
+> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const random = yield* SecureRandom.SecureRandom;
 
     const write =
       input.deps?.writeFile ??
@@ -51,7 +56,7 @@ export const writeOutput = (input: {
     const directory = path.dirname(input.destination);
     const temporary = path.join(
       directory,
-      `.mdv-export-${randomUUID()}-${path.basename(input.destination)}`,
+      `.mdv-export-${yield* random.uuidV4()}-${path.basename(input.destination)}`,
     );
 
     const written = yield* Effect.result(

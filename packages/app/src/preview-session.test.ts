@@ -1,7 +1,9 @@
 // @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { DocumentSession, RenderError, type DocumentModel } from "@mdv/core";
 import { Effect, Fiber, Layer, Queue, Stream } from "effect";
+import { Digest } from "effect/crypto";
 import { describe, expect } from "vitest";
 
 import type { CoalesceEvent } from "./coalesce.ts";
@@ -43,7 +45,7 @@ const layerOf = (
     initialContentHash: "initial",
     initialDocument: null,
     render: render(documents),
-  }).pipe(Layer.provide(DocumentSession.layer));
+  }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, Digest.layerWebCrypto)));
 
 const collectUpdates = (count: number) =>
   Effect.gen(function* () {
