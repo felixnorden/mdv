@@ -95,6 +95,37 @@ test("the sheet is modal at a docked width and returns focus to Export", async (
   }
 });
 
+test("Close and the scrim close an idle sheet and send no request", async ({ page }) => {
+  const source = sourceDir();
+  const server = await startEditorPage({
+    document: { path: join(source.dir, "notes.md"), text: sourceText },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector("[data-block-id]");
+
+    // The sheet's own Close yields to the idle transition, not to a cancel.
+    await exportButton(page).click();
+    await page.locator("#preview-export [data-sheet-close]").click();
+    await expect(page.locator("#preview-export")).toHaveAttribute("data-state", "closed");
+    expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toBe("Export");
+
+    // The scrim is the same dismissal.
+    await exportButton(page).click();
+    await page.locator("button.mdv-scrim").click();
+    await expect(page.locator("#preview-export")).toHaveAttribute("data-state", "closed");
+
+    // A dismissal from an idle sheet writes nothing and leaves the status quiet.
+    expect(existsSync(join(source.dir, "notes.pdf"))).toBe(false);
+    expect(existsSync(join(source.dir, "notes.html"))).toBe(false);
+    expect(await page.locator(".preview-status").textContent()).toBe("");
+  } finally {
+    await server.stop();
+    source.stop();
+  }
+});
+
 test("a page with no editor session renders no export affordance", async ({ page }) => {
   const source = sourceDir();
   const server = await startPreview(join(source.dir, "notes.md"));
@@ -156,6 +187,7 @@ test("Escape cancels a running export and writes no file", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Done", exact: true })).toBeEnabled();
     await expect(page.locator(".mdv-banner--success")).toHaveCount(0);
     await expect(page.locator(".mdv-banner--error")).toHaveCount(0);
+    expect(await page.locator(".preview-status").textContent()).toBe("");
     expect(existsSync(join(source.dir, "notes.html"))).toBe(false);
   } finally {
     await server.stop();

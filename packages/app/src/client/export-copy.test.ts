@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EXPORT_FAILURE_STAGES } from "../export/build.ts";
 import { bannerSentence, failureSentence } from "./export-copy.ts";
+import { destinationLine } from "./export-sheet.tsx";
 
 describe("export failure copy", () => {
   it("names every stage in one sentence and no sentence carries a path", () => {
@@ -47,5 +48,17 @@ describe("export failure copy", () => {
         message: "Markdown Viewer: the export failed.",
       }),
     ).toBe("The page could not be printed.");
+  });
+});
+
+describe("the destination line", () => {
+  it("names the displayed stem with the chosen extension", () => {
+    expect(destinationLine({ fileName: "notes.md", format: "html" })).toBe("notes.html");
+    expect(destinationLine({ fileName: "notes.md", format: "pdf" })).toBe("notes.pdf");
+  });
+
+  it("keeps a name with no extension whole and leaves a leading dot alone", () => {
+    expect(destinationLine({ fileName: "notes", format: "pdf" })).toBe("notes.pdf");
+    expect(destinationLine({ fileName: ".prettierrc", format: "pdf" })).toBe(".prettierrc.pdf");
   });
 });
