@@ -1,4 +1,4 @@
-import { BlockIdSchema, type BlockId } from "@mdv/core";
+import { BlockIdSchema, type BlockId } from "@mdv/core/model";
 import type { CursorMessage, SessionMessage } from "@mdv/core/protocol";
 import { Schema } from "effect";
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
