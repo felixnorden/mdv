@@ -309,7 +309,7 @@ const resolveImage = (
     const source = authored === "" ? stringProperty(node.properties, "src") : authored;
     if (source === null) return node;
 
-    const classification = classifyImageSource(source, context.renderOptions);
+    const classification = classifyImageSource(source, context.renderOptions, context.path);
 
     if (classification.outcome === "data") return node;
 

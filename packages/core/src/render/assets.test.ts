@@ -1,6 +1,7 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
-import { Effect, Layer, Schema } from "effect";
+// @effect-diagnostics unstableApiUsage:off
+import { Effect, Layer, Path, Schema } from "effect";
 import type { Element, ElementContent, Properties } from "hast";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -94,10 +95,13 @@ const placeholdersOf = (document: DocumentModel): Element[] =>
 const textOf = (element: Element): string =>
   element.children.map((child) => (child.type === "text" ? child.value : "")).join("");
 
+/** The POSIX path service as a value: classification is a pure function of it. */
+const paths = Effect.runSync(Effect.provide(Path.Path, Path.layer));
+
 const stage = (
   nodes: readonly ElementContent[],
   options: Partial<RenderOptions> = {},
-): ElementContent[] => resolveImageSources(nodes, { ...defaultRenderOptions, ...options });
+): ElementContent[] => resolveImageSources(nodes, { ...defaultRenderOptions, ...options }, paths);
 
 const imageNode = (properties: Properties): Element => ({
   type: "element",
@@ -150,10 +154,11 @@ describe("image classification", () => {
     ];
 
     for (const row of table) {
-      const classification = classifyImageSource(row.source, {
-        ...defaultRenderOptions,
-        ...row.options,
-      });
+      const classification = classifyImageSource(
+        row.source,
+        { ...defaultRenderOptions, ...row.options },
+        paths,
+      );
       expect({ source: row.source, ...classification }).toEqual({
         source: row.source,
         outcome: row.outcome,

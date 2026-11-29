@@ -1,5 +1,6 @@
+// @effect-diagnostics unstableApiUsage:off
+import type { Path } from "effect";
 import type { Element, ElementContent, Properties } from "hast";
-import { posix } from "node:path";
 
 import type { RenderOptions } from "./options.ts";
 
@@ -34,13 +35,14 @@ const boxDeclarations = (size: PlaceholderSize): string =>
     .map(([name, value]) => `${name}:${/^\d+$/u.test(value ?? "") ? `${value}px` : value}`)
     .join(";");
 
-const normalise = (value: string): string => posix.normalize(value.replaceAll("\\", "/"));
+const normalise = (path: Path.Path, value: string): string =>
+  path.normalize(value.replaceAll("\\", "/"));
 
 /** The path inside the configured root, or `null` when the source is outside it. */
-const insideRoot = (source: string, imageRoot: string | null): string | null => {
+const insideRoot = (path: Path.Path, source: string, imageRoot: string | null): string | null => {
   if (imageRoot === null || imageRoot === "") return null;
-  const root = normalise(imageRoot).replace(/\/+$/u, "");
-  const candidate = normalise(source);
+  const root = normalise(path, imageRoot).replace(/\/+$/u, "");
+  const candidate = normalise(path, source);
   if (!candidate.startsWith(`${root}/`)) return null;
   const inside = candidate.slice(root.length + 1);
   return inside === "" || inside === ".." || inside.startsWith("../") ? null : inside;
@@ -57,6 +59,7 @@ export const referenceFor = (inside: string): string => `${IMAGE_ROOT_PREFIX}${i
 export const classifyImageSource = (
   source: string,
   options: Pick<RenderOptions, "imageRoot" | "allowRemote">,
+  path: Path.Path,
 ): ImageClassification => {
   if (DATA_IMAGE.test(source)) return { outcome: "data", reference: null };
   if (source.startsWith("//") || SCHEME.test(source)) {
@@ -65,7 +68,7 @@ export const classifyImageSource = (
       : { outcome: "placeholder", reference: null };
   }
   if (source.startsWith("/")) {
-    const inside = insideRoot(source, options.imageRoot);
+    const inside = insideRoot(path, source, options.imageRoot);
     return inside === null
       ? { outcome: "placeholder", reference: null }
       : { outcome: "rootReference", reference: referenceFor(inside) };
@@ -112,12 +115,13 @@ const altOf = (properties: Properties): string =>
 const resolveImage = (
   image: Element,
   options: Pick<RenderOptions, "imageRoot" | "allowRemote">,
+  path: Path.Path,
 ): ElementContent | null => {
   const source = image.properties.src;
   if (source === undefined) return null;
   if (typeof source !== "string") throw new Error("image source is not a string");
 
-  const classification = classifyImageSource(source, options);
+  const classification = classifyImageSource(source, options, path);
   if (classification.outcome === "placeholder") {
     return placeholderFor(source, source, sizeOf(image.properties), altOf(image.properties));
   }
@@ -140,12 +144,13 @@ const resolveImage = (
 export const resolveImageSources = (
   nodes: readonly ElementContent[],
   options: Pick<RenderOptions, "imageRoot" | "allowRemote">,
+  path: Path.Path,
 ): ElementContent[] =>
   nodes.flatMap((node) => {
     if (node.type !== "element") return [node];
     if (node.tagName === "img") {
-      const resolved = resolveImage(node, options);
+      const resolved = resolveImage(node, options, path);
       return resolved === null ? [] : [resolved];
     }
-    return [{ ...node, children: resolveImageSources(node.children, options) }];
+    return [{ ...node, children: resolveImageSources(node.children, options, path) }];
   });
