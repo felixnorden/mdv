@@ -80,7 +80,7 @@ layer(testPlatform)("createFrameSource", (tests) => {
         },
       });
 
-      const layer = PreviewSession.layer({
+      const previewLayer = PreviewSession.layer({
         ...source.deps,
         read: () =>
           Effect.sync(() => {
@@ -98,7 +98,7 @@ layer(testPlatform)("createFrameSource", (tests) => {
         );
         yield* source.push(documentOf("# from the buffer\n"));
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(previewLayer));
 
       expect(updates[0]?._tag).toBe("snapshot");
       expect(renders).toEqual(["# from the buffer\n"]);

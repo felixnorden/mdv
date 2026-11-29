@@ -27,7 +27,6 @@ import { Deferred, Effect, Equal, Fiber, FileSystem, Path, Result, Schema, Strea
 import { Digest, SecureRandom } from "effect/crypto";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import type * as HttpServer from "effect/http/HttpServer";
-import { basename } from "node:path";
 
 import type { BuildError } from "./lifecycle.ts";
 import { bindLine, endLine, type LogSink } from "./log-sink.ts";
@@ -191,6 +190,7 @@ export const runEditorSession = (
   deps: EditorSessionDeps,
 ): Effect.Effect<SessionCompletionReason, never, ExportServices> =>
   Effect.gen(function* () {
+    const paths = yield* Path.Path;
     const decoder = createFrameDecoder();
     let phase: "starting" | "open" = "starting";
     let page: PageHandle | null = null;
@@ -340,7 +340,7 @@ export const runEditorSession = (
         if (phase === "starting") {
           const bound = yield* Effect.result(
             deps.startPage({
-              fileName: basename(message.path),
+              fileName: paths.basename(message.path),
               path: message.path,
               render: (text) => deps.render(text, projectRenderOptions(configuration)),
               open,
@@ -376,7 +376,7 @@ export const runEditorSession = (
           retainedText = message.text;
           lastModel = rendered.success;
           lastDocument = message;
-          lastFileName = basename(message.path);
+          lastFileName = paths.basename(message.path);
 
           yield* send({
             _tag: "ready",
@@ -399,7 +399,7 @@ export const runEditorSession = (
         yield* page!.push(message);
         const previousName = lastFileName;
         const previousTitle = lastModel?.title ?? null;
-        const nextName = basename(message.path);
+        const nextName = paths.basename(message.path);
         retainedText = message.text;
         lastModel = rendered.success;
         lastDocument = message;

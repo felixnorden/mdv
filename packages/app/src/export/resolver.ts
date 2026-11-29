@@ -300,7 +300,10 @@ const embedFonts = (
     return output + css.slice(cursor);
   });
 
-const resolveImage = (node: Element, context: Context): Effect.Effect<ElementContent> =>
+const resolveImage = (
+  node: Element,
+  context: Context,
+): Effect.Effect<ElementContent, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const authored = stringProperty(node.properties, AUTHORED_SOURCE_PROPERTY) ?? "";
     const source = authored === "" ? stringProperty(node.properties, "src") : authored;
@@ -355,7 +358,7 @@ const resolveImage = (node: Element, context: Context): Effect.Effect<ElementCon
         ...node,
         properties: {
           ...node.properties,
-          src: dataUrl(assetPolicy(resolved.success).contentType, bytes.success),
+          src: dataUrl((yield* assetPolicy(resolved.success)).contentType, bytes.success),
         },
       };
     }
@@ -432,10 +435,10 @@ const rewriteLink = (node: Element, context: Context): Element => {
 const resolveNodes = (
   nodes: readonly ElementContent[],
   context: Context,
-): Effect.Effect<readonly ElementContent[]> =>
+): Effect.Effect<readonly ElementContent[], never, FileSystem.FileSystem | Path.Path> =>
   Effect.forEach(
     nodes,
-    (node): Effect.Effect<readonly ElementContent[]> => {
+    (node): Effect.Effect<readonly ElementContent[], never, FileSystem.FileSystem | Path.Path> => {
       if (node.type !== "element") return Effect.succeed([node]);
       if (node.tagName === "img")
         return resolveImage(node, context).pipe(Effect.map((one) => [one]));

@@ -9,7 +9,7 @@ import {
   type ServerMessage,
   type SessionMessage,
 } from "@mdv/core/protocol";
-import { Effect, Exit, Fiber, Queue, Result, Scope, Stream } from "effect";
+import { Effect, Exit, Fiber, Option, Path, Queue, Result, Scope, Stream } from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpServer from "effect/http/HttpServer";
@@ -17,7 +17,6 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as Socket from "effect/socket/Socket";
-import path from "node:path";
 
 import { stylesheetAddress } from "@mdv/core/config";
 
@@ -39,18 +38,25 @@ export type ClientFrameDeps = {
   readonly title: string | null;
   readonly fileName: string;
   readonly currentSnapshot: Effect.Effect<ServerMessage | null>;
-  readonly currentSession: Effect.Effect<SessionMessage | null>;
+  readonly currentSession: Effect.Effect<
+    SessionMessage | null,
+    never,
+    FileSystem.FileSystem | Path.Path
+  >;
   /** The last resolved cursor, replayed after a snapshot so a reload restores it. */
   readonly currentCursor: Effect.Effect<CursorMessage | null>;
   /** SS-7: the sink that decides what a route means. Absent in preview mode. */
-  readonly link?: (href: string) => Effect.Effect<void>;
+  readonly link?: (href: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>;
 };
 
 /**
  * The frame dispatch is a pure function over an abstract `Client` so the Node
  * test pool can exercise it without a socket.
  */
-export const handleClientFrame = (deps: ClientFrameDeps, frame: string): Effect.Effect<void> =>
+export const handleClientFrame = (
+  deps: ClientFrameDeps,
+  frame: string,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const decoded = decodeClientMessage(frame);
 
@@ -121,28 +127,32 @@ export const handleClientFrame = (deps: ClientFrameDeps, frame: string): Effect.
   });
 
 /** Containment: no `..` segment, no backslash escape, no path outside the root. */
-export const resolveStaticPath = (root: string, urlPath: string): string | null => {
-  const withoutQuery = urlPath.split("?")[0]?.split("#")[0] ?? "/";
+export const resolveStaticPath = (
+  root: string,
+  urlPath: string,
+): Effect.Effect<string | null, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const withoutQuery = urlPath.split("?")[0]?.split("#")[0] ?? "/";
 
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(withoutQuery);
-  } catch {
-    return null;
-  }
+    const attempted = yield* Effect.option(
+      Effect.try({ try: () => decodeURIComponent(withoutQuery), catch: () => null }),
+    );
+    if (Option.isNone(attempted) || attempted.value === null) return null;
+    const decoded = attempted.value;
 
-  const segments = decoded.replaceAll("\\", "/").split("/");
-  if (segments.some((segment) => segment === "..")) return null;
+    const segments = decoded.replaceAll("\\", "/").split("/");
+    if (segments.some((segment) => segment === "..")) return null;
 
-  const relative = segments.filter((segment) => segment !== "" && segment !== ".").join("/");
-  const resolvedRoot = path.resolve(root);
-  const resolved = path.resolve(resolvedRoot, relative === "" ? "index.html" : relative);
+    const relative = segments.filter((segment) => segment !== "" && segment !== ".").join("/");
+    const resolvedRoot = path.resolve(root);
+    const resolved = path.resolve(resolvedRoot, relative === "" ? "index.html" : relative);
 
-  if (resolved !== resolvedRoot && !resolved.startsWith(`${resolvedRoot}${path.sep}`)) {
-    return null;
-  }
-  return resolved;
-};
+    if (resolved !== resolvedRoot && !resolved.startsWith(`${resolvedRoot}${path.sep}`)) {
+      return null;
+    }
+    return resolved;
+  });
 
 /** The raw request path, before the URL parser folds `..` or decodes `%2e`. */
 const rawPathOf = (url: string): string => url.split("?")[0] ?? "/";
@@ -158,10 +168,14 @@ export type ServerOptions = {
   readonly fileName: string;
   readonly title: string | null;
   readonly currentSnapshot: Effect.Effect<ServerMessage | null>;
-  readonly currentSession: Effect.Effect<SessionMessage | null>;
+  readonly currentSession: Effect.Effect<
+    SessionMessage | null,
+    never,
+    FileSystem.FileSystem | Path.Path
+  >;
   readonly currentCursor: Effect.Effect<CursorMessage | null>;
   /** Composed by the editor entrypoint; preview mode omits it. */
-  readonly link?: (href: string) => Effect.Effect<void>;
+  readonly link?: (href: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>;
   /** The resolved configured sheets; only a hash-matching address is served. */
   readonly stylesheets: Effect.Effect<StylesheetMap>;
   readonly updates: Stream.Stream<ServerMessage>;
@@ -184,7 +198,7 @@ const serveFromRoot = (
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   never,
-  HttpPlatform.HttpPlatform | FileSystem.FileSystem
+  HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
     const resolved = yield* Effect.result(resolveAsset(root, rawPath, prefix));
@@ -202,10 +216,10 @@ const serveStatic = (
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   never,
-  HttpPlatform.HttpPlatform | FileSystem.FileSystem
+  HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const filePath = resolveStaticPath(clientDir, pathname);
+    const filePath = yield* resolveStaticPath(clientDir, pathname);
     if (filePath === null) return HttpServerResponse.text("Forbidden", { status: 403 });
 
     const fs = yield* FileSystem.FileSystem;
@@ -249,7 +263,11 @@ const serveWebSocket = (
   request: HttpServerRequest.HttpServerRequest,
   hub: ClientHub,
   frameDeps: Omit<ClientFrameDeps, "client">,
-): Effect.Effect<HttpServerResponse.HttpServerResponse, never, Scope.Scope> =>
+): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  Scope.Scope | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const upgraded = yield* Effect.result(request.upgrade);
     if (Result.isFailure(upgraded)) {
@@ -315,7 +333,11 @@ export const startServer = (
 ): Effect.Effect<
   ServerHandle,
   never,
-  HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Digest.Digest
+  | HttpServer.HttpServer
+  | HttpPlatform.HttpPlatform
+  | FileSystem.FileSystem
+  | Path.Path
+  | Digest.Digest
 > =>
   Effect.gen(function* () {
     const hub = createClientHub();

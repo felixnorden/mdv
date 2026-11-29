@@ -1,10 +1,9 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Match, Schema } from "effect";
+import { Effect, Match, Path, Schema } from "effect";
+import * as FileSystem from "effect/FileSystem";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { PlatformError } from "effect/PlatformError";
-import { realpath } from "node:fs/promises";
-import { basename, extname, resolve, sep } from "node:path";
 
 export class AssetRejected extends Schema.TaggedError<
   AssetRejected,
@@ -22,8 +21,8 @@ const reject = (
 ): Effect.Effect<never, AssetRejected> =>
   Effect.fail(AssetRejected.make({ status, reason, message }));
 
-const contains = (root: string, candidate: string): boolean =>
-  candidate === root || candidate.startsWith(`${root}${sep}`);
+const contains = (root: string, candidate: string, separator: string): boolean =>
+  candidate === root || candidate.startsWith(`${root}${separator}`);
 
 const decodePath = (encoded: string): string | null => {
   try {
@@ -32,6 +31,9 @@ const decodePath = (encoded: string): string | null => {
     return null;
   }
 };
+
+const missing = (message: string): AssetRejected =>
+  AssetRejected.make({ status: 404, reason: "missing", message });
 
 /**
  * Resolve a `/local/*` request inside the source file's directory only. The
@@ -42,8 +44,11 @@ export const resolveAsset = (
   root: string,
   urlPath: string,
   prefix = "/local/",
-): Effect.Effect<string, AssetRejected> =>
+): Effect.Effect<string, AssetRejected, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
     const withoutQuery = urlPath.split("?")[0] ?? "";
     const pathname = withoutQuery.split("#")[0] ?? "";
     if (!pathname.startsWith(prefix)) {
@@ -70,22 +75,19 @@ export const resolveAsset = (
       return yield* reject(404, "missing", "no asset path");
     }
 
-    const resolvedRoot = yield* Effect.tryPromise({
-      try: () => realpath(root),
-      catch: () => AssetRejected.make({ status: 404, reason: "missing", message: "missing root" }),
-    });
+    const realOf = (target: string, message: string): Effect.Effect<string, AssetRejected> =>
+      fileSystem.realPath(target).pipe(Effect.mapError(() => missing(message)));
 
-    const candidate = resolve(resolvedRoot, relative);
-    if (!contains(resolvedRoot, candidate)) {
+    const resolvedRoot = yield* realOf(root, "missing root");
+
+    const candidate = path.resolve(resolvedRoot, relative);
+    if (!contains(resolvedRoot, candidate, path.sep)) {
       return yield* reject(403, "traversal", "outside the root");
     }
 
-    const real = yield* Effect.tryPromise({
-      try: () => realpath(candidate),
-      catch: () => AssetRejected.make({ status: 404, reason: "missing", message: "missing file" }),
-    });
+    const real = yield* realOf(candidate, "missing file");
 
-    if (!contains(resolvedRoot, real)) {
+    if (!contains(resolvedRoot, real, path.sep)) {
       return yield* reject(403, "symlinkEscape", "symlink leaves the root");
     }
     return real;
@@ -96,13 +98,8 @@ export type AssetPolicy = {
   readonly inline: boolean;
 };
 
-/**
- * Raster images and markdown/plain text render inline; every other local file
- * is an attachment with `nosniff`, so a local HTML, SVG, or JS file downloads
- * instead of running on the loopback origin.
- */
-export const assetPolicy = (path: string): AssetPolicy =>
-  Match.value(extname(path).toLowerCase()).pipe(
+const policyOf = (extension: string): AssetPolicy =>
+  Match.value(extension).pipe(
     Match.when(".png", () => ({ contentType: "image/png", inline: true })),
     Match.whenOr(".jpg", ".jpeg", () => ({ contentType: "image/jpeg", inline: true })),
     Match.when(".gif", () => ({ contentType: "image/gif", inline: true })),
@@ -112,21 +109,31 @@ export const assetPolicy = (path: string): AssetPolicy =>
     Match.orElse(() => ({ contentType: "application/octet-stream", inline: false })),
   );
 
+/**
+ * Raster images and markdown/plain text render inline; every other local file
+ * is an attachment with `nosniff`, so a local HTML, SVG, or JS file downloads
+ * instead of running on the loopback origin.
+ */
+export const assetPolicy = (file: string): Effect.Effect<AssetPolicy, never, Path.Path> =>
+  Effect.map(Path.Path, (path) => policyOf(path.extname(file).toLowerCase()));
+
 export const localAssetResponse = (
-  path: string,
+  file: string,
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   PlatformError,
-  HttpPlatform.HttpPlatform
-> => {
-  const policy = assetPolicy(path);
-  const headers: Record<string, string> = {
-    "x-content-type-options": "nosniff",
-  };
-  if (!policy.inline) {
-    headers["content-disposition"] = `attachment; filename="${basename(path)}"`;
-  }
-  return HttpServerResponse.file(path, { contentType: policy.contentType }).pipe(
-    Effect.map((response) => HttpServerResponse.setHeaders(response, headers)),
-  );
-};
+  HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const policy = yield* assetPolicy(file);
+    const headers: Record<string, string> = {
+      "x-content-type-options": "nosniff",
+    };
+    if (!policy.inline) {
+      headers["content-disposition"] = `attachment; filename="${path.basename(file)}"`;
+    }
+    return yield* HttpServerResponse.file(file, { contentType: policy.contentType }).pipe(
+      Effect.map((response) => HttpServerResponse.setHeaders(response, headers)),
+    );
+  });

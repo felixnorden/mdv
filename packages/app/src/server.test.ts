@@ -17,6 +17,8 @@ import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { testPlatform } from "./test-platform.ts";
+
 import type { Client } from "./client-hub.ts";
 import { handleClientFrame, resolveStaticPath, startServer } from "./server.ts";
 
@@ -57,6 +59,9 @@ const snapshotMessage: ServerMessage = {
   blocks: [],
 };
 
+const staticPath = (root: string, urlPath: string) =>
+  Effect.runPromise(resolveStaticPath(root, urlPath).pipe(Effect.provide(testPlatform)));
+
 const handle = (
   client: SpyClient,
   frame: string,
@@ -78,7 +83,7 @@ const handle = (
         ...(link === undefined ? {} : { link }),
       },
       frame,
-    ),
+    ).pipe(Effect.provide(Layer.merge(testPlatform, NodeHttpServer.layerTest))),
   );
 
 const linkSink = () => {
@@ -298,26 +303,26 @@ describe("handleClientFrame", () => {
     expect(client.frames).toEqual([]);
   });
 
-  it("rejects a traversal path for the page assets", () => {
+  it("rejects a traversal path for the page assets", async () => {
     const root = path.resolve("/tmp/client");
 
-    expect(resolveStaticPath(root, "../secret")).toBeNull();
-    expect(resolveStaticPath(root, "%2e%2e%2fsecret")).toBeNull();
+    expect(await staticPath(root, "../secret")).toBeNull();
+    expect(await staticPath(root, "%2e%2e%2fsecret")).toBeNull();
   });
 
-  it("resolves a nested asset", () => {
+  it("resolves a nested asset", async () => {
     const root = path.resolve("/tmp/client");
 
-    expect(resolveStaticPath(root, "assets/index-abc.js")).toBe(
+    expect(await staticPath(root, "assets/index-abc.js")).toBe(
       path.resolve(root, "assets/index-abc.js"),
     );
   });
 
-  it("resolves the page root", () => {
+  it("resolves the page root", async () => {
     const root = path.resolve("/tmp/client");
 
-    expect(resolveStaticPath(root, "/")).toBe(path.resolve(root, "index.html"));
-    expect(resolveStaticPath(root, "/index.html")).toBe(path.resolve(root, "index.html"));
+    expect(await staticPath(root, "/")).toBe(path.resolve(root, "index.html"));
+    expect(await staticPath(root, "/index.html")).toBe(path.resolve(root, "index.html"));
   });
 });
 

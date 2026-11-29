@@ -12,7 +12,7 @@ describe("ensureClientBuild", () => {
       yield* ensureClientBuild({
         exists: () => {
           calls.push("exists");
-          return false;
+          return Effect.succeed(false);
         },
         build: () =>
           Effect.sync(() => {
@@ -31,7 +31,7 @@ describe("ensureClientBuild", () => {
       yield* ensureClientBuild({
         exists: () => {
           calls.push("exists");
-          return true;
+          return Effect.succeed(true);
         },
         build: () =>
           Effect.sync(() => {

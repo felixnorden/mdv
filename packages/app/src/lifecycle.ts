@@ -7,11 +7,11 @@ export class BuildError extends Schema.TaggedError<BuildError, { readonly brand:
   },
 ) {}
 
-export const ensureClientBuild = (deps: {
-  readonly exists: () => boolean;
-  readonly build: () => Effect.Effect<void, BuildError>;
-}): Effect.Effect<void, BuildError> =>
-  Effect.suspend(() => (deps.exists() ? Effect.void : deps.build()));
+export const ensureClientBuild = <R>(deps: {
+  readonly exists: () => Effect.Effect<boolean, never, R>;
+  readonly build: () => Effect.Effect<void, BuildError, R>;
+}): Effect.Effect<void, BuildError, R> =>
+  Effect.flatMap(deps.exists(), (present) => (present ? Effect.void : deps.build()));
 
 /**
  * The fail-fast order: render first (a startup render failure exits before

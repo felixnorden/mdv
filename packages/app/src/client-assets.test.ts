@@ -1,28 +1,38 @@
+// @effect-diagnostics asyncFunction:off
+// @effect-diagnostics unstableApiUsage:off
 import { mkdtempSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import path from "node:path";
+import { Effect } from "effect";
 
+import { testPlatform } from "./test-platform.ts";
 import { clientBuildStale, isCompiled, newestMtime, resolveClientDir } from "./client-assets.ts";
 
+const existsOnly = (candidate: string) => (file: string) => Effect.succeed(file === candidate);
+
 describe("client assets", () => {
-  it("prefers the client directory beside a compiled binary", () => {
+  it("prefers the client directory beside a compiled binary", async () => {
     const root = "/opt/mdv/bin";
-    const dir = resolveClientDir({
-      exists: (candidate) => candidate === path.join(root, "client", "index.html"),
-      execPath: path.join(root, "mdv-darwin-arm64"),
-      importMetaUrl: "file:///$bunfs/root/mdv-darwin-arm64",
-    });
+    const dir = await Effect.runPromise(
+      resolveClientDir({
+        exists: existsOnly(path.join(root, "client", "index.html")),
+        execPath: path.join(root, "mdv-darwin-arm64"),
+        importMetaUrl: "file:///$bunfs/root/mdv-darwin-arm64",
+      }).pipe(Effect.provide(testPlatform)),
+    );
 
     expect(dir).toBe(path.join(root, "client"));
   });
 
-  it("falls back to the checkout build when no client sits beside the executable", () => {
-    const dir = resolveClientDir({
-      exists: () => false,
-      execPath: "/Users/me/.bun/bin/bun",
-      importMetaUrl: "file:///repo/packages/app/src/main.ts",
-    });
+  it("falls back to the checkout build when no client sits beside the executable", async () => {
+    const dir = await Effect.runPromise(
+      resolveClientDir({
+        exists: () => Effect.succeed(false),
+        execPath: "/Users/me/.bun/bin/bun",
+        importMetaUrl: "file:///repo/packages/app/src/main.ts",
+      }).pipe(Effect.provide(testPlatform)),
+    );
 
     expect(dir).toBe("/repo/packages/app/dist/client");
   });
@@ -34,7 +44,7 @@ describe("client assets", () => {
 });
 
 describe("client build staleness", () => {
-  it("reads the newest mtime under a tree and skips build output", () => {
+  it("reads the newest mtime under a tree and skips build output", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "mdv-client-assets-"));
     try {
       writeFileSync(path.join(root, "old.ts"), "");
@@ -45,10 +55,16 @@ describe("client build staleness", () => {
       writeFileSync(future, "");
       utimesSync(future, new Date(), new Date(Date.now() + 60_000));
 
-      const newest = newestMtime(root);
-      expect(newest).toBeGreaterThanOrEqual(statSync(path.join(root, "nested", "new.ts")).mtimeMs);
+      const newest = await Effect.runPromise(newestMtime(root).pipe(Effect.provide(testPlatform)));
+      const missing = await Effect.runPromise(
+        newestMtime(path.join(root, "missing")).pipe(Effect.provide(testPlatform)),
+      );
+
+      const nestedMtime = Math.floor(statSync(path.join(root, "nested", "new.ts")).mtimeMs);
+
+      expect(newest).toBeGreaterThanOrEqual(nestedMtime);
       expect(newest).toBeLessThan(statSync(future).mtimeMs);
-      expect(newestMtime(path.join(root, "missing"))).toBe(0);
+      expect(missing).toBe(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

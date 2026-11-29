@@ -9,7 +9,7 @@ import {
 } from "@mdv/core";
 import { Effect, Schema } from "effect";
 import { Digest } from "effect/crypto";
-import { readFileSync } from "node:fs";
+import * as FileSystem from "effect/FileSystem";
 
 export class ReadError extends Schema.TaggedError<ReadError, { readonly brand: unique symbol }>()(
   "ReadError",
@@ -55,7 +55,11 @@ const formatDocument = (document: DocumentModel): string[] => {
 
 export const runRender = (
   deps: RenderCommandDeps,
-): Effect.Effect<DocumentModel, ReadError | RenderError, Renderer | Digest.Digest> =>
+): Effect.Effect<
+  DocumentModel,
+  ReadError | RenderError,
+  Renderer | Digest.Digest | FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     const readFile = deps.readFile ?? readFileFromDisk;
     const source = yield* readFile(deps.file);
@@ -66,12 +70,10 @@ export const runRender = (
     return document;
   });
 
-const readFileFromDisk = (path: string): Effect.Effect<string, ReadError> =>
-  Effect.try({
-    try: () => readFileSync(path, "utf8"),
-    catch: (cause) =>
-      ReadError.make({
-        path,
-        message: cause instanceof Error ? cause.message : String(cause),
-      }),
+const readFileFromDisk = (path: string): Effect.Effect<string, ReadError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    return yield* fileSystem
+      .readFileString(path)
+      .pipe(Effect.mapError((error) => ReadError.make({ path, message: error.message })));
   });

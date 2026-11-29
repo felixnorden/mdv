@@ -1,12 +1,15 @@
-import { layer } from "@effect/vitest";
+// @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
+import { layer } from "@effect/vitest";
 import { Renderer, RenderError, type DocumentModel } from "@mdv/core";
 import { Effect, Layer } from "effect";
 import { Digest } from "effect/crypto";
+import * as FileSystem from "effect/FileSystem";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
 import { runRender } from "./render-command.ts";
+import { testPlatform } from "./test-platform.ts";
 
 const document: DocumentModel = {
   title: "Kitchen Sink",
@@ -35,7 +38,7 @@ const document: DocumentModel = {
   ],
 };
 
-const platform = Digest.layerWebCrypto;
+const platform = Layer.merge(Digest.layerWebCrypto, testPlatform);
 
 const okLayer = Layer.merge(
   Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(document) })),
@@ -171,5 +174,43 @@ layer(longLayer)("runRender with long block HTML", (tests) => {
       expect(short).not.toContain("…");
       expect(long).toContain(`"${"x".repeat(60)}…"`);
     }),
+  );
+});
+
+layer(okLayer)("runRender with a real file", (tests) => {
+  tests.effect("prints the same table when the default reader goes through the file system", () =>
+    Effect.gen(function* () {
+      const lines: string[] = [];
+
+      yield* runRender({
+        file: fileURLToPath(new URL("../../../fixtures/kitchen-sink.md", import.meta.url)),
+        write: (line) => lines.push(line),
+      });
+
+      expect(lines[0]).toBe("title: Kitchen Sink");
+      expect(lines[1]).toBe("optionsHash: 0123456789abcdef");
+      expect(lines[2]).toBe("blocks: 2");
+      expect(lines.some((line) => line.includes("heading"))).toBe(true);
+    }).pipe(Effect.provide(testPlatform)),
+  );
+
+  tests.effect("reads through the file-system service, not the process file system", () =>
+    Effect.gen(function* () {
+      const lines: string[] = [];
+
+      yield* runRender({
+        file: "/nope/a.md",
+        write: (line) => lines.push(line),
+      });
+
+      expect(lines[0]).toBe("title: Kitchen Sink");
+    }).pipe(
+      Effect.provide(
+        Layer.succeed(
+          FileSystem.FileSystem,
+          FileSystem.makeNoop({ readFileString: () => Effect.succeed("source") }),
+        ),
+      ),
+    ),
   );
 });

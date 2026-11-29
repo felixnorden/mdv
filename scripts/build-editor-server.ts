@@ -13,7 +13,10 @@ import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, statSync } from "node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { Effect } from "effect";
+
 import { clientBuildStale, newestMtime } from "../packages/app/src/client-assets.ts";
+import { platformLayer } from "../packages/app/src/platform.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const binDir = path.join(root, "packages/editor/bin");
@@ -59,10 +62,12 @@ if (!existsSync(path.join(root, "node_modules"))) {
 }
 
 const indexMtime = existsSync(clientIndex) ? statSync(clientIndex).mtimeMs : null;
-const newestSource = clientInputs.reduce(
-  (newest, input) => Math.max(newest, newestMtime(input)),
-  0,
+const mtimes = await Promise.all(
+  clientInputs.map((input) =>
+    Effect.runPromise(newestMtime(input).pipe(Effect.provide(platformLayer))),
+  ),
 );
+const newestSource = mtimes.reduce((newest, value) => Math.max(newest, value), 0);
 
 if (clientBuildStale({ indexMtime, newestSourceMtime: newestSource })) {
   console.log(indexMtime === null ? "building client (missing)…" : "building client (stale)…");

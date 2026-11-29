@@ -1,5 +1,10 @@
 // @effect-diagnostics asyncFunction:off
-import { Effect } from "effect";
+// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off
+import { Effect, Layer } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import * as PlatformError from "effect/PlatformError";
+import { NodePath } from "@effect/platform-node";
 import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +12,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { assetPolicy, resolveAsset } from "./assets.ts";
+import { testPlatform } from "./test-platform.ts";
 
 const roots: string[] = [];
 
@@ -25,8 +31,12 @@ const outcome = (root: string, urlPath: string, prefix = "/local/") =>
     Effect.match(resolveAsset(root, urlPath, prefix), {
       onFailure: (error) => ({ ok: false as const, error }),
       onSuccess: (path) => ({ ok: true as const, path }),
-    }),
+    }).pipe(Effect.provide(testPlatform)),
   );
+
+/** A file system whose real path is scripted, so the escape test sees the double. */
+const scriptedRealPath = (realPath: FileSystem.FileSystem["realPath"]) =>
+  Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ realPath }));
 
 describe("resolveAsset", () => {
   it("resolves a file inside the root", async () => {
@@ -76,6 +86,60 @@ describe("resolveAsset", () => {
     });
   });
 
+  it("rejects an escape the platform's real path reports", async () => {
+    const result = await Effect.runPromise(
+      Effect.match(
+        resolveAsset("/root", "/local/a.md").pipe(
+          Effect.provide([
+            scriptedRealPath((path) =>
+              Effect.succeed(path === "/root" ? "/root" : "/elsewhere/secret.md"),
+            ),
+            NodePath.layer,
+          ]),
+        ),
+        {
+          onFailure: (error) => ({ ok: false as const, error }),
+          onSuccess: (path) => ({ ok: true as const, path }),
+        },
+      ),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { status: 403, reason: "symlinkEscape" },
+    });
+  });
+
+  it("answers 404 with reason missing when the platform reports NotFound", async () => {
+    const result = await Effect.runPromise(
+      Effect.match(
+        resolveAsset("/root", "/local/a.md").pipe(
+          Effect.provide([
+            scriptedRealPath(() =>
+              Effect.fail(
+                PlatformError.systemError({
+                  _tag: "NotFound",
+                  module: "FileSystem",
+                  method: "realPath",
+                }),
+              ),
+            ),
+            NodePath.layer,
+          ]),
+        ),
+        {
+          onFailure: (error) => ({ ok: false as const, error }),
+          onSuccess: (path) => ({ ok: true as const, path }),
+        },
+      ),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { status: 404, reason: "missing" },
+    });
+  });
+
   it("answers 404 for a missing file", async () => {
     const root = makeRoot();
 
@@ -113,22 +177,25 @@ describe("resolveAsset", () => {
 });
 
 describe("assetPolicy", () => {
-  it("serves raster images inline", () => {
-    expect(assetPolicy("a.png")).toEqual({ contentType: "image/png", inline: true });
-    expect(assetPolicy("a.jpeg")).toEqual({ contentType: "image/jpeg", inline: true });
-    expect(assetPolicy("a.gif")).toEqual({ contentType: "image/gif", inline: true });
-    expect(assetPolicy("a.webp")).toEqual({ contentType: "image/webp", inline: true });
+  const policyOf = (file: string) =>
+    Effect.runPromise(assetPolicy(file).pipe(Effect.provide(testPlatform)));
+
+  it("serves raster images inline", async () => {
+    expect(await policyOf("a.png")).toEqual({ contentType: "image/png", inline: true });
+    expect(await policyOf("a.jpeg")).toEqual({ contentType: "image/jpeg", inline: true });
+    expect(await policyOf("a.gif")).toEqual({ contentType: "image/gif", inline: true });
+    expect(await policyOf("a.webp")).toEqual({ contentType: "image/webp", inline: true });
   });
 
-  it("serves markdown and plain text inline", () => {
-    expect(assetPolicy("a.md").contentType).toContain("text/markdown");
-    expect(assetPolicy("a.txt").contentType).toContain("text/plain");
-    expect(assetPolicy("a.md").inline).toBe(true);
+  it("serves markdown and plain text inline", async () => {
+    expect((await policyOf("a.md")).contentType).toContain("text/markdown");
+    expect((await policyOf("a.txt")).contentType).toContain("text/plain");
+    expect((await policyOf("a.md")).inline).toBe(true);
   });
 
-  it("serves every other file as an attachment that must not sniff", () => {
+  it("serves every other file as an attachment that must not sniff", async () => {
     for (const file of ["a.html", "a.svg", "a.js"]) {
-      const policy = assetPolicy(file);
+      const policy = await policyOf(file);
       expect(policy.inline).toBe(false);
       expect(policy.contentType).toBe("application/octet-stream");
     }

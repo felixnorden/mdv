@@ -39,11 +39,8 @@ import * as FileSystem from "effect/FileSystem";
 import { Digest, SecureRandom } from "effect/crypto";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { stat } from "node:fs/promises";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import appPackage from "../package.json" with { type: "json" };
 
@@ -74,9 +71,17 @@ import { mintSessionId } from "./session-identity.ts";
 import { fileSource, hashSource } from "./sources/file-source.ts";
 import { createFrameSource } from "./sources/frame-source.ts";
 
-const clientDir = defaultClientDir();
-const clientIndex = join(clientDir, "index.html");
-const viteConfig = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
+/** The one place the client directory and the Vite config resolve per command. */
+const clientPaths = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const clientDir = yield* defaultClientDir;
+  const viteConfig = yield* path
+    .fromFileUrl(new URL("../vite.config.ts", import.meta.url))
+    .pipe(Effect.orElseSucceed(() => new URL("../vite.config.ts", import.meta.url).pathname));
+
+  return { clientDir, clientIndex: path.join(clientDir, "index.html"), viteConfig };
+});
+
 const compiled = isCompiled(import.meta.url);
 
 const missingClient = (): BuildError =>
@@ -87,7 +92,7 @@ const missingClient = (): BuildError =>
 /** One megabyte per process; rotation waits for OP-7. */
 const LOG_CAP_BYTES = 1024 * 1024;
 
-const buildClient = (): Effect.Effect<void, BuildError> =>
+const buildClient = (viteConfig: string): Effect.Effect<void, BuildError> =>
   compiled
     ? Effect.fail(missingClient())
     : Effect.tryPromise({
@@ -103,7 +108,7 @@ const buildClient = (): Effect.Effect<void, BuildError> =>
       });
 
 /** Editor mode's standard output is the frame stream: Vite must stay silent. */
-const buildClientQuietly = (): Effect.Effect<void, BuildError> =>
+const buildClientQuietly = (viteConfig: string): Effect.Effect<void, BuildError> =>
   compiled
     ? Effect.fail(missingClient())
     : Effect.tryPromise({
@@ -117,14 +122,20 @@ const buildClientQuietly = (): Effect.Effect<void, BuildError> =>
           }),
       });
 
-const readSource = (file: string): Effect.Effect<string, ReadError> =>
-  Effect.try({
-    try: () => readFileSync(file, "utf8"),
-    catch: (cause) =>
-      ReadError.make({
-        path: file,
-        message: cause instanceof Error ? cause.message : String(cause),
-      }),
+const readSource = (file: string): Effect.Effect<string, ReadError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    return yield* fileSystem
+      .readFileString(file)
+      .pipe(Effect.mapError((error) => ReadError.make({ path: file, message: error.message })));
+  });
+
+/** A missing or unreadable file is a null value, never a session fault. */
+const readBytes = (file: string): Effect.Effect<Uint8Array | null, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const read = yield* Effect.option(fileSystem.readFile(file));
+    return Option.isNone(read) ? null : read.value;
   });
 
 const defaultsConfiguration = (): NormalizedConfiguration => {
@@ -133,25 +144,32 @@ const defaultsConfiguration = (): NormalizedConfiguration => {
   return validated.config;
 };
 
-const userSheetsOf = (config: NormalizedConfiguration): UserSheets => {
-  const sheet = (key: string): UserSheetInput | null => {
-    const value = config.values[key]?.value;
-    if (typeof value !== "string") return null;
-    try {
-      return { css: readFileSync(value, "utf8"), dir: dirname(value) };
-    } catch {
-      return null;
-    }
-  };
+const userSheetsOf = (
+  config: NormalizedConfiguration,
+): Effect.Effect<UserSheets, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
 
-  return { markdown: sheet("theme.markdown_css"), code: sheet("theme.code_css") };
-};
+    const sheet = (
+      key: string,
+    ): Effect.Effect<UserSheetInput | null, never, FileSystem.FileSystem> =>
+      Effect.gen(function* () {
+        const value = config.values[key]?.value;
+        if (typeof value !== "string") return null;
+        const bytes = yield* readBytes(value);
+        if (bytes === null) return null;
+        return { css: new TextDecoder().decode(bytes), dir: path.dirname(value) };
+      });
+
+    return { markdown: yield* sheet("theme.markdown_css"), code: yield* sheet("theme.code_css") };
+  });
 
 /** The server's own command edge: one source, one destination, no adapter. */
 const runExportCommand = (file: string, destination: string) =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
     const path = yield* Path.Path;
+    const { clientDir, clientIndex, viteConfig } = yield* clientPaths;
     const source = yield* readSource(file);
     const sourcePath = path.resolve(file);
     const target = yield* resolveExportTarget({
@@ -170,7 +188,11 @@ const runExportCommand = (file: string, destination: string) =>
     );
     const renderOptions = projectRenderOptions(config);
 
-    yield* ensureClientBuild({ exists: () => existsSync(clientIndex), build: buildClientQuietly });
+    const fs = yield* FileSystem.FileSystem;
+    yield* ensureClientBuild({
+      exists: () => fs.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
+      build: () => buildClientQuietly(viteConfig),
+    });
 
     const built = yield* buildHtmlExport({
       source,
@@ -181,7 +203,7 @@ const runExportCommand = (file: string, destination: string) =>
       roots: { sourceRoot: path.dirname(sourcePath), imageRoot: renderOptions.imageRoot },
       allowRemote: renderOptions.allowRemote,
       tocListType: renderOptions.tocListType,
-      userSheets: userSheetsOf(config),
+      userSheets: yield* userSheetsOf(config),
     }).pipe(Effect.mapError((error) => UsageError.make({ message: error.message })));
 
     const written = yield* writeOutput({
@@ -203,7 +225,10 @@ const runExportCommand = (file: string, destination: string) =>
 const runServer = (file: string, open: boolean) =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
-    const absolute = resolve(file);
+    const path = yield* Path.Path;
+    const fs = yield* FileSystem.FileSystem;
+    const { clientDir, clientIndex, viteConfig } = yield* clientPaths;
+    const absolute = path.resolve(file);
     const rendered = yield* Ref.make<DocumentModel | null>(null);
     const initialSource = yield* Ref.make("");
 
@@ -216,8 +241,8 @@ const runServer = (file: string, open: boolean) =>
           yield* Ref.set(initialSource, source);
         }),
       ensureClient: ensureClientBuild({
-        exists: () => existsSync(clientIndex),
-        build: buildClient,
+        exists: () => fs.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
+        build: () => buildClient(viteConfig),
       }),
       start: () =>
         Effect.gen(function* () {
@@ -244,7 +269,7 @@ const runServer = (file: string, open: boolean) =>
               clientDir,
               localRoot: fileProducer.localRoot,
               imageRoot: defaultRenderOptions.imageRoot,
-              fileName: basename(file),
+              fileName: path.basename(file),
               title: document.title,
               currentSnapshot: preview.currentSnapshot,
               currentSession: Effect.succeed(null),
@@ -302,14 +327,17 @@ const runEditor = (
 > =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
+    const pathService = yield* Path.Path;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const { clientDir, clientIndex, viteConfig } = yield* clientPaths;
     const httpContext = yield* Effect.context<
       HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
     >();
-    const digestContext = yield* Effect.context<Digest.Digest>();
+    const platformContext = yield* Effect.context<Digest.Digest | FileSystem.FileSystem>();
 
     const directory = yield* editorLogDirectory;
     const path = logFile ?? logFilePath({ directory: directory.dir, pid: process.pid });
-    yield* Effect.sync(() => mkdirSync(dirname(path), { recursive: true }));
+    yield* Effect.sync(() => mkdirSync(pathService.dirname(path), { recursive: true }));
 
     const sink = createLogSink({
       path,
@@ -328,7 +356,7 @@ const runEditor = (
       readonly open: (path: string) => Effect.Effect<void>;
     }): Effect.Effect<PageHandle, never, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
-        const localRoot = options.path === "" ? null : dirname(options.path);
+        const localRoot = options.path === "" ? null : pathService.dirname(options.path);
         const frameProducer = yield* createFrameSource({ render: options.render });
 
         // One page per process: the session layer's scope outlives this call.
@@ -349,14 +377,16 @@ const runEditor = (
           const member = yield* Ref.get(sessionRef);
           if (member === null) return null;
           const sheets = yield* Ref.get(stylesheetsRef);
-          const addressOf = (slot: "markdown" | "code"): Effect.Effect<string | null> =>
+          const addressOf = (
+            slot: "markdown" | "code",
+          ): Effect.Effect<string | null, never, FileSystem.FileSystem> =>
             Effect.gen(function* () {
               const file = sheets[slot];
               if (file === null) return null;
               const bytes = yield* readBytes(file.path);
               if (bytes === null) return null;
               return yield* stylesheetAddress(slot, bytes).pipe(
-                Effect.provideContext(digestContext),
+                Effect.provideContext(platformContext),
               );
             });
           return {
@@ -385,12 +415,8 @@ const runEditor = (
               if (root === null) return;
               const resolved = yield* Effect.result(resolveAsset(root, href));
               if (Result.isFailure(resolved)) return; // silent: no frame, no stage
-              const stats = yield* Effect.tryPromise({
-                try: () => stat(resolved.success),
-                catch: (cause) =>
-                  ReadError.make({ path: resolved.success, message: String(cause) }),
-              }).pipe(Effect.option);
-              if (Option.isNone(stats) || !stats.value.isFile()) return;
+              const stats = yield* Effect.option(fileSystem.stat(resolved.success));
+              if (Option.isNone(stats) || stats.value.type !== "File") return;
               yield* options.open(resolved.success);
             }),
           stylesheets: Ref.get(stylesheetsRef),
@@ -420,8 +446,8 @@ const runEditor = (
       });
 
     const ensureClient = ensureClientBuild({
-      exists: () => existsSync(clientIndex),
-      build: buildClientQuietly,
+      exists: () => fileSystem.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
+      build: () => buildClientQuietly(viteConfig),
     });
 
     const runExport = (input: {
@@ -455,12 +481,12 @@ const runEditor = (
           render: (text) => renderer.render(text, renderOptions),
           clientDir,
           roots: {
-            sourceRoot: input.request.path === "" ? null : dirname(input.request.path),
+            sourceRoot: input.request.path === "" ? null : pathService.dirname(input.request.path),
             imageRoot: renderOptions.imageRoot,
           },
           allowRemote: renderOptions.allowRemote,
           tocListType: renderOptions.tocListType,
-          userSheets: userSheetsOf(input.configuration),
+          userSheets: yield* userSheetsOf(input.configuration),
         });
 
         return { bytes: built.bytes, fetchedRemote: built.fetchedRemote };
@@ -474,7 +500,8 @@ const runEditor = (
       startPage,
       render: (text, options) => renderer.render(text, options),
       ensureClient,
-      stylesheet: (slot, file) => stylesheet(slot, file).pipe(Effect.provideContext(digestContext)),
+      stylesheet: (slot, file) =>
+        stylesheet(slot, file).pipe(Effect.provideContext(platformContext)),
       export: (input, report, cancel) =>
         runExportJob(
           {
@@ -546,16 +573,10 @@ const failureMessage = async (effect: Effect.Effect<unknown, Error>): Promise<st
     : String(error);
 };
 
-/** A missing or unreadable file is a null address, never a session fault. */
-const readBytes = (file: string): Effect.Effect<Uint8Array | null> =>
-  Effect.exit(Effect.sync(() => readFileSync(file))).pipe(
-    Effect.map((read) => (Exit.isSuccess(read) ? read.value : null)),
-  );
-
 const stylesheet = (
   slot: "markdown" | "code",
   file: string,
-): Effect.Effect<string | null, never, Digest.Digest> =>
+): Effect.Effect<string | null, never, Digest.Digest | FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const bytes = yield* readBytes(file);
     if (bytes === null) return null;
@@ -577,6 +598,7 @@ const printExportBytes = (input: {
   | SecureRandom.SecureRandom
 > =>
   Effect.gen(function* () {
+    const pathService = yield* Path.Path;
     const found = yield* discover({ browser: null });
     if (!found.ok) return yield* UsageError.make({ message: found.message });
     const token = yield* mintSessionId;
@@ -602,7 +624,7 @@ const printExportBytes = (input: {
                 deadlineMs: deadlineMsFor(input.source.length, input.built.fetchedRemote),
                 header: input.options.header,
                 footer: input.options.footer,
-                pageName: basename(input.sourcePath),
+                pageName: pathService.basename(input.sourcePath),
                 families: [],
               },
             ),
