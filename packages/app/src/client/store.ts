@@ -225,6 +225,14 @@ export const applyServerMessage = (state: PreviewState, message: ServerMessage):
   return applyPatch(state, message);
 };
 
+/**
+ * A document message clears the banner, except the success copy: the export's
+ * sentence lives until the next export, error or reconnect, so a save does not
+ * take the reader's confirmation away.
+ */
+const bannerAfterDocument = (banner: Banner | null): Banner | null =>
+  banner?.tone === "success" ? banner : null;
+
 const applySnapshot = (state: PreviewState, message: SnapshotMessage): PreviewState => ({
   ...state,
   title: message.title,
@@ -245,6 +253,6 @@ const applyPatch = (state: PreviewState, message: PatchMessage): PreviewState =>
     lastSeq: message.seq,
     order: message.order ?? state.order,
     blocks,
-    banner: null,
+    banner: bannerAfterDocument(state.banner),
   };
 };

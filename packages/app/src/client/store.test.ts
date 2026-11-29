@@ -396,6 +396,36 @@ describe("the export slice", () => {
     });
   });
 
+  it("keeps the success sentence through a document patch and drops it on a snapshot", () => {
+    const written = applyServerMessage(requestExport(openOn(sessionState())), {
+      _tag: "exportResult",
+      outcome: "written",
+      fileName: "a.html",
+      format: "html",
+    });
+
+    const patched = applyServerMessage(written, {
+      _tag: "patch",
+      seq: 2,
+      title: null,
+      upserts: [],
+      removed: [],
+    });
+    expect(patched.banner).toEqual({
+      stage: "export",
+      message: "Exported to a.html",
+      tone: "success",
+    });
+
+    const snapped = applyServerMessage(written, {
+      _tag: "snapshot",
+      seq: 2,
+      title: null,
+      blocks: [],
+    });
+    expect(snapped.banner).toBeNull();
+  });
+
   it("returns the sheet to its idle body when the export is cancelled", () => {
     const state = requestExport(openOn(sessionState({ exportFormat: "html" })));
 
