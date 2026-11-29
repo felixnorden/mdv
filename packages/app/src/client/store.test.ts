@@ -1,6 +1,7 @@
 import type {
   BlockId,
   CursorMessage,
+  ExportStage,
   PatchMessage,
   SessionMessage,
   SnapshotMessage,
@@ -10,8 +11,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyServerMessage,
+  cancelExport,
+  closeExport,
+  connectionClosed,
   connectionOpened,
   emptyPreviewState,
+  idleExport,
+  openExport,
+  requestExport,
   type PreviewState,
 } from "./store.ts";
 
@@ -196,7 +203,7 @@ describe("applyServerMessage", () => {
 
     const next = applyServerMessage(state, errorOf("render", "boom"));
 
-    expect(next.banner).toEqual({ stage: "render", message: "boom" });
+    expect(next.banner).toEqual({ stage: "render", message: "boom", tone: "error" });
     expect(next.order).toBe(state.order);
     expect(next.blocks).toBe(state.blocks);
   });
@@ -350,5 +357,186 @@ describe("connectionOpened", () => {
     for (const member of members) {
       expect(applyServerMessage(state, member).lastSeq).not.toBe(0);
     }
+  });
+});
+
+describe("the export slice", () => {
+  const sessionState = (overrides: Partial<SessionMessage> = {}): PreviewState =>
+    applyServerMessage(emptyPreviewState, sessionOf(overrides));
+
+  /** What the shell will do: hand the session's format to the open transition. */
+  const openOn = (state: PreviewState): PreviewState =>
+    openExport(state, state.session?.exportFormat ?? "pdf");
+
+  const progressOf = (stage: ExportStage, fraction: number) =>
+    ({ _tag: "exportProgress", stage, fraction }) as const;
+
+  it("ignores an export progress when no request is pending", () => {
+    const state = openOn(sessionState());
+
+    expect(applyServerMessage(state, progressOf("print", 0.7))).toBe(state);
+  });
+
+  it("closes the sheet and keeps the file when a written result arrives", () => {
+    const state = requestExport(openOn(sessionState({ exportFormat: "html" })));
+
+    const next = applyServerMessage(state, {
+      _tag: "exportResult",
+      outcome: "written",
+      fileName: "a.html",
+      format: "html",
+    });
+
+    expect(next.export.pending).toBeNull();
+    expect(next.export.sheet).toBe(false);
+    expect(next.banner).toEqual({
+      stage: "export",
+      message: "Exported to a.html",
+      tone: "success",
+    });
+  });
+
+  it("returns the sheet to its idle body when the export is cancelled", () => {
+    const state = requestExport(openOn(sessionState({ exportFormat: "html" })));
+
+    const next = applyServerMessage(state, {
+      _tag: "exportResult",
+      outcome: "cancelled",
+      fileName: "a.html",
+      format: "html",
+    });
+
+    expect(next.export.sheet).toBe(true);
+    expect(next.export.pending).toBeNull();
+    expect(next.export.format).toBe("html");
+    expect(next.banner).toBeNull();
+  });
+
+  it("treats an export-stage error as the failure path and closes nothing", () => {
+    const state = requestExport(openOn(sessionState()));
+
+    const next = applyServerMessage(state, {
+      _tag: "error",
+      stage: "export",
+      failureStage: "print",
+      message: "Markdown Viewer: the export failed.",
+    });
+
+    expect(next.banner).toMatchObject({ stage: "export", failureStage: "print", tone: "error" });
+    expect(next.export.pending).toBeNull();
+    expect(next.export.cancelling).toBe(false);
+    expect(next.export.sheet).toBe(true);
+  });
+
+  it("returns the running state to idle when the connection is reopened", () => {
+    const state = applyServerMessage(
+      requestExport(openOn(sessionState({ exportFormat: "html" }))),
+      progressOf("print", 0.5),
+    );
+
+    const next = connectionOpened(state);
+
+    expect(next.export).toEqual({ ...idleExport, format: "html" });
+  });
+
+  it("opens on the configured format, falls back to pdf, and a later frame leaves it alone", () => {
+    const configured = openOn(sessionState({ exportFormat: "html", canExport: true }));
+    const fallback = openOn(sessionState());
+
+    expect(configured.export.format).toBe("html");
+    expect(fallback.export.format).toBe("pdf");
+
+    const later = applyServerMessage(
+      configured,
+      sessionOf({ exportFormat: "pdf", canExport: false }),
+    );
+
+    expect(later.export.format).toBe("html");
+    expect(later.export.sheet).toBe(true);
+  });
+
+  it("closes the sheet for the store's part in a written result and keeps the choice", () => {
+    const state = openExport(sessionState({ exportFormat: "html" }), "html");
+
+    const next = closeExport(state);
+
+    expect(next.export.sheet).toBe(false);
+    expect(next.export.format).toBe("html");
+  });
+
+  it("returns the body to idle at once and sets the guard on a cancel press", () => {
+    const state = applyServerMessage(
+      requestExport(openOn(sessionState())),
+      progressOf("print", 0.5),
+    );
+
+    const next = cancelExport(state);
+
+    expect(next.export.pending).toBeNull();
+    expect(next.export.progress).toBeNull();
+    expect(next.export.cancelling).toBe(true);
+    expect(next.export.sheet).toBe(true);
+    expect(next.export.format).toBe("pdf");
+  });
+
+  it("clears the cancel guard on any export frame", () => {
+    const cancelled = cancelExport(requestExport(openOn(sessionState())));
+
+    const result = applyServerMessage(cancelled, {
+      _tag: "exportResult",
+      outcome: "cancelled",
+      fileName: "a.pdf",
+      format: "pdf",
+    });
+    const progress = applyServerMessage(cancelled, progressOf("print", 0.5));
+
+    expect(result.export.cancelling).toBe(false);
+    expect(result.export.sheet).toBe(true);
+    expect(result.banner).toBeNull();
+    expect(progress.export.cancelling).toBe(false);
+  });
+
+  it("applies a result even when nothing is pending", () => {
+    const cancelled = cancelExport(requestExport(openOn(sessionState())));
+
+    const next = applyServerMessage(cancelled, {
+      _tag: "exportResult",
+      outcome: "written",
+      fileName: "a.pdf",
+      format: "pdf",
+    });
+
+    expect(next.export.sheet).toBe(false);
+    expect(next.banner?.message).toBe("Exported to a.pdf");
+  });
+
+  it("ignores a request while a cancel is unsettled", () => {
+    const cancelled = cancelExport(requestExport(openOn(sessionState())));
+
+    expect(requestExport(cancelled)).toBe(cancelled);
+  });
+
+  it("closes the sheet and keeps the format when the socket closes", () => {
+    const state = applyServerMessage(
+      requestExport(openOn(sessionState({ exportFormat: "html" }))),
+      progressOf("print", 0.5),
+    );
+
+    const next = connectionClosed(state);
+
+    expect(next.export).toEqual({ ...idleExport, format: "html" });
+    expect(next.banner).toBeNull();
+  });
+
+  it("never moves the bar backwards and stays inside 0-1", () => {
+    const pending = requestExport(openOn(sessionState()));
+    const high = applyServerMessage(pending, progressOf("print", 3 / 7));
+    const low = applyServerMessage(high, progressOf("write", 1 / 7));
+    const over = applyServerMessage(high, progressOf("print", 1.4));
+    const under = applyServerMessage(high, progressOf("print", -0.2));
+
+    expect(low.export.progress?.fraction).toBe(3 / 7);
+    expect(over.export.progress?.fraction).toBe(1);
+    expect(under.export.progress?.fraction).toBe(3 / 7);
   });
 });

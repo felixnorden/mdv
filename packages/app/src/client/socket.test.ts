@@ -255,3 +255,26 @@ describe("connectClient reconnect", () => {
     expect(timers.pending.size).toBe(0);
   });
 });
+
+describe("export senders", () => {
+  it("sends an export request as one frame", () => {
+    const timers = fakeTimers();
+    const { created, factory } = sockets();
+    const client = connect(factory, timers);
+
+    created[0].open();
+    client.send({ _tag: "export", format: "pdf" });
+
+    expect(created[0].sent.at(-1)).toBe(`{"_tag":"export","format":"pdf"}`);
+  });
+
+  it("drops an export request when the socket is not open", () => {
+    const timers = fakeTimers();
+    const { created, factory } = sockets();
+    const client = connect(factory, timers);
+
+    client.send({ _tag: "export", format: "pdf" });
+
+    expect(created[0].sent).toEqual([]);
+  });
+});

@@ -1,6 +1,7 @@
 import type {
   BlockId,
   CursorMessage,
+  ExportStage,
   PatchMessage,
   ServerMessage,
   SessionMessage,
@@ -8,9 +9,37 @@ import type {
   WireBlock,
 } from "@mdv/core/protocol";
 
+import type { BannerTone } from "./system/chrome.tsx";
+
 export type Banner = {
   readonly stage: string;
   readonly message: string;
+  /** `error` for a frame, `success` for a written export, `warning` for a reconnect. */
+  readonly tone: BannerTone;
+  /** The exporter's own stage, on a page export failure only. */
+  readonly failureStage?: string;
+};
+
+export type ExportFormat = "pdf" | "html";
+
+/** The page's one export task: one sheet, one request in flight, one bar. */
+export type ExportSlice = {
+  /** Open or not: the chosen format lives beside it, so a close keeps the choice. */
+  readonly sheet: boolean;
+  readonly format: ExportFormat;
+  readonly pending: ExportFormat | null;
+  /** Between a cancel press and the frame that answers it: Done and Cancel wait. */
+  readonly cancelling: boolean;
+  /** Typed by the wire's own stage union, behind `import type`. */
+  readonly progress: { readonly stage: ExportStage; readonly fraction: number } | null;
+};
+
+export const idleExport: ExportSlice = {
+  sheet: false,
+  format: "pdf",
+  pending: null,
+  cancelling: false,
+  progress: null,
 };
 
 /** Everything the page keeps between server messages. */
@@ -25,6 +54,7 @@ export type PreviewState = {
   readonly session: SessionMessage | null;
   /** The newest resolved cursor; `null` until the editor sends one. */
   readonly cursor: CursorMessage | null;
+  readonly export: ExportSlice;
 };
 
 export const emptyPreviewState: PreviewState = {
@@ -36,7 +66,11 @@ export const emptyPreviewState: PreviewState = {
   banner: null,
   session: null,
   cursor: null,
+  export: idleExport,
 };
+
+/** The slice back to idle, keeping the reader's format choice (grilled 54, 64). */
+const idleWith = (slice: ExportSlice): ExportSlice => ({ ...idleExport, format: slice.format });
 
 /**
  * PT-6/PT-3: a connection opened, so the floor is scoped to this connection and a
@@ -47,7 +81,58 @@ export const connectionOpened = (state: PreviewState): PreviewState => ({
   ...state,
   lastSeq: 0,
   banner: null,
+  export: idleWith(state.export),
 });
+
+/** The edge's close event: running state cleared, sheet closed, format kept. */
+export const connectionClosed = (state: PreviewState): PreviewState => ({
+  ...state,
+  export: idleWith(state.export),
+});
+
+/** Opens the sheet on the format the caller derived from the session member. */
+export const openExport = (state: PreviewState, format: ExportFormat): PreviewState => ({
+  ...state,
+  export: { ...state.export, sheet: true, format },
+});
+
+/** Closes the sheet; the format keeps the reader's choice (grilled 51). */
+export const closeExport = (state: PreviewState): PreviewState => ({
+  ...state,
+  export: { ...state.export, sheet: false },
+});
+
+/** One request at a time; a cancel press blocks a new request until it settles. */
+export const requestExport = (state: PreviewState): PreviewState =>
+  state.export.pending !== null || state.export.cancelling
+    ? state
+    : {
+        ...state,
+        export: { ...state.export, pending: state.export.format, progress: null },
+      };
+
+/**
+ * Idle at once, values kept, guard set: the answering frame is applied whenever
+ * it arrives, so a written result still closes the sheet and names its file.
+ */
+export const cancelExport = (state: PreviewState): PreviewState =>
+  state.export.pending === null
+    ? state
+    : {
+        ...state,
+        export: {
+          ...state.export,
+          pending: null,
+          progress: null,
+          cancelling: true,
+        },
+      };
+
+/** The bar never regresses and never leaves 0–1 (grilled 62). */
+const fractionOf = (slice: ExportSlice, frame: number): number => {
+  const clamped = Math.min(1, Math.max(0, frame));
+  return Math.max(slice.progress?.fraction ?? 0, clamped);
+};
 
 /**
  * The whole client contract is this pure reducer: an optional order, upserts,
@@ -57,7 +142,17 @@ export const applyServerMessage = (state: PreviewState, message: ServerMessage):
   if (message._tag === "ready") return { ...state, fileName: message.fileName };
 
   if (message._tag === "error") {
-    return { ...state, banner: { stage: message.stage, message: message.message } };
+    const exportFailure = message.stage === "export";
+    return {
+      ...state,
+      banner: {
+        stage: message.stage,
+        message: message.message,
+        tone: "error",
+        ...(message.failureStage === undefined ? {} : { failureStage: message.failureStage }),
+      },
+      export: exportFailure ? { ...state.export, pending: null, cancelling: false } : state.export,
+    };
   }
 
   // Both branches sit before the document stale-seq guard (G-32).
@@ -74,8 +169,54 @@ export const applyServerMessage = (state: PreviewState, message: ServerMessage):
     return message.seq < state.lastSeq ? state : { ...state, cursor: message };
   }
 
-  // An export observation changes no document; the shell reads it in its own slice.
-  if (message._tag === "exportProgress" || message._tag === "exportResult") return state;
+  // A progress before any request is stale; a result is always applied, because
+  // the export did finish even when a cancel press already returned the body.
+  if (message._tag === "exportProgress") {
+    if (state.export.pending === null) {
+      // A late progress is stale for the bar, but it is still news that the job
+      // is alive, so it settles a cancel press.
+      return state.export.cancelling
+        ? { ...state, export: { ...state.export, cancelling: false } }
+        : state;
+    }
+    return {
+      ...state,
+      export: {
+        ...state.export,
+        cancelling: false,
+        progress: {
+          // A bar keeps the highest stage it has reported, not the latest frame's.
+          stage:
+            state.export.progress !== null &&
+            fractionOf(state.export, message.fraction) === state.export.progress.fraction
+              ? state.export.progress.stage
+              : message.stage,
+          fraction: fractionOf(state.export, message.fraction),
+        },
+      },
+    };
+  }
+
+  if (message._tag === "exportResult") {
+    const idle: ExportSlice = {
+      ...state.export,
+      pending: null,
+      cancelling: false,
+      progress: null,
+    };
+    return {
+      ...state,
+      export: { ...idle, sheet: message.outcome === "written" ? false : idle.sheet },
+      banner:
+        message.outcome === "written"
+          ? {
+              stage: "export",
+              message: `Exported to ${message.fileName}`,
+              tone: "success",
+            }
+          : state.banner,
+    };
+  }
 
   if (message.seq <= state.lastSeq) return state; // PT-3
 

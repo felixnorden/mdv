@@ -98,7 +98,7 @@ describe("App", () => {
     const markup = render({
       state: stateOf({
         title: "Kitchen Sink",
-        banner: { stage: "render", message: "boom" },
+        banner: { stage: "render", message: "boom", tone: "error" },
       }),
     });
 
@@ -119,7 +119,7 @@ describe("App", () => {
 
   it("keeps the banner inside main and before the article", () => {
     const markup = render({
-      state: stateOf({ banner: { stage: "watch", message: "unreadable" } }),
+      state: stateOf({ banner: { stage: "watch", message: "unreadable", tone: "error" } }),
     });
     const main = markup.slice(markup.indexOf("<main"), markup.indexOf("</main>"));
 
@@ -362,7 +362,10 @@ describe("App", () => {
 
   it("hosts exactly one polite live region and keeps the banner an alert", () => {
     const markup = render({
-      state: stateOf({ ...blockState(), banner: { stage: "render", message: "boom" } }),
+      state: stateOf({
+        ...blockState(),
+        banner: { stage: "render", message: "boom", tone: "error" },
+      }),
     });
 
     expect(markup.match(/aria-live=/gu)?.length).toBe(1);
@@ -417,7 +420,7 @@ describe("App", () => {
     const markup = render({
       state: stateOf({
         ...blockState(),
-        banner: { stage: "protocol", message: "version mismatch" },
+        banner: { stage: "protocol", message: "version mismatch", tone: "error" },
       }),
       reconnecting: { attempts: 6 },
     });
@@ -439,7 +442,7 @@ describe("App", () => {
       <TestApp
         state={stateOf({
           ...blockState(),
-          banner: { stage: "watch", message: "unreadable" },
+          banner: { stage: "watch", message: "unreadable", tone: "error" },
         })}
       />,
     );
