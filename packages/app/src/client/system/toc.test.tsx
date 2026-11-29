@@ -50,4 +50,18 @@ describe("TableOfContents", () => {
   it("marks no row when no heading is active", () => {
     expect(render(ENTRIES, null)).not.toContain("aria-current");
   });
+
+  it("puts exactly one row in the tab order: the reading line", () => {
+    const markup = render(ENTRIES, "table");
+    const tabbable = [...markup.matchAll(/tabindex="(0|-1)"/gu)].map((match) => match[1]);
+
+    expect(tabbable).toEqual(["-1", "0", "-1"]);
+  });
+
+  it("falls back to the first row when no heading is active", () => {
+    const markup = render(ENTRIES, null);
+
+    expect([...markup.matchAll(/tabindex="0"/gu)]).toHaveLength(1);
+    expect(markup.indexOf('href="#lists"')).toBeLessThan(markup.indexOf('tabindex="0"'));
+  });
 });

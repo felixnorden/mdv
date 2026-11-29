@@ -141,6 +141,9 @@ document (column 1)   inspector (column 2, when open)
   height is legible without shrinking the target.
 - Two levels only: the rendered `h2` and `h3` (a document `h1` renders as `h2`). Fewer than two
   headings renders nothing.
+- One tab stop, not one per row. A roving tabindex keeps the reading line in the order (the first
+  row before a section is active); Arrow Up/Down, Home and End move inside the rail; leaving it
+  hands the tab stop back to the reading line. Twelve headings cost one Tab.
 - A click scrolls the heading clear of the sticky toolbar (`scroll-margin-block-start`), honours
   `scroll.smooth` and reduced motion, and writes the hash.
 - At 72rem and above the rail owns the leading gutter. `.preview-main` reserves the rail's width
@@ -153,6 +156,12 @@ document (column 1)   inspector (column 2, when open)
 
 The first tab stop is "Skip to document", visually hidden until focused. It targets
 `#preview-document`, the article, which accepts focus so the jump lands in the text, not the rail.
+Hidden means unpainted: the unfocused link is fully transparent and clipped, so no scroll can
+reveal it, while its box keeps the 44px target for the moment it takes focus. Position is not
+hiding: a box parked above the sticky bar still paints, and a trackpad bounce over the top edge
+translates the page and shows whatever sits there. Focusing restores the paint and the ring. The
+revealed link is a quiet chip on the surface with a hairline, never an inverted pill: the ring
+says it has focus, the chip stays in the system's own voice.
 
 ## Type
 

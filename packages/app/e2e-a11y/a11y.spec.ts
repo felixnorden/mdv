@@ -225,8 +225,8 @@ test("every panel control passes axe and shows a visible focus ring", async ({ p
       if (ring.inBody && ring.tag === "a") break;
     }
 
-    // Every rail row is a tab stop and paints the one focus ring.
-    expect(outline.length, "the rail rows join the tab order").toBeGreaterThan(1);
+    // The rail holds one tab stop; the arrows move inside it.
+    expect(outline.length, "the rail holds one tab stop").toBe(1);
     for (const ring of outline) {
       expect(ring.outlineWidth, `${ring.name} outline width`).toBeGreaterThan(0);
       expect(ring.outlineStyle, `${ring.name} outline style`).not.toBe("none");

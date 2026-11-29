@@ -176,7 +176,11 @@ a {
   outline-offset: var(--focus-offset);
 }
 
-/* Skip link: the first tab stop, visible only while focused. */
+/* Skip link: the first tab stop, invisible until focused. It is hidden by
+   paint, never by position: a box parked above the sticky bar still paints,
+   and a trackpad bounce over the top edge translates the page and shows it.
+   Opacity zero and a clipped box paint nothing, so no scroll can reveal them;
+   focus restores the chip, its 44px target, and its ring. */
 .mdv-skip-link {
   position: absolute;
   inset-block-start: var(--space-2);
@@ -187,14 +191,23 @@ a {
   /* The first tab stop is a control too: its target meets the 44px rule. */
   min-block-size: var(--hit-target);
   padding: var(--space-2) var(--space-3);
-  color: var(--color-bg);
-  background: var(--color-fg);
+  color: var(--color-fg);
+  font-size: var(--text-callout);
+  font-weight: var(--weight-medium);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   transform: translateY(calc(-1 * (var(--space-8) + var(--hit-target))));
+  opacity: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 
 .mdv-skip-link:focus-visible {
   transform: translateY(0);
+  opacity: 1;
+  clip-path: none;
+  pointer-events: auto;
 }
 
 /* ---------- Shell ---------- */

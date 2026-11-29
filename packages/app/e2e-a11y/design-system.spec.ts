@@ -716,6 +716,38 @@ test("the outline rail sits expanded in the gutter and lands the section", async
     expect(Math.min(...rows)).toBeGreaterThanOrEqual(44);
     await expect(nav.getByRole("link", { name: "Lists" })).toBeVisible();
 
+    // One tab stop for the whole rail: a roving tabindex, moved by the arrows.
+    // At rest it sits on the reading line, which at the top is the title row.
+    const tabbable = (): Promise<readonly (string | null)[]> =>
+      nav
+        .getByRole("link")
+        .evaluateAll((links) =>
+          links
+            .filter((link) => link.getAttribute("tabindex") !== "-1")
+            .map((link) => link.getAttribute("aria-label")),
+        );
+    const readingLine = await page
+      .locator('.mdv-toc__link[aria-current="location"]')
+      .getAttribute("aria-label");
+    expect(await tabbable(), "the tab stop follows the reading line").toEqual([readingLine]);
+
+    await nav.getByRole("link", { name: "Lists" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(nav.getByRole("link", { name: "Table" })).toBeFocused();
+    expect(await tabbable()).toEqual(["Table"]);
+
+    await page.keyboard.press("End");
+    await expect(nav.getByRole("link").last()).toBeFocused();
+
+    await page.keyboard.press("Home");
+    await expect(nav.getByRole("link").first()).toBeFocused();
+
+    // Tab leaves the rail in one press, not one per heading.
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest(".mdv-toc") === null)).toBe(
+      true,
+    );
+
     // The card stays in the gutter: its right edge clears the prose by a space step.
     const gap = await page.evaluate(() => {
       const rail = document.querySelector(".mdv-toc")?.getBoundingClientRect();

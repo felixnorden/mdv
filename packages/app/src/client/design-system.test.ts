@@ -291,6 +291,26 @@ describe("the design system's source rules", () => {
     ).toBe(true);
   });
 
+  it("hides the skip link by paint, never by position", () => {
+    const link = all.filter((declaration) => declaration.selector === ".mdv-skip-link");
+    const focused = all.filter(
+      (declaration) => declaration.selector === ".mdv-skip-link:focus-visible",
+    );
+
+    // A scroll bounce reveals anything parked above the sticky bar, so the box
+    // must paint nothing at all, not merely sit out of sight.
+    expect(link.some((d) => d.property === "opacity" && d.value === "0")).toBe(true);
+    expect(
+      link.some((d) => d.property === "clip-path" && d.value === "inset(50%)"),
+      "the clipped box is the second guard on the same paint",
+    ).toBe(true);
+    expect(
+      focused.some((d) => d.property === "opacity" && d.value === "1"),
+      "the focused link must paint its 44px target and its ring",
+    ).toBe(true);
+    expect(focused.some((d) => d.property === "clip-path" && d.value === "none")).toBe(true);
+  });
+
   it("keeps the hit target at 44px", () => {
     const target = all.find((declaration) => declaration.property === "--hit-target");
     expect(target?.value).toBeDefined();
