@@ -35,6 +35,7 @@ import {
   type PageExportHandlers,
   type PageHandle,
 } from "./editor-session.ts";
+import { ExportFailure } from "./export/build.ts";
 import { BuildError } from "./lifecycle.ts";
 import { PreviewSession } from "./preview-session.ts";
 import { startServer } from "./server.ts";
@@ -630,6 +631,70 @@ describe("runEditorSession", () => {
           { _tag: "exportResult", outcome: "cancelled", fileName: "a.html", format: "html" },
         ]);
       }),
+  );
+
+  it.effect("a refused second request cannot take the running request's cancel", () =>
+    Effect.gen(function* () {
+      let attempts = 0;
+      const run = yield* runSession({
+        chunks: [[encodeFrame(documentOf("# hello\n"))]],
+        export: (_request, report, cancel) =>
+          Effect.gen(function* () {
+            attempts += 1;
+            if (attempts > 1) {
+              return yield* ExportFailure.make({
+                stage: "busy",
+                message: "Markdown Viewer: an export to /docs/a.html as html is already running.",
+              });
+            }
+
+            yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
+            yield* cancel;
+            const result = {
+              _tag: "result" as const,
+              outcome: "cancelled" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
+      });
+
+      const handlers = lastPublished(run.published);
+      const first: ServerMessage[] = [];
+      const second: ServerMessage[] = [];
+      yield* handlers
+        .request({ format: "html", send: (message) => first.push(message) })
+        .pipe(Effect.provide(testPlatform));
+      yield* until(() => first.length === 1);
+
+      // The refused request arrives while the first one is still building.
+      yield* handlers
+        .request({ format: "pdf", send: (message) => second.push(message) })
+        .pipe(Effect.provide(testPlatform));
+      yield* until(() => second.length === 1);
+
+      // The first request's own cancel still reaches its job.
+      yield* handlers.cancel((message) => first.push(message)).pipe(Effect.provide(testPlatform));
+      yield* until(() => first.length === 2);
+
+      expect(second).toEqual([
+        {
+          _tag: "error",
+          stage: "export",
+          message: "Markdown Viewer: an export to /docs/a.html as html is already running.",
+          failureStage: "busy",
+        },
+      ]);
+      expect(first.at(-1)).toEqual({
+        _tag: "exportResult",
+        outcome: "cancelled",
+        fileName: "a.html",
+        format: "html",
+      });
+      expect(run.written.map((message) => message._tag)).toEqual(["ready"]);
+    }),
   );
 
   it.effect("a cancel on a fresh connection derives its answer from the live session", () =>

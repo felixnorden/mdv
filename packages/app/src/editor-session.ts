@@ -568,11 +568,16 @@ export const runEditorSession = (
           }
 
           const cancel = yield* Deferred.make<void>();
-          exportCancel = cancel;
-          pageRequest = {
-            format: input.format,
-            fileName: destinationNameOf(document.path, input.format),
-          };
+          // One export at a time: the job refuses a second request on its own
+          // admission, so only an admitted request may take the cell. A refused
+          // one that claimed it would strand the running export's cancel.
+          if (exportCancel === null) {
+            exportCancel = cancel;
+            pageRequest = {
+              format: input.format,
+              fileName: destinationNameOf(document.path, input.format),
+            };
+          }
 
           // Forked, not awaited: the connection's dispatch is sequential, so a
           // blocking request would queue the cancel frame behind the whole job.
