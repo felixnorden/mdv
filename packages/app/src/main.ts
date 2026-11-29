@@ -60,7 +60,7 @@ import { defaultClientDir, isCompiled } from "./client-assets.ts";
 import { loopbackOnly, parseArgs, UsageError } from "./cli.ts";
 import { currentVersion, formatVersion, VERSION_FAILURE } from "./version-report.ts";
 import { DEV_PORT } from "./dev-config.ts";
-import { runEditorSession, type PageHandle } from "./editor-session.ts";
+import { runEditorSession, type PageExportHandlers, type PageHandle } from "./editor-session.ts";
 import { stdinChunks, writeStdout } from "./editor-stdio.ts";
 import { BuildError, ensureClientBuild, preparePreview } from "./lifecycle.ts";
 import { createLogSink, logFilePath } from "./log-sink.ts";
@@ -374,6 +374,7 @@ const runEditor = (
         const sessionRef = yield* Ref.make<SessionMessage | null>(null);
         const cursorRef = yield* Ref.make<CursorMessage | null>(null);
         const stylesheetsRef = yield* Ref.make<StylesheetMap>({ markdown: null, code: null });
+        const pageExportRef = yield* Ref.make<PageExportHandlers | null>(null);
 
         // A reload re-reads the configured sheets, so an edited file gets a new address.
         const currentSession = Effect.gen(function* () {
@@ -423,6 +424,7 @@ const runEditor = (
               yield* options.open(resolved.success);
             }),
           stylesheets: Ref.get(stylesheetsRef),
+          pageExport: Ref.get(pageExportRef),
           updates: preview.updates,
         }).pipe(Effect.provideContext(httpContext));
 
@@ -445,6 +447,7 @@ const runEditor = (
           ),
           setStylesheet: (slot, file) =>
             Ref.update(stylesheetsRef, (current) => ({ ...current, [slot]: file })),
+          publishPageExport: (handlers) => Ref.set(pageExportRef, handlers),
         };
       });
 

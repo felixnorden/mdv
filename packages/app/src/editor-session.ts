@@ -11,6 +11,7 @@ import {
   type NormalizedConfiguration,
 } from "@mdv/core/config";
 import { createFrameDecoder, type FrameRead } from "@mdv/core/editor-frame";
+import { exportOptionEntries } from "@mdv/core/export";
 import {
   EDITOR_PROTOCOL_VERSION,
   type ConfigurationMessage,
@@ -20,7 +21,11 @@ import {
   type ExportMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
-import type { CursorMessage as PageCursorMessage, SessionMessage } from "@mdv/core/protocol";
+import type {
+  CursorMessage as PageCursorMessage,
+  ServerMessage,
+  SessionMessage,
+} from "@mdv/core/protocol";
 import { Deferred, Effect, Equal, Fiber, FileSystem, Path, Result, Schema, Stream } from "effect";
 import { Digest } from "effect/crypto";
 
@@ -32,6 +37,15 @@ import {
 } from "./export/slot.ts";
 import type { BuildError } from "./lifecycle.ts";
 import { bindLine, endLine, type LogSink } from "./log-sink.ts";
+
+/** The published page face of the export slot; `null` clears it at teardown. */
+export type PageExportHandlers = {
+  readonly request: (input: {
+    readonly format: "pdf" | "html";
+    readonly send: (message: ServerMessage) => void;
+  }) => Effect.Effect<void>;
+  readonly cancel: (send: (message: ServerMessage) => void) => Effect.Effect<void>;
+};
 
 /** The bound page: its one address, and the channels to its sources. */
 export type PageHandle = {
@@ -48,6 +62,8 @@ export type PageHandle = {
     slot: "markdown" | "code",
     file: { readonly path: string } | null,
   ) => Effect.Effect<void>;
+  /** Publishes the page's face of the export slot, or clears it at teardown. */
+  readonly publishPageExport: (handlers: PageExportHandlers | null) => Effect.Effect<void>;
 };
 
 export class PageError extends Schema.TaggedError<PageError, { readonly brand: unique symbol }>()(
@@ -124,6 +140,30 @@ const observationFrame = (
         path: destination,
         format: observation.format,
       };
+
+/** The slot's neutral observations, carried back as the page wire's frames. */
+const pageObservationFrame = (observation: ExportObservation): ServerMessage =>
+  observation._tag === "progress"
+    ? { _tag: "exportProgress", stage: observation.stage, fraction: observation.fraction }
+    : {
+        _tag: "exportResult",
+        outcome: observation.outcome,
+        // The page never learns a path: the destination's base name is all it gets.
+        fileName: observation.fileName,
+        format: observation.format,
+      };
+
+/** The page wire's one error shape; the editor's `errorFrame` carries its own version. */
+const pageErrorFrame = (message: string, failureStage?: string): ServerMessage => ({
+  _tag: "error",
+  stage: "export",
+  message,
+  ...(failureStage === undefined ? {} : { failureStage }),
+});
+
+/** Clears the published handlers; a session that never bound a page has none. */
+const clearPageExport = (handle: PageHandle | null): Effect.Effect<void> =>
+  handle === null ? Effect.void : handle.publishPageExport(null);
 
 const defaults = (): NormalizedConfiguration => {
   const validated = validateConfiguration([]);
@@ -212,6 +252,9 @@ export const runEditorSession = (
     let lastDocument: DocumentMessage | null = null;
     let lastFileName = "";
     let exportCancel: Deferred.Deferred<void> | null = null;
+    /** The page's last request, kept so a cancel that finds nothing running can answer. */
+    let pageRequest: { readonly format: "pdf" | "html"; readonly fileName: string } | null = null;
+    const exportContext = yield* Effect.context<ExportServices>();
     const exportFibers: Fiber.Fiber<unknown>[] = [];
     const reported = new Map<string, string>();
 
@@ -291,6 +334,9 @@ export const runEditorSession = (
           scrollMode: scrollModeOf(configuration),
           smoothScroll: booleanOf(configuration, "scroll.smooth", true),
           themeMode: themeModeOf(configuration),
+          exportFormat: configuredExportFormat(),
+          // A buffer with no path has no derivable destination, so no control renders.
+          canExport: lastDocument !== null && lastDocument.path !== "",
         };
 
         yield* page.pushSession(member);
@@ -401,6 +447,7 @@ export const runEditorSession = (
             url: handle.url,
           });
           yield* pushSession();
+          yield* handle.publishPageExport(pageExportHandlers());
           phase = "open";
           return;
         }
@@ -490,6 +537,126 @@ export const runEditorSession = (
         yield* Deferred.succeed(cancel, undefined);
       });
 
+    const configuredExportFormat = (): "pdf" | "html" =>
+      stringOf(configuration, "export.format") === "html" ? "html" : "pdf";
+
+    /** The destination the slot will write: the source's stem with the chosen extension. */
+    const destinationNameOf = (sourcePath: string, format: "pdf" | "html"): string => {
+      const name = paths.basename(sourcePath);
+      const extension = paths.extname(name);
+      return `${extension === "" ? name : name.slice(0, -extension.length)}.${format}`;
+    };
+
+    /**
+     * The page's face of the one export slot. The handlers read the session's
+     * values when they run, so an edit made after the page bound is what a page
+     * export writes. They share the editor's cancel cell: cancel from either
+     * carrier stops the same job.
+     */
+    const pageExportHandlers = (): PageExportHandlers => ({
+      request: (input) =>
+        Effect.gen(function* () {
+          const source = retainedText;
+          const document = lastDocument;
+          if (source === null || document === null || document.path === "") {
+            input.send(
+              pageErrorFrame(
+                "Markdown Viewer: this page is not attached to a document, so there is nothing to export.",
+              ),
+            );
+            return;
+          }
+
+          const cancel = yield* Deferred.make<void>();
+          exportCancel = cancel;
+          pageRequest = {
+            format: input.format,
+            fileName: destinationNameOf(document.path, input.format),
+          };
+
+          // Forked, not awaited: the connection's dispatch is sequential, so a
+          // blocking request would queue the cancel frame behind the whole job.
+          // A defect inside the fork is answered here, because the dispatch has
+          // already returned.
+          let sent = false;
+          const sendPage = (message: ServerMessage): void => {
+            sent = true;
+            input.send(message);
+          };
+          const fiber = yield* deps
+            .export(
+              {
+                source,
+                sourcePath: document.path,
+                format: input.format,
+                destination: null,
+                options: exportOptionEntries(configuration),
+                browser: null,
+                configuration,
+              },
+              (observation) =>
+                Effect.sync(() => {
+                  sendPage(pageObservationFrame(observation));
+                }),
+              Deferred.await(cancel),
+            )
+            .pipe(
+              Effect.matchEffect({
+                onFailure: (failure) =>
+                  Effect.sync(() => {
+                    sendPage(pageErrorFrame(failure.message, failure.stage));
+                  }),
+                onSuccess: () => Effect.void,
+              }),
+              Effect.catchCause(() =>
+                Effect.sync(() => {
+                  if (!sent) {
+                    sendPage(pageErrorFrame("Markdown Viewer: the export failed."));
+                  }
+                }),
+              ),
+              Effect.ensuring(
+                Effect.sync(() => {
+                  if (exportCancel === cancel) exportCancel = null;
+                }),
+              ),
+              Effect.forkChild,
+            );
+          exportFibers.push(fiber);
+        }).pipe(Effect.provideContext(exportContext)),
+      cancel: (sendPage) =>
+        Effect.gen(function* () {
+          const cancel = exportCancel;
+          if (cancel !== null) {
+            // The job's own result frame is the answer, sent to its requester.
+            exportCancel = null;
+            yield* Deferred.succeed(cancel, undefined);
+            return;
+          }
+
+          const document = lastDocument;
+          if (document === null || document.path === "") {
+            sendPage(
+              pageErrorFrame(
+                "Markdown Viewer: this page is not attached to a document, so there is nothing to export.",
+              ),
+            );
+            return;
+          }
+
+          const remembered = pageRequest ?? {
+            format: configuredExportFormat(),
+            fileName: destinationNameOf(document.path, configuredExportFormat()),
+          };
+          sendPage({
+            _tag: "exportResult",
+            outcome: "cancelled",
+            fileName: remembered.fileName,
+            format: remembered.format,
+          });
+        }).pipe(Effect.provideContext(exportContext)),
+    });
+
     const onRead = (read: FrameRead): Effect.Effect<void, never, ExportServices> => {
       if (read._tag === "message") {
         const value = read.value;
@@ -535,5 +702,6 @@ export const runEditorSession = (
       (fiber) => Fiber.join(fiber).pipe(Effect.orElseSucceed(() => undefined)),
       { concurrency: 1, discard: true },
     );
+    yield* clearPageExport(page);
     return completion() ?? "eof";
   });

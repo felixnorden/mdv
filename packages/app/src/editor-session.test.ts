@@ -29,7 +29,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect } from "vitest";
 
-import { runEditorSession, PageError, type PageHandle } from "./editor-session.ts";
+import {
+  runEditorSession,
+  PageError,
+  type PageExportHandlers,
+  type PageHandle,
+} from "./editor-session.ts";
 import { BuildError } from "./lifecycle.ts";
 import { PreviewSession } from "./preview-session.ts";
 import { startServer } from "./server.ts";
@@ -57,6 +62,23 @@ const modelOf = (): DocumentModel => ({
   headings: [],
   blocks: [],
 });
+
+/** The last handler set the session published; a later `null` clears it. */
+const lastPublished = (published: readonly (PageExportHandlers | null)[]): PageExportHandlers => {
+  const handlers = published.filter((candidate) => candidate !== null).at(-1);
+  if (handlers === undefined) throw new Error("the session published no page export handlers");
+  return handlers;
+};
+
+/** Yield until the predicate holds; a forked job reports on its own schedule. */
+const until = (predicate: () => boolean): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      if (predicate()) return;
+      yield* Effect.yieldNow;
+    }
+    throw new Error("the session never reached the expected state");
+  });
 
 const fixtureBlocks = [
   { id: "b1" as BlockId, range: { startLine: 1, endLine: 4 } },
@@ -97,6 +119,7 @@ const fakePage = (): PageHandle => ({
   currentSeq: Effect.succeed(0),
   currentBlocks: Effect.succeed(fixtureBlocks),
   setStylesheet: () => Effect.void,
+  publishPageExport: () => Effect.void,
 });
 
 const concat = (frames: readonly Uint8Array[]): Uint8Array => {
@@ -149,6 +172,7 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
     const sessions: SessionMessage[] = [];
     const cursors: CursorMessage[] = [];
     const pages: { fileName: string; path: string }[] = [];
+    const published: (import("./editor-session.ts").PageExportHandlers | null)[] = [];
     const order: string[] = [];
     let pageSeq = 0;
 
@@ -173,6 +197,10 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
           currentSeq: Effect.sync(() => pageSeq),
           currentBlocks: Effect.succeed(fixtureBlocks),
           setStylesheet: () => Effect.void,
+          publishPageExport: (handlers) =>
+            Effect.sync(() => {
+              published.push(handlers);
+            }),
         }));
 
     const fiber = yield* Effect.forkChild(
@@ -245,6 +273,7 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
       cursors,
       pages,
       order,
+      published,
       reason,
     };
   });
@@ -520,6 +549,104 @@ describe("runEditorSession", () => {
     }),
   );
 
+  it.effect(
+    "a page request reaches the slot and is mirrored only to the requesting connection",
+    () =>
+      Effect.gen(function* () {
+        const requested: import("./export/slot.ts").ExportSlotRequest[] = [];
+        const run = yield* runSession({
+          chunks: [[encodeFrame(documentOf("# hello\n"))]],
+          export: (request, report) =>
+            Effect.gen(function* () {
+              requested.push(request);
+              yield* report({ _tag: "progress", stage: "print", fraction: 0.5 });
+              const result = {
+                _tag: "result" as const,
+                outcome: "written" as const,
+                fileName: "a.html",
+                format: "html" as const,
+              };
+              yield* report(result);
+              return result;
+            }),
+        });
+
+        const handlers = lastPublished(run.published);
+        const frames: ServerMessage[] = [];
+        yield* handlers
+          .request({ format: "html", send: (message) => frames.push(message) })
+          .pipe(Effect.provide(testPlatform));
+        yield* until(() => frames.length === 2);
+
+        expect(requested[0]?.source).toBe("# hello\n");
+        expect(requested[0]?.sourcePath).toBe("/docs/a.md");
+        expect(requested[0]?.format).toBe("html");
+        expect(requested[0]?.destination).toBeNull();
+        expect(requested[0]?.browser).toBeNull();
+        const options = requested[0]?.options as readonly { readonly key: string }[];
+        expect(options.map((entry) => entry.key)).toContain("export.format");
+        expect(frames.map((message) => message._tag)).toEqual(["exportProgress", "exportResult"]);
+        expect(frames.at(-1)).toEqual({
+          _tag: "exportResult",
+          outcome: "written",
+          fileName: "a.html",
+          format: "html",
+        });
+      }),
+  );
+
+  it.effect(
+    "a cancel with nothing running answers one cancelled result naming the last request",
+    () =>
+      Effect.gen(function* () {
+        const run = yield* runSession({
+          chunks: [[encodeFrame(documentOf("# hello\n"))]],
+          export: (_request, report) =>
+            Effect.gen(function* () {
+              const result = {
+                _tag: "result" as const,
+                outcome: "written" as const,
+                fileName: "a.html",
+                format: "html" as const,
+              };
+              yield* report(result);
+              return result;
+            }),
+        });
+
+        const handlers = lastPublished(run.published);
+        const requested: ServerMessage[] = [];
+        yield* handlers
+          .request({ format: "html", send: (message) => requested.push(message) })
+          .pipe(Effect.provide(testPlatform));
+        yield* until(() => requested.length === 1);
+
+        const frames: ServerMessage[] = [];
+        yield* handlers
+          .cancel((message) => frames.push(message))
+          .pipe(Effect.provide(testPlatform));
+
+        expect(frames).toEqual([
+          { _tag: "exportResult", outcome: "cancelled", fileName: "a.html", format: "html" },
+        ]);
+      }),
+  );
+
+  it.effect("a cancel on a fresh connection derives its answer from the live session", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({ chunks: [[encodeFrame(documentOf("# hello\n"))]] });
+
+      const frames: ServerMessage[] = [];
+      yield* lastPublished(run.published)
+        .cancel((message) => frames.push(message))
+        .pipe(Effect.provide(testPlatform));
+
+      expect(frames).toEqual([
+        { _tag: "exportResult", outcome: "cancelled", fileName: "a.pdf", format: "pdf" },
+      ]);
+    }),
+  );
+
   it.effect("never writes a log line to the frame stream", () =>
     Effect.gen(function* () {
       const run = yield* runSession({
@@ -677,6 +804,7 @@ describe("runEditorSession", () => {
             currentSeq: Effect.succeed(1),
             currentBlocks: Effect.succeed(fixtureBlocks),
             setStylesheet: () => Effect.void,
+            publishPageExport: () => Effect.void,
           }),
       });
 
@@ -783,6 +911,7 @@ describe("runEditorSession", () => {
                 Effect.map((state): readonly CursorBlock[] => state?.blocks ?? []),
               ),
               setStylesheet: () => Effect.void,
+              publishPageExport: () => Effect.void,
             };
           }).pipe(Effect.provideContext(httpContext));
 

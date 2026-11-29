@@ -22,6 +22,7 @@ import { stylesheetAddress } from "@mdv/core/config";
 
 import { localAssetResponse, resolveAsset } from "./assets.ts";
 import { createClientHub, type Client, type ClientHub } from "./client-hub.ts";
+import type { PageExportHandlers } from "./editor-session.ts";
 
 /** One configured stylesheet: the resolved file the slot may serve. */
 export type StylesheetFile = {
@@ -47,7 +48,22 @@ export type ClientFrameDeps = {
   readonly currentCursor: Effect.Effect<CursorMessage | null>;
   /** SS-7: the sink that decides what a route means. Absent in preview mode. */
   readonly link?: (href: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>;
+  /** The page's face of the export slot. Absent in preview mode and before a bind. */
+  readonly pageExport?: Effect.Effect<PageExportHandlers | null>;
 };
+
+/** The page wire's one error shape; the editor's `errorFrame` is not reused. */
+const pageError = (message: string, failureStage?: string): ServerMessage => ({
+  _tag: "error",
+  stage: "export",
+  message,
+  ...(failureStage === undefined ? {} : { failureStage }),
+});
+
+const notAttached =
+  "Markdown Viewer: this page is not attached to a document, so there is nothing to export.";
+
+const exportFailed = "Markdown Viewer: the export failed.";
 
 /**
  * The frame dispatch is a pure function over an abstract `Client` so the Node
@@ -107,6 +123,32 @@ export const handleClientFrame = (
     if (message._tag === "link") {
       const link = deps.link;
       if (link !== undefined) yield* link(message.href);
+      return;
+    }
+
+    // The export conversation is per connection and never touches a document.
+    if (message._tag === "export" || message._tag === "exportCancel") {
+      const handlers = deps.pageExport === undefined ? null : yield* deps.pageExport;
+      if (handlers === null) {
+        deps.client.send(encodeServerMessage(pageError(notAttached)));
+        return;
+      }
+
+      // One flag per branch, closed over this connection's own `send`: a handler
+      // that already answered gets no second frame, and one that died before
+      // answering gets exactly one.
+      let answered = false;
+      const sendOnce = (out: ServerMessage): void => {
+        answered = true;
+        deps.client.send(encodeServerMessage(out));
+      };
+
+      const exit =
+        message._tag === "export"
+          ? yield* Effect.exit(handlers.request({ format: message.format, send: sendOnce }))
+          : yield* Effect.exit(handlers.cancel(sendOnce));
+
+      if (Exit.isFailure(exit) && !answered) sendOnce(pageError(exportFailed));
       return;
     }
 
@@ -176,6 +218,8 @@ export type ServerOptions = {
   readonly currentCursor: Effect.Effect<CursorMessage | null>;
   /** Composed by the editor entrypoint; preview mode omits it. */
   readonly link?: (href: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>;
+  /** The page's face of the export slot; preview mode omits it. */
+  readonly pageExport?: Effect.Effect<PageExportHandlers | null>;
   /** The resolved configured sheets; only a hash-matching address is served. */
   readonly stylesheets: Effect.Effect<StylesheetMap>;
   readonly updates: Stream.Stream<ServerMessage>;
@@ -349,6 +393,7 @@ export const startServer = (
       currentSession: options.currentSession,
       currentCursor: options.currentCursor,
       ...(options.link === undefined ? {} : { link: options.link }),
+      ...(options.pageExport === undefined ? {} : { pageExport: options.pageExport }),
     };
 
     const app = Effect.gen(function* () {

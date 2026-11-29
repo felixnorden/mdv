@@ -1,7 +1,7 @@
 import { Match, Result } from "effect";
 
 import { configDefaults, validateConfigValue } from "../config/declaration.ts";
-import type { ConfigurationRejection } from "../config/validate.ts";
+import type { ConfigurationRejection, NormalizedConfiguration } from "../config/validate.ts";
 
 /**
  * The keys an export reads. Six `export.*` keys, the print theme, and the two
@@ -24,6 +24,26 @@ export const EXPORT_OPTION_KEYS = [
 export type ExportOptionKey = (typeof EXPORT_OPTION_KEYS)[number];
 
 const READ = new Set<string>(EXPORT_OPTION_KEYS);
+
+/**
+ * The live configuration as the export envelope: the keys above, in declaration
+ * order, each with the value and the carrier spelling that produced it. A key
+ * the configuration never saw keeps its declared default, so the page's request
+ * carries the same nine entries an adapter's envelope does.
+ */
+export const exportOptionEntries = (
+  config: NormalizedConfiguration,
+): readonly {
+  readonly key: string;
+  readonly value: unknown;
+  readonly source: string;
+}[] =>
+  EXPORT_OPTION_KEYS.map((key) => {
+    const entry = config.values[key];
+    return entry === undefined
+      ? { key, value: configDefaults[key], source: "default" }
+      : { key, value: entry.value, source: entry.source };
+  });
 
 export const PAGE_SIZES = ["A4", "Letter", "Legal", "A3", "A5"] as const;
 export const PAGE_ORIENTATIONS = ["portrait", "landscape"] as const;

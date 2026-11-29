@@ -20,6 +20,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { testPlatform } from "./test-platform.ts";
 
 import type { Client } from "./client-hub.ts";
+import type { PageExportHandlers } from "./editor-session.ts";
 import { handleClientFrame, resolveStaticPath, startServer } from "./server.ts";
 
 type SpyClient = Client & {
@@ -69,6 +70,7 @@ const handle = (
   session: SessionMessage | null = null,
   cursor: CursorMessage | null = null,
   link?: (href: string) => Effect.Effect<void>,
+  pageExport?: Effect.Effect<PageExportHandlers | null>,
 ) =>
   Effect.runPromise(
     handleClientFrame(
@@ -81,6 +83,7 @@ const handle = (
         currentSession: Effect.succeed(session),
         currentCursor: Effect.succeed(cursor),
         ...(link === undefined ? {} : { link }),
+        ...(pageExport === undefined ? {} : { pageExport }),
       },
       frame,
     ).pipe(Effect.provide(Layer.merge(testPlatform, NodeHttpServer.layerTest))),
@@ -260,6 +263,92 @@ describe("handleClientFrame", () => {
 
     expect(client.frames).toEqual([]);
     expect(client.closes).toBe(0);
+  });
+
+  it("a page export with no published handler answers one error frame at the export stage", async () => {
+    const client = spyClient();
+
+    await handle(client, `{"_tag":"export","format":"html"}`, snapshotMessage);
+
+    expect(decodedFrames(client)).toEqual([
+      {
+        _tag: "error",
+        stage: "export",
+        message: expect.stringContaining("not attached to a document"),
+      },
+    ]);
+  });
+
+  it("a page export handler that dies before sending is answered once", async () => {
+    const client = spyClient();
+    const handlers: PageExportHandlers = {
+      request: () => Effect.die(new Error("boom")),
+      cancel: () => Effect.die(new Error("boom")),
+    };
+
+    await handle(
+      client,
+      `{"_tag":"export","format":"html"}`,
+      snapshotMessage,
+      null,
+      null,
+      undefined,
+      Effect.succeed(handlers),
+    );
+
+    expect(decodedFrames(client)).toEqual([
+      { _tag: "error", stage: "export", message: "Markdown Viewer: the export failed." },
+    ]);
+  });
+
+  it("a page export handler that dies after sending adds no second frame", async () => {
+    const client = spyClient();
+    const handlers: PageExportHandlers = {
+      request: ({ send }) =>
+        Effect.sync(() => {
+          send({ _tag: "exportResult", outcome: "written", fileName: "a.html", format: "html" });
+        }).pipe(Effect.andThen(Effect.die(new Error("boom")))),
+      cancel: () => Effect.die(new Error("boom")),
+    };
+
+    await handle(
+      client,
+      `{"_tag":"export","format":"html"}`,
+      snapshotMessage,
+      null,
+      null,
+      undefined,
+      Effect.succeed(handlers),
+    );
+
+    expect(decodedFrames(client)).toEqual([
+      { _tag: "exportResult", outcome: "written", fileName: "a.html", format: "html" },
+    ]);
+  });
+
+  it("a page cancel reaches the published handler and keeps its one frame", async () => {
+    const client = spyClient();
+    const handlers: PageExportHandlers = {
+      request: () => Effect.void,
+      cancel: (send) =>
+        Effect.sync(() => {
+          send({ _tag: "exportResult", outcome: "cancelled", fileName: "a.pdf", format: "pdf" });
+        }),
+    };
+
+    await handle(
+      client,
+      `{"_tag":"exportCancel"}`,
+      snapshotMessage,
+      null,
+      null,
+      undefined,
+      Effect.succeed(handlers),
+    );
+
+    expect(decodedFrames(client)).toEqual([
+      { _tag: "exportResult", outcome: "cancelled", fileName: "a.pdf", format: "pdf" },
+    ]);
   });
 
   it("a link does not consume the snapshot trigger", async () => {
