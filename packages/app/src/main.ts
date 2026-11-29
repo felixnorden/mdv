@@ -49,7 +49,8 @@ import { resolveAsset } from "./assets.ts";
 import { buildHtmlExport, ExportFailure } from "./export/build.ts";
 import { capturePdf } from "./export/capture.ts";
 import { discover } from "./export/discovery.ts";
-import { runExportJob, type RunningExport } from "./export/job.ts";
+import { runExportSlot, type ExportSlotRequest } from "./export/slot.ts";
+import type { RunningExport } from "./export/job.ts";
 import { startExportOrigin } from "./export/origin.ts";
 import { deadlineMsFor } from "./export/stages.ts";
 import { resolveExportTarget } from "./export/target.ts";
@@ -452,16 +453,15 @@ const runEditor = (
       build: () => buildClientQuietly(viteConfig),
     });
 
-    const runExport = (input: {
-      readonly request: import("@mdv/core/editor-protocol").ExportMessage;
-      readonly configuration: NormalizedConfiguration;
-    }): Effect.Effect<
+    const runExport = (
+      request: ExportSlotRequest,
+    ): Effect.Effect<
       { readonly bytes: Uint8Array; readonly fetchedRemote: boolean },
       ExportFailure,
       Path.Path | FileSystem.FileSystem | Digest.Digest
     > =>
       Effect.gen(function* () {
-        const options = yield* Effect.fromResult(exportOptionsOf(input.request.options)).pipe(
+        const options = yield* Effect.fromResult(exportOptionsOf(request.options)).pipe(
           Effect.mapError((rejection) =>
             ExportFailure.make({
               stage: "build",
@@ -475,20 +475,20 @@ const runEditor = (
           ),
         );
 
-        const renderOptions = projectRenderOptions(input.configuration);
+        const renderOptions = projectRenderOptions(request.configuration);
         const built = yield* buildHtmlExport({
-          source: input.request.text,
-          destination: input.request.destination,
+          source: request.source,
+          destination: request.destination ?? request.sourcePath,
           options,
           render: (text) => renderer.render(text, renderOptions),
           clientDir,
           roots: {
-            sourceRoot: input.request.path === "" ? null : pathService.dirname(input.request.path),
+            sourceRoot: request.sourcePath === "" ? null : pathService.dirname(request.sourcePath),
             imageRoot: renderOptions.imageRoot,
           },
           allowRemote: renderOptions.allowRemote,
           tocListType: renderOptions.tocListType,
-          userSheets: yield* userSheetsOf(input.configuration),
+          userSheets: yield* userSheetsOf(request.configuration),
         });
 
         return { bytes: built.bytes, fetchedRemote: built.fetchedRemote };
@@ -504,14 +504,14 @@ const runEditor = (
       ensureClient,
       stylesheet: (slot, file) =>
         stylesheet(slot, file).pipe(Effect.provideContext(platformContext)),
-      export: (input, report, cancel) =>
-        runExportJob(
+      export: (request, report, cancel) =>
+        runExportSlot(
           {
             state: exportState,
-            build: (_buildInput, stage) =>
+            build: (buildInput, stage) =>
               Effect.gen(function* () {
                 yield* stage("build");
-                return yield* runExport(input);
+                return yield* runExport(buildInput.request);
               }),
             write: (writeInput) => writeOutput(writeInput),
             teardown: Effect.void,
@@ -523,7 +523,7 @@ const runEditor = (
             token: () => mintSessionId,
             print: (printInput) => capturePdf({}, printInput),
           },
-          input.request,
+          request,
           report,
           cancel,
         ),

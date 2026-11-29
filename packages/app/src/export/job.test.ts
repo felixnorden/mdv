@@ -189,6 +189,7 @@ describe("export job", () => {
 
       expect(Result.isFailure(second)).toBe(true);
       if (Result.isFailure(second)) {
+        expect(second.failure.stage).toBe("busy");
         expect(second.failure.message).toContain("/tmp/a.pdf");
         expect(second.failure.message).toContain("pdf");
       }

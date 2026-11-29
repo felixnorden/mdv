@@ -109,8 +109,10 @@ export const runExportJob = (
   Effect.gen(function* () {
     const running = yield* Ref.get(deps.state);
     if (running !== null) {
+      // The message keeps the running destination and format: the editor prints it
+      // verbatim, and the page keys its own sentence on the stage.
       return yield* ExportFailure.make({
-        stage: "build",
+        stage: "busy",
         message: `Markdown Viewer: an export to ${running.destination} as ${running.format} is already running.`,
       });
     }

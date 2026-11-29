@@ -15,22 +15,29 @@ import { Digest } from "effect/crypto";
 import { resolveDocument, type FetchRemoteImage, type UserSheets } from "./resolver.ts";
 import { familyBundlesOf } from "./families.ts";
 
+/** Every stage an export can fail at. The page's copy table is a Record over this. */
+export const EXPORT_FAILURE_STAGES = [
+  "render",
+  "resolve",
+  "document",
+  "build",
+  "write",
+  "discover",
+  "launch",
+  "load",
+  "print",
+  "teardown",
+  // The refusal: another export already holds the session's one slot.
+  "busy",
+] as const;
+
+export type ExportFailureStage = (typeof EXPORT_FAILURE_STAGES)[number];
+
 export class ExportFailure extends Schema.TaggedError<
   ExportFailure,
   { readonly brand: unique symbol }
 >()("ExportFailure", {
-  stage: Schema.Literals([
-    "render",
-    "resolve",
-    "document",
-    "build",
-    "write",
-    "discover",
-    "launch",
-    "load",
-    "print",
-    "teardown",
-  ]),
+  stage: Schema.Literals(EXPORT_FAILURE_STAGES),
   message: Schema.String,
 }) {}
 

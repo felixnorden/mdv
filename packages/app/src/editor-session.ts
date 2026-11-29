@@ -18,16 +18,18 @@ import {
   type DocumentMessage,
   type ErrorMessage,
   type ExportMessage,
-  type ExportProgressMessage,
-  type ExportResultMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage as PageCursorMessage, SessionMessage } from "@mdv/core/protocol";
 import { Deferred, Effect, Equal, Fiber, FileSystem, Path, Result, Schema, Stream } from "effect";
-import { Digest, SecureRandom } from "effect/crypto";
-import type * as HttpPlatform from "effect/http/HttpPlatform";
-import type * as HttpServer from "effect/http/HttpServer";
+import { Digest } from "effect/crypto";
 
+import type { ExportFailure } from "./export/build.ts";
+import {
+  type ExportObservation,
+  type ExportServices,
+  type ExportSlotRequest,
+} from "./export/slot.ts";
 import type { BuildError } from "./lifecycle.ts";
 import { bindLine, endLine, type LogSink } from "./log-sink.ts";
 
@@ -77,27 +79,15 @@ export type EditorSessionDeps = {
     readonly fraction: number;
     readonly seq: number;
   }) => PageCursorMessage | null;
-  /** One export request, its current configuration, the job's report sink, and its cancel signal. */
+  /** One wire-neutral export request, its observation sink, and its cancel signal. */
   readonly export: (
-    input: {
-      readonly request: ExportMessage;
-      readonly configuration: NormalizedConfiguration;
-    },
-    report: (progress: ExportProgressMessage) => Effect.Effect<void>,
+    request: ExportSlotRequest,
+    report: (observation: ExportObservation) => Effect.Effect<void>,
     cancel: Effect.Effect<void>,
-  ) => Effect.Effect<ExportResultMessage, { readonly message: string }, ExportServices>;
+  ) => Effect.Effect<ExportObservation, ExportFailure, ExportServices>;
   readonly sink: LogSink<FileSystem.FileSystem>;
   readonly sessionId: string;
 };
-
-/** Every service the export and render paths need; the entrypoint provides all six. */
-export type ExportServices =
-  | Path.Path
-  | FileSystem.FileSystem
-  | HttpServer.HttpServer
-  | HttpPlatform.HttpPlatform
-  | SecureRandom.SecureRandom
-  | Digest.Digest;
 
 /** Only `eof` exits `0`; every other reason exits `1` at the entrypoint. */
 export type SessionCompletionReason = "eof" | "fatal" | "mismatch" | "bind" | "client" | "render";
@@ -113,6 +103,27 @@ const errorFrame = (
   message,
   ...versions,
 });
+
+/** The slot's neutral observations, carried back as the editor wire's frames. */
+const observationFrame = (
+  observation: ExportObservation,
+  destination: string,
+): ServerToEditorMessage =>
+  observation._tag === "progress"
+    ? {
+        _tag: "exportProgress",
+        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+        stage: observation.stage,
+        fraction: observation.fraction,
+      }
+    : {
+        _tag: "exportResult",
+        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+        outcome: observation.outcome,
+        // The editor's copy names the written path; the page's never learns one.
+        path: destination,
+        format: observation.format,
+      };
 
 const defaults = (): NormalizedConfiguration => {
   const validated = validateConfiguration([]);
@@ -440,14 +451,23 @@ export const runEditorSession = (
         exportCancel = cancel;
         const fiber = yield* deps
           .export(
-            { request: message, configuration },
-            (progress) => send(progress),
+            {
+              source: message.text,
+              sourcePath: message.path,
+              format: message.format,
+              destination: message.destination,
+              options: message.options,
+              browser: message.browser ?? null,
+              configuration,
+            },
+            (observation) => send(observationFrame(observation, message.destination)),
             Deferred.await(cancel),
           )
           .pipe(
             Effect.matchEffect({
               onFailure: (failure) => send(errorFrame("export", failure.message)),
-              onSuccess: (result) => send(result),
+              // The observation sink already sent the terminal result.
+              onSuccess: () => Effect.void,
             }),
             Effect.ensuring(
               Effect.sync(() => {

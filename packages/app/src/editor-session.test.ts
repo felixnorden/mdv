@@ -16,9 +16,6 @@ import {
   EDITOR_PROTOCOL_VERSION,
   type ConfigurationMessage,
   type DocumentMessage,
-  type ExportMessage,
-  type ExportProgressMessage,
-  type ExportResultMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
@@ -128,13 +125,14 @@ type HarnessOptions = {
   readonly ensureClient?: Effect.Effect<void, BuildError>;
   readonly stylesheet?: (slot: "markdown" | "code", path: string) => Effect.Effect<string | null>;
   readonly export?: (
-    input: {
-      readonly request: ExportMessage;
-      readonly configuration: import("@mdv/core/config").NormalizedConfiguration;
-    },
-    report: (progress: ExportProgressMessage) => Effect.Effect<void>,
+    request: import("./export/slot.ts").ExportSlotRequest,
+    report: (observation: import("./export/slot.ts").ExportObservation) => Effect.Effect<void>,
     cancel: Effect.Effect<void>,
-  ) => Effect.Effect<ExportResultMessage, { readonly message: string }>;
+  ) => Effect.Effect<
+    import("./export/slot.ts").ExportObservation,
+    import("./export/build.ts").ExportFailure,
+    import("./export/slot.ts").ExportServices
+  >;
   readonly sinkSuffix?: string;
   readonly sinkGate?: (line: string) => Effect.Effect<void>;
   readonly sessionId?: string;
@@ -204,13 +202,16 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
         stylesheet: options.stylesheet ?? (() => Effect.succeed("/stylesheet/slot/hash")),
         export:
           options.export ??
-          (() =>
-            Effect.succeed({
-              _tag: "exportResult" as const,
-              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-              outcome: "written" as const,
-              path: "/tmp/a.html",
-              format: "html" as const,
+          ((_request, report) =>
+            Effect.gen(function* () {
+              const result = {
+                _tag: "result" as const,
+                outcome: "written" as const,
+                fileName: "a.html",
+                format: "html" as const,
+              };
+              yield* report(result);
+              return result;
             })),
         resolveCursor: (input) => {
           const resolved = resolveLine(input);
@@ -496,20 +497,16 @@ describe("runEditorSession", () => {
         ],
         export: (_input, report, cancel) =>
           Effect.gen(function* () {
-            yield* report({
-              _tag: "exportProgress",
-              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-              stage: "build",
-              fraction: 0.5,
-            });
+            yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
             yield* cancel;
-            return {
-              _tag: "exportResult" as const,
-              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+            const result = {
+              _tag: "result" as const,
               outcome: "cancelled" as const,
-              path: "/tmp/a.html",
+              fileName: "a.html",
               format: "html" as const,
             };
+            yield* report(result);
+            return result;
           }),
       });
 
@@ -803,10 +800,9 @@ describe("runEditorSession", () => {
           stylesheet: () => Effect.succeed("/stylesheet/slot/hash"),
           export: () =>
             Effect.succeed({
-              _tag: "exportResult",
-              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              _tag: "result",
               outcome: "written",
-              path: "/tmp/a.html",
+              fileName: "a.html",
               format: "html",
             }),
           resolveCursor: () => null,
