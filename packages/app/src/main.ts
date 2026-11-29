@@ -39,7 +39,6 @@ import * as FileSystem from "effect/FileSystem";
 import { Digest, SecureRandom } from "effect/crypto";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
-import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 
 import appPackage from "../package.json" with { type: "json" };
@@ -337,14 +336,17 @@ const runEditor = (
 
     const directory = yield* editorLogDirectory;
     const path = logFile ?? logFilePath({ directory: directory.dir, pid: process.pid });
-    yield* Effect.sync(() => mkdirSync(pathService.dirname(path), { recursive: true }));
+    // A directory that cannot be made leaves the sink to drop its appends.
+    yield* fileSystem
+      .makeDirectory(pathService.dirname(path), { recursive: true })
+      .pipe(Effect.orElseSucceed(() => undefined));
 
     const sink = createLogSink({
       path,
       directory: directory.dir,
       pid: process.pid,
       capBytes: LOG_CAP_BYTES,
-      append: (target, text) => appendFileSync(target, text),
+      append: (target, text) => fileSystem.writeFileString(target, text, { flag: "a" }),
     });
 
     const startPage = (options: {

@@ -86,7 +86,7 @@ export type EditorSessionDeps = {
     report: (progress: ExportProgressMessage) => Effect.Effect<void>,
     cancel: Effect.Effect<void>,
   ) => Effect.Effect<ExportResultMessage, { readonly message: string }, ExportServices>;
-  readonly sink: LogSink;
+  readonly sink: LogSink<FileSystem.FileSystem>;
   readonly sessionId: string;
 };
 
@@ -211,10 +211,15 @@ export const runEditorSession = (
     const open = (path: string): Effect.Effect<void> =>
       send({ _tag: "open", editorProtocolVersion: EDITOR_PROTOCOL_VERSION, path });
 
-    const end = (reason: SessionCompletionReason): void => {
-      ended = reason;
-      deps.sink.write(endLine(reason));
-    };
+    // The end line is written before the reason is returned, so a killed
+    // process still leaves one reason on disk.
+    const end = (
+      reason: SessionCompletionReason,
+    ): Effect.Effect<void, never, FileSystem.FileSystem> =>
+      Effect.gen(function* () {
+        ended = reason;
+        yield* deps.sink.write(endLine(reason));
+      });
 
     const completion = (): SessionCompletionReason | null => ended;
 
@@ -348,18 +353,18 @@ export const runEditorSession = (
           );
           if (Result.isFailure(bound)) {
             yield* send(errorFrame("bind", bound.failure.message));
-            end("bind");
+            yield* end("bind");
             return;
           }
 
           const handle = bound.success;
           page = handle;
-          deps.sink.write(bindLine(Date.now()));
+          yield* deps.sink.write(bindLine(Date.now()));
 
           const built = yield* Effect.result(deps.ensureClient);
           if (Result.isFailure(built)) {
             yield* send(errorFrame("client", built.failure.message));
-            end("client");
+            yield* end("client");
             return;
           }
 
@@ -368,7 +373,7 @@ export const runEditorSession = (
           );
           if (Result.isFailure(rendered)) {
             yield* send(errorFrame("render", rendered.failure.message));
-            end("render");
+            yield* end("render");
             return;
           }
 
@@ -479,7 +484,7 @@ export const runEditorSession = (
       if (read._tag === "fatal") {
         return Effect.gen(function* () {
           yield* send(errorFrame("protocol", read.detail));
-          end("fatal");
+          yield* end("fatal");
         });
       }
 
@@ -489,7 +494,7 @@ export const runEditorSession = (
             ? undefined
             : { clientVersion: read.clientVersion, serverVersion: read.serverVersion };
         yield* send(errorFrame("protocol", read.detail, versions));
-        if (read.fault === "version") end("mismatch");
+        if (read.fault === "version") yield* end("mismatch");
       });
     };
 
@@ -503,7 +508,7 @@ export const runEditorSession = (
       }),
     );
 
-    if (completion() === null) end("eof");
+    if (completion() === null) yield* end("eof");
     // An export that outlived the input stream still writes its result frame.
     yield* Effect.forEach(
       exportFibers,

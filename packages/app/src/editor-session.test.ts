@@ -22,7 +22,7 @@ import {
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
-import { Cause, Context, Effect, Fiber, Layer, Path, Queue, Scope, Stream } from "effect";
+import { Cause, Context, Deferred, Effect, Fiber, Layer, Path, Queue, Scope, Stream } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
@@ -136,6 +136,7 @@ type HarnessOptions = {
     cancel: Effect.Effect<void>,
   ) => Effect.Effect<ExportResultMessage, { readonly message: string }>;
   readonly sinkSuffix?: string;
+  readonly sinkGate?: (line: string) => Effect.Effect<void>;
   readonly sessionId?: string;
 };
 
@@ -217,7 +218,10 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
         },
         sink: {
           write: (line) => {
-            lines.push(options.sinkSuffix === undefined ? line : `${line} ${options.sinkSuffix}`);
+            const text = options.sinkSuffix === undefined ? line : `${line} ${options.sinkSuffix}`;
+            return Effect.sync(() => {
+              lines.push(text);
+            }).pipe(Effect.andThen(options.sinkGate?.(text) ?? Effect.void));
           },
         },
         sessionId: options.sessionId ?? "session-1",
@@ -264,6 +268,33 @@ describe("runEditorSession", () => {
       expect(run.renders).toEqual(["# hello\n"]);
       expect(run.pages).toEqual([{ fileName: "a.md", path: "/docs/a.md" }]);
       expect(run.reason).toBe("eof");
+    }),
+  );
+
+  it.effect("returns its reason only after the end-line append resolves", () =>
+    Effect.gen(function* () {
+      const reached = yield* Deferred.make<void>();
+      const gate = yield* Deferred.make<void>();
+
+      const fiber = yield* Effect.forkChild(
+        runSession({
+          chunks: [[encodeFrame(documentOf("# hello\n"))]],
+          sinkGate: (line) =>
+            line.startsWith("end reason=")
+              ? Deferred.succeed(reached, undefined).pipe(Effect.andThen(Deferred.await(gate)))
+              : Effect.void,
+        }),
+      );
+
+      yield* Deferred.await(reached);
+
+      expect(fiber.pollUnsafe()).toBeUndefined();
+
+      yield* Deferred.succeed(gate, undefined);
+      const run = yield* Fiber.join(fiber);
+
+      expect(run.reason).toBe("eof");
+      expect(run.lines.at(-1)).toBe("end reason=eof");
     }),
   );
 
@@ -779,7 +810,7 @@ describe("runEditorSession", () => {
               format: "html",
             }),
           resolveCursor: () => null,
-          sink: { write: () => {} },
+          sink: { write: () => Effect.void },
           sessionId: "session-1",
         }).pipe(Effect.forkChild);
 
