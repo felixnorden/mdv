@@ -14,6 +14,8 @@ export type DocumentToolbarProps = {
   readonly inspectorOpen: boolean;
   /** True while the narrow sheet is open: the bar is behind a modal. */
   readonly inactive?: boolean;
+  /** The toolbar's one primary; absent unless the session reports `canExport`. */
+  readonly exportAction?: { readonly expanded: boolean; readonly onOpen: () => void };
   readonly onToggleMode: () => void;
   readonly onToggleLineNumbers: () => void;
   readonly onToggleInspector: () => void;
@@ -31,6 +33,7 @@ export const DocumentToolbar = ({
   lineNumbers,
   inspectorOpen,
   inactive,
+  exportAction,
   onToggleMode,
   onToggleLineNumbers,
   onToggleInspector,
@@ -40,6 +43,7 @@ export const DocumentToolbar = ({
     fileName={fileName}
     statusRef={statusRef}
     inactive={inactive}
+    exportAction={exportAction}
     actions={
       <>
         <IconButton

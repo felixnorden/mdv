@@ -131,7 +131,19 @@ const showState = (control: Element, state: FlashState | null): void => {
 /** Write the live region and clear it after 4s; the latest message owns the clear. */
 let announced = 0;
 
-const announce = (deps: ControlDeps, message: string): void => {
+export type StatusDeps = {
+  readonly status: { textContent: string | null };
+  readonly timers: {
+    setTimeout(callback: () => void, ms: number): unknown;
+    clearTimeout(handle: unknown): void;
+  };
+};
+
+/**
+ * The page's one announcement path: a copy result and an export result write the
+ * same clipped polite region, and the latest message owns the clear.
+ */
+export const announceStatus = (deps: StatusDeps, message: string): void => {
   announced += 1;
   const generation = announced;
   deps.status.textContent = message;
@@ -139,6 +151,9 @@ const announce = (deps: ControlDeps, message: string): void => {
     if (generation === announced) deps.status.textContent = "";
   }, STATUS_MS);
 };
+
+const announce = (deps: ControlDeps, message: string): void =>
+  announceStatus({ status: deps.status, timers: deps.timers }, message);
 
 /** Start a generation and cancel the pending restore it supersedes. */
 const beginFlash = (control: Element, deps: ControlDeps): number => {

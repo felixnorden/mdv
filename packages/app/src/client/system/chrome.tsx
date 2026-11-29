@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from "react";
 
 import { cx } from "./cx";
 import { CloseIcon } from "./icons";
-import { IconButton } from "./controls";
+import { Button, IconButton } from "./controls";
 
 export type ToolbarProps = {
   /** The session's name for the document; the page's only h1. */
@@ -14,6 +14,8 @@ export type ToolbarProps = {
   readonly statusRef?: RefObject<HTMLParagraphElement | null>;
   /** Trailing-edge actions: the quick toggles and the inspector toggle. */
   readonly actions: ReactNode;
+  /** The surface's one primary, shown only when the shell has something to open. */
+  readonly exportAction?: { readonly expanded: boolean; readonly onOpen: () => void };
   /** True while a modal sheet owns the page, so the bar leaves the tab order. */
   readonly inactive?: boolean;
 };
@@ -28,6 +30,7 @@ export const Toolbar = ({
   fileName,
   statusRef,
   actions,
+  exportAction,
   inactive = false,
 }: ToolbarProps) => (
   <header className="mdv-toolbar" role="banner" inert={inactive ? true : undefined}>
@@ -36,7 +39,21 @@ export const Toolbar = ({
       {title === null ? null : <h1 className="preview-title">{title}</h1>}
       {fileName === null ? null : <span className="preview-file-name">{fileName}</span>}
     </div>
-    <div className="mdv-toolbar__group mdv-toolbar__actions">{actions}</div>
+    <div className="mdv-toolbar__group mdv-toolbar__actions">
+      {actions}
+      {exportAction === undefined ? null : (
+        <Button
+          variant="primary"
+          aria-haspopup="dialog"
+          aria-expanded={exportAction.expanded}
+          aria-controls="preview-export"
+          data-export-toggle="true"
+          onClick={exportAction.onOpen}
+        >
+          Export
+        </Button>
+      )}
+    </div>
     <p className="preview-status" aria-live="polite" ref={statusRef} />
   </header>
 );
@@ -54,60 +71,77 @@ export type InspectorProps = {
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+export type SheetProps = {
+  readonly id: string;
+  readonly title: string;
+  readonly open: boolean;
+  /** Escape, Close and the scrim all land here; none of them closes outright. */
+  readonly onDismiss: () => void;
+  /** The selector focus returns to when the sheet closes. */
+  readonly returnFocusTo: string;
+  readonly className?: string;
+  readonly headClassName?: string;
+  readonly headingClassName?: string;
+  readonly closeClassName?: string;
+  readonly children: ReactNode;
+};
+
 /**
- * The trailing edge. Docked, it is a grid column: the document keeps its
- * measure. Under 64rem it becomes a modal sheet with a scrim, so the document
- * is never both covered and interactive.
+ * One modal sheet: title, Close, scrim, the tab order wrapped at both edges,
+ * focus moved in on open and returned to its trigger on close, and the node
+ * kept mounted while closed so a trigger's `aria-controls` always resolves.
  */
-export const Inspector = ({
+export const Sheet = ({
+  id,
+  title,
   open,
-  modal,
-  onClose,
+  onDismiss,
+  returnFocusTo,
+  className,
+  headClassName = "mdv-inspector__head",
+  headingClassName = "mdv-inspector__title",
+  closeClassName = "mdv-inspector__close",
   children,
-  title = "Settings",
-}: InspectorProps) => {
+}: SheetProps) => {
   const headingId = useId();
   const first = useRef(true);
   const wasOpen = useRef(open);
   const sheet = useRef<HTMLElement>(null);
 
-  // Move focus into the sheet on open and back to its toggle on close. A sheet
-  // that mounts open (a stored choice, a reload under 64rem) takes focus too.
+  // Move focus into the sheet on open and back to its trigger on close. A sheet
+  // that mounts open (a reload mid-task) takes focus too.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       wasOpen.current = open;
-      if (modal && open) {
-        document.querySelector<HTMLElement>(`#preview-panel .mdv-inspector__close`)?.focus();
-      }
-      return;
-    }
-    if (!modal) {
-      wasOpen.current = open;
+      if (open) document.querySelector<HTMLElement>(`#${id} [data-sheet-close]`)?.focus();
       return;
     }
     if (open) {
-      document.querySelector<HTMLElement>(`#preview-panel .mdv-inspector__close`)?.focus();
+      document.querySelector<HTMLElement>(`#${id} [data-sheet-close]`)?.focus();
     } else if (wasOpen.current) {
-      document.querySelector<HTMLElement>("[data-inspector-toggle]")?.focus();
+      document.querySelector<HTMLElement>(returnFocusTo)?.focus();
     }
     wasOpen.current = open;
-  }, [modal, open]);
+  }, [id, open, returnFocusTo]);
 
-  const head = (
-    <div className="mdv-inspector__head">
-      <h2 className="mdv-inspector__title" id={headingId}>
-        {title}
-      </h2>
-      <IconButton label="Close" className="mdv-inspector__close" onClick={onClose}>
-        <CloseIcon />
-      </IconButton>
-    </div>
-  );
+  // Escape is the sheet's own key: it never closes outright, it asks.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("select, input, textarea") !== null) {
+        return;
+      }
+      onDismiss();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onDismiss]);
 
   // A modal sheet contains the tab order: Tab from the last stop returns to the
-  // first, and Shift+Tab from the first returns to the last. `main` and the
-  // toolbar are inert, so nothing outside is reachable either.
+  // first, and Shift+Tab from the first returns to the last.
   const onSheetKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key !== "Tab") return;
     const stops = [...(sheet.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
@@ -124,35 +158,74 @@ export const Inspector = ({
     }
   };
 
+  return (
+    <>
+      {open ? (
+        <button
+          type="button"
+          className="mdv-scrim"
+          aria-label={`Close ${title}`}
+          tabIndex={-1}
+          onClick={onDismiss}
+        />
+      ) : null}
+      <section
+        id={id}
+        ref={sheet}
+        className={cx("mdv-sheet", className)}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        data-state={open ? "open" : "closed"}
+        hidden={!open}
+        onKeyDown={onSheetKeyDown}
+      >
+        <div className={headClassName}>
+          <h2 className={headingClassName} id={headingId}>
+            {title}
+          </h2>
+          <IconButton
+            label="Close"
+            className={cx(closeClassName, "mdv-sheet__close")}
+            data-sheet-close="true"
+            onClick={onDismiss}
+          >
+            <CloseIcon />
+          </IconButton>
+        </div>
+        {children}
+      </section>
+    </>
+  );
+};
+
+/**
+ * The trailing edge. Docked, it is a grid column: the document keeps its
+ * measure. Under 64rem it becomes a modal sheet with a scrim, so the document
+ * is never both covered and interactive.
+ */
+export const Inspector = ({
+  open,
+  modal,
+  onClose,
+  children,
+  title = "Settings",
+}: InspectorProps) => {
+  const headingId = useId();
+
   if (modal) {
     // The panel stays mounted while closed, so the toolbar's aria-controls
     // always points at a real node; `hidden` keeps it out of the page.
     return (
-      <>
-        {open ? (
-          <button
-            type="button"
-            className="mdv-scrim"
-            aria-label={`Close ${title}`}
-            tabIndex={-1}
-            onClick={onClose}
-          />
-        ) : null}
-        <section
-          id="preview-panel"
-          ref={sheet}
-          className="mdv-sheet"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={headingId}
-          data-state={open ? "open" : "closed"}
-          hidden={!open}
-          onKeyDown={onSheetKeyDown}
-        >
-          {head}
-          {children}
-        </section>
-      </>
+      <Sheet
+        id="preview-panel"
+        title={title}
+        open={open}
+        onDismiss={onClose}
+        returnFocusTo="[data-inspector-toggle]"
+      >
+        {children}
+      </Sheet>
     );
   }
 
@@ -164,7 +237,14 @@ export const Inspector = ({
       data-state={open ? "open" : "closed"}
       hidden={!open}
     >
-      {head}
+      <div className="mdv-inspector__head">
+        <h2 className="mdv-inspector__title" id={headingId}>
+          {title}
+        </h2>
+        <IconButton label="Close" className="mdv-inspector__close" onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </div>
       {children}
     </aside>
   );

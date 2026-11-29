@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { announceStatus } from "../controls.ts";
 import { Button, Dropdown, Group, IconButton, Segmented, Switch } from "./controls";
 
 const noop = () => {};
@@ -178,5 +179,56 @@ describe("Switch", () => {
     expect(markup).toContain("Animate jumps");
     expect(markup).toContain('aria-checked="false"');
     expect(markup).toMatch(/aria-describedby="[^"]+"/u);
+  });
+});
+
+describe("announceStatus", () => {
+  it("writes the one live region and clears it after four seconds", () => {
+    const status = { textContent: null as string | null };
+    const scheduled: { readonly callback: () => void; readonly ms: number }[] = [];
+
+    announceStatus(
+      {
+        status,
+        timers: {
+          setTimeout: (callback, ms) => {
+            scheduled.push({ callback, ms });
+            return scheduled.length;
+          },
+          clearTimeout: noop,
+        },
+      },
+      "Exported to notes.html",
+    );
+
+    expect(status.textContent).toBe("Exported to notes.html");
+    expect(scheduled[0]?.ms).toBe(4000);
+
+    scheduled[0]?.callback();
+    expect(status.textContent).toBe("");
+  });
+
+  it("keeps the latest message's clear when a second announcement arrives", () => {
+    const status = { textContent: null as string | null };
+    const scheduled: (() => void)[] = [];
+
+    const deps = {
+      status,
+      timers: {
+        setTimeout: (callback: () => void) => {
+          scheduled.push(callback);
+          return scheduled.length;
+        },
+        clearTimeout: noop,
+      },
+    };
+
+    announceStatus(deps, "first");
+    announceStatus(deps, "second");
+    scheduled[0]?.();
+
+    expect(status.textContent).toBe("second");
+    scheduled[1]?.();
+    expect(status.textContent).toBe("");
   });
 });

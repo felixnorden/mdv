@@ -128,22 +128,6 @@ const Live = () => {
     );
   }, [state.session, slots]);
 
-  // Escape closes the sheet, never the docked column. A native picker owns the
-  // key while it is open, so the guard leaves it alone.
-  useEffect(() => {
-    if (!narrow || inspector !== "open") return undefined;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest("select, input, textarea") !== null) {
-        return;
-      }
-      toggleInspector();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [inspector, narrow]);
-
   // A modal sheet owns the page; the document behind it must not scroll.
   useEffect(() => {
     if (!narrow || inspector !== "open") return undefined;
