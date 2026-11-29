@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-
+import { failureSentence } from "../export-copy.ts";
+import { ExportSheet } from "../export-sheet.tsx";
 import { Banner, Toolbar } from "./chrome";
 import { Button, Dropdown, Group, IconButton, Segmented, Switch } from "./controls";
 import { CloseIcon, HashIcon, MoonIcon, PanelIcon } from "./icons";
@@ -187,6 +187,7 @@ export const Specimen = () => (
         <Toolbar
           title="Kitchen Sink"
           fileName="fixtures/kitchen-sink.md"
+          exportAction={{ expanded: false, onOpen: noop }}
           actions={
             <>
               <IconButton label="Dark mode" title="Dark mode" pressed onClick={noop}>
@@ -350,72 +351,44 @@ export const Specimen = () => (
 
     <section className="specimen__section" aria-labelledby="specimen-export">
       <h2 className="specimen__title" id="specimen-export">
-        Export · specification
+        Export
       </h2>
       <p className="specimen__note">
-        Not wired. One scoped task, one sheet: format, destination, page setup, then progress with
-        cancel. A failure names the asset; a success names the file.
+        One scoped task: the format pair and the derived destination, then one determinate bar with
+        the stage and Cancel. The sheet is mounted while closed and returns focus to the toolbar's
+        Export button.
       </p>
       <div className="specimen__frame">
-        <Segmented
-          label="Format"
-          value="pdf"
-          options={[
-            { value: "pdf", label: "PDF" },
-            { value: "html", label: "HTML" },
-          ]}
-          onChange={noop}
+        <ExportSheet
+          id="specimen-export-idle"
+          scrim={false}
+          open
+          format="pdf"
+          fileName="notes.md"
+          pending={false}
+          cancelling={false}
+          progress={null}
+          onFormatChange={noop}
+          onDone={noop}
+          onDismiss={noop}
         />
-        <div className="specimen__grid">
-          <Dropdown
-            label="Page size"
-            value="a4"
-            options={[
-              { value: "a4", label: "A4" },
-              { value: "letter", label: "Letter" },
-            ]}
-            onChange={noop}
-          />
-          <Dropdown
-            label="Orientation"
-            value="portrait"
-            options={[
-              { value: "portrait", label: "Portrait" },
-              { value: "landscape", label: "Landscape" },
-            ]}
-            onChange={noop}
-          />
-          <Dropdown
-            label="Theme"
-            value="mdv-light"
-            options={[
-              { value: "mdv-light", label: "Light" },
-              { value: "mdv-dark", label: "Dark" },
-            ]}
-            onChange={noop}
-          />
+        <ExportSheet
+          id="specimen-export-running"
+          scrim={false}
+          open
+          format="pdf"
+          fileName="notes.md"
+          pending
+          cancelling={false}
+          progress={{ stage: "print", fraction: 3 / 7 }}
+          onFormatChange={noop}
+          onDone={noop}
+          onDismiss={noop}
+        />
+        <div className="specimen__row">
+          <Banner tone="error">{failureSentence("discover")}</Banner>
+          <Banner tone="success">Exported to notes.pdf</Banner>
         </div>
-        <Switch label="Table of contents" checked onChange={noop} />
-        <div className="mdv-field">
-          <span className="mdv-field__label">Progress</span>
-          <div
-            className="mdv-progress"
-            role="progressbar"
-            aria-label="Export progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={40}
-            style={{ "--progress": "40%" } as CSSProperties}
-          >
-            <span />
-          </div>
-          <div className="specimen__row">
-            <Button variant="secondary">Cancel</Button>
-            <span className="specimen__caption">Determinate, accurate, cancellable.</span>
-          </div>
-        </div>
-        <Banner tone="error">Export failed: an image could not be loaded.</Banner>
-        <Banner tone="success">Exported to notes.pdf</Banner>
       </div>
     </section>
   </div>

@@ -494,9 +494,9 @@ editor keys above are the document defaults; the inspector shows the effective v
 ## Export surface
 
 The core exporter ships (`packages/core/src/export`, the `export` command, and the editor's export
-message). The toolbar sheet below is the specification for the page's surface: it is not built yet,
-and the specimen marks it "Not wired" until the shell wires it. This system owns the tokens, the
-type, and the print surface; the flow follows the requirements (EX-1 to EX-11, TH-7).
+message). The toolbar sheet below is the page's surface: the pieces ship, the shell wires them, and the
+specimen shows both bodies. This system owns the tokens, the type, and the print surface; the flow
+follows the requirements (EX-1 to EX-11, TH-7).
 
 The page offers one format pair, one derived destination, and one progress bar. The rest of the
 exporter's options stay with the CLI and the editor: the page has no page-setup form, no option

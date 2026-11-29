@@ -26,6 +26,10 @@ const DEFAULTS: Omit<AppProps, "state"> = {
   onToggleMode: noop,
   onPageThemeChange: noop,
   onPresetChange: noop,
+  onExportOpen: noop,
+  onExportFormatChange: noop,
+  onExportDone: noop,
+  onExportDismiss: noop,
 };
 
 const TestApp = (props: Partial<Omit<AppProps, "state">> & Pick<AppProps, "state">) => (
@@ -250,7 +254,8 @@ describe("App", () => {
     const markup = render({ state: emptyPreviewState, inspector: "open", modal: false });
 
     expect(markup).toContain("<aside");
-    expect(markup).not.toContain('role="dialog"');
+    // The export sheet is mounted while closed; the docked panel is not a dialog.
+    expect(panelOf(markup)).not.toContain('role="dialog"');
     expect(markup).not.toContain("mdv-scrim");
     expect(markup).not.toContain("inert");
   });
@@ -528,5 +533,118 @@ describe("outline rail", () => {
     // from losing 248px to a rail that is not there.
     expect(render({ state: stateOf(sections(1)) })).not.toContain('data-outline="on"');
     expect(render({ state: stateOf(sections(2)) })).toContain('data-outline="on"');
+  });
+});
+
+describe("the export surface", () => {
+  const headerOf = (markup: string): string =>
+    markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"));
+
+  const sheetOpenState = (format: "pdf" | "html" = "pdf"): PreviewState => ({
+    ...sessionState({ canExport: true, exportFormat: format }),
+    export: { sheet: true, format, pending: null, cancelling: false, progress: null },
+  });
+
+  it("renders no primary when the page has no session member", () => {
+    const markup = render({ state: emptyPreviewState });
+
+    expect(controlNames(headerOf(markup))).toEqual(["Dark mode", "Line numbers", "Settings"]);
+  });
+
+  it("renders no primary when the session says the buffer cannot be exported", () => {
+    const markup = render({ state: sessionState({ canExport: false }) });
+
+    expect(controlNames(headerOf(markup))).toEqual(["Dark mode", "Line numbers", "Settings"]);
+  });
+
+  it("renders the primary for canExport true only", () => {
+    const allowed = render({ state: sessionState({ canExport: true, exportFormat: "html" }) });
+    const absent = render({ state: sessionState() });
+
+    expect(controlNames(headerOf(allowed))).toEqual([
+      "Dark mode",
+      "Line numbers",
+      "Settings",
+      "Export",
+    ]);
+    expect(headerOf(absent)).not.toContain(">Export<");
+  });
+
+  it("marks the disclosure attributes the sheet answers to", () => {
+    const markup = headerOf(render({ state: sheetOpenState() }));
+
+    expect(markup).toContain('aria-haspopup="dialog"');
+    expect(markup).toContain('aria-expanded="true"');
+    expect(markup).toContain('aria-controls="preview-export"');
+    expect(markup).toContain('data-export-toggle="true"');
+  });
+
+  it("makes the toolbar and the document inert while the sheet is open", () => {
+    const markup = render({ state: sheetOpenState(), inspector: "open", modal: false });
+    const toolbar = headerOf(markup);
+
+    expect(markup).toContain('data-export="open"');
+    expect(toolbar).toContain("inert");
+    expect(markup.slice(markup.indexOf("<main")).startsWith("<main")).toBe(true);
+    expect(markup.match(/<main[^>]*inert/u)).not.toBeNull();
+  });
+
+  it("closes a docked inspector when the export sheet opens", () => {
+    const markup = render({ state: sheetOpenState(), inspector: "open", modal: false });
+
+    expect(markup).toContain('data-inspector="closed"');
+    expect(panelOf(markup)).toContain('data-state="closed"');
+    expect(panelOf(markup)).toContain("hidden");
+  });
+
+  it("renders the success banner with its tone and the written file", () => {
+    const markup = render({
+      state: stateOf({
+        ...sessionState({ canExport: true }),
+        banner: { stage: "export", message: "Exported to notes.pdf", tone: "success" },
+      }),
+    });
+
+    expect(markup).toContain("mdv-banner--success");
+    expect(markup).toContain("Exported to notes.pdf");
+  });
+
+  it("names the exporter's stage in the error banner and leaves the sheet idle", () => {
+    const markup = render({
+      state: {
+        ...sheetOpenState(),
+        banner: {
+          stage: "export",
+          message: "Markdown Viewer: the export failed.",
+          tone: "error",
+          failureStage: "busy",
+        },
+      },
+    });
+
+    expect(markup).toContain("mdv-banner--error");
+    expect(markup).toContain("Another export is already running. Try again when it finishes.");
+    expect(markup).not.toContain("Markdown Viewer: the export failed.");
+    expect(markup).toContain("mdv-export__body--idle");
+  });
+
+  it("keeps the export sheet's progress off every live region", () => {
+    const markup = render({
+      state: {
+        ...sheetOpenState(),
+        export: {
+          sheet: true,
+          format: "pdf",
+          pending: "pdf",
+          cancelling: false,
+          progress: { stage: "print", fraction: 3 / 7 },
+        },
+      },
+    });
+    const sheet = markup.slice(markup.indexOf('id="preview-export"'));
+
+    expect(sheet).toContain('role="progressbar"');
+    expect(sheet).not.toContain("aria-live");
+    expect(markup.match(/aria-live=/gu)).toHaveLength(1);
   });
 });

@@ -20,7 +20,18 @@ import {
 } from "./page-theme.ts";
 import { THEME_MODE_KEY, headingOf, resolveSessionTheme, sheetLinks } from "./session.ts";
 import { connectClient } from "./socket.ts";
-import { applyServerMessage, connectionOpened, emptyPreviewState } from "./store.ts";
+import { announceStatus } from "./controls.ts";
+import {
+  applyServerMessage,
+  cancelExport,
+  closeExport,
+  connectionClosed,
+  connectionOpened,
+  emptyPreviewState,
+  openExport,
+  requestExport,
+  type ExportFormat,
+} from "./store.ts";
 import { Specimen } from "./system/specimen.tsx";
 import { syncThemeSheets } from "./theme-sheets.ts";
 import { useCursorPlacement, useScrollAnchor } from "./scroll.ts";
@@ -90,6 +101,9 @@ const Live = () => {
   // The socket effect fills this; the click effect reads it. One direction, no
   // reordering, and the click route still holds no socket.
   const sendLink = useRef<(href: string) => void>(() => {});
+  // The export sheet's two wire intents; the socket effect fills them.
+  const sendExport = useRef<(format: ExportFormat) => void>(() => {});
+  const sendExportCancel = useRef<() => void>(() => {});
   const beginPatch = useScrollAnchor(container, state.lastSeq);
   useCursorPlacement(container, state.cursor, state.session, state.lastSeq);
 
@@ -129,15 +143,16 @@ const Live = () => {
   }, [state.session, slots]);
 
   // A modal sheet owns the page; the document behind it must not scroll.
+  const sheetOpen = state.export.sheet || (narrow && inspector === "open");
   useEffect(() => {
-    if (!narrow || inspector !== "open") return undefined;
+    if (!sheetOpen) return undefined;
     const root = document.documentElement;
     const previous = root.style.overflow;
     root.style.overflow = "hidden";
     return () => {
       root.style.overflow = previous;
     };
-  }, [inspector, narrow]);
+  }, [sheetOpen]);
 
   useEffect(() => {
     const element = container.current;
@@ -168,15 +183,35 @@ const Live = () => {
   useEffect(() => {
     const client = connectClient({
       onOpen: () => setState((current) => connectionOpened(current)),
-      onClose: () => setReconnecting((current) => ({ attempts: (current?.attempts ?? 0) + 1 })),
+      onClose: () => {
+        setReconnecting((current) => ({ attempts: (current?.attempts ?? 0) + 1 }));
+        setState((current) => connectionClosed(current));
+      },
       onMessage: (message) => {
         setReconnecting(null);
+        // Success is the one announced export frame; the bar never announces.
+        if (message._tag === "exportResult" && message.outcome === "written") {
+          announceStatus(
+            {
+              status: status.current ?? { textContent: null },
+              timers: {
+                setTimeout: (callback, ms) => window.setTimeout(callback, ms),
+                clearTimeout: (handle) => {
+                  if (typeof handle === "number") window.clearTimeout(handle);
+                },
+              },
+            },
+            `Exported to ${message.fileName}`,
+          );
+        }
         // A snapshot rebuilds everything, so only a patch has a usable anchor.
         if (message._tag === "patch") beginPatch();
         setState((current) => applyServerMessage(current, message));
       },
     });
     sendLink.current = (href) => client.send({ _tag: "link", href });
+    sendExport.current = (format) => client.send({ _tag: "export", format });
+    sendExportCancel.current = () => client.send({ _tag: "exportCancel" });
     // `pageshow` fires on the first load too; only a reported restore re-handshakes.
     const onPageShow = (event: PageTransitionEvent): void => {
       if (event.persisted) client.rehandshake();
@@ -195,6 +230,25 @@ const Live = () => {
       inspector={inspector}
       modal={narrow}
       onToggleInspector={toggleInspector}
+      onExportOpen={() => {
+        if (inspector === "open") toggleInspector();
+        setState((current) => openExport(current, current.session?.exportFormat ?? "pdf"));
+      }}
+      onExportFormatChange={(format) => setState((current) => openExport(current, format))}
+      onExportDone={() => {
+        const format = state.export.format;
+        setState((current) => requestExport(current));
+        sendExport.current(format);
+      }}
+      onExportDismiss={() => {
+        if (state.export.cancelling) return;
+        if (state.export.pending !== null) {
+          setState((current) => cancelExport(current));
+          sendExportCancel.current();
+          return;
+        }
+        setState((current) => closeExport(current));
+      }}
       containerRef={container}
       statusRef={status}
       reconnecting={reconnecting}

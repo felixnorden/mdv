@@ -22,6 +22,10 @@ const stageText = (stage: ExportStage | null): string =>
   stage === null ? STARTING : stageSentence(stage);
 
 export type ExportSheetProps = {
+  /** The page uses the one id its trigger names; the specimen gives each a distinct one. */
+  readonly id?: string;
+  /** False in the specimen, where no page sits behind the sheet. */
+  readonly scrim?: boolean;
   readonly open: boolean;
   readonly format: ExportFormat;
   /** The displayed name only; the page never learns a destination path. */
@@ -43,6 +47,8 @@ export type ExportSheetProps = {
  * renders no live region: success is announced by the shell's one seam.
  */
 export const ExportSheet = ({
+  id = "preview-export",
+  scrim = true,
   open,
   format,
   fileName,
@@ -54,9 +60,10 @@ export const ExportSheet = ({
   onDismiss,
 }: ExportSheetProps) => (
   <Sheet
-    id="preview-export"
+    id={id}
     title="Export"
     open={open}
+    scrim={scrim}
     onDismiss={cancelling ? () => undefined : onDismiss}
     returnFocusTo="[data-export-toggle]"
     className="mdv-export"

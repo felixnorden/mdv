@@ -5,10 +5,12 @@ import type { Display, ThemeSlot } from "./display.ts";
 import type { InspectorState } from "./inspector-state.ts";
 import type { PageThemeScheme } from "./page-theme.ts";
 import { fileNameLineOf, headingOf, layoutStyleOf } from "./session.ts";
-import type { PreviewState } from "./store.ts";
+import type { PreviewState, ExportFormat } from "./store.ts";
 import type { PresetAxis, Presets } from "./view-presets.ts";
 
 import { BlockList } from "./blocks.tsx";
+import { bannerSentence } from "./export-copy.ts";
+import { ExportSheet } from "./export-sheet.tsx";
 import { InspectorPanel } from "./inspector.tsx";
 import { outlineOf, scrollToHeading, useOutlineActive } from "./outline.ts";
 import { Banner, Inspector } from "./system/chrome";
@@ -35,6 +37,11 @@ export type AppProps = {
   readonly statusRef?: RefObject<HTMLParagraphElement | null>;
   /** Set when the socket closes; a retry is always running behind it. */
   readonly reconnecting?: { readonly attempts: number } | null;
+  /** The sheet's four intents; the page's socket edge supplies them. */
+  readonly onExportOpen: () => void;
+  readonly onExportFormatChange: (format: ExportFormat) => void;
+  readonly onExportDone: () => void;
+  readonly onExportDismiss: () => void;
 };
 
 const RESTART_HINT_ATTEMPTS = 6;
@@ -56,11 +63,20 @@ export const App = ({
   containerRef,
   statusRef,
   reconnecting,
+  onExportOpen,
+  onExportFormatChange,
+  onExportDone,
+  onExportDismiss,
 }: AppProps) => {
   // The session names the page; the document's own title is the fallback.
   const heading = headingOf(state.session, state.title, state.fileName);
   const fileLine = fileNameLineOf(state.session, state.title, state.fileName);
   const open = inspector === "open";
+  // The export sheet is the one modal task: a docked inspector yields to it, and
+  // both the toolbar and the document are inert while it owns the page.
+  const exporting = state.export.sheet;
+  const inspectorOpen = open && !exporting;
+  const modalOwned = exporting || (inspectorOpen && modal);
   const outline = useMemo(() => outlineOf(state.order, state.blocks), [state.order, state.blocks]);
   const activeId = useOutlineActive(outline);
   // A rail click honours the session's scroll preference and reduced motion.
@@ -72,7 +88,8 @@ export const App = ({
       // React's CSSProperties omits the custom properties this shell sets.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       style={layoutStyleOf(state.session) as CSSProperties | undefined}
-      data-inspector={inspector}
+      data-inspector={inspectorOpen ? "open" : "closed"}
+      data-export={exporting ? "open" : undefined}
       // The rail's gutter is reserved only when the rail itself renders.
       data-outline={outline.length >= 2 ? "on" : undefined}
     >
@@ -83,13 +100,18 @@ export const App = ({
         mode={mode}
         lineNumbers={display.lineNumbers}
         inspectorOpen={open}
-        inactive={open && modal}
+        inactive={modalOwned}
+        exportAction={
+          state.session?.canExport === true
+            ? { expanded: exporting, onOpen: onExportOpen }
+            : undefined
+        }
         onToggleMode={onToggleMode}
         onToggleLineNumbers={onToggleLineNumbers}
         onToggleInspector={onToggleInspector}
       />
 
-      <Inspector open={open} modal={modal} onClose={onToggleInspector}>
+      <Inspector open={inspectorOpen} modal={modal} onClose={onToggleInspector}>
         <InspectorPanel
           mode={mode}
           pageTheme={pageTheme}
@@ -115,7 +137,7 @@ export const App = ({
         id="preview-main"
         className="preview-main"
         ref={containerRef}
-        inert={open && modal ? true : undefined}
+        inert={modalOwned ? true : undefined}
       >
         <div className="preview-document">
           {/* The store banner is rendered exactly as it is today and wins: a version
@@ -128,9 +150,7 @@ export const App = ({
             </Banner>
           ) : null}
           {state.banner === null ? null : (
-            <Banner tone="error">
-              {state.banner.stage}: {state.banner.message}
-            </Banner>
+            <Banner tone={state.banner.tone}>{bannerSentence(state.banner)}</Banner>
           )}
 
           <article
@@ -143,6 +163,18 @@ export const App = ({
           </article>
         </div>
       </main>
+
+      <ExportSheet
+        open={exporting}
+        format={state.export.format}
+        fileName={state.session?.fileName ?? state.fileName}
+        pending={state.export.pending !== null}
+        cancelling={state.export.cancelling}
+        progress={state.export.progress}
+        onFormatChange={onExportFormatChange}
+        onDone={onExportDone}
+        onDismiss={onExportDismiss}
+      />
     </div>
   );
 };

@@ -79,6 +79,8 @@ export type SheetProps = {
   readonly onDismiss: () => void;
   /** The selector focus returns to when the sheet closes. */
   readonly returnFocusTo: string;
+  /** False when no page sits behind the sheet, as in the specimen's frames. */
+  readonly scrim?: boolean;
   readonly className?: string;
   readonly headClassName?: string;
   readonly headingClassName?: string;
@@ -97,6 +99,7 @@ export const Sheet = ({
   open,
   onDismiss,
   returnFocusTo,
+  scrim = true,
   className,
   headClassName = "mdv-inspector__head",
   headingClassName = "mdv-inspector__title",
@@ -160,7 +163,7 @@ export const Sheet = ({
 
   return (
     <>
-      {open ? (
+      {open && scrim ? (
         <button
           type="button"
           className="mdv-scrim"
