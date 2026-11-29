@@ -494,33 +494,41 @@ editor keys above are the document defaults; the inspector shows the effective v
 ## Export surface
 
 The core exporter ships (`packages/core/src/export`, the `export` command, and the editor's export
-message). The sheet below is the specification for the toolbar surface: it is not built, and the
-specimen marks it "Not wired". This system owns the tokens, the type, and the print surface; the
-flow follows the requirements (EX-1 to EX-10, TH-7).
+message). The toolbar sheet below is the specification for the page's surface: it is not built yet,
+and the specimen marks it "Not wired" until the shell wires it. This system owns the tokens, the
+type, and the print surface; the flow follows the requirements (EX-1 to EX-11, TH-7).
 
-1. **Entry.** One primary "Export" in the toolbar's trailing edge once the surface exists, and the
-   `:MarkdownExport` command. Not a second prominent button.
-2. **Sheet.** One scoped task, width `min(32rem, 94vw)`. Top: title and Close. Body: format,
-   destination, page setup, options. Footer: Cancel leading, Export trailing. Cancel and Done are
-   paired; Escape and the scrim cancel.
-3. **Format.** Segmented: PDF (default) and HTML. Format decides which options stay visible: page
-   size and orientation for PDF; "one file" for HTML.
-4. **Destination.** A text field with the resolved path and a secondary "Choose…" action. The
-   default is next to the source file. An invalid directory shows the field error and disables
-   Export.
-5. **Options.** Page size (A4, Letter, Legal), orientation, margins (default/none/custom), theme
-   (current page theme), code theme (current slot), table of contents, header, footer. Defaults are
-   the current preview's state, so the export matches what the reader sees.
-6. **Progress.** Determinate, accurate, moving: a bar plus "Page 3 of 12" (or "Asset 4 of 9").
-   Cancel remains enabled. Cancelling removes the partial file, returns to the form, and keeps the
-   values. Determinism: two exports of the same input produce the same page count and text; no
-   timestamp unless the footer asks for one.
-7. **Failure.** One error banner naming the asset path and the remedy, never a bare "failed".
-   The partial file is removed.
-8. **Success.** One success banner naming the file, with a secondary "Show in folder" action. The
-   sheet closes and the live region announces "Exported to notes.pdf".
-9. **HTML.** Self-contained by default: inline CSS and data-URI images, relative links preserved.
-   The HTML uses the same tokens and the same reading measure as the preview.
+The page offers one format pair, one derived destination, and one progress bar. The rest of the
+exporter's options stay with the CLI and the editor: the page has no page-setup form, no option
+fields, and no duration control.
+
+1. **Entry.** One primary "Export" in the toolbar's trailing edge, shown only when the session
+   reports `canExport`. A buffer with no path has no derivable destination, so the control does not
+   render. The `:MarkdownExport` command stays the editor's entry, and it is not a second button.
+2. **Sheet.** One scoped task, width `min(var(--sheet-width), 92vw)`. Top: title and Close. Body:
+   the format pair and a read-only destination line. Footer: Cancel leading, Done trailing. Escape,
+   Close, and the scrim all cancel; a docked inspector closes when the sheet opens.
+3. **Format.** Segmented `PDF` and `HTML`, opening on the configured `export.format` and falling
+   back to PDF when the session names none. The destination line follows the choice: `notes.pdf`,
+   then `notes.html`.
+4. **Destination.** Read-only, one line, the displayed name with the chosen extension. The file is
+   written beside the source. The page never shows a directory and cannot pick one.
+5. **Progress.** One determinate bar and the current stage's sentence, starting at `0%` under
+   `Starting…` until the first frame. The bar never moves backwards, names its stage through
+   `aria-valuetext`, and is not announced: progress is not news. Cancel stays available throughout,
+   and pressing it returns the body to its idle form at once with Done disabled until the answering
+   frame arrives.
+6. **Failure.** The existing error banner, one sentence chosen by the exporter's stage. A missing
+   print engine says so and names no path; a refused second request says another export is running
+   and names no path. The sheet returns to its idle body. The job's own message is printed verbatim
+   only when the frame carries no stage the page knows.
+7. **Success.** The existing banner in its success tone, naming the written file, plus one sentence
+   in the polite live region. The sheet closes. The banner stays until the next export, error, or
+   reconnect. A cancel raises nothing.
+8. **Dismissals.** Escape, Close, the scrim, and the idle footer Cancel all end the surface. While a
+   cancel is unsettled they do nothing: the answering frame is the only thing that ends the wait.
+9. **Inertness.** While the sheet is open the toolbar and the document are inert, the page root is
+   scroll-locked, and focus returns to the Export button when the sheet closes.
 10. **Without a preview tab.** Export runs in a transient session that closes afterwards; no tab,
     no leaked server (EX-6).
 
@@ -614,8 +622,9 @@ What the gate proves today:
 
 Still owed, and a violation is a bug:
 
-- One primary button per surface. The current toolbar has none; the future config and export
-  surfaces need an audit.
+- One primary button per surface. This toolbar has none yet. The export surface's primary is the
+  toolbar's Export button, and it is the surface's only prominent action; the config surface still
+  owes its own audit.
 - Segmented controls hold 2–5 segments; toolbars hold at most three groups. The controls test covers
   the semantics, not the counts.
 - The print contract's owed rules (`orphans`/`widows`, heading `break-after`, blockquote

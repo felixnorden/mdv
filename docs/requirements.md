@@ -291,13 +291,15 @@ Recorded assumptions from this slice:
 - 2026-10-30: preview-mode links. A click on a Markdown route in preview mode is inert, because no link sink is attached and the page cannot learn whether one is.
 - 2026-10-30: page golden. The intent attribute re-pins `packages/app/src/client/__snapshots__/blocks.html` with `data-mdv-link="markdown"` on its link fixture; no core render golden moved.
 - 2026-10-30: SS-2 evidence timing. `bun run editor:refresh` closes the live row through the session before `qall!`, so the stub's close record is written before Neovim can kill the job; the unchanged-phase counts stay one cursor and zero documents.
+- 2026-11-29: page export shutdown. `HttpServer.serve` returns an Effect with `R = Scope`, so its result must be awaited for the serve scope to close; `packages/app/src/server.ts` discards it. Bind through `scope.fork` or await the serve effect before closing, which changes shutdown behaviour and is out of this branch's scope.
 
 Editor adapter boundaries:
 
-- The page protocol is unchanged: `PROTOCOL_VERSION` stays `1` and every page
-  golden string is byte-identical. The editor message set carries its own
-  `EDITOR_PROTOCOL_VERSION`, so no page client breaks and no page message gained a
-  field.
+- The page protocol gains the export conversation at version `1`: four additive
+  tags, two optional `session` members, and one optional `error` member. No
+  existing page frame is renamed or retyped, and `PROTOCOL_VERSION` stays `1`. The
+  editor message set carries its own `EDITOR_PROTOCOL_VERSION` beside it, so no
+  page client breaks.
 - The floor is Vim 8.2.1978 and Neovim 0.10.4, measured in the three `editors`
   CI jobs. Locally the probe reports `has('patch-8.2.1978')` = `1` on Vim 9.2 and
   Neovim 0.12.6; both codecs round-trip a golden frame and a 1 MB document.

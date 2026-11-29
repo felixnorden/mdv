@@ -4,8 +4,8 @@ import { Result, Schema } from "effect";
 
 /**
  * The editor wire has its own version, beside the page's `PROTOCOL_VERSION`,
- * which stays `1` because no page message changed. The field name differs, so
- * no frame can be read as the other transport's version.
+ * which stays `1` because every page change is additive. The field name differs,
+ * so no frame can be read as the other transport's version.
  */
 export const EDITOR_PROTOCOL_VERSION = 1;
 

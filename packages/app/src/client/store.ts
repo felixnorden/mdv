@@ -74,6 +74,9 @@ export const applyServerMessage = (state: PreviewState, message: ServerMessage):
     return message.seq < state.lastSeq ? state : { ...state, cursor: message };
   }
 
+  // An export observation changes no document; the shell reads it in its own slice.
+  if (message._tag === "exportProgress" || message._tag === "exportResult") return state;
+
   if (message.seq <= state.lastSeq) return state; // PT-3
 
   if (message._tag === "snapshot") return applySnapshot(state, message);

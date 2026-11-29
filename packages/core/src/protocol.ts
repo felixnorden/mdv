@@ -2,9 +2,17 @@
 // @effect-diagnostics schemaStructWithTag:off
 import { Schema } from "effect";
 
+// The exporter's own stage list, so the page wire and the editor wire name the
+// same seven stages instead of keeping a second list (grilled 68).
+import { EXPORT_STAGES } from "./editor-protocol.ts";
 import { BlockIdSchema, BlockKindSchema, LineRangeSchema } from "./model.ts";
 
 export type { BlockId, BlockKind, LineRange } from "./model.ts";
+export { EXPORT_STAGES } from "./editor-protocol.ts";
+export type { ExportStage } from "./editor-protocol.ts";
+
+/** The closed format pair the page offers and the server builds. */
+export const EXPORT_FORMATS = ["pdf", "html"] as const;
 
 /** One version, written before v1 ships. The golden frames pin it. */
 export const PROTOCOL_VERSION = 1;
@@ -65,6 +73,8 @@ const ErrorSchema = Schema.Struct({
   _tag: Schema.Literal("error"),
   stage: Schema.String,
   message: Schema.String,
+  // The exporter's own stage, on a page export failure only; absent elsewhere.
+  failureStage: Schema.optionalKey(Schema.String),
 });
 
 /** Server-to-page only. Field order is pinned by the committed golden frames. */
@@ -81,6 +91,10 @@ const SessionSchema = Schema.Struct({
   scrollMode: Schema.Literals(["middle", "top", "relative"]),
   smoothScroll: Schema.Boolean,
   themeMode: Schema.Literals(["system", "light", "dark"]),
+  // The configured `export.format`, so the sheet opens on the CLI's default.
+  exportFormat: Schema.optionalKey(Schema.Literals(EXPORT_FORMATS)),
+  // False for a buffer with no path: the destination cannot be derived.
+  canExport: Schema.optionalKey(Schema.Boolean),
 });
 
 /** Server-to-page only. `seq` is the document seq the cursor resolved against. */
@@ -108,6 +122,29 @@ const LinkSchema = Schema.Struct({
   href: Schema.String,
 });
 
+// The page's export conversation. One request at a time per connection, and the
+// requesting connection is the address: no job id crosses.
+const ExportSchema = Schema.Struct({
+  _tag: Schema.Literal("export"),
+  format: Schema.Literals(EXPORT_FORMATS),
+});
+
+const ExportCancelSchema = Schema.Struct({ _tag: Schema.Literal("exportCancel") });
+
+const ExportProgressSchema = Schema.Struct({
+  _tag: Schema.Literal("exportProgress"),
+  stage: Schema.Literals(EXPORT_STAGES),
+  fraction: Schema.Number,
+});
+
+// The destination's base name only: the page never learns a path.
+const ExportResultSchema = Schema.Struct({
+  _tag: Schema.Literal("exportResult"),
+  outcome: Schema.Literals(["written", "cancelled"]),
+  fileName: Schema.String,
+  format: Schema.Literals(EXPORT_FORMATS),
+});
+
 export const ServerMessageSchema = Schema.Union([
   ReadySchema,
   SnapshotSchema,
@@ -115,6 +152,8 @@ export const ServerMessageSchema = Schema.Union([
   ErrorSchema,
   SessionSchema,
   CursorSchema,
+  ExportProgressSchema,
+  ExportResultSchema,
 ]);
 
 export const ClientMessageSchema = Schema.Union([
@@ -122,6 +161,8 @@ export const ClientMessageSchema = Schema.Union([
   AckSchema,
   RequestSnapshotSchema,
   LinkSchema,
+  ExportSchema,
+  ExportCancelSchema,
 ]);
 
 export type ServerMessage = typeof ServerMessageSchema.Type;
@@ -133,6 +174,10 @@ export type ErrorMessage = typeof ErrorSchema.Type;
 export type SessionMessage = typeof SessionSchema.Type;
 export type CursorMessage = typeof CursorSchema.Type;
 export type LinkMessage = typeof LinkSchema.Type;
+export type PageExportRequestMessage = typeof ExportSchema.Type;
+export type PageExportCancelMessage = typeof ExportCancelSchema.Type;
+export type PageExportProgressMessage = typeof ExportProgressSchema.Type;
+export type PageExportResultMessage = typeof ExportResultSchema.Type;
 export type DocumentUpdate = SnapshotMessage | PatchMessage;
 
 // Re-exported so the page prints the same sentences as the server (C6).

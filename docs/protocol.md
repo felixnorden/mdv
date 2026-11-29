@@ -6,24 +6,29 @@ The preview server and the page exchange JSON frames over one WebSocket at
 and one golden encoded frame; the version rule below separates an additive
 change from a breaking one.
 
-Export is an editor-wire feature (`docs/editor-protocol.md`), not a page-wire
-one: this document's message set, its encoded frames, and `PROTOCOL_VERSION` are
-unchanged, and the shared version rule still applies to both wires.
+Export rides the same wire in both directions: the page asks for one file, its
+server reports the exporter's stages, then one result. The editor wire carries
+the same conversation beside it, so the exporter has one entry point and two
+carriers (`docs/editor-protocol.md`).
 
 ## Messages
 
-| Direction | `_tag`            | Fields                                                                                                                        |
-| --------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| client→   | `hello`           | `protocolVersion`                                                                                                             |
-| client→   | `ack`             | none. Readiness only; it triggers nothing.                                                                                    |
-| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount, reload, retry, and restore.                                                   |
-| client→   | `link`            | `href`: the mapped route the page produced (`/local/…`)                                                                       |
-| server→   | `ready`           | `protocolVersion`, `title`, `fileName`                                                                                        |
-| server→   | `snapshot`        | `seq`, `title`, `blocks`                                                                                                      |
-| server→   | `patch`           | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                        |
-| server→   | `error`           | `stage`, `message`                                                                                                            |
-| server→   | `session`         | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode` |
-| server→   | `cursor`          | `blockId`, `line`, `fraction`, `seq`                                                                                          |
+| Direction | `_tag`            | Fields                                                                                                                                                                       |
+| --------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| client→   | `hello`           | `protocolVersion`                                                                                                                                                            |
+| client→   | `ack`             | none. Readiness only; it triggers nothing.                                                                                                                                   |
+| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount, reload, retry, and restore.                                                                                                  |
+| client→   | `link`            | `href`: the mapped route the page produced (`/local/…`)                                                                                                                      |
+| client→   | `export`          | `format`: `pdf` or `html`; the configured default preselects it                                                                                                              |
+| client→   | `exportCancel`    | none. Cancels the one request this connection may have in flight.                                                                                                            |
+| server→   | `ready`           | `protocolVersion`, `title`, `fileName`                                                                                                                                       |
+| server→   | `snapshot`        | `seq`, `title`, `blocks`                                                                                                                                                     |
+| server→   | `patch`           | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                                                                       |
+| server→   | `error`           | `stage`, `message`, optional `failureStage`                                                                                                                                  |
+| server→   | `session`         | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode`, optional `exportFormat`, optional `canExport` |
+| server→   | `cursor`          | `blockId`, `line`, `fraction`, `seq`                                                                                                                                         |
+| server→   | `exportProgress`  | `stage`, `fraction`                                                                                                                                                          |
+| server→   | `exportResult`    | `outcome`, `fileName`, `format`                                                                                                                                              |
 
 A `WireBlock` is `{ id, hash, kind, range, hast, diagram? }`. `hast` is an
 unknown envelope field: the server sends a tree it just built, and the page
@@ -47,6 +52,38 @@ resolved path, no line, no options. The server resolves it against its local roo
 or drops it silently; a page with no editor attached answers nothing.
 `PROTOCOL_VERSION` stays `1`.
 
+`session` carries two optional export members. `exportFormat` is the configured
+`export.format`, so the sheet opens on the same default the CLI uses, and a page
+that receives no such member opens on `pdf`. `canExport` is `false` for a buffer
+with no path: the destination cannot be derived, so the page renders no control.
+Neither member is ever sent as a standalone frame.
+
+## Export
+
+The page's export conversation has one request in flight per connection, and the
+requesting connection is the address: no job id crosses the wire and a result is
+never published to another page. A second request while one runs is refused with
+an `error` frame naming the running destination and format.
+
+`exportProgress` names one of the exporter's seven stages — `discover`, `launch`,
+`build`, `load`, `print`, `write`, `teardown` — and a fraction of the whole run.
+The stages are the editor wire's own list, imported rather than restated. The
+fraction never moves backwards; the page clamps it to 0–1 and holds the highest
+value it has seen. Frames coalesce to one per 33 ms window, so a fast stage may be
+skipped and the last frame before the result may sit below 1.
+
+`exportResult` carries `outcome`, the destination's base name and the format. It
+is the only message that names a file, and it never names a directory: the page
+shows the name and cannot learn a path. A cancelled run answers the same frame
+with `outcome: "cancelled"`, no file written, and no temporary file left behind.
+Cancel from the page and cancel from the editor are the same cancel.
+
+A page export failure arrives as `error` with `stage: "export"`, the exporter's
+own stage in `failureStage`, and a message. The page keys its sentence on
+`failureStage` and prints the message verbatim when the member is missing or
+unknown, so the job's diagnostics never reach the reader. `failureStage` is set
+on page export failures only; every other `error` frame keeps its two members.
+
 ## Version rule
 
 ```version-rule
@@ -61,6 +98,11 @@ Breaking changes require a version bump:
 - a removed field
 - a moved golden byte
 ```
+
+The page baseline table in `packages/core/src/protocol.test.ts` records the
+allowed shape at version 1. It moves with the rule's additive clause and with
+nothing else: a member added to a baseline tag is listed there in the same
+commit, and its golden frame stays byte-identical because the member is optional.
 
 ## Version and handshake
 

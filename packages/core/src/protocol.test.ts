@@ -60,6 +60,8 @@ const serverFixtures: Record<string, ServerMessage> = {
     scrollMode: "middle",
     smoothScroll: true,
     themeMode: "system",
+    exportFormat: "html",
+    canExport: true,
   },
   cursor: {
     _tag: "cursor",
@@ -68,6 +70,13 @@ const serverFixtures: Record<string, ServerMessage> = {
     fraction: 0.5,
     seq: 3,
   },
+  exportProgress: { _tag: "exportProgress", stage: "print", fraction: 0.5 },
+  exportResult: {
+    _tag: "exportResult",
+    outcome: "written",
+    fileName: "kitchen-sink.pdf",
+    format: "pdf",
+  },
 };
 
 const clientFixtures: Record<string, ClientMessage> = {
@@ -75,6 +84,8 @@ const clientFixtures: Record<string, ClientMessage> = {
   ack: { _tag: "ack" },
   requestSnapshot: { _tag: "requestSnapshot" },
   link: { _tag: "link", href: "/local/doc.md" },
+  export: { _tag: "export", format: "html" },
+  exportCancel: { _tag: "exportCancel" },
 };
 
 const GOLDEN = {
@@ -86,10 +97,17 @@ const GOLDEN = {
   hello: `{"_tag":"hello","protocolVersion":1}`,
   ack: `{"_tag":"ack"}`,
   requestSnapshot: `{"_tag":"requestSnapshot"}`,
-  session: `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system"}`,
+  session: `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system","exportFormat":"html","canExport":true}`,
   cursor: `{"_tag":"cursor","blockId":"b1","line":7,"fraction":0.5,"seq":3}`,
   link: `{"_tag":"link","href":"/local/doc.md"}`,
+  export: `{"_tag":"export","format":"html"}`,
+  exportCancel: `{"_tag":"exportCancel"}`,
+  exportProgress: `{"_tag":"exportProgress","stage":"print","fraction":0.5}`,
+  exportResult: `{"_tag":"exportResult","outcome":"written","fileName":"kitchen-sink.pdf","format":"pdf"}`,
 } as const;
+
+/** The `session` golden before Slice 6: the one string this branch moves, on purpose. */
+const SESSION_GOLDEN_BEFORE = `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system"}`;
 
 const decodeServer = (frame: string): ServerMessage => {
   const result = decodeServerMessage(frame);
@@ -134,6 +152,51 @@ describe("protocol", () => {
     expect(encodeServerMessage(serverFixtures.session)).toBe(GOLDEN.session);
     expect(encodeServerMessage(serverFixtures.cursor)).toBe(GOLDEN.cursor);
     expect(encodeClientMessage(clientFixtures.link)).toBe(GOLDEN.link);
+    expect(encodeClientMessage(clientFixtures.export)).toBe(GOLDEN.export);
+    expect(encodeClientMessage(clientFixtures.exportCancel)).toBe(GOLDEN.exportCancel);
+    expect(encodeServerMessage(serverFixtures.exportProgress)).toBe(GOLDEN.exportProgress);
+    expect(encodeServerMessage(serverFixtures.exportResult)).toBe(GOLDEN.exportResult);
+  });
+
+  it("keeps page export progress off the client direction", () => {
+    const result = decodeClientMessage(GOLDEN.exportProgress);
+
+    expect(Result.isFailure(result)).toBe(true);
+  });
+
+  it("carries the configured export format and whether the page may export", () => {
+    expect(decodeServer(encodeServerMessage(serverFixtures.session))).toEqual(
+      serverFixtures.session,
+    );
+
+    const { exportFormat: _format, canExport: _allowed, ...withoutMembers } = serverFixtures;
+    expect(decodeServer(encodeServerMessage(withoutMembers.session))).toEqual(
+      withoutMembers.session,
+    );
+  });
+
+  it("moves exactly one golden string, and moves it by the two session members", () => {
+    const moved = GOLDEN.session;
+
+    expect(SESSION_GOLDEN_BEFORE).not.toBe(moved);
+    expect(moved.slice(0, SESSION_GOLDEN_BEFORE.length - 1)).toBe(
+      SESSION_GOLDEN_BEFORE.slice(0, -1),
+    );
+    expect(moved.endsWith(`,"exportFormat":"html","canExport":true}`)).toBe(true);
+  });
+
+  it("carries the exporter's failure stage on an error frame and keeps its golden", () => {
+    const withStage: ServerMessage = {
+      _tag: "error",
+      stage: "export",
+      message: "Markdown Viewer: the export failed.",
+      failureStage: "print",
+    };
+
+    expect(decodeServer(encodeServerMessage(withStage))).toEqual(withStage);
+    expect(encodeServerMessage(serverFixtures.error)).toBe(GOLDEN.error);
+    expect(GOLDEN.error).toBe(`{"_tag":"error","stage":"protocol","message":"bad frame"}`);
+    expect(PAGE_BASELINE.optionalFields.error).toEqual(["failureStage"]);
   });
 
   it("keeps a link off the server direction", () => {
@@ -210,8 +273,27 @@ describe("protocol", () => {
     expect(additiveViolations(PAGE_BASELINE, renamed, pageShapes(), [])).toHaveLength(1);
 
     expect(
-      additiveViolations(PAGE_BASELINE, { ...PAGE_ADDITIVE, tags: ["session"] }, pageShapes(), []),
-    ).toHaveLength(2);
+      additiveViolations(
+        PAGE_BASELINE,
+        {
+          ...PAGE_ADDITIVE,
+          tags: ["session", "link", "export", "exportCancel", "exportProgress", "exportResult"],
+        },
+        pageShapes(),
+        [],
+      ),
+    ).toHaveLength(1);
+    expect(
+      additiveViolations(
+        PAGE_BASELINE,
+        {
+          ...PAGE_ADDITIVE,
+          tags: [...PAGE_ADDITIVE.tags, "exportDone"],
+        },
+        pageShapes(),
+        [],
+      ),
+    ).toHaveLength(1);
   });
 });
 
@@ -255,7 +337,7 @@ const PAGE_BASELINE = {
     ready: ["_tag", "protocolVersion", "title", "fileName"],
     snapshot: ["_tag", "seq", "title", "blocks"],
     patch: ["_tag", "seq", "title", "order", "upserts", "removed"],
-    error: ["_tag", "stage", "message"],
+    error: ["_tag", "stage", "message", "failureStage"],
     hello: ["_tag", "protocolVersion"],
     ack: ["_tag"],
     requestSnapshot: ["_tag"],
@@ -264,7 +346,7 @@ const PAGE_BASELINE = {
     ready: [],
     snapshot: [],
     patch: ["order"],
-    error: [],
+    error: ["failureStage"],
     hello: [],
     ack: [],
     requestSnapshot: [],
@@ -273,7 +355,7 @@ const PAGE_BASELINE = {
 } as const;
 
 const PAGE_ADDITIVE = {
-  tags: ["session", "cursor", "link"],
+  tags: ["session", "cursor", "link", "export", "exportCancel", "exportProgress", "exportResult"],
   fields: {
     session: [
       "_tag",
@@ -287,14 +369,24 @@ const PAGE_ADDITIVE = {
       "scrollMode",
       "smoothScroll",
       "themeMode",
+      "exportFormat",
+      "canExport",
     ],
     cursor: ["_tag", "blockId", "line", "fraction", "seq"],
     link: ["_tag", "href"],
+    export: ["_tag", "format"],
+    exportCancel: ["_tag"],
+    exportProgress: ["_tag", "stage", "fraction"],
+    exportResult: ["_tag", "outcome", "fileName", "format"],
   },
   optionalFields: {
-    session: [],
+    session: ["exportFormat", "canExport"],
     cursor: [],
     link: [],
+    export: [],
+    exportCancel: [],
+    exportProgress: [],
+    exportResult: [],
   },
   stages: [],
 } as const;
