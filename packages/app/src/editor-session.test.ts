@@ -160,11 +160,6 @@ type HarnessOptions = {
   readonly sinkSuffix?: string;
   readonly sinkGate?: (line: string) => Effect.Effect<void>;
   readonly sessionId?: string;
-  /**
-   * Return before the input stream ends, so a test can feed a frame while the
-   * session is mid-export. `finish` ends the stream and joins the session.
-   */
-  readonly hold?: boolean;
 };
 
 const runSessionMachine = (options: HarnessOptions = {}) =>
@@ -267,36 +262,44 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
       Queue.offerUnsafe(queue, concat(chunk));
     }
 
-    const records = {
-      written,
-      lines,
-      renders,
-      renderOptions,
-      pushes,
-      sessions,
-      cursors,
-      pages,
-      order,
-      published,
+    return {
+      records: {
+        written,
+        lines,
+        renders,
+        renderOptions,
+        pushes,
+        sessions,
+        cursors,
+        pages,
+        order,
+        published,
+      },
+      push: (chunk: readonly Uint8Array[]): Effect.Effect<void> =>
+        Effect.sync(() => {
+          Queue.offerUnsafe(queue, concat(chunk));
+        }),
+      /** Ends the stream and joins the session: its one completion reason. */
+      finish: Queue.end(queue).pipe(Effect.andThen(Fiber.join(fiber))),
     };
-
-    const push = (chunk: readonly Uint8Array[]): Effect.Effect<void> =>
-      Effect.sync(() => {
-        Queue.offerUnsafe(queue, concat(chunk));
-      });
-    const end = Queue.end(queue);
-
-    if (options.hold === true) return { ...records, reason: null, push, end };
-
-    yield* end;
-
-    const reason = yield* Fiber.join(fiber);
-    return { ...records, reason, push, end };
   });
 
-/** One session with the platform layers every export path needs. */
+/** One session with the platform layers every export path needs, run to its end. */
 const runSession = (options: HarnessOptions = {}) =>
-  runSessionMachine(options).pipe(Effect.provide([testPlatform, NodeHttpServer.layerTest]));
+  Effect.gen(function* () {
+    const session = yield* runSessionMachine(options);
+    return { ...session.records, reason: yield* session.finish };
+  }).pipe(Effect.provide([testPlatform, NodeHttpServer.layerTest]));
+
+/**
+ * One session left open, so a test can feed a frame while an export is live and
+ * then close it with `end`, which ends the stream and joins the session.
+ */
+const runOpenSession = (options: HarnessOptions = {}) =>
+  Effect.gen(function* () {
+    const session = yield* runSessionMachine(options);
+    return { ...session.records, push: session.push, end: session.finish };
+  }).pipe(Effect.provide([testPlatform, NodeHttpServer.layerTest]));
 
 describe("runEditorSession", () => {
   it.effect("answers ready after one document frame", () =>
@@ -792,8 +795,7 @@ describe("runEditorSession", () => {
       const gate = yield* Deferred.make<void>();
       const outcome: string[] = [];
       const started: string[] = [];
-      const run = yield* runSession({
-        hold: true,
+      const run = yield* runOpenSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
         // Held open until the test releases it, so the cancel arrives while the
         // job is live. This job is never the one cancelled, so it reports a
@@ -859,8 +861,7 @@ describe("runEditorSession", () => {
       const gate = yield* Deferred.make<void>();
       const outcome: string[] = [];
       const started: string[] = [];
-      const run = yield* runSession({
-        hold: true,
+      const run = yield* runOpenSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
         // Held open until the test releases it, so the cancel arrives while the
         // job is live. This job is never the one cancelled, so it reports a

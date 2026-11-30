@@ -35,7 +35,7 @@ and sends `ready`. A cursor sent before `ready` waits for the first document.
 | editor→server | `export`         | `path`, `text`, `destination`, `format` (`pdf`/`html`), optional `browser`, `options` |
 | server→editor | `exportProgress` | `stage`, `fraction`                                                                   |
 | server→editor | `exportResult`   | `outcome` (`written`/`cancelled`), `path`, `format`                                   |
-| editor→server | `exportCancel`   | none                                                                                  |
+| editor→server | `exportCancel`   | none; answers one `exportResult`, or `error` when no editor job runs                  |
 
 Every message carries `editorProtocolVersion` as its second field. The version
 is read before the message union is applied, so a mismatch reports both versions
@@ -123,8 +123,13 @@ names the destination that was not written. There is no job id, because at most
 one export runs; the adapter keys on the tag and the stage.
 
 `exportCancel` is out of band: the adapter sends it without waiting for a
-progress frame. The server stops the job, leaves no destination file and no
-temporary file, and answers one `exportResult` with `outcome: cancelled`.
+progress frame. The server stops the job the editor itself started, leaves no
+destination file and no temporary file, and answers one `exportResult` with
+`outcome: cancelled`. With no editor job running the answer is
+`error{stage:"export", message:"Markdown Viewer: no export is running."}`, which
+is also what a second cancel gets once the first has been signalled; a page
+export running in the same session is left alone, because its frames belong to
+the page.
 
 ## Version output
 

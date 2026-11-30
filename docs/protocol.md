@@ -76,7 +76,10 @@ skipped and the last frame before the result may sit below 1.
 is the only message that names a file, and it never names a directory: the page
 shows the name and cannot learn a path. A cancelled run answers the same frame
 with `outcome: "cancelled"`, no file written, and no temporary file left behind.
-Cancel from the page and cancel from the editor are the same cancel.
+A cancel stops the exports its own connection started, and the frames that follow
+reach that connection: the running job's result, or `exportResult{cancelled}`
+naming the last request when nothing of its own is running. The page cannot cancel
+the editor's export, and the editor cannot cancel the page's.
 
 A page export failure arrives as `error` with `stage: "export"`, the exporter's
 own stage in `failureStage`, and a message. The page keys its sentence on
