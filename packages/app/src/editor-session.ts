@@ -252,18 +252,23 @@ export const runEditorSession = (
     let lastDocument: DocumentMessage | null = null;
     let lastFileName = "";
     /**
-     * Every export this session started and has not yet seen finish. A set, not
-     * a cell: the slot refuses a second request on its own admission, and the
-     * refused one must not take the running one's cancel with it.
+     * The cancels each carrier raised and has not yet seen finish. A set, not a
+     * cell: the slot refuses a second request on its own admission, and the
+     * refused one must not take the running one's cancel with it. The carriers
+     * are kept apart because only a carrier's own job writes its result frame to
+     * that carrier's connection, and a cancel is answered on the connection that
+     * sent it.
      */
-    const liveExports = new Set<Deferred.Deferred<void>>();
+    const editorCancels = new Set<Deferred.Deferred<void>>();
+    const pageCancels = new Set<Deferred.Deferred<void>>();
+
     /**
-     * Signals every live export. Each job's own result frame answers its
-     * requester, so a cancel sends nothing itself; each job removes its entry
-     * when it finishes, which makes a repeated signal harmless.
+     * Signals one carrier's live exports. Each job's own result frame answers
+     * its requester, so a cancel sends nothing itself; each job removes its
+     * entry when it finishes, which makes a repeated signal harmless.
      */
-    const cancelLive = (): Effect.Effect<void> =>
-      Effect.forEach([...liveExports], (cancel) => Deferred.succeed(cancel, undefined), {
+    const cancelAll = (cancels: ReadonlySet<Deferred.Deferred<void>>): Effect.Effect<void> =>
+      Effect.forEach([...cancels], (cancel) => Deferred.succeed(cancel, undefined), {
         discard: true,
       });
 
@@ -510,7 +515,7 @@ export const runEditorSession = (
     const onExport = (message: ExportMessage): Effect.Effect<void, never, ExportServices> =>
       Effect.gen(function* () {
         const cancel = yield* Deferred.make<void>();
-        liveExports.add(cancel);
+        editorCancels.add(cancel);
         const fiber = yield* deps
           .export(
             {
@@ -531,7 +536,7 @@ export const runEditorSession = (
               // The observation sink already sent the terminal result.
               onSuccess: () => Effect.void,
             }),
-            Effect.ensuring(Effect.sync(() => liveExports.delete(cancel))),
+            Effect.ensuring(Effect.sync(() => editorCancels.delete(cancel))),
             Effect.forkChild,
           );
         exportFibers.push(fiber);
@@ -539,11 +544,11 @@ export const runEditorSession = (
 
     const onExportCancel = (): Effect.Effect<void> =>
       Effect.gen(function* () {
-        if (liveExports.size === 0) {
+        if (editorCancels.size === 0) {
           yield* send(errorFrame("export", "Markdown Viewer: no export is running."));
           return;
         }
-        yield* cancelLive();
+        yield* cancelAll(editorCancels);
       });
 
     const configuredExportFormat = (): "pdf" | "html" =>
@@ -559,8 +564,8 @@ export const runEditorSession = (
     /**
      * The page's face of the one export slot. The handlers read the session's
      * values when they run, so an edit made after the page bound is what a page
-     * export writes. They share the editor's live set: cancel from either
-     * carrier stops the same job.
+     * export writes. Each carrier cancels only the exports it started, so the
+     * frame that answers a cancel always reaches the connection that sent it.
      */
     const pageExportHandlers = (): PageExportHandlers => ({
       request: (input) =>
@@ -577,7 +582,7 @@ export const runEditorSession = (
           }
 
           const cancel = yield* Deferred.make<void>();
-          liveExports.add(cancel);
+          pageCancels.add(cancel);
           // Remembered even when the slot refuses this one: a later cancel that
           // finds nothing running answers the request the reader last made.
           pageRequest = {
@@ -626,16 +631,18 @@ export const runEditorSession = (
                   }
                 }),
               ),
-              Effect.ensuring(Effect.sync(() => liveExports.delete(cancel))),
+              Effect.ensuring(Effect.sync(() => pageCancels.delete(cancel))),
               Effect.forkChild,
             );
           exportFibers.push(fiber);
         }).pipe(Effect.provideContext(exportContext)),
       cancel: (sendPage) =>
         Effect.gen(function* () {
-          if (liveExports.size > 0) {
-            // The job's own result frame is the answer, sent to its requester.
-            yield* cancelLive();
+          if (pageCancels.size > 0) {
+            // The page's own job answers with its result frame, so the sheet
+            // settles on a frame written to this connection. Another carrier's
+            // job is left alone: its frame goes to that carrier.
+            yield* cancelAll(pageCancels);
             return;
           }
 

@@ -160,6 +160,11 @@ type HarnessOptions = {
   readonly sinkSuffix?: string;
   readonly sinkGate?: (line: string) => Effect.Effect<void>;
   readonly sessionId?: string;
+  /**
+   * Return before the input stream ends, so a test can feed a frame while the
+   * session is mid-export. `finish` ends the stream and joins the session.
+   */
+  readonly hold?: boolean;
 };
 
 const runSessionMachine = (options: HarnessOptions = {}) =>
@@ -261,10 +266,8 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
     for (const chunk of options.chunks ?? []) {
       Queue.offerUnsafe(queue, concat(chunk));
     }
-    yield* Queue.end(queue);
 
-    const reason = yield* Fiber.join(fiber);
-    return {
+    const records = {
       written,
       lines,
       renders,
@@ -275,8 +278,20 @@ const runSessionMachine = (options: HarnessOptions = {}) =>
       pages,
       order,
       published,
-      reason,
     };
+
+    const push = (chunk: readonly Uint8Array[]): Effect.Effect<void> =>
+      Effect.sync(() => {
+        Queue.offerUnsafe(queue, concat(chunk));
+      });
+    const end = Queue.end(queue);
+
+    if (options.hold === true) return { ...records, reason: null, push, end };
+
+    yield* end;
+
+    const reason = yield* Fiber.join(fiber);
+    return { ...records, reason, push, end };
   });
 
 /** One session with the platform layers every export path needs. */
@@ -769,6 +784,128 @@ describe("runEditorSession", () => {
           .filter((message) => message._tag === "exportResult")
           .map((message) => (message._tag === "exportResult" ? message.outcome : "")),
       ).toEqual(["cancelled"]);
+    }),
+  );
+
+  it.effect("a page cancel answers its own connection and leaves the editor's export", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const outcome: string[] = [];
+      const started: string[] = [];
+      const run = yield* runSession({
+        hold: true,
+        chunks: [[encodeFrame(documentOf("# hello\n"))]],
+        // Held open until the test releases it, so the cancel arrives while the
+        // job is live. This job is never the one cancelled, so it reports a
+        // written result and no cancel reaches its own signal.
+        export: (_input, report) =>
+          Effect.gen(function* () {
+            started.push("start");
+            yield* Deferred.await(gate);
+            outcome.push("released");
+            const result = {
+              _tag: "result" as const,
+              outcome: "written" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
+      });
+      yield* until(() => run.published.length === 1);
+
+      // The editor starts an export, so the slot's one job is not the page's.
+      yield* run.push([
+        encodeFrame({
+          _tag: "export",
+          editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+          path: "/docs/a.md",
+          text: "# hello\n",
+          destination: "/docs/a.html",
+          format: "html",
+          options: [],
+        }),
+      ]);
+      yield* until(() => started.length === 1);
+
+      // The page has no request of its own. Its cancel settles here, and the
+      // editor's job keeps running: its result frame goes to the editor.
+      const page: ServerMessage[] = [];
+      yield* lastPublished(run.published)
+        .cancel((message) => page.push(message))
+        .pipe(Effect.provide(testPlatform));
+      yield* Deferred.succeed(gate, undefined);
+      yield* until(() => run.written.length === 2);
+      yield* run.end;
+
+      expect(page).toEqual([
+        {
+          _tag: "exportResult",
+          outcome: "cancelled",
+          fileName: "a.pdf",
+          format: "pdf",
+        },
+      ]);
+      expect(outcome).toEqual(["released"]);
+      expect(run.written.map((message) => message._tag)).toEqual(["ready", "exportResult"]);
+      const result = run.written.at(-1);
+      expect(result?._tag === "exportResult" ? result.outcome : null).toBe("written");
+    }),
+  );
+
+  it.effect("an editor cancel answers its own connection and leaves the page's request", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const outcome: string[] = [];
+      const started: string[] = [];
+      const run = yield* runSession({
+        hold: true,
+        chunks: [[encodeFrame(documentOf("# hello\n"))]],
+        // Held open until the test releases it, so the cancel arrives while the
+        // job is live. This job is never the one cancelled, so it reports a
+        // written result and no cancel reaches its own signal.
+        export: (_input, report) =>
+          Effect.gen(function* () {
+            started.push("start");
+            yield* Deferred.await(gate);
+            outcome.push("released");
+            const result = {
+              _tag: "result" as const,
+              outcome: "written" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
+      });
+      yield* until(() => run.published.length === 1);
+
+      const page: ServerMessage[] = [];
+      yield* lastPublished(run.published)
+        .request({ format: "html", send: (message) => page.push(message) })
+        .pipe(Effect.provide(testPlatform));
+      yield* until(() => started.length === 1);
+
+      // The editor has no job of its own, so it is told so, and the page's
+      // export is left to finish and answer the page.
+      yield* run.push([encodeFrame({ _tag: "exportCancel", editorProtocolVersion: 1 })]);
+      yield* until(() => run.written.length === 2);
+      yield* Deferred.succeed(gate, undefined);
+      yield* until(() => page.length === 1);
+      yield* run.end;
+
+      expect(run.written.at(-1)).toEqual({
+        _tag: "error",
+        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+        stage: "export",
+        message: "Markdown Viewer: no export is running.",
+      });
+      expect(outcome).toEqual(["released"]);
+      expect(page.map((message) => message._tag)).toEqual(["exportResult"]);
+      const result = page.at(-1);
+      expect(result?._tag === "exportResult" ? result.outcome : null).toBe("written");
     }),
   );
 
