@@ -15,7 +15,7 @@ describe("the page request's option envelope", () => {
   // configuration cell holds after the declaration's defaults are merged.
   const configurationOf = (
     values: Readonly<Record<string, { readonly value: unknown; readonly source: string }>>,
-  ): NormalizedConfiguration => ({ values }) as unknown as NormalizedConfiguration;
+  ): NormalizedConfiguration => ({ values });
 
   const projectionOf = (
     values: Readonly<Record<string, { readonly value: unknown; readonly source: string }>>,

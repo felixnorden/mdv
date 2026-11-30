@@ -257,6 +257,16 @@ export const runEditorSession = (
      * refused one must not take the running one's cancel with it.
      */
     const liveExports = new Set<Deferred.Deferred<void>>();
+    /**
+     * Signals every live export. Each job's own result frame answers its
+     * requester, so a cancel sends nothing itself; each job removes its entry
+     * when it finishes, which makes a repeated signal harmless.
+     */
+    const cancelLive = (): Effect.Effect<void> =>
+      Effect.forEach([...liveExports], (cancel) => Deferred.succeed(cancel, undefined), {
+        discard: true,
+      });
+
     /** The page's last request, kept so a cancel that finds nothing running can answer. */
     let pageRequest: { readonly format: "pdf" | "html"; readonly fileName: string } | null = null;
     const exportContext = yield* Effect.context<ExportServices>();
@@ -533,11 +543,7 @@ export const runEditorSession = (
           yield* send(errorFrame("export", "Markdown Viewer: no export is running."));
           return;
         }
-        // Each job removes its own entry when it finishes, so a cancel that has
-        // already been signalled can be signalled again without a second frame.
-        yield* Effect.forEach([...liveExports], (cancel) => Deferred.succeed(cancel, undefined), {
-          discard: true,
-        });
+        yield* cancelLive();
       });
 
     const configuredExportFormat = (): "pdf" | "html" =>
@@ -629,13 +635,7 @@ export const runEditorSession = (
         Effect.gen(function* () {
           if (liveExports.size > 0) {
             // The job's own result frame is the answer, sent to its requester.
-            yield* Effect.forEach(
-              [...liveExports],
-              (cancel) => Deferred.succeed(cancel, undefined),
-              {
-                discard: true,
-              },
-            );
+            yield* cancelLive();
             return;
           }
 
