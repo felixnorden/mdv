@@ -57,8 +57,11 @@ describe("the destination line", () => {
     expect(destinationLine({ fileName: "notes.md", format: "pdf" })).toBe("notes.pdf");
   });
 
-  it("keeps a name with no extension whole and leaves a leading dot alone", () => {
+  it("appends the extension when the name has none", () => {
     expect(destinationLine({ fileName: "notes", format: "pdf" })).toBe("notes.pdf");
+  });
+
+  it("keeps a leading dot, because it does not start an extension", () => {
     expect(destinationLine({ fileName: ".prettierrc", format: "pdf" })).toBe(".prettierrc.pdf");
   });
 });

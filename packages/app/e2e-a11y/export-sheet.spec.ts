@@ -95,7 +95,7 @@ test("the sheet is modal at a docked width and returns focus to Export", async (
   }
 });
 
-test("Close and the scrim close an idle sheet and send no request", async ({ page }) => {
+test("Close and the scrim close an idle sheet and write no file", async ({ page }) => {
   const source = sourceDir();
   const server = await startEditorPage({
     document: { path: join(source.dir, "notes.md"), text: sourceText },
