@@ -697,6 +697,81 @@ describe("runEditorSession", () => {
     }),
   );
 
+  it.effect("a second editor export cannot take the running export's cancel", () =>
+    Effect.gen(function* () {
+      const attempts: { cancelled: boolean }[] = [];
+      const run = yield* runSession({
+        chunks: [
+          [
+            encodeFrame(documentOf("# hello\n")),
+            encodeFrame({
+              _tag: "export",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              path: "/docs/a.md",
+              text: "# hello\n",
+              destination: "/docs/a.html",
+              format: "html",
+              options: [],
+            }),
+            encodeFrame({
+              _tag: "export",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              path: "/docs/a.md",
+              text: "# hello\n",
+              destination: "/docs/a.pdf",
+              format: "pdf",
+              options: [],
+            }),
+            encodeFrame({
+              _tag: "exportCancel",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+            }),
+          ],
+        ],
+        export: (_input, report, cancel) =>
+          Effect.gen(function* () {
+            const record = { cancelled: false };
+            attempts.push(record);
+            // The slot's admission refuses the second request; it must answer
+            // its own frame and leave the first request's cancel alone.
+            if (attempts.length > 1) {
+              return yield* ExportFailure.make({
+                stage: "busy",
+                message: "Markdown Viewer: an export is already running.",
+              });
+            }
+
+            yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
+            yield* cancel;
+            record.cancelled = true;
+            const result = {
+              _tag: "result" as const,
+              outcome: "cancelled" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
+      });
+
+      expect(attempts).toEqual([{ cancelled: true }, { cancelled: false }]);
+      expect(run.written.map((message) => message._tag).sort()).toEqual(
+        ["error", "exportProgress", "exportResult", "ready"].sort(),
+      );
+      expect(
+        run.written
+          .filter((message) => message._tag === "error")
+          .map((message) => (message._tag === "error" ? message.message : "")),
+      ).toEqual(["Markdown Viewer: an export is already running."]);
+      expect(
+        run.written
+          .filter((message) => message._tag === "exportResult")
+          .map((message) => (message._tag === "exportResult" ? message.outcome : "")),
+      ).toEqual(["cancelled"]);
+    }),
+  );
+
   it.effect("a cancel on a fresh connection derives its answer from the live session", () =>
     Effect.gen(function* () {
       const run = yield* runSession({ chunks: [[encodeFrame(documentOf("# hello\n"))]] });

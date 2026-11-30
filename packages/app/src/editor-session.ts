@@ -251,7 +251,12 @@ export const runEditorSession = (
     let lastModel: DocumentModel | null = null;
     let lastDocument: DocumentMessage | null = null;
     let lastFileName = "";
-    let exportCancel: Deferred.Deferred<void> | null = null;
+    /**
+     * Every export this session started and has not yet seen finish. A set, not
+     * a cell: the slot refuses a second request on its own admission, and the
+     * refused one must not take the running one's cancel with it.
+     */
+    const liveExports = new Set<Deferred.Deferred<void>>();
     /** The page's last request, kept so a cancel that finds nothing running can answer. */
     let pageRequest: { readonly format: "pdf" | "html"; readonly fileName: string } | null = null;
     const exportContext = yield* Effect.context<ExportServices>();
@@ -495,7 +500,7 @@ export const runEditorSession = (
     const onExport = (message: ExportMessage): Effect.Effect<void, never, ExportServices> =>
       Effect.gen(function* () {
         const cancel = yield* Deferred.make<void>();
-        exportCancel = cancel;
+        liveExports.add(cancel);
         const fiber = yield* deps
           .export(
             {
@@ -516,11 +521,7 @@ export const runEditorSession = (
               // The observation sink already sent the terminal result.
               onSuccess: () => Effect.void,
             }),
-            Effect.ensuring(
-              Effect.sync(() => {
-                if (exportCancel === cancel) exportCancel = null;
-              }),
-            ),
+            Effect.ensuring(Effect.sync(() => liveExports.delete(cancel))),
             Effect.forkChild,
           );
         exportFibers.push(fiber);
@@ -528,13 +529,15 @@ export const runEditorSession = (
 
     const onExportCancel = (): Effect.Effect<void> =>
       Effect.gen(function* () {
-        if (exportCancel === null) {
+        if (liveExports.size === 0) {
           yield* send(errorFrame("export", "Markdown Viewer: no export is running."));
           return;
         }
-        const cancel = exportCancel;
-        exportCancel = null;
-        yield* Deferred.succeed(cancel, undefined);
+        // Each job removes its own entry when it finishes, so a cancel that has
+        // already been signalled can be signalled again without a second frame.
+        yield* Effect.forEach([...liveExports], (cancel) => Deferred.succeed(cancel, undefined), {
+          discard: true,
+        });
       });
 
     const configuredExportFormat = (): "pdf" | "html" =>
@@ -550,7 +553,7 @@ export const runEditorSession = (
     /**
      * The page's face of the one export slot. The handlers read the session's
      * values when they run, so an edit made after the page bound is what a page
-     * export writes. They share the editor's cancel cell: cancel from either
+     * export writes. They share the editor's live set: cancel from either
      * carrier stops the same job.
      */
     const pageExportHandlers = (): PageExportHandlers => ({
@@ -568,16 +571,13 @@ export const runEditorSession = (
           }
 
           const cancel = yield* Deferred.make<void>();
-          // One export at a time: the job refuses a second request on its own
-          // admission, so only an admitted request may take the cell. A refused
-          // one that claimed it would strand the running export's cancel.
-          if (exportCancel === null) {
-            exportCancel = cancel;
-            pageRequest = {
-              format: input.format,
-              fileName: destinationNameOf(document.path, input.format),
-            };
-          }
+          liveExports.add(cancel);
+          // Remembered even when the slot refuses this one: a later cancel that
+          // finds nothing running answers the request the reader last made.
+          pageRequest = {
+            format: input.format,
+            fileName: destinationNameOf(document.path, input.format),
+          };
 
           // Forked, not awaited: the connection's dispatch is sequential, so a
           // blocking request would queue the cancel frame behind the whole job.
@@ -620,22 +620,22 @@ export const runEditorSession = (
                   }
                 }),
               ),
-              Effect.ensuring(
-                Effect.sync(() => {
-                  if (exportCancel === cancel) exportCancel = null;
-                }),
-              ),
+              Effect.ensuring(Effect.sync(() => liveExports.delete(cancel))),
               Effect.forkChild,
             );
           exportFibers.push(fiber);
         }).pipe(Effect.provideContext(exportContext)),
       cancel: (sendPage) =>
         Effect.gen(function* () {
-          const cancel = exportCancel;
-          if (cancel !== null) {
+          if (liveExports.size > 0) {
             // The job's own result frame is the answer, sent to its requester.
-            exportCancel = null;
-            yield* Deferred.succeed(cancel, undefined);
+            yield* Effect.forEach(
+              [...liveExports],
+              (cancel) => Deferred.succeed(cancel, undefined),
+              {
+                discard: true,
+              },
+            );
             return;
           }
 
