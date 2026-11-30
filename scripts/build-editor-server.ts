@@ -62,6 +62,8 @@ if (!existsSync(path.join(root, "node_modules"))) {
 }
 
 const indexMtime = existsSync(clientIndex) ? statSync(clientIndex).mtimeMs : null;
+/** The export families are the second build; a copy without them cannot draw. */
+const exportMissing = !existsSync(path.join(clientSource, "export"));
 const mtimes = await Promise.all(
   clientInputs.map((input) =>
     Effect.runPromise(newestMtime(input).pipe(Effect.provide(platformLayer))),
@@ -69,8 +71,14 @@ const mtimes = await Promise.all(
 );
 const newestSource = mtimes.reduce((newest, value) => Math.max(newest, value), 0);
 
-if (clientBuildStale({ indexMtime, newestSourceMtime: newestSource })) {
-  console.log(indexMtime === null ? "building client (missing)…" : "building client (stale)…");
+if (clientBuildStale({ indexMtime, newestSourceMtime: newestSource }) || exportMissing) {
+  console.log(
+    indexMtime === null
+      ? "building client (missing)…"
+      : exportMissing
+        ? "building client (export bundles missing)…"
+        : "building client (stale)…",
+  );
   run(["bun", "run", "build"], "client build");
 }
 

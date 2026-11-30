@@ -1,4 +1,6 @@
-import { translateFence } from "@mdv/core";
+// Deep import: the barrel would also pull the renderer's shiki, KaTeX, and
+// markdown-it into every family bundle, which the export frame must parse.
+import { translateFence } from "@mdv/core/diagram/translate";
 
 import { realEngine } from "../diagram/engine.ts";
 import type { DiagramModule } from "../diagram/loader.ts";

@@ -26,6 +26,10 @@
       "types": "./src/editor-frame.ts",
       "default": "./src/editor-frame.ts"
     },
+    "./diagram/translate": {
+      "types": "./src/diagram/translate.ts",
+      "default": "./src/diagram/translate.ts"
+    },
     "./export": {
       "types": "./src/export/index.ts",
       "default": "./src/export/index.ts"
