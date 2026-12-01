@@ -4,7 +4,12 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { applyView, type View } from "./axes.ts";
 import { bootView } from "./boot.ts";
-import { handleContentClick, installImageFallback, type ControlDeps } from "./controls.ts";
+import {
+  handleContentClick,
+  installImageFallback,
+  installScrollableBlocks,
+  type ControlDeps,
+} from "./controls.ts";
 import { readDisplay, toggleLineNumbers, withTheme } from "./display.ts";
 import {
   readInspectorState,
@@ -154,11 +159,13 @@ const Live = () => {
       sendLink: (href) => sendLink.current(href),
     };
     const removeFallback = installImageFallback(element);
+    const removeScrollables = installScrollableBlocks(element);
     const onClick = (event: MouseEvent): void => handleContentClick(event, deps);
     element.addEventListener("click", onClick);
 
     return () => {
       removeFallback();
+      removeScrollables();
       element.removeEventListener("click", onClick);
     };
   }, []);

@@ -1,4 +1,4 @@
-/** The stored inspector choice: docked open, or closed behind the toolbar button. */
+/** The stored inspector choice: the card open, or closed behind its button. */
 export const INSPECTOR_KEY = "preview-inspector";
 
 export type InspectorState = "open" | "closed";

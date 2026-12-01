@@ -30,6 +30,83 @@ export const installImageFallback = (
   return () => container.removeEventListener("error", onError, true);
 };
 
+/** The scroll boxes that move sideways, and the name each one gets once it
+ * becomes a tab stop. A fence scrolls itself: the card's background has to
+ * travel with the code. Every other wide block scrolls as a block, so the copy
+ * cluster keeps its corner. */
+const SCROLLERS: readonly {
+  readonly selector: string;
+  readonly label: string;
+  readonly self: boolean;
+}[] = [
+  { selector: "pre", label: "Code block", self: true },
+  { selector: "table", label: "Table", self: false },
+  { selector: "[data-mdv-diagram]", label: "Diagram", self: false },
+  { selector: "figure", label: "Figure", self: false },
+];
+
+/** The scroller a node belongs to, or `null` when it is not one. */
+const scrollerOf = (
+  node: Element,
+): { readonly element: HTMLElement; readonly label: string } | null => {
+  for (const { selector, label, self } of SCROLLERS) {
+    if (node.closest(selector) === null) continue;
+    const element = self
+      ? node.closest<HTMLElement>(selector)
+      : node.closest<HTMLElement>("[data-block-id]");
+    if (element !== null) return { element, label };
+  }
+  return null;
+};
+
+/**
+ * A scroll box is invisible to a keyboard until it can take focus. Every block
+ * that outgrows the column becomes a labelled tab stop: `Tab` reaches it and the
+ * arrow keys scroll it. A block that fits again gives the stop back, so ordinary
+ * prose keeps a short tab order. The page's own scroll position is untouched.
+ */
+export const installScrollableBlocks = (container: HTMLElement): (() => void) => {
+  // Only the stops this function created are removed again: a fence arrives
+  // from the renderer with its own `tabindex`.
+  const added = new WeakSet<HTMLElement>();
+
+  const sweep = (): void => {
+    for (const node of container.querySelectorAll("pre, table, [data-mdv-diagram], figure")) {
+      const scroller = scrollerOf(node);
+      if (scroller === null) continue;
+      const { element, label } = scroller;
+      const overflows = element.scrollWidth > element.clientWidth + 1;
+      const marked = element.hasAttribute("data-mdv-scroll");
+      if (overflows && !marked) {
+        if (!element.hasAttribute("tabindex")) {
+          element.tabIndex = 0;
+          added.add(element);
+        }
+        element.setAttribute("data-mdv-scroll", "true");
+        element.setAttribute("role", "group");
+        element.setAttribute("aria-label", label);
+      } else if (!overflows && marked) {
+        element.removeAttribute("data-mdv-scroll");
+        element.removeAttribute("role");
+        element.removeAttribute("aria-label");
+        if (added.delete(element)) element.removeAttribute("tabindex");
+      }
+    }
+  };
+
+  // A patch can widen a block, and a resize can narrow the column.
+  const resized = new ResizeObserver(sweep);
+  resized.observe(container);
+  const mutated = new MutationObserver(sweep);
+  mutated.observe(container, { childList: true, subtree: true });
+  sweep();
+
+  return () => {
+    resized.disconnect();
+    mutated.disconnect();
+  };
+};
+
 export type ControlDeps = {
   readonly clipboard: { writeText(text: string): Promise<void> };
   readonly location: { readonly href: string };

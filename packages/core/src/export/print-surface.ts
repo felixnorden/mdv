@@ -3,8 +3,9 @@ import type { ExportOptions } from "./options.ts";
 
 /**
  * The printed page's own rules, in one order: the preview chrome hidden, the
- * page box, the blocks kept off a boundary, then the role variables the token
- * sheet already declares. No colour literal and no second root.
+ * page box, the blocks kept off a boundary, the reading surface's scroll boxes
+ * undone, then the role variables the token sheet already declares. No colour
+ * literal and no second root.
  */
 export const printSurface = (options: ExportOptions): string =>
   [
@@ -18,9 +19,17 @@ export const printSurface = (options: ExportOptions): string =>
     // A fence scrolls on screen; on paper a long line would be clipped and a
     // scrollbar would print. Wrap instead, so the whole line reaches the page.
     "  pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }",
+    // A wide table scrolls on screen, so the screen's scroll box would print as
+    // its scrollport and drop every column past it. Undo the box on paper and
+    // let a long token wrap, so the cells reach the page's own edge.
+    // The selector is the client's own: a narrower one would lose the cascade
+    // to it, because `:has(> :is(... [data-mdv-diagram]))` carries an attribute
+    // and outranks `:has(> table)`.
+    "  .preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) { overflow: visible; }",
+    "  .preview-body th, .preview-body td { overflow-wrap: anywhere; }",
     // The header row keeps room for the copy chip on screen. No chip reaches
     // the page, so the cell returns to the table's own cell padding.
-    "  .preview-body table tr:first-child > :last-child { padding-inline-end: 0.75em; }",
+    "  .preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline); }",
     "  body { background: var(--mdv-background); color: var(--mdv-foreground); }",
     "  .shiki { background: var(--mdv-background); color: var(--mdv-foreground); }",
     "}",

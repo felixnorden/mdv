@@ -2,7 +2,6 @@ import { toHtml } from "hast-util-to-html";
 import type { Element } from "hast";
 
 import type { DocumentModel } from "../render/document.ts";
-import { documentToHtml } from "../render/to-html.ts";
 import {
   EXPORT_BLOCK_ATTRIBUTE,
   EXPORT_BODY_CLASS,
@@ -26,8 +25,6 @@ export type ExportFamilyBundle = {
 };
 
 export type ExportParts = {
-  /** Overrides the model's serialisation; the sanitisation boundary reads it. */
-  readonly bodyHtml?: string;
   readonly clientCss?: string;
   readonly tokenCss?: string;
   readonly userCss?: readonly ExportUserSheet[];
@@ -45,7 +42,6 @@ export type ExportBlock = {
   readonly id: string;
   readonly html: string;
 };
-
 const DOCUMENT_SCRIPT = /<script/iu;
 const JAVASCRIPT_URL = /\b(?:href|src|action|formaction|xlink:href)\s*=\s*["']?\s*javascript\s*:/iu;
 
@@ -93,17 +89,20 @@ const orderedSheets = (parts: ExportParts): readonly { slot: ExportCssSlot; css:
 };
 
 /**
- * One standalone document from one model and one set of parts. The status is
- * authored as `pending` in the markup; script may only move it forward. A body
- * that carries a script or a `javascript:` address is refused, because the
- * export's file is opened by a reader with no server to answer for it.
+ * One standalone document from one model, one block list, and one set of parts.
+ * Every block is wrapped here, not by the caller, so no path can produce a body
+ * without the wrappers the reading surface keys on. The status is authored as
+ * `pending` in the markup; script may only move it forward. A body that carries
+ * a script or a `javascript:` address is refused, because the export's file is
+ * opened by a reader with no server to answer for it.
  */
 export const buildExportDocument = (input: {
   readonly model: DocumentModel;
   readonly options: ExportOptions;
+  readonly blocks: readonly ExportBlock[];
   readonly parts: ExportParts;
 }): ExportDocument => {
-  const body = input.parts.bodyHtml ?? documentToHtml(input.model);
+  const body = input.blocks.map(wrapExportBlock).join("\n");
 
   if (DOCUMENT_SCRIPT.test(body) || JAVASCRIPT_URL.test(body)) {
     return { ok: false, reason: "document-script" };

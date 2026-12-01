@@ -95,6 +95,7 @@
   /* One plane per fixed surface. */
   --layer-outline: 20;
   --layer-toolbar: 30;
+  --layer-inspector: 32;
   --layer-scrim: 35;
   --layer-sheet: 40;
   --layer-dropdown: 45;
@@ -102,8 +103,12 @@
   /* Wide enough for a heading, narrow enough for the leading gutter. */
   --outline-width: 14rem;
   --content-gutter: clamp(var(--space-4), 4vw, var(--space-7));
-  --preview-measure: 48rem;
+  /* The column decides the page; the frame falls back to it when the session
+     names no width. */
   --measure: 48rem;
+  --preview-measure: var(--measure);
+  /* The table cell's inline padding. Print reuses it for the header row. */
+  --mdv-cell-pad-inline: 0.75em;
   --focus-ring: 2px;
   --focus-offset: 2px;
 
@@ -349,7 +354,7 @@ a {
   position: fixed;
   inset-block-start: calc(var(--toolbar-height) + var(--space-2));
   inset-inline-end: max(var(--content-gutter), var(--space-4));
-  z-index: var(--layer-dropdown);
+  z-index: var(--layer-inspector);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -1106,7 +1111,7 @@ a {
 
 .preview-body th,
 .preview-body td {
-  padding: 0.25em 0.75em;
+  padding: 0.25em var(--mdv-cell-pad-inline);
   border: 1px solid var(--color-border);
 }
 
@@ -1202,13 +1207,20 @@ a {
   margin-block-end: 0;
 }
 
-/* A table is only as wide as its cells: shrink the block to it, so the control
-   lands inside the table's corner rather than the column's. A table wider than
-   the column scrolls inside it, so no cell is ever cut off. */
+/* A table is only as wide as its cells, so the control lands inside the table's
+   corner rather than the column's. */
 .preview-body > [data-block-id]:has(> table) {
   width: fit-content;
   max-inline-size: 100%;
   margin-inline: 0;
+}
+
+/* A block that can outgrow the column scrolls inside it, so its tail is never
+   clipped at the viewport. A fence keeps its own scroller below: the card's
+   background has to travel with the code. `controls.ts` turns an overflowing
+   scroller into a tab stop, because a scroll box with no keyboard access hides
+   its content from a keyboard user. */
+.preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) {
   overflow-x: auto;
   overscroll-behavior: contain;
 }

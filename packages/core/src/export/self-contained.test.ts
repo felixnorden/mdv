@@ -2,6 +2,7 @@ import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
 import type { Block, DocumentModel } from "../render/document.ts";
+import { blockBodyHtml } from "../render/to-html.ts";
 import { buildExportDocument } from "./document.ts";
 import type { ExportOptions } from "./options.ts";
 import { survivingAddresses } from "./self-contained.ts";
@@ -49,6 +50,9 @@ const htmlOf = (image: string): string => {
   const built = buildExportDocument({
     model,
     options,
+    blocks: model.blocks
+      .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
+      .filter((entry) => entry.html !== ""),
     parts: {
       clientCss: "@font-face{font-family:X;src:url(data:font/woff2;base64,AA==)}",
       tokenCss: ":root{--mdv-background:#fff}",

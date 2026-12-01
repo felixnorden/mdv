@@ -70,6 +70,7 @@ const withDocument = async (
 };
 
 const TYPOGRAPHY = "fixtures/render-fidelity/typography.md";
+const WIDE_TABLE = "fixtures/render-fidelity/wide-table.md";
 
 type Affordance = {
   readonly kind: "heading" | "link" | "table" | "code";
@@ -454,6 +455,32 @@ test("the reading joins apply and remember the chosen preset", async ({ page }) 
         exact: true,
       }),
     ).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test("a block wider than the column is a labelled tab stop the arrows scroll", async ({ page }) => {
+  await withDocument(page, WIDE_TABLE, async () => {
+    const block = page.locator("[data-mdv-scroll]").first();
+    await expect(block).toHaveAttribute("role", "group");
+    await expect(block).toHaveAttribute("aria-label", "Table");
+    await expect(block).toHaveAttribute("tabindex", "0");
+
+    // The page never scrolls sideways; the block does, from the keyboard.
+    const widths = await page.evaluate(() => ({
+      document: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+    expect(widths.document).toBe(widths.viewport);
+
+    // A focused scroll box takes the arrow keys: the block moves, the page does
+    // not. `press` focuses the element before it types.
+    await block.press("ArrowRight");
+    await expect
+      .poll(() => block.evaluate((element) => element.scrollLeft), {
+        message: "the focused table scrolls with the arrow keys",
+      })
+      .toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 });
 

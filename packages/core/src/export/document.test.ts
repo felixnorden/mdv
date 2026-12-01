@@ -2,7 +2,13 @@ import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
 import type { Block, DocumentModel } from "../render/document.ts";
-import { buildExportDocument, wrapExportBlock, type ExportParts } from "./document.ts";
+import { blockBodyHtml } from "../render/to-html.ts";
+import {
+  buildExportDocument,
+  wrapExportBlock,
+  type ExportBlock,
+  type ExportParts,
+} from "./document.ts";
 import { EXPORT_BODY_CLASS } from "./names.ts";
 import type { ExportOptions } from "./options.ts";
 
@@ -22,10 +28,10 @@ const element = (
   properties: Record<string, string> = {},
 ): ElementContent => ({ type: "element", tagName, properties, children });
 
-const block = (kind: Block["kind"], hast: readonly ElementContent[]): Block => ({
+const block = (kind: Block["kind"], hash: string, hast: readonly ElementContent[]): Block => ({
   kind,
   range: { startLine: 1, endLine: 1 },
-  hash: "0",
+  hash,
   hast,
 });
 
@@ -34,9 +40,9 @@ const model: DocumentModel = {
   optionsHash: "0",
   headings: [{ sourceLevel: 2, id: "second", text: "Second", topLevel: true }],
   blocks: [
-    block("heading", [element("h2", [{ type: "text", value: "Second" }], { id: "second" })]),
-    block("paragraph", [element("p", [{ type: "text", value: "Body text" }])]),
-    block("code", [element("pre", [{ type: "text", value: "const x = 1;" }])]),
+    block("heading", "a1", [element("h2", [{ type: "text", value: "Second" }], { id: "second" })]),
+    block("paragraph", "b2", [element("p", [{ type: "text", value: "Body text" }])]),
+    block("code", "c3", [element("pre", [{ type: "text", value: "const x = 1;" }])]),
   ],
 };
 
@@ -47,13 +53,22 @@ const parts: ExportParts = {
   scripts: {},
 };
 
+/** The model's blocks, wrapped exactly as the builder wraps them. */
+const blocksOf = (source: DocumentModel): readonly ExportBlock[] =>
+  source.blocks
+    .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
+    .filter((entry) => entry.html !== "");
+
 const htmlOf = (input: {
   readonly model?: DocumentModel;
+  readonly blocks?: readonly ExportBlock[];
   readonly parts?: ExportParts;
 }): string => {
+  const source = input.model ?? model;
   const built = buildExportDocument({
-    model: input.model ?? model,
+    model: source,
     options,
+    blocks: input.blocks ?? blocksOf(source),
     parts: input.parts ?? parts,
   });
   if (!built.ok) throw new Error(`expected a document, got ${built.reason}`);
@@ -67,6 +82,10 @@ describe("export document", () => {
     const html = htmlOf({});
 
     expect(occurrences(html, `<main class="${EXPORT_BODY_CLASS}">`)).toBe(1);
+    // One wrapper per block, in the same order, each carrying its own id.
+    expect(occurrences(html, '<div data-block-id="')).toBe(3);
+    expect(html.indexOf('data-block-id="a1"')).toBeLessThan(html.indexOf('data-block-id="b2"'));
+    expect(html.indexOf('data-block-id="b2"')).toBeLessThan(html.indexOf('data-block-id="c3"'));
     expect(html.indexOf("<!doctype html>")).toBe(0);
     expect(html.trimEnd().endsWith("</html>")).toBe(true);
 
@@ -106,7 +125,8 @@ describe("export document", () => {
     const built = buildExportDocument({
       model,
       options,
-      parts: { ...parts, bodyHtml: "<p>a</p><script>alert(1)</script>" },
+      blocks: [{ id: "x", html: "<p>a</p><script>alert(1)</script>" }],
+      parts,
     });
 
     expect(built).toEqual({ ok: false, reason: "document-script" });

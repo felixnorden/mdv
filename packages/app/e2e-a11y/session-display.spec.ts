@@ -74,7 +74,7 @@ test("width and font size change the computed layout", async ({ page }) => {
 });
 
 test("the reading joins zoom a configured width and font size", async ({ page }) => {
-  // A 1600px viewport leaves room for the docked inspector and the wide frame.
+  // A 1600px viewport leaves room for the wide frame and the floating card.
   await page.setViewportSize({ width: 1600, height: 900 });
   // A live session always sends a width and a font size, so the presets must
   // modulate those values instead of being shadowed by them.

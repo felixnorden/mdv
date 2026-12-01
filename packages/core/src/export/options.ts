@@ -65,6 +65,7 @@ export type ExportOptions = {
   readonly header: boolean;
   readonly footer: boolean;
   readonly toc: boolean;
+  /** Always `light` today: `exportOptionsOf` forces it until dark ships. */
   readonly printTheme: PrintTheme;
   readonly codeSheets: {
     readonly light: string | null;

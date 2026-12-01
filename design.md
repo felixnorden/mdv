@@ -146,8 +146,9 @@ panel    (floating card, top-trailing, above the document)
   `scroll.smooth` and reduced motion, and writes the hash.
 - At 72rem and above the rail owns the leading gutter. `.preview-main` reserves the rail's width
   plus a space step, so the frame centres to its right and no fence, table, or figure ever passes
-  under it; the 48rem prose measure is untouched. Under 72rem, with fewer than two headings, or
-  while the floating inspector is open, the rail keeps its place: the card sits above it.
+  under it; the 48rem prose measure is untouched. Under 72rem, and for a document with fewer than
+  two headings, the rail is hidden and the frame keeps that space. An open inspector never hides
+  it: the card sits above the rail, not in its gutter.
 
 ### Skip link
 
@@ -214,8 +215,10 @@ Rules:
 - Elevation: the sheet uses `--shadow-popover`; the open dropdown uses the smaller `--shadow-menu`,
   because a menu must read as floating over the text it covers. The toolbar, inspector, and outline
   rail are flat with hairline borders.
-- Layers: `--layer-outline` 20, `--layer-toolbar` 30, `--layer-scrim` 35, `--layer-sheet` 40,
-  `--layer-dropdown` 45, `--layer-skip` 50. A new fixed surface takes a name, never a bare number.
+- Layers: `--layer-outline` 20, `--layer-toolbar` 30, `--layer-inspector` 32, `--layer-scrim` 35,
+  `--layer-sheet` 40, `--layer-dropdown` 45, `--layer-skip` 50. A new fixed surface takes a name,
+  never a bare number; the floating card sits above the bar and below the scrim, so a modal always
+  owns the page.
 
 ## Colour
 
@@ -262,7 +265,10 @@ the error banner carries text, the focus ring is a ring.
   leading, because paragraphs are not labels.
 - Frame and measure are separate. `--preview-width` (session) is the frame; `--measure` (48rem) is
   the column inside it. Every block — text, fence, table, figure, diagram — shares that column, so
-  the page's edges line up. A block that does not fit scrolls inside the column.
+  the page's edges line up. A block that does not fit scrolls inside the column: a fence scrolls
+  itself, a table, figure, or diagram scrolls as a block. A block that scrolls is a labelled tab
+  stop (`role="group"`, "Code block", "Table", "Figure", "Diagram"), so the keyboard can reach the
+  part the column hides; a block that fits gives the stop back.
 - Headings, against a 17px body: h2 1.647em (28px) semibold, h3 1.412em (24px) semibold, h4
   1em semibold, h5 0.882em semibold, h6 0.765em semibold muted. Margins: 1.5em above, 0.5em below,
   line-height 1.25.
@@ -542,6 +548,10 @@ Built in `packages/core/src/export/print-surface.ts`:
 - Page setup comes from the export options: size, orientation, margins. Defaults: A4, portrait,
   20mm.
 - `break-inside: avoid` on fences, tables, and figures.
+- The screen's scroll boxes are undone on paper: a fence wraps its lines, and a wide table drops
+  its scroll box and wraps a long cell token, so every column reaches the page's own edge. A table
+  whose minimum width still exceeds the page box is clipped at the paper's edge; nothing wider can
+  be printed.
 - The body and fences keep the theme's background and foreground roles.
 - The exported document's main landmark carries the reading surface's class
   (`.preview-body`), and each block keeps its wrapper (`data-block-id`), so the
@@ -602,35 +612,35 @@ Still owed, and a violation is a bug:
 
 What the gate proves today:
 
-| Rule                                                           | Proof                                                                 |
-| -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Palette pairs meet 4.5:1 text, 3:1 focus                       | `src/client/palette.test.ts`                                          |
-| One palette file, two project themes, every token              | `src/client/daisyui.test.ts`                                          |
-| No colour literal outside the palette                          | `src/client/styles.test.ts`, `palette.test.ts`                        |
-| Role aliases only; one `:root`; no second palette              | `src/client/styles.test.ts`                                           |
-| Type, space, radius, and duration values come from the scales  | `src/client/design-system.test.ts`                                    |
-| No `transition: all`; every duration uses a token              | `src/client/design-system.test.ts`                                    |
-| Motion is opt-in or explicitly off under reduced motion        | `src/client/design-system.test.ts`                                    |
-| One focus ring painted from the focus token                    | `src/client/design-system.test.ts`                                    |
-| Every system glyph declares the 24 grid and paints no fill     | `src/client/design-system.test.ts`                                    |
-| The hit-target token is at least 44px                          | `src/client/design-system.test.ts`                                    |
-| Controls use the system primitives, never daisyUI components   | `src/client/design-system.test.ts`, `blocks.test.tsx`                 |
-| Control names, aria state, group labelling                     | `src/client/system/controls.test.tsx`                                 |
-| Toolbar landmark, one live region, sheet semantics             | `src/client/system/chrome.test.tsx`                                   |
-| App shell: one h1, two groups, inspector states, inert sheet   | `src/client/app.test.tsx`                                             |
-| Inspector state and storage                                    | `src/client/inspector-state.test.ts`                                  |
-| One `h1` in a live page; the tab names the document            | `e2e-a11y/design-system.spec.ts`                                      |
-| Skip link lands in the document; controls keep a 44px region   | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip)   |
-| Sheet: inert toolbar, scroll lock, mounted closed sheet        | `src/client/system/chrome.test.tsx`, `e2e-a11y/design-system.spec.ts` |
-| The panel floats; nothing behind it moves                      | `e2e-a11y/design-system.spec.ts`                                      |
-| Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                      |
-| Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                      |
-| Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                      |
-| Fence edge and table alignment                                 | `e2e-a11y/design-system.spec.ts`                                      |
-| The code-theme background stays with the theme                 | `src/client/styles.test.ts`                                           |
-| A pressed toggle keeps a shape cue, forced colours included    | `e2e-a11y/design-system.spec.ts`                                      |
-| Outline rail: jump, active row, 44px rows, leading gutter      | `e2e-a11y/design-system.spec.ts`                                      |
-| Axe, focus rings, contrast, typography hierarchy               | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`     |
+| Rule                                                           | Proof                                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Palette pairs meet 4.5:1 text, 3:1 focus                       | `src/client/palette.test.ts`                                        |
+| One palette file, two project themes, every token              | `src/client/daisyui.test.ts`                                        |
+| No colour literal outside the palette                          | `src/client/styles.test.ts`, `palette.test.ts`                      |
+| Role aliases only; one `:root`; no second palette              | `src/client/styles.test.ts`                                         |
+| Type, space, radius, and duration values come from the scales  | `src/client/design-system.test.ts`                                  |
+| No `transition: all`; every duration uses a token              | `src/client/design-system.test.ts`                                  |
+| Motion is opt-in or explicitly off under reduced motion        | `src/client/design-system.test.ts`                                  |
+| One focus ring painted from the focus token                    | `src/client/design-system.test.ts`                                  |
+| Every system glyph declares the 24 grid and paints no fill     | `src/client/design-system.test.ts`                                  |
+| The hit-target token is at least 44px                          | `src/client/design-system.test.ts`                                  |
+| Controls use the system primitives, never daisyUI components   | `src/client/design-system.test.ts`, `blocks.test.tsx`               |
+| Control names, aria state, group labelling                     | `src/client/system/controls.test.tsx`                               |
+| Toolbar landmark, one live region, sheet semantics             | `src/client/system/chrome.test.tsx`                                 |
+| App shell: one h1, two groups, inspector states, inert sheet   | `src/client/app.test.tsx`                                           |
+| Inspector state and storage                                    | `src/client/inspector-state.test.ts`                                |
+| One `h1` in a live page; the tab names the document            | `e2e-a11y/design-system.spec.ts`                                    |
+| Skip link lands in the document; controls keep a 44px region   | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip) |
+| Sheet: inert toolbar, scroll lock, mounted closed sheet        | `src/client/app.test.tsx`, `e2e-a11y/export-sheet.spec.ts`          |
+| The panel floats; nothing behind it moves                      | `e2e-a11y/design-system.spec.ts`                                    |
+| Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                    |
+| Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                    |
+| Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                    |
+| Fence edge and table alignment                                 | `e2e-a11y/design-system.spec.ts`                                    |
+| The code-theme background stays with the theme                 | `src/client/styles.test.ts`                                         |
+| A pressed toggle keeps a shape cue, forced colours included    | `e2e-a11y/design-system.spec.ts`                                    |
+| Outline rail: jump, active row, 44px rows, leading gutter      | `e2e-a11y/design-system.spec.ts`                                    |
+| Axe, focus rings, contrast, typography hierarchy               | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`   |
 
 `bun run check:design` runs the static rules alone; `bun run check` runs them with everything else.
 
@@ -713,9 +723,11 @@ Still owed, and a violation is a bug:
   figure, and a diagram end on the same edge as the text; a table wider than the column scrolls
   inside it. Headings take the HIG title sizes (h2 28px, h3 24px) at semibold. The inspector is a
   floating non-modal card at every width, so opening Settings never moves the frame, the rail, or a
-  line of prose, and the docked-column breakpoints (71rem and 86.5rem) are gone with their gutter
-  band. On paper a fence wraps instead of clipping, and the table's header row drops the space the
-  copy chip reserves on screen.
+  line of prose, and the docked column is gone with its two thresholds (the sheet under 64rem and
+  the tightened gutter from 64rem to 78.5rem). On paper a fence wraps instead of clipping, a wide
+  table wraps instead of printing its scrollport, and the table's header row drops the space the
+  copy chip reserves on screen. A block wider than the column is a labelled tab stop, so the
+  keyboard can reach what the column hides.
 - 2026-12-08: fourth review pass. A pressed toggle draws its ring at 2px under forced colours,
   where system colours paint the rest-state border too, so the state never rests on hue alone. The
   dropdown decision states focus return per close path (Tab continues to the next stop), and the

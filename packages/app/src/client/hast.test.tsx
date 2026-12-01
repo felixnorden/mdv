@@ -257,6 +257,13 @@ describe("generated properties", () => {
     expect(properties).not.toHaveProperty("onclick");
   });
 
+  it("maps the HTML spelling of tabindex onto the DOM property", () => {
+    // A Shiki fence arrives as `tabindex="0"`; the page must keep it.
+    const markup = markupOf("pre", { tabindex: "0", class: "shiki" });
+
+    expect(attribute(markup, "tabindex")).toBe("0");
+  });
+
   it("still drops an event handler and an unknown property", () => {
     const markup = markupOf("span", { onclick: "x()", unknownProp: "y" });
 

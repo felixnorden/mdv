@@ -95,7 +95,6 @@ test("the exported file stays light when the request asks for a dark print theme
     expect(palette.background).toBe(palette.expectedBackground);
     expect(palette.foreground).toBe(palette.expectedForeground);
     expect(palette.token).toBe(palette.expectedToken);
-    expect(palette.background).toBe("rgb(255, 255, 255)");
   } finally {
     exported.stop();
   }
@@ -123,6 +122,8 @@ test("the exported file keeps the reading surface's prose rules", async ({ page 
         cellBorder: styleOf("main td")?.borderTopWidth ?? "0px",
         fenceBorder: styleOf("main pre")?.borderTopWidth ?? "0px",
         fenceWhiteSpace: styleOf("main pre")?.whiteSpace ?? "",
+        tableOverflow: styleOf("main > [data-block-id]:has(> table)")?.overflowX ?? "",
+        firstHeaderPadding: styleOf("main th:first-child")?.paddingInlineEnd ?? "",
         lastHeaderPadding: styleOf("main th:last-child")?.paddingInlineEnd ?? "",
       };
     });
@@ -138,8 +139,14 @@ test("the exported file keeps the reading surface's prose rules", async ({ page 
     expect(surface.fenceBorder).not.toBe("0px");
     // On paper a fence wraps; it never clips a line or prints a scrollbar.
     expect(surface.fenceWhiteSpace).toBe("pre-wrap");
-    // The header cell no longer reserves room for a copy chip that is absent.
-    expect(Number.parseFloat(surface.lastHeaderPadding)).toBeLessThan(20);
+    // The screen's table scroll box is undone, so the columns print.
+    expect(surface.tableOverflow).toBe("visible");
+    // The header cell no longer reserves room for a copy chip that is absent:
+    // it carries the same padding as the cell beside it.
+    expect(Number.parseFloat(surface.lastHeaderPadding)).toBeCloseTo(
+      Number.parseFloat(surface.firstHeaderPadding),
+      1,
+    );
   } finally {
     exported.stop();
   }

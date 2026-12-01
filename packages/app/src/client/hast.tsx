@@ -114,6 +114,14 @@ export const toReactProperties = (
       continue;
     }
 
+    // Core emits the HTML spelling; React wants the DOM property name. A fence
+    // arrives as `tabindex="0"`, and dropping it would take the scroll box out
+    // of the tab order.
+    if (key === "tabindex") {
+      result.tabIndex = value;
+      continue;
+    }
+
     if (key === "htmlFor") {
       result.htmlFor = value;
       continue;

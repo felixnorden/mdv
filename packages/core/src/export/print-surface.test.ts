@@ -36,7 +36,25 @@ describe("print surface", () => {
     }
 
     const hidden = css.split("\n").filter((line) => line.includes("display: none"));
-    expect(hidden).toHaveLength(2);
+    // Many chrome hides are legitimate; hiding content is not.
+    const CHROME = [
+      ".mdv-toolbar",
+      ".mdv-toc",
+      ".mdv-inspector",
+      ".mdv-sheet",
+      ".mdv-scrim",
+      ".mdv-skip-link",
+      ".preview-status",
+      "[data-mdv-actions]",
+      "[data-mdv-copy-link]",
+    ];
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const line of hidden) {
+      expect(
+        CHROME.some((selector) => line.includes(selector)),
+        line,
+      ).toBe(true);
+    }
   });
 
   it("keeps code, table, and figure blocks off a page boundary", () => {
@@ -46,10 +64,9 @@ describe("print surface", () => {
     for (const tag of ["pre", "table", "figure"]) {
       expect(css).toMatch(new RegExp(`\\b${tag} \\{ break-inside: avoid; \\}`, "u"));
     }
-    // No scrolling box and no height cap on paper. `overflow-wrap` is the one
-    // overflow-named declaration allowed: it wraps a long token, it never hides
-    // the rest of the line in a box.
-    expect(css).not.toMatch(/\boverflow(?:-[xy])?\s*:/u);
+    // Paper has no scroll box: a scrollport would print only its visible part.
+    // `visible` is the one allowed value, because it undoes the screen's box.
+    expect(css).not.toMatch(/\boverflow(?:-[xy])?\s*:\s*(?:auto|scroll|hidden)/u);
     expect(css).not.toContain("max-height");
   });
 
@@ -58,8 +75,18 @@ describe("print surface", () => {
 
     expect(css).toContain("pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }");
     expect(css).toContain(
-      ".preview-body table tr:first-child > :last-child { padding-inline-end: 0.75em; }",
+      ".preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline); }",
     );
+  });
+
+  it("undoes the scroll boxes and wraps a table's cells so every column prints", () => {
+    const css = printSurface(options);
+
+    // The selector is the client's own: a narrower one loses the cascade to it.
+    expect(css).toContain(
+      ".preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) { overflow: visible; }",
+    );
+    expect(css).toContain(".preview-body th, .preview-body td { overflow-wrap: anywhere; }");
   });
 
   it("introduces no colour literal and no second root", () => {

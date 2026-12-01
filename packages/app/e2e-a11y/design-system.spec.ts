@@ -64,7 +64,7 @@ test("the specimen keeps one column, its scale, and no sideways scroll", async (
   }
 });
 
-test("the panel floats and never narrows or covers the document", async ({ page }) => {
+test("the panel floats and never narrows the document", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
@@ -84,6 +84,16 @@ test("the panel floats and never narrows or covers the document", async ({ page 
     const open = await widthOf();
 
     expect(Math.abs(open - closed)).toBeLessThanOrEqual(1);
+    // It is an overlay: the card sits over the frame's trailing edge, which is
+    // exactly why nothing behind it has to move.
+    const overlap = await page.evaluate(() => {
+      const panel = document.querySelector("#preview-panel")?.getBoundingClientRect();
+      const frame = document.querySelector(".preview-document")?.getBoundingClientRect();
+      if (panel === undefined || frame === undefined) return 0;
+      return Math.round(Math.min(panel.right, frame.right) - Math.max(panel.left, frame.left));
+    });
+    console.log(`overlay: ${overlap}px of the frame sits under the card`);
+    expect(overlap).toBeGreaterThan(0);
     await expect(page.locator(".mdv-scrim")).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("inert", /.*/u);
   } finally {

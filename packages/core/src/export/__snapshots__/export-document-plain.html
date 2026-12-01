@@ -14,7 +14,9 @@
   table { break-inside: avoid; }
   figure { break-inside: avoid; }
   pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .preview-body table tr:first-child > :last-child { padding-inline-end: 0.75em; }
+  .preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) { overflow: visible; }
+  .preview-body th, .preview-body td { overflow-wrap: anywhere; }
+  .preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline); }
   body { background: var(--mdv-background); color: var(--mdv-foreground); }
   .shiki { background: var(--mdv-background); color: var(--mdv-foreground); }
 }
@@ -22,14 +24,14 @@
 </head>
 <body>
 <main class="preview-body">
-<h2 id="plain-document">Plain document</h2>
-<p>A paragraph with <strong>bold</strong> text and a <a href="https://example.com">link</a>.</p>
-<h3 id="second-heading">Second heading</h3>
-<p>Another paragraph with <code>inline code</code>.</p>
-<h4 id="third-heading">Third heading</h4>
-<p>A final paragraph.</p>
-<pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--mdv-token-keyword)">const</span><span style="color:var(--mdv-token-variable)"> answer</span><span style="color:var(--mdv-token-operator)"> =</span><span style="color:var(--mdv-token-number)"> 42</span><span style="color:var(--mdv-token-punctuation)">;</span></span>
-<span class="line"></span></code></pre>
+<div data-block-id="398d611915147b39"><h2 id="plain-document">Plain document</h2></div>
+<div data-block-id="146a174be6606fab"><p>A paragraph with <strong>bold</strong> text and a <a href="https://example.com">link</a>.</p></div>
+<div data-block-id="3e53db91f793b957"><h3 id="second-heading">Second heading</h3></div>
+<div data-block-id="18e0f297a7e96728"><p>Another paragraph with <code>inline code</code>.</p></div>
+<div data-block-id="74563740c0d5f973"><h4 id="third-heading">Third heading</h4></div>
+<div data-block-id="2dab7679dbe5c1f3"><p>A final paragraph.</p></div>
+<div data-block-id="e35fdd720ba764b1"><pre class="shiki mdv-roles" style="background-color:var(--mdv-background);color:var(--mdv-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--mdv-token-keyword)">const</span><span style="color:var(--mdv-token-variable)"> answer</span><span style="color:var(--mdv-token-operator)"> =</span><span style="color:var(--mdv-token-number)"> 42</span><span style="color:var(--mdv-token-punctuation)">;</span></span>
+<span class="line"></span></code></pre></div>
 </main>
 </body>
 </html>

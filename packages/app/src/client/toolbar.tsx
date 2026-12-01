@@ -12,7 +12,7 @@ export type DocumentToolbarProps = {
   readonly mode: PageThemeScheme;
   readonly lineNumbers: boolean;
   readonly inspectorOpen: boolean;
-  /** True while the narrow sheet is open: the bar is behind a modal. */
+  /** True while the export sheet is open: the bar is behind a modal. */
   readonly inactive?: boolean;
   /** The toolbar's one primary; absent unless the session reports `canExport`. */
   readonly exportAction?: { readonly expanded: boolean; readonly onOpen: () => void };

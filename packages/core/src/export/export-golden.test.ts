@@ -9,8 +9,8 @@ import { CodeHighlighting } from "../render/highlight.ts";
 import { defaultRenderOptions } from "../render/options.ts";
 import { Renderer } from "../render/renderer.ts";
 import { rendererTestLayer } from "../render/test-layer.ts";
-import { documentToHtml } from "../render/to-html.ts";
-import { buildExportDocument } from "./document.ts";
+import { blockBodyHtml, documentToHtml } from "../render/to-html.ts";
+import { buildExportDocument, type ExportBlock } from "./document.ts";
 import type { ExportOptions } from "./options.ts";
 import { printSurface } from "./print-surface.ts";
 import { survivingAddresses } from "./self-contained.ts";
@@ -122,7 +122,10 @@ const build = async (): Promise<
 
   for (const name of FIXTURES) {
     const model = await render(fixtureOf(name));
-    const document = buildExportDocument({ model, options, parts });
+    const blocks: readonly ExportBlock[] = model.blocks
+      .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
+      .filter((entry) => entry.html !== "");
+    const document = buildExportDocument({ model, options, blocks, parts });
     if (!document.ok) throw new Error(`the ${name} fixture was refused: ${document.reason}`);
     built[name] = { html: document.html, model };
   }

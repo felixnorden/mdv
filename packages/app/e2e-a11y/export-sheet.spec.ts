@@ -61,7 +61,7 @@ test("a page bound to an editor session writes an HTML file beside the source an
   }
 });
 
-test("the sheet is modal at a docked width and returns focus to Export", async ({ page }) => {
+test("the sheet is modal at every width and returns focus to Export", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const source = sourceDir();
   const server = await startEditorPage({
@@ -72,7 +72,7 @@ test("the sheet is modal at a docked width and returns focus to Export", async (
     await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
 
-    // The inspector is docked at this width, so the sheet has a panel to close.
+    // The inspector floats at this width, so the sheet has a panel to close.
     await openPanel(page);
     await page.evaluate(() => window.scrollTo(0, 400));
     const before = await page.evaluate(() => window.scrollY);
