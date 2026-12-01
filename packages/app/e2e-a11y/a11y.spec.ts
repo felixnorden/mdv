@@ -460,9 +460,8 @@ test("the reading joins apply and remember the chosen preset", async ({ page }) 
 
 test("a block wider than the column is a labelled tab stop the arrows scroll", async ({ page }) => {
   await withDocument(page, WIDE_TABLE, async () => {
-    const block = page.locator("[data-mdv-scroll]").first();
+    const block = page.locator("[data-mdv-scroll][aria-label='Table']");
     await expect(block).toHaveAttribute("role", "group");
-    await expect(block).toHaveAttribute("aria-label", "Table");
     await expect(block).toHaveAttribute("tabindex", "0");
 
     // The page never scrolls sideways; the block does, from the keyboard.
@@ -481,6 +480,39 @@ test("a block wider than the column is a labelled tab stop the arrows scroll", a
       })
       .toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});
+
+test("a fence that overflows is a labelled tab stop and keeps its own", async ({ page }) => {
+  await withDocument(page, WIDE_TABLE, async () => {
+    const fence = page.locator("[data-mdv-scroll][aria-label='Code block']");
+
+    await expect(fence).toHaveCount(1);
+    await expect(fence).toHaveAttribute("role", "group");
+    // The renderer wrote the fence's tab stop; the page must not take it away.
+    await expect(fence).toHaveAttribute("tabindex", "0");
+  });
+});
+
+test("a block that fits again gives its tab stop back", async ({ page }) => {
+  await withDocument(page, WIDE_TABLE, async () => {
+    const handle = await page.locator("[data-mdv-scroll][aria-label='Table']").elementHandle();
+    expect(handle).not.toBeNull();
+    const block = handle as NonNullable<typeof handle>;
+
+    // The patch path: the wide content leaves, so the block stops overflowing.
+    await page.evaluate(() => document.querySelector("main table")?.remove());
+
+    await expect
+      .poll(() => block.evaluate((element) => element.hasAttribute("data-mdv-scroll")))
+      .toBe(false);
+    expect(
+      await block.evaluate((element) => ({
+        role: element.getAttribute("role"),
+        label: element.getAttribute("aria-label"),
+        tabindex: element.getAttribute("tabindex"),
+      })),
+    ).toEqual({ role: null, label: null, tabindex: null });
   });
 });
 

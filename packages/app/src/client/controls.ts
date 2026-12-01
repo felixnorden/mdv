@@ -45,19 +45,33 @@ const SCROLLERS: readonly {
   { selector: "figure", label: "Figure", self: false },
 ];
 
-/** The scroller a node belongs to, or `null` when it is not one. */
+/** The scroller a node belongs to, or `null` when it is not one. `source` is the
+ * element whose content is measured: the fence itself, or the table, figure, or
+ * diagram the block hides. */
 const scrollerOf = (
   node: Element,
-): { readonly element: HTMLElement; readonly label: string } | null => {
+): { readonly element: HTMLElement; readonly source: Element; readonly label: string } | null => {
   for (const { selector, label, self } of SCROLLERS) {
-    if (node.closest(selector) === null) continue;
-    const element = self
-      ? node.closest<HTMLElement>(selector)
-      : node.closest<HTMLElement>("[data-block-id]");
-    if (element !== null) return { element, label };
+    const source = node.closest(selector);
+    if (source === null) continue;
+    const element = self ? source : node.closest<HTMLElement>("[data-block-id]");
+    if (element !== null) return { element: element as HTMLElement, source, label };
   }
   return null;
 };
+
+const SCROLLER_SELECTOR = SCROLLERS.map(({ selector }) => selector).join(", ");
+const MARKER = "data-mdv-scroll";
+/** The names this function wrote on one element, so only those come back off. */
+const OWNER = "data-mdv-scroll-own";
+
+/** True when the content outgrows the box. The measure is the source's own
+ * scroll width, so a copy chip hanging over the block's edge never counts. */
+const overflows = (source: Element, box: HTMLElement): boolean =>
+  source.scrollWidth > box.clientWidth + 1;
+
+/** The content each marked box was marked for, so the stop can be re-measured. */
+const sources = new WeakMap<HTMLElement, Element>();
 
 /**
  * A scroll box is invisible to a keyboard until it can take focus. Every block
@@ -66,40 +80,102 @@ const scrollerOf = (
  * prose keeps a short tab order. The page's own scroll position is untouched.
  */
 export const installScrollableBlocks = (container: HTMLElement): (() => void) => {
-  // Only the stops this function created are removed again: a fence arrives
-  // from the renderer with its own `tabindex`.
-  const added = new WeakSet<HTMLElement>();
-
-  const sweep = (): void => {
-    for (const node of container.querySelectorAll("pre, table, [data-mdv-diagram], figure")) {
-      const scroller = scrollerOf(node);
-      if (scroller === null) continue;
-      const { element, label } = scroller;
-      const overflows = element.scrollWidth > element.clientWidth + 1;
-      const marked = element.hasAttribute("data-mdv-scroll");
-      if (overflows && !marked) {
-        if (!element.hasAttribute("tabindex")) {
-          element.tabIndex = 0;
-          added.add(element);
-        }
-        element.setAttribute("data-mdv-scroll", "true");
-        element.setAttribute("role", "group");
-        element.setAttribute("aria-label", label);
-      } else if (!overflows && marked) {
-        element.removeAttribute("data-mdv-scroll");
-        element.removeAttribute("role");
-        element.removeAttribute("aria-label");
-        if (added.delete(element)) element.removeAttribute("tabindex");
+  const mark = (element: HTMLElement, source: Element, label: string): void => {
+    if (!element.hasAttribute(MARKER)) {
+      // Only what is absent is written: a fence arrives from the renderer with
+      // its own `tabindex`, and a future renderer may name its own role.
+      const added: string[] = [];
+      if (!element.hasAttribute("tabindex")) {
+        element.tabIndex = 0;
+        added.push("tabindex");
       }
+      if (!element.hasAttribute("role")) {
+        element.setAttribute("role", "group");
+        added.push("role");
+      }
+      if (!element.hasAttribute("aria-label")) {
+        element.setAttribute("aria-label", label);
+        added.push("aria-label");
+      }
+      element.setAttribute(OWNER, added.join(" "));
+      element.setAttribute(MARKER, "true");
+    } else if ((element.getAttribute(OWNER) ?? "").includes("aria-label")) {
+      // The kind can change in place, so the name this function wrote follows it.
+      element.setAttribute("aria-label", label);
+    }
+    sources.set(element, source);
+  };
+
+  const unmark = (element: HTMLElement): void => {
+    sources.delete(element);
+    for (const name of (element.getAttribute(OWNER) ?? "").split(" ")) {
+      if (name !== "") element.removeAttribute(name);
+    }
+    element.removeAttribute(OWNER);
+    element.removeAttribute(MARKER);
+  };
+
+  /** Mark or unmark one scroller from its current width. */
+  const apply = (node: Element): void => {
+    const scroller = scrollerOf(node);
+    if (scroller === null) return;
+    if (overflows(scroller.source, scroller.element)) {
+      mark(scroller.element, scroller.source, scroller.label);
+      return;
+    }
+    if (scroller.element.hasAttribute(MARKER)) unmark(scroller.element);
+  };
+
+  /** Every scroller in these subtrees. */
+  const sweep = (roots: Iterable<Element>): void => {
+    for (const root of roots) {
+      if (root.matches(SCROLLER_SELECTOR)) apply(root);
+      for (const node of root.querySelectorAll(SCROLLER_SELECTOR)) apply(node);
     }
   };
 
-  // A patch can widen a block, and a resize can narrow the column.
-  const resized = new ResizeObserver(sweep);
+  /** Re-measure one marked box from the content it was marked for. Without a
+   * record the stop goes: the sweep that follows marks it again if it still
+   * overflows, so the state settles correct either way. */
+  const reconcile = (element: HTMLElement): void => {
+    const source = sources.get(element);
+    if (source !== undefined && overflows(source, element)) return;
+    unmark(element);
+  };
+
+  /** A marked box whose content shrank has no scroller left to find, so the stop
+   * is released from the marker rather than from a kind. */
+  const recheck = (block: Element | null): void => {
+    if (block === null) return;
+    for (const element of block.querySelectorAll<HTMLElement>(`[${MARKER}]`)) {
+      reconcile(element);
+    }
+    if (block.hasAttribute(MARKER)) reconcile(block as HTMLElement);
+    sweep([block]);
+  };
+
+  // A resize can narrow the column, and a font-scale change redraws every block.
+  const resized = new ResizeObserver(() => {
+    sweep([container]);
+    recheck(container);
+  });
   resized.observe(container);
-  const mutated = new MutationObserver(sweep);
+
+  // A patch arrives one block at a time: sweep what arrived, and recheck only the
+  // block the change landed in. A sweep of the whole document on every patch is
+  // a forced layout per block per patch.
+  const mutated = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) sweep([node]);
+      }
+      if (record.target instanceof Element) {
+        recheck(record.target.closest("[data-block-id]"));
+      }
+    }
+  });
   mutated.observe(container, { childList: true, subtree: true });
-  sweep();
+  sweep([container]);
 
   return () => {
     resized.disconnect();

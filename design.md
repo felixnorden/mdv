@@ -634,6 +634,8 @@ What the gate proves today:
 | Sheet: inert toolbar, scroll lock, mounted closed sheet        | `src/client/app.test.tsx`, `e2e-a11y/export-sheet.spec.ts`          |
 | The panel floats; nothing behind it moves                      | `e2e-a11y/design-system.spec.ts`                                    |
 | Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                    |
+| A wide block is a labelled tab stop; the arrows scroll it      | `e2e-a11y/a11y.spec.ts`                                             |
+| The stop goes back when the block fits again                   | `e2e-a11y/a11y.spec.ts`                                             |
 | A wide table prints every column, wrapped                      | `e2e-a11y/export-comparison.spec.ts`                                |
 | Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                    |
 | Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                    |
