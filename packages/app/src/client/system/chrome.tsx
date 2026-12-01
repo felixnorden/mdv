@@ -60,12 +60,13 @@ export const Toolbar = ({
 
 export type InspectorProps = {
   readonly open: boolean;
-  /** True under 64rem, where the panel becomes a modal sheet. */
-  readonly modal: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly title?: string;
 };
+
+/** The trigger a dismissed panel returns focus to. */
+const INSPECTOR_TOGGLE = "[data-inspector-toggle]";
 
 /** The tab stops a modal sheet contains, in document order. */
 const FOCUSABLE =
@@ -203,40 +204,78 @@ export const Sheet = ({
 };
 
 /**
- * The trailing edge. Docked, it is a grid column: the document keeps its
- * measure. Under 64rem it becomes a modal sheet with a scrim, so the document
- * is never both covered and interactive.
+ * The trailing edge as a floating card. It sits above the document, so opening
+ * it moves nothing behind it: not the frame, not the rail, not a line of
+ * prose. It is not modal — the page stays readable and scrollable — so a
+ * pointer outside, focus leaving, Escape, and Close all dismiss it, and focus
+ * returns to the toggle it came from. The node stays mounted while closed, so
+ * the toolbar's `aria-controls` always resolves.
  */
-export const Inspector = ({
-  open,
-  modal,
-  onClose,
-  children,
-  title = "Settings",
-}: InspectorProps) => {
+export const Inspector = ({ open, onClose, children, title = "Settings" }: InspectorProps) => {
   const headingId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(open);
 
-  if (modal) {
-    // The panel stays mounted while closed, so the toolbar's aria-controls
-    // always points at a real node; `hidden` keeps it out of the page.
-    return (
-      <Sheet
-        id="preview-panel"
-        title={title}
-        open={open}
-        onDismiss={onClose}
-        returnFocusTo="[data-inspector-toggle]"
-      >
-        {children}
-      </Sheet>
-    );
-  }
+  // Focus enters on open, including a reload that starts open, and returns to
+  // the toggle only when the panel still held it: an outside click has already
+  // put focus where the user wanted it.
+  useEffect(() => {
+    if (open) {
+      document.querySelector<HTMLElement>("#preview-panel [data-inspector-close]")?.focus();
+    } else if (wasOpen.current && panel.current?.contains(document.activeElement) === true) {
+      document.querySelector<HTMLElement>(INSPECTOR_TOGGLE)?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+
+  // Escape closes; a key inside a field keeps its own meaning.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("select, input, textarea") !== null) {
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  // A pointer outside and focus leaving both dismiss it, so the card never sits
+  // open while the user works somewhere else.
+  useEffect(() => {
+    if (!open) return undefined;
+    const node = panel.current;
+    const onPointerDown = (event: globalThis.PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Node) || node?.contains(target) === true) return;
+      if (target instanceof Element && target.closest(INSPECTOR_TOGGLE) !== null) return;
+      onClose();
+    };
+    const onFocusOut = (event: globalThis.FocusEvent): void => {
+      const next = event.relatedTarget;
+      if (next === null) return;
+      if (next instanceof Node && node?.contains(next) === true) return;
+      if (next instanceof Element && next.closest(INSPECTOR_TOGGLE) !== null) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    node?.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      node?.removeEventListener("focusout", onFocusOut);
+    };
+  }, [open, onClose]);
 
   return (
-    <aside
+    <div
       id="preview-panel"
+      ref={panel}
       className="mdv-inspector"
-      aria-label={title}
+      role="dialog"
+      aria-labelledby={headingId}
       data-state={open ? "open" : "closed"}
       hidden={!open}
     >
@@ -244,12 +283,17 @@ export const Inspector = ({
         <h2 className="mdv-inspector__title" id={headingId}>
           {title}
         </h2>
-        <IconButton label="Close" className="mdv-inspector__close" onClick={onClose}>
+        <IconButton
+          label="Close"
+          className="mdv-inspector__close"
+          data-inspector-close="true"
+          onClick={onClose}
+        >
           <CloseIcon />
         </IconButton>
       </div>
       {children}
-    </aside>
+    </div>
   );
 };
 

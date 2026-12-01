@@ -180,8 +180,8 @@ export const Specimen = () => (
         Chrome
       </h2>
       <p className="specimen__note">
-        Toolbar: identity leading, actions trailing. Inspector: two groups, trailing edge. The
-        inspector is a column above 64rem and a modal sheet below it.
+        Toolbar: identity leading, actions trailing. Inspector: two groups, a floating card under
+        the trailing corner at every width, so it never moves the document.
       </p>
       <div className="specimen__frame">
         <Toolbar

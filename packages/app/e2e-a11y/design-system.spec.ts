@@ -12,6 +12,14 @@ import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-serve
 
 const REM = 16;
 
+/** One measured rectangle, rounded to whole pixels. */
+type Box = {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+} | null;
+
 test("the specimen keeps one column, its scale, and no sideways scroll", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
@@ -56,7 +64,7 @@ test("the specimen keeps one column, its scale, and no sideways scroll", async (
   }
 });
 
-test("the inspector is a column and never narrows or covers the document", async ({ page }) => {
+test("the panel floats and never narrows or covers the document", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
@@ -84,7 +92,7 @@ test("the inspector is a column and never narrows or covers the document", async
   }
 });
 
-test("under 64rem the inspector is a modal sheet that Escape closes", async ({ page }) => {
+test("the panel floats at any width and Escape returns focus to its toggle", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
@@ -95,15 +103,17 @@ test("under 64rem the inspector is a modal sheet that Escape closes", async ({ p
 
     const toggle = page.getByRole("button", { name: "Settings", exact: true });
     await toggle.click();
-    const sheet = page.getByRole("dialog", { name: "Settings" });
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveAttribute("aria-modal", "true");
-    await expect(page.locator(".mdv-scrim")).toHaveCount(1);
-    // The bar behind the scrim leaves the tab order; the page stops scrolling.
-    await expect(page.locator(".mdv-toolbar")).toHaveAttribute("inert", "");
-    await expect
-      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow))
-      .toBe("hidden");
+    const panel = page.getByRole("dialog", { name: "Settings" });
+    await expect(panel).toBeVisible();
+    // Non-modal: the page behind keeps its tab order, its scroll, and no scrim.
+    await expect(panel).not.toHaveAttribute("aria-modal", /.*/u);
+    await expect(page.locator(".mdv-scrim")).toHaveCount(0);
+    await expect(page.locator(".mdv-toolbar")).not.toHaveAttribute("inert", /.*/u);
+    await expect(page.locator("main")).not.toHaveAttribute("inert", /.*/u);
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflowY),
+    ).not.toBe("hidden");
+    await expect(page.locator("#preview-panel .mdv-inspector__close")).toBeFocused();
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
@@ -116,7 +126,6 @@ test("under 64rem the inspector is a modal sheet that Escape closes", async ({ p
       "aria-controls",
       "preview-panel",
     );
-    await expect(page.locator(".mdv-toolbar")).not.toHaveAttribute("inert", "");
   } finally {
     await server.stop();
     copy.stop();
@@ -862,7 +871,9 @@ test("the rail owns a leading gutter, so no wide block passes under it", async (
   }
 });
 
-test("a sheet that loads open puts focus in the sheet", async ({ page }) => {
+test("a panel that loads open takes focus on Close and leaves the page interactive", async ({
+  page,
+}) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
@@ -879,8 +890,9 @@ test("a sheet that loads open puts focus in the sheet", async ({ page }) => {
     await page.goto(server.url);
 
     await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
-    await expect(page.locator(".mdv-toolbar")).toHaveAttribute("inert", "");
     await expect(page.locator("#preview-panel .mdv-inspector__close")).toBeFocused();
+    // The card is an overlay, not a modal: the bar stays available.
+    await expect(page.locator(".mdv-toolbar")).not.toHaveAttribute("inert", /.*/u);
   } finally {
     await server.stop();
     copy.stop();
@@ -922,9 +934,7 @@ test("a document without a rail keeps the whole width", async ({ page }) => {
   }
 });
 
-test("the rail yields so the prose keeps its measure when the inspector is open", async ({
-  page,
-}) => {
+test("opening the panel moves nothing behind it", async ({ page }) => {
   const server = await startEditorPage({
     document: {
       path: join(tmpdir(), "rail-measure.md"),
@@ -933,37 +943,58 @@ test("the rail yields so the prose keeps its measure when the inspector is open"
   });
 
   try {
-    await page.setViewportSize({ width: 1152, height: 900 });
-    await page.addInitScript(() => {
-      try {
-        sessionStorage.setItem("preview-inspector", "open");
-      } catch {
-        // No origin yet: the next document runs this script again.
-      }
-    });
-    await page.goto(server.url);
-    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
-
-    const proseOf = (): Promise<number> =>
-      page
-        .locator(".preview-body p")
-        .first()
-        .evaluate((element) => Math.round(element.getBoundingClientRect().width));
-
-    // 248px of gutter plus a 320px column would leave 538px here.
-    await expect(page.locator(".mdv-toc")).toBeHidden();
-    expect(await proseOf()).toBeGreaterThanOrEqual(640);
-
-    // From 78.5rem both fit, so the rail returns with the measure intact.
     await page.setViewportSize({ width: 1280, height: 900 });
-    await expect(page.locator(".mdv-toc")).toBeVisible();
-    await expect.poll(proseOf).toBeGreaterThanOrEqual(640);
+    await page.goto(server.url);
+    await page.waitForSelector(".preview-body p");
+
+    const geometryOf = (): Promise<{
+      frame: Box;
+      rail: Box;
+      paragraph: Box;
+      position: string;
+    }> =>
+      page.evaluate(() => {
+        const box = (selector: string) => {
+          const rect = document.querySelector(selector)?.getBoundingClientRect();
+          return rect === undefined
+            ? null
+            : {
+                left: Math.round(rect.left),
+                top: Math.round(rect.top),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              };
+        };
+        const panel = document.querySelector("#preview-panel");
+        return {
+          frame: box(".preview-document"),
+          rail: box(".mdv-toc"),
+          paragraph: box(".preview-body p"),
+          position: panel === null ? "" : getComputedStyle(panel).position,
+        };
+      });
+
+    const closed = await geometryOf();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
+    const open = await geometryOf();
+
+    console.log(
+      `panel ${open.position}; frame ${JSON.stringify(closed.frame)}; paragraph ${JSON.stringify(closed.paragraph)}`,
+    );
+    // The card is fixed, so every box behind it keeps its exact geometry: the
+    // rail stays, the frame stays, and the prose keeps the 48rem column.
+    expect(open.position).toBe("fixed");
+    expect(open.frame).toEqual(closed.frame);
+    expect(open.rail).toEqual(closed.rail);
+    expect(open.paragraph).toEqual(closed.paragraph);
+    expect(closed.paragraph?.width).toBe(768);
   } finally {
     await server.stop();
   }
 });
 
-test("the sheet keeps the tab order inside itself", async ({ page }) => {
+test("Tab past the panel's last stop leaves it and dismisses the card", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
   const stops = page.locator(
@@ -976,42 +1007,17 @@ test("the sheet keeps the tab order inside itself", async ({ page }) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
 
-    // Tab from the last stop wraps to Close; Shift+Tab from Close returns.
+    // The card is not modal, so Tab leaves it; focus stays where the browser
+    // put it and the card closes behind the user.
     await stops.last().focus();
     await page.keyboard.press("Tab");
-    await expect(page.locator("#preview-panel .mdv-inspector__close")).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(stops.last()).toBeFocused();
+    await expect(page.locator("#preview-panel")).toBeHidden();
+    expect(
+      await page.evaluate(() => document.activeElement?.closest("#preview-panel") !== null),
+    ).toBe(false);
   } finally {
     await server.stop();
     copy.stop();
-  }
-});
-
-test("the docked column keeps the prose measure from 64rem up", async ({ page }) => {
-  const server = await startEditorPage({
-    document: {
-      path: join(tmpdir(), "column-measure.md"),
-      text: "# Guide\n\n## First\n\nA paragraph long enough to measure the reading column.\n\n## Second\n\nText.\n",
-    },
-  });
-
-  try {
-    // 64rem is the narrowest docked width: the column costs 320px and the
-    // default gutter would leave 622px, under the 40rem measure.
-    await page.setViewportSize({ width: 1024, height: 900 });
-    await page.goto(server.url);
-    await page.waitForSelector(".preview-body p");
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
-
-    const prose = await page
-      .locator(".preview-body p")
-      .first()
-      .evaluate((element) => Math.round(element.getBoundingClientRect().width));
-    expect(prose).toBeGreaterThanOrEqual(640);
-  } finally {
-    await server.stop();
   }
 });
 

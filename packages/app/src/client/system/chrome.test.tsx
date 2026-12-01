@@ -33,56 +33,36 @@ describe("Toolbar", () => {
 });
 
 describe("Inspector", () => {
-  it("docks as an aside and keeps its id while closed", () => {
+  it("floats as a non-modal dialog and keeps its id while closed", () => {
     const markup = renderToStaticMarkup(
-      <Inspector open={false} modal={false} onClose={noop}>
+      <Inspector open={false} onClose={noop}>
         <span />
       </Inspector>,
     );
 
-    expect(markup).toContain('<aside id="preview-panel"');
+    expect(markup).toContain('<div id="preview-panel"');
+    expect(markup).toContain('class="mdv-inspector"');
+    expect(markup).toContain('role="dialog"');
     expect(markup).toContain('data-state="closed"');
     expect(markup).toContain("hidden");
-    expect(markup).not.toContain('role="dialog"');
+    expect(markup).not.toContain('aria-modal="true"');
+    expect(markup).not.toContain("mdv-scrim");
   });
 
-  it("shows the close control and the groups when it is open", () => {
+  it("shows the labelled head, Close, and the groups when it is open", () => {
     const markup = renderToStaticMarkup(
-      <Inspector open modal={false} onClose={noop}>
+      <Inspector open onClose={noop}>
         <span>Appearance</span>
       </Inspector>,
     );
 
     expect(markup).toContain('data-state="open"');
     expect(markup).not.toContain('hidden=""');
+    expect(markup).toMatch(/aria-labelledby="[^"]+"/u);
     expect(markup).toContain('aria-label="Close"');
     expect(markup).toContain("Appearance");
-  });
-
-  it("becomes a labelled modal sheet under 64rem", () => {
-    const markup = renderToStaticMarkup(
-      <Inspector open modal onClose={noop}>
-        <span />
-      </Inspector>,
-    );
-
-    expect(markup).toContain('role="dialog"');
-    expect(markup).toContain('aria-modal="true"');
-    expect(markup).toMatch(/aria-labelledby="[^"]+"/u);
-    expect(markup).toContain('class="mdv-scrim"');
-    expect(markup).not.toContain("<aside");
-  });
-
-  it("keeps a closed sheet mounted and hidden, without a scrim", () => {
-    const markup = renderToStaticMarkup(
-      <Inspector open={false} modal onClose={noop}>
-        <span />
-      </Inspector>,
-    );
-
-    expect(markup).toContain('id="preview-panel"');
-    expect(markup).toContain('data-state="closed"');
-    expect(markup).toContain("hidden");
+    // Non-modal: the page behind keeps its tab order and no scrim covers it.
+    expect(markup).not.toContain('aria-modal="true"');
     expect(markup).not.toContain("mdv-scrim");
   });
 });

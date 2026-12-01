@@ -102,8 +102,8 @@
   /* Wide enough for a heading, narrow enough for the leading gutter. */
   --outline-width: 14rem;
   --content-gutter: clamp(var(--space-4), 4vw, var(--space-7));
-  --preview-measure: 40rem;
-  --measure: 40rem;
+  --preview-measure: 48rem;
+  --measure: 48rem;
   --focus-ring: 2px;
   --focus-offset: 2px;
 
@@ -219,11 +219,8 @@ a {
   min-block-size: 100dvh;
 }
 
-/* The inspector is a column, not an overlay: the document keeps its measure. */
-.preview-shell[data-inspector="open"] {
-  grid-template-columns: minmax(0, 1fr) var(--inspector-width);
-}
-
+/* The inspector is an overlay, so the document keeps one column at every
+   width. */
 .preview-main {
   grid-column: 1;
   grid-row: 2;
@@ -346,21 +343,25 @@ a {
 
 /* ---------- Inspector ---------- */
 
+/* A card under the trailing edge of the toolbar. It floats above the document,
+   so opening it never moves the frame, the rail, or a line of prose. */
 .mdv-inspector {
-  position: sticky;
-  inset-block-start: var(--toolbar-height);
-  grid-column: 2;
-  grid-row: 2;
-  align-self: start;
+  position: fixed;
+  inset-block-start: calc(var(--toolbar-height) + var(--space-2));
+  inset-inline-end: max(var(--content-gutter), var(--space-4));
+  z-index: var(--layer-dropdown);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  inline-size: var(--inspector-width);
-  max-block-size: calc(100dvh - var(--toolbar-height));
+  inline-size: min(var(--inspector-width), calc(100vw - 2 * var(--space-4)));
+  max-block-size: calc(100dvh - var(--toolbar-height) - 2 * var(--space-4));
   padding: var(--space-4);
   overflow: hidden auto;
+  overscroll-behavior: contain;
   background: var(--color-surface);
-  border-inline-start: 1px solid var(--color-border);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
 }
 
 .mdv-inspector[hidden] {
@@ -544,25 +545,6 @@ a {
 @media (min-width: 72rem) {
   .preview-shell[data-outline="on"] .preview-main {
     padding-inline-start: calc(var(--outline-width) + var(--space-5));
-  }
-}
-
-/* The gutter costs 248px and the docked inspector 320px. Below 78.5rem the
-   two plus the 40rem measure do not fit, so the rail steps aside while the
-   inspector is open: the prose keeps its measure and only the frame yields. */
-@media (max-width: 78.49rem) {
-  .preview-shell[data-inspector="open"] .mdv-toc {
-    display: none;
-  }
-}
-
-/* The column costs 320px, and the default gutter would leave 622px at 64rem.
-   While the column is docked, one space step each side keeps the measure from
-   64rem up: 1024 - 320 - 48 = 656, so the prose stays 640. The rule stops at
-   64rem, where the sheet takes over and the document must not shift. */
-@media (min-width: 64rem) and (max-width: 78.49rem) {
-  .preview-shell[data-inspector="open"] .preview-main {
-    padding-inline: var(--space-5);
   }
 }
 
@@ -936,17 +918,11 @@ a {
   /* The session size is the base; the reading preset zooms it. */
   font-size: calc(var(--preview-font-size, var(--text-body)) * var(--preview-scale));
   line-height: 1.6;
-}
-
-/* Every prose block keeps the reading measure; a fence, table, or diagram may
-   use the whole frame. */
-.preview-body > [data-block-id] {
+  /* One column for every block. The session width is the frame; this is the
+     page inside it, so text, fences, tables, figures, and diagrams all end on
+     the same edge. */
   max-inline-size: var(--measure);
   margin-inline: auto;
-}
-
-.preview-body > [data-block-id]:is(:has(pre), :has(table), :has([data-mdv-diagram]), :has(figure)) {
-  max-inline-size: 100%;
 }
 
 /* Preflight removes the browser's element typography; this layer authors a
@@ -959,11 +935,13 @@ a {
 }
 
 .preview-body h2 {
-  font-size: 1.294em;
+  font-size: 1.647em;
+  font-weight: var(--weight-semibold);
 }
 
 .preview-body h3 {
-  font-size: 1.176em;
+  font-size: 1.412em;
+  font-weight: var(--weight-semibold);
 }
 
 .preview-body h4 {
@@ -1083,13 +1061,6 @@ a {
 
 /* ---------- Narrow screens ---------- */
 
-@media (max-width: 63.99rem) {
-  /* The sheet overlays the document, because there is no room for a column. */
-  .preview-shell[data-inspector="open"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 39.99rem) {
   .preview-file-name {
     display: none;
@@ -1190,11 +1161,11 @@ a {
 }
 
 [data-block-id]:has(> h2) {
-  font-size: 1.294em;
+  font-size: 1.647em;
 }
 
 [data-block-id]:has(> h3) {
-  font-size: 1.176em;
+  font-size: 1.412em;
 }
 
 [data-block-id]:has(> h4) {
@@ -1232,14 +1203,14 @@ a {
 }
 
 /* A table is only as wide as its cells: shrink the block to it, so the control
-   lands inside the table's corner rather than the measure's. The shrink-wrapped
-   block still starts at the prose column's edge, not its centre. Scoped to the
-   column so it outranks the block's auto margins. */
+   lands inside the table's corner rather than the column's. A table wider than
+   the column scrolls inside it, so no cell is ever cut off. */
 .preview-body > [data-block-id]:has(> table) {
   width: fit-content;
-  max-inline-size: calc(100% - max(0px, calc((100% - var(--measure)) / 2)));
+  max-inline-size: 100%;
   margin-inline: 0;
-  margin-inline-start: max(0px, calc((100% - var(--measure)) / 2));
+  overflow-x: auto;
+  overscroll-behavior: contain;
 }
 
 /* A table has no padding to host the control, so the header row keeps its

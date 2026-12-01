@@ -20,6 +20,9 @@ export const chooseCodeTheme = async (
   slot: "light" | "dark",
   id: string,
 ): Promise<void> => {
+  // The card floats, so it closes when a toolbar control takes focus; a caller
+  // that changed the mode first needs it back before it can reach the trigger.
+  await openPanel(page);
   const trigger = page.locator(`[data-theme-select="${slot}"]`);
   await trigger.click();
   await page.locator(`[role="option"][data-option-value="${id}"]`).click();

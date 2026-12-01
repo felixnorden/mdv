@@ -24,14 +24,8 @@ const PANEL_NAMES = [
   "Large",
 ] as const;
 
-/** Every chrome tab stop, in DOM order: skip link, toolbar, then the panel. */
-const CHROME_NAMES = [
-  "Skip to document",
-  "Dark mode",
-  "Line numbers",
-  PANEL_TOGGLE,
-  ...PANEL_NAMES,
-] as const;
+/** Every chrome tab stop while the panel is closed, in DOM order. */
+const CHROME_NAMES = ["Skip to document", "Dark mode", "Line numbers", PANEL_TOGGLE] as const;
 
 const AFFORDANCE_PREFIXES = ["Copy link to"] as const;
 
@@ -194,7 +188,7 @@ test("a document that opens below h1 yields only the accepted heading-order find
 test("every panel control passes axe and shows a visible focus ring", async ({ page }) => {
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     await openPanel(page);
-    // Reload so the tab walk starts at the document, not at the clicked toggle.
+    // Reload so the panel comes back from its stored state, not from the click.
     await page.reload();
     await page.waitForSelector("[data-block-id]");
     await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
@@ -203,12 +197,23 @@ test("every panel control passes axe and shows a visible focus ring", async ({ p
     console.log(`axe panel: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
 
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    });
+    // The panel opens focused on Close. Walk its own stops first: the last Tab
+    // leaves the card, which dismisses itself because it is not modal.
+    const panelRings: Ring[] = [];
+    for (let index = 0; index < PANEL_NAMES.length; index += 1) {
+      const ring = await ringOf(page);
+      if (ring !== null) panelRings.push(ring);
+      await page.keyboard.press("Tab");
+    }
+    await expect(page.locator("#preview-panel")).toBeHidden();
+    expect(panelRings.map((ring) => ring.name)).toEqual([...PANEL_NAMES]);
 
+    // Then the document's own chrome, from its first stop.
+    await page.locator(".mdv-skip-link").focus();
     const rings: Ring[] = [];
     const outline: Ring[] = [];
+    const first = await ringOf(page);
+    if (first !== null) rings.push(first);
     for (let index = 0; index < 40; index += 1) {
       await page.keyboard.press("Tab");
       const ring = await ringOf(page);
@@ -240,7 +245,7 @@ test("every panel control passes axe and shows a visible focus ring", async ({ p
     const link = rings.find((ring) => ring.inBody && ring.tag === "a");
     expect(link, "Tab reaches one document link").toBeDefined();
 
-    for (const ring of rings) {
+    for (const ring of [...panelRings, ...rings]) {
       expect(ring.outlineWidth, `${ring.name} outline width`).toBeGreaterThan(0);
       expect(ring.outlineStyle, `${ring.name} outline style`).not.toBe("none");
     }
@@ -406,24 +411,32 @@ for (const affordance of AFFORDANCES) {
 test("the reading joins apply and remember the chosen preset", async ({ page }) => {
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     await openPanel(page);
+    const frame = () =>
+      page
+        .locator(".preview-document")
+        .evaluate((element) => element.getBoundingClientRect().width);
     const paper = () =>
       page.locator(".preview-body").evaluate((element) => element.getBoundingClientRect().width);
     const width = page.getByRole("group", { name: "Reading width" });
     const scale = page.getByRole("group", { name: "Font scale" });
     const wide = width.getByRole("button", { name: "Wide", exact: true });
 
+    const normalFrame = await frame();
     const normal = await paper();
     expect(normal).toBeGreaterThan(0);
     await expect(wide).toHaveAttribute("aria-pressed", "false");
     await wide.click();
     await expect(wide).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(paper, "a wider preset widens the document").toBeGreaterThan(normal);
+    // The preset widens the frame. The column is the measure and never moves,
+    // so a fence still ends on the same edge as the text.
+    await expect.poll(frame, "a wider preset widens the frame").toBeGreaterThan(normalFrame);
+    expect(await paper()).toBe(normal);
     expect(await page.evaluate(() => sessionStorage.getItem("preview-width"))).toBe("wide");
 
     await scale.getByRole("button", { name: "Large", exact: true }).click();
     expect(await page.evaluate(() => sessionStorage.getItem("preview-scale"))).toBe("large");
     console.log(
-      `reading joins: paper ${Math.round(normal)}px normal, ${Math.round(await paper())}px wide`,
+      `reading joins: frame ${Math.round(normalFrame)}px normal, ${Math.round(await frame())}px wide; column ${Math.round(normal)}px`,
     );
 
     await page.reload();
@@ -444,7 +457,7 @@ test("the reading joins apply and remember the chosen preset", async ({ page }) 
   });
 });
 
-test("the inspector is a column and the prose measure never narrows", async ({ page }) => {
+test("the panel floats and the prose measure never narrows", async ({ page }) => {
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     const toggle = page.getByRole("button", { name: PANEL_TOGGLE, exact: true });
     const panel = page.locator("#preview-panel");
@@ -464,7 +477,7 @@ test("the inspector is a column and the prose measure never narrows", async ({ p
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#preview-panel .mdv-dropdown__trigger")).toHaveCount(2);
 
-    // The panel is a grid column, so the prose keeps its measure.
+    // The panel is fixed, so the prose keeps its measure and the frame its box.
     const open = await prose();
     const box = await panel.evaluate((element) => {
       const rect = element.getBoundingClientRect();
@@ -476,21 +489,19 @@ test("the inspector is a column and the prose measure never narrows", async ({ p
       };
     });
     console.log(
-      `inspector ${Math.round(box.width)}px ${box.position}; prose ${closed}px closed, ${open}px open`,
+      `panel ${Math.round(box.width)}px ${box.position}; prose ${closed}px closed, ${open}px open`,
     );
 
     expect(open).toBe(closed);
-    expect(box.position).toBe("sticky");
+    expect(box.position).toBe("fixed");
     expect(box.width).toBeCloseTo(320, 0);
-    expect(box.right).toBeCloseTo(box.viewport, 0);
+    expect(box.right).toBeLessThan(box.viewport);
 
     expect(await page.evaluate(() => sessionStorage.getItem("preview-inspector"))).toBe("open");
   });
 });
 
-test("the narrow inspector is a modal sheet that closes on Escape or the scrim", async ({
-  page,
-}) => {
+test("the panel closes on Escape, an outside click, and Close", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     const toggle = page.getByRole("button", { name: PANEL_TOGGLE, exact: true });
@@ -502,10 +513,11 @@ test("the narrow inspector is a modal sheet that closes on Escape or the scrim",
     ).toBeLessThanOrEqual(360);
 
     await toggle.click();
-    const sheet = page.getByRole("dialog", { name: "Settings" });
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveAttribute("aria-modal", "true");
-    await expect(page.locator(".mdv-scrim")).toHaveCount(1);
+    const panel = page.getByRole("dialog", { name: "Settings" });
+    await expect(panel).toBeVisible();
+    // Non-modal: no aria-modal, no scrim, and the page keeps scrolling.
+    await expect(panel).not.toHaveAttribute("aria-modal", /.*/u);
+    await expect(page.locator(".mdv-scrim")).toHaveCount(0);
 
     const boxes = await page.evaluate(() =>
       [...document.querySelectorAll("#preview-panel button")].map((control) => {
@@ -522,7 +534,7 @@ test("the narrow inspector is a modal sheet that closes on Escape or the scrim",
     }
 
     const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    console.log(`axe sheet: ${results.violations.length} violations`);
+    console.log(`axe panel: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
 
     await page.keyboard.press("Escape");
@@ -530,9 +542,14 @@ test("the narrow inspector is a modal sheet that closes on Escape or the scrim",
     await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
     await expect(toggle).toBeFocused();
 
+    // A pointer outside the card dismisses it, as the backdrop would for a sheet.
     await toggle.click();
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
-    await page.locator(".mdv-scrim").click({ position: { x: 10, y: 10 } });
+    await page.mouse.click(10, 790);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await toggle.click();
+    await page.locator("#preview-panel .mdv-inspector__close").click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 });

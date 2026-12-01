@@ -45,8 +45,6 @@ import "katex/dist/katex.min.css";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./styles.css";
 
-const NARROW_QUERY = "(max-width: 63.99rem)";
-
 const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("missing #root");
 
@@ -67,26 +65,11 @@ const storage = (): Storage => window.sessionStorage;
 
 const matchMedia = (query: string): { readonly matches: boolean } => window.matchMedia(query);
 
-/** True while the inspector must be a sheet rather than a column. */
-const useNarrow = (): boolean => {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
-
-  useEffect(() => {
-    const query = window.matchMedia(NARROW_QUERY);
-    const onChange = (): void => setNarrow(query.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-
-  return narrow;
-};
-
 const Live = () => {
   const [state, setState] = useState(emptyPreviewState);
   const [display, setDisplay] = useState(() => booted.display);
   const [slots, setSlots] = useState(() => booted.slots);
   const [view, setView] = useState<View>(() => booted.view);
-  const narrow = useNarrow();
   // The document is the task, so the inspector starts closed. The toolbar
   // button is always visible, which keeps it discoverable.
   const [inspector, setInspector] = useState<InspectorState>(() =>
@@ -142,8 +125,8 @@ const Live = () => {
     );
   }, [state.session, slots]);
 
-  // A modal sheet owns the page; the document behind it must not scroll.
-  const sheetOpen = state.export.sheet || (narrow && inspector === "open");
+  // The export sheet is modal, so the document behind it must not scroll.
+  const sheetOpen = state.export.sheet;
   useEffect(() => {
     if (!sheetOpen) return undefined;
     const root = document.documentElement;
@@ -228,7 +211,6 @@ const Live = () => {
       state={state}
       display={display}
       inspector={inspector}
-      modal={narrow}
       onToggleInspector={toggleInspector}
       onExportOpen={() => {
         if (inspector === "open") toggleInspector();

@@ -21,7 +21,6 @@ const DEFAULTS: Omit<AppProps, "state"> = {
   pageTheme: "mdv-light",
   presets,
   inspector: "closed",
-  modal: false,
   onToggleInspector: noop,
   onToggleMode: noop,
   onPageThemeChange: noop,
@@ -207,7 +206,7 @@ describe("App", () => {
     expect(panel).toContain("mdv-inspector");
     expect(panel).toContain('data-state="closed"');
     expect(panel).toContain('hidden=""');
-    expect(panel).toContain('aria-label="Settings"');
+    expect(panel).toMatch(/aria-labelledby="[^"]+"/u);
     expect(main).not.toContain('id="preview-panel"');
   });
 
@@ -247,33 +246,24 @@ describe("App", () => {
       expect(at, `control ${index} is present`).toBeGreaterThanOrEqual(0);
     }
     expect([...order].toSorted((left, right) => left - right)).toEqual(order);
-    expect(panel).not.toMatch(/<aside[^>]*hidden/u);
+    expect(markup).not.toMatch(/id="preview-panel"[^>]*hidden/u);
   });
 
-  it("docks the panel without a scrim and leaves the document interactive", () => {
-    const markup = render({ state: emptyPreviewState, inspector: "open", modal: false });
+  it("floats the panel as a non-modal dialog and leaves the document interactive", () => {
+    const markup = render({ state: emptyPreviewState, inspector: "open" });
+    const panel = panelOf(markup);
 
-    expect(markup).toContain("<aside");
-    // The export sheet is mounted while closed; the docked panel is not a dialog.
-    expect(panelOf(markup)).not.toContain('role="dialog"');
+    expect(markup).toContain("<div");
+    expect(panel).toContain('role="dialog"');
+    // Non-modal: no aria-modal, no scrim, and the page keeps its tab order.
+    expect(panel).not.toContain('aria-modal="true"');
+    expect(panel).not.toContain("mdv-sheet");
     expect(markup).not.toContain("mdv-scrim");
     expect(markup).not.toContain("inert");
   });
 
-  it("turns the panel into a labelled modal sheet under 64rem", () => {
-    const markup = render({ state: stateOf(blockState()), inspector: "open", modal: true });
-    const panel = panelOf(markup);
-
-    expect(panel).toContain('role="dialog"');
-    expect(panel).toContain('aria-modal="true"');
-    expect(panel).toContain("mdv-sheet");
-    expect(markup).toContain("mdv-scrim");
-    expect(markup).not.toContain("<aside");
-    expect(markup).toMatch(/<main[^>]*inert/u);
-  });
-
-  it("keeps the closed sheet mounted but hidden, so aria-controls never dangles", () => {
-    const markup = render({ state: emptyPreviewState, inspector: "closed", modal: true });
+  it("keeps the closed panel mounted but hidden, so aria-controls never dangles", () => {
+    const markup = render({ state: emptyPreviewState, inspector: "closed" });
 
     expect(markup).toContain('id="preview-panel"');
     expect(markup).toContain('role="dialog"');
@@ -281,13 +271,6 @@ describe("App", () => {
     expect(markup).toMatch(/id="preview-panel"[^>]*hidden/u);
     expect(markup).not.toContain("mdv-scrim");
     expect(markup).not.toContain("inert");
-  });
-
-  it("takes the toolbar out of the tab order while the sheet is open", () => {
-    const markup = render({ state: emptyPreviewState, inspector: "open", modal: true });
-
-    expect(markup).toMatch(/<header class="mdv-toolbar"[^>]*inert/u);
-    expect(markup).toContain("mdv-scrim");
   });
 
   it("presses the dark-mode toggle and swaps its glyph with the mode", () => {
@@ -580,7 +563,7 @@ describe("the export surface", () => {
   });
 
   it("makes the toolbar and the document inert while the sheet is open", () => {
-    const markup = render({ state: sheetOpenState(), inspector: "open", modal: false });
+    const markup = render({ state: sheetOpenState(), inspector: "open" });
     const toolbar = headerOf(markup);
 
     expect(markup).toContain('data-export="open"');
@@ -589,8 +572,8 @@ describe("the export surface", () => {
     expect(markup.match(/<main[^>]*inert/u)).not.toBeNull();
   });
 
-  it("closes a docked inspector when the export sheet opens", () => {
-    const markup = render({ state: sheetOpenState(), inspector: "open", modal: false });
+  it("closes the floating inspector when the export sheet opens", () => {
+    const markup = render({ state: sheetOpenState(), inspector: "open" });
 
     expect(markup).toContain('data-inspector="closed"');
     expect(panelOf(markup)).toContain('data-state="closed"');

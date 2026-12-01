@@ -127,6 +127,39 @@ test("paragraphs and blocks keep a rhythm", async ({ page }) => {
   });
 });
 
+test("text, fences, and tables share one column", async ({ page }) => {
+  await withDocument(page, TYPOGRAPHY, async () => {
+    const column = await page.evaluate(() => {
+      const box = (element: Element | null): { left: number; width: number } => {
+        const rect = element?.getBoundingClientRect();
+        return { left: rect?.left ?? 0, width: rect?.width ?? 0 };
+      };
+      const body = document.querySelector(".preview-body");
+      const tableBlock =
+        [...document.querySelectorAll(".preview-body > [data-block-id]")].find(
+          (block) => block.querySelector("table") !== null,
+        ) ?? null;
+      return {
+        body: box(body),
+        paragraph: box(document.querySelector(".preview-body p")),
+        fence: box(document.querySelector(".preview-body pre")),
+        table: box(tableBlock),
+      };
+    });
+
+    console.log(
+      `column: body ${column.body.left}/${column.body.width}, fence ${column.fence.left}/${column.fence.width}`,
+    );
+    // One column: a fence may not reach past the text it sits beside.
+    expect(Math.abs(column.fence.left - column.paragraph.left)).toBeLessThan(1);
+    expect(Math.abs(column.fence.width - column.paragraph.width)).toBeLessThan(1);
+    expect(Math.abs(column.body.width - column.paragraph.width)).toBeLessThan(1);
+    // A table is only as wide as its cells, but it starts on the same edge.
+    expect(Math.abs(column.table.left - column.body.left)).toBeLessThan(1);
+    expect(column.table.width).toBeLessThanOrEqual(column.body.width + 1);
+  });
+});
+
 test("links are underlined and never colour-only", async ({ page }) => {
   await withDocument(page, TYPOGRAPHY, async () => {
     const link = await page.evaluate(() => {

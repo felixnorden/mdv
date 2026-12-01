@@ -24,8 +24,6 @@ export type AppProps = {
   readonly pageTheme: string;
   readonly presets: Presets;
   readonly inspector: InspectorState;
-  /** True under 64rem, where the inspector is a modal sheet. */
-  readonly modal?: boolean;
   readonly onToggleInspector: () => void;
   readonly onToggleMode: () => void;
   readonly onPageThemeChange: (name: string) => void;
@@ -53,7 +51,6 @@ export const App = ({
   pageTheme,
   presets,
   inspector,
-  modal = false,
   onToggleInspector,
   onToggleMode,
   onPageThemeChange,
@@ -72,11 +69,11 @@ export const App = ({
   const heading = headingOf(state.session, state.title, state.fileName);
   const fileLine = fileNameLineOf(state.session, state.title, state.fileName);
   const open = inspector === "open";
-  // The export sheet is the one modal task: a docked inspector yields to it, and
-  // both the toolbar and the document are inert while it owns the page.
+  // The export sheet is the one modal task: the inspector yields to it, and the
+  // toolbar and the document are inert while it owns the page.
   const exporting = state.export.sheet;
   const inspectorOpen = open && !exporting;
-  const modalOwned = exporting || (inspectorOpen && modal);
+  const modalOwned = exporting;
   const outline = useMemo(() => outlineOf(state.order, state.blocks), [state.order, state.blocks]);
   const activeId = useOutlineActive(outline);
   // A rail click honours the session's scroll preference and reduced motion.
@@ -111,7 +108,7 @@ export const App = ({
         onToggleInspector={onToggleInspector}
       />
 
-      <Inspector open={inspectorOpen} modal={modal} onClose={onToggleInspector}>
+      <Inspector open={inspectorOpen} onClose={onToggleInspector}>
         <InspectorPanel
           mode={mode}
           pageTheme={pageTheme}
