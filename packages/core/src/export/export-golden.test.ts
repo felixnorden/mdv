@@ -69,10 +69,10 @@ const textOf = (html: string): string =>
     .trim();
 
 const mainOf = (html: string): string => {
-  const start = html.indexOf("<main>");
+  const opened = /<main\b[^>]*>/u.exec(html);
   const end = html.indexOf("</main>");
-  if (start < 0 || end < 0) throw new Error("the document has no main landmark");
-  return html.slice(start + "<main>".length, end);
+  if (opened === null || end < 0) throw new Error("the document has no main landmark");
+  return html.slice(opened.index + opened[0].length, end);
 };
 
 const BLOCK_TAGS = /<(h[1-6]|p|pre|table|figure|ul|ol|blockquote|nav)\b/gu;

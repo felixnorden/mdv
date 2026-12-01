@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Block, DocumentModel } from "../render/document.ts";
+import type { ExportBlock } from "./document.ts";
 import type { ExportOptions } from "./options.ts";
 import { insertDocumentToc } from "./toc-insert.ts";
 
@@ -47,50 +48,58 @@ const model = (blocks: readonly Block[]): DocumentModel => ({
   blocks,
 });
 
-const body = '<h2 id="first">First</h2>\n<p>One</p>\n<h2 id="second">Second</h2>';
+const blocks: readonly ExportBlock[] = [
+  { id: "a", html: '<h2 id="first">First</h2>' },
+  { id: "b", html: "<p>One</p>" },
+  { id: "c", html: '<h2 id="second">Second</h2>' },
+];
+
+const navCount = (list: readonly ExportBlock[]): number =>
+  list.filter((entry) => entry.html.includes("<nav")).length;
 
 describe("toc insertion", () => {
-  it("adds the built list once when the option is on", () => {
-    const html = insertDocumentToc({
+  it("adds the built list once, as its own block after the first heading block", () => {
+    const list = insertDocumentToc({
       model: model([heading("first", "First")]),
-      bodyHtml: body,
+      blocks,
       options,
     });
 
-    expect(html.split("<nav").length - 1).toBe(1);
-    expect(html.indexOf("<nav")).toBeGreaterThan(html.indexOf("</h2>"));
-    expect(html.indexOf("<nav")).toBeLessThan(html.indexOf('id="second"'));
-    expect(html).toContain('href="#third"');
+    expect(navCount(list)).toBe(1);
+    expect(list).toHaveLength(blocks.length + 1);
+    expect(list[0]?.id).toBe("a");
+    expect(list[0]?.html).toContain('<h2 id="first">First</h2>');
+    expect(list[1]?.id).toBe("mdv-toc");
+    expect(list[1]?.html).toContain("<nav");
+    expect(list[1]?.html).toContain('href="#third"');
+    expect(list[2]?.id).toBe("b");
   });
 
   it("adds nothing when the source already carried a marker", () => {
     const expanded = { ...model([heading("first", "First")]), blocks: [block("toc", [])] };
-    const html = insertDocumentToc({
-      model: expanded,
-      bodyHtml: `${body}\n<nav class="table-of-contents"></nav>`,
-      options,
-    });
+    const list = insertDocumentToc({ model: expanded, blocks, options });
 
-    expect(html.split("<nav").length - 1).toBe(1);
+    expect(navCount(list)).toBe(0);
+    expect(list).toEqual(blocks);
   });
 
   it("adds nothing when the document has no headings", () => {
-    const html = insertDocumentToc({
+    const list = insertDocumentToc({
       model: { ...model([paragraph("Only text")]), headings: [] },
-      bodyHtml: "<p>Only text</p>",
+      blocks: [{ id: "a", html: "<p>Only text</p>" }],
       options,
     });
 
-    expect(html).not.toContain("<nav");
+    expect(navCount(list)).toBe(0);
   });
 
   it("adds nothing when the option is off", () => {
-    const html = insertDocumentToc({
+    const list = insertDocumentToc({
       model: model([heading("first", "First")]),
-      bodyHtml: body,
+      blocks,
       options: { ...options, toc: false },
     });
 
-    expect(html).not.toContain("<nav");
+    expect(list).toEqual(blocks);
   });
 });

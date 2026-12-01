@@ -24,7 +24,7 @@ describe("print surface", () => {
     for (const selector of [
       "header.mdv-toolbar",
       "nav.mdv-toc",
-      "aside.mdv-inspector",
+      ".mdv-inspector",
       ".mdv-sheet",
       ".mdv-scrim",
       ".mdv-skip-link",
@@ -46,8 +46,20 @@ describe("print surface", () => {
     for (const tag of ["pre", "table", "figure"]) {
       expect(css).toMatch(new RegExp(`\\b${tag} \\{ break-inside: avoid; \\}`, "u"));
     }
-    expect(css).not.toContain("overflow");
+    // No scrolling box and no height cap on paper. `overflow-wrap` is the one
+    // overflow-named declaration allowed: it wraps a long token, it never hides
+    // the rest of the line in a box.
+    expect(css).not.toMatch(/\boverflow(?:-[xy])?\s*:/u);
     expect(css).not.toContain("max-height");
+  });
+
+  it("wraps a fence and gives the header row its own padding back", () => {
+    const css = printSurface(options);
+
+    expect(css).toContain("pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }");
+    expect(css).toContain(
+      ".preview-body table tr:first-child > :last-child { padding-inline-end: 0.75em; }",
+    );
   });
 
   it("introduces no colour literal and no second root", () => {

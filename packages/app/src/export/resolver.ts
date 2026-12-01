@@ -12,6 +12,7 @@ import {
 } from "@mdv/core";
 import {
   EXPORT_FAILURE_ATTRIBUTE,
+  type ExportBlock,
   type ExportOptions,
   type ExportUserSheet,
 } from "@mdv/core/export";
@@ -77,7 +78,8 @@ export type ResolveInput = {
 };
 
 export type ResolvedParts = {
-  readonly bodyHtml: string;
+  /** One entry per non-empty block, in document order; the builder wraps them. */
+  readonly blocks: readonly ExportBlock[];
   readonly clientCss: string;
   readonly tokenCss: string;
   readonly userCss: readonly ExportUserSheet[];
@@ -556,16 +558,16 @@ export const resolveDocument = (
       remote: { fetched: false, timeouts: 0, elapsed: 0 },
     };
 
-    const bodies: string[] = [];
+    const blocks: ExportBlock[] = [];
     for (const block of input.model.blocks) {
       const source = block.diagram === undefined ? block.hast : revealReservedSource(block.hast);
       const resolved = yield* resolveNodes(source, context);
       const html = toHtml([...resolved]);
-      if (html !== "") bodies.push(html);
+      if (html !== "") blocks.push({ id: block.hash, html });
     }
 
     return {
-      bodyHtml: bodies.join("\n"),
+      blocks,
       clientCss,
       tokenCss,
       userCss,

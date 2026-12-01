@@ -4,6 +4,8 @@ import type { Element } from "hast";
 import type { DocumentModel } from "../render/document.ts";
 import { documentToHtml } from "../render/to-html.ts";
 import {
+  EXPORT_BLOCK_ATTRIBUTE,
+  EXPORT_BODY_CLASS,
   EXPORT_CSS_ATTRIBUTE,
   EXPORT_CSS_ORDER,
   EXPORT_FAMILY_ATTRIBUTE,
@@ -38,6 +40,12 @@ export type ExportDocument =
   | { readonly ok: true; readonly html: string }
   | { readonly ok: false; readonly reason: "document-script" };
 
+/** One top-level block, ready to wrap, in document order. */
+export type ExportBlock = {
+  readonly id: string;
+  readonly html: string;
+};
+
 const DOCUMENT_SCRIPT = /<script/iu;
 const JAVASCRIPT_URL = /\b(?:href|src|action|formaction|xlink:href)\s*=\s*["']?\s*javascript\s*:/iu;
 
@@ -47,6 +55,15 @@ const escapeAttribute = (value: string): string =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+
+/**
+ * One block, wrapped exactly as the reading surface wraps it. The client's prose
+ * rules are keyed on this attribute, so the exported file keeps the preview's
+ * heading sizes and rows, block rhythm, table widths, and edge margins. The id
+ * is the block hash: the page's own ids never reach the file.
+ */
+export const wrapExportBlock = (block: ExportBlock): string =>
+  `<div ${EXPORT_BLOCK_ATTRIBUTE}="${escapeAttribute(block.id)}">${block.html}</div>`;
 
 const textElement = (tagName: string, text: string): string =>
   toHtml({
@@ -129,7 +146,7 @@ export const buildExportDocument = (input: {
     ...head,
     "</head>",
     "<body>",
-    `<main>${heading}`,
+    `<main class="${EXPORT_BODY_CLASS}">${heading}`,
     body,
     "</main>",
     ...scripts,

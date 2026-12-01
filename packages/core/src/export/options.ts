@@ -279,5 +279,7 @@ export const exportOptionsOf = (
     if (entryFailure !== null) return Result.fail(entryFailure);
   }
 
-  return Result.succeed(options);
+  // Light only, until the dark export has its own option. The key is still
+  // accepted and validated above, so an adapter can send it unchanged.
+  return Result.succeed({ ...options, printTheme: "light" });
 };

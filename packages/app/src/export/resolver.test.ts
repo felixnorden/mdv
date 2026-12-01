@@ -12,7 +12,10 @@ import { describe, expect } from "vitest";
 import type { Block, DocumentModel } from "@mdv/core";
 import type { ExportOptions } from "@mdv/core/export";
 
-import { resolveDocument, type UserSheets } from "./resolver.ts";
+import { resolveDocument, type ResolvedParts, type UserSheets } from "./resolver.ts";
+
+/** The resolved blocks as one string, for the assertions that read markup. */
+const bodyOf = (parts: ResolvedParts): string => parts.blocks.map((block) => block.html).join("\n");
 
 const options: ExportOptions = {
   pageSize: { name: "A4", orientation: null },
@@ -95,8 +98,8 @@ describe("content resolver", () => {
         allowRemote: true,
       });
 
-      expect(parts.bodyHtml).toContain('src="data:image/png;base64,');
-      expect(parts.bodyHtml).not.toContain("/local/");
+      expect(bodyOf(parts)).toContain('src="data:image/png;base64,');
+      expect(bodyOf(parts)).not.toContain("/local/");
     }),
   );
 
@@ -109,10 +112,10 @@ describe("content resolver", () => {
         allowRemote: false,
       });
 
-      expect(parts.bodyHtml).not.toContain("<img");
-      expect(parts.bodyHtml).not.toContain("http");
-      expect(parts.bodyHtml).toContain("data-mdv-placeholder");
-      expect(parts.bodyHtml).toContain("/a.png");
+      expect(bodyOf(parts)).not.toContain("<img");
+      expect(bodyOf(parts)).not.toContain("http");
+      expect(bodyOf(parts)).toContain("data-mdv-placeholder");
+      expect(bodyOf(parts)).toContain("/a.png");
     }),
   );
 
@@ -129,8 +132,8 @@ describe("content resolver", () => {
           ),
       });
 
-      expect(parts.bodyHtml).toContain('src="https://example.test/a.png"');
-      expect(parts.bodyHtml).not.toContain("data-mdv-export-failure");
+      expect(bodyOf(parts)).toContain('src="https://example.test/a.png"');
+      expect(bodyOf(parts)).not.toContain("data-mdv-export-failure");
       expect(parts.remoteTimeouts).toBe(1);
     }),
   );
@@ -147,10 +150,10 @@ describe("content resolver", () => {
           allowRemote: true,
         });
 
-        expect(parts.bodyHtml).toContain('data-mdv-export-failure="');
-        expect(parts.bodyHtml).toContain(join(dir, "missing.png"));
-        expect(parts.bodyHtml).toContain("data-mdv-placeholder");
-        expect(parts.bodyHtml).toContain(`>${join(dir, "missing.png")}<`);
+        expect(bodyOf(parts)).toContain('data-mdv-export-failure="');
+        expect(bodyOf(parts)).toContain(join(dir, "missing.png"));
+        expect(bodyOf(parts)).toContain("data-mdv-placeholder");
+        expect(bodyOf(parts)).toContain(`>${join(dir, "missing.png")}<`);
       }),
   );
 
@@ -172,9 +175,9 @@ describe("content resolver", () => {
           ),
       });
 
-      expect(parts.bodyHtml).toContain('src="data:image/png;base64,');
-      expect(parts.bodyHtml).toContain('src="https://bad.test/a.png"');
-      expect(parts.bodyHtml).not.toContain("data-mdv-export-failure");
+      expect(bodyOf(parts)).toContain('src="data:image/png;base64,');
+      expect(bodyOf(parts)).toContain('src="https://bad.test/a.png"');
+      expect(bodyOf(parts)).not.toContain("data-mdv-export-failure");
     }),
   );
 
@@ -193,10 +196,10 @@ describe("content resolver", () => {
       });
 
       expect(calls).toEqual([]);
-      expect(parts.bodyHtml).not.toContain("http");
-      expect(parts.bodyHtml).not.toContain("<img");
-      expect(parts.bodyHtml).toContain("data-mdv-placeholder");
-      expect(parts.bodyHtml).toContain("/a.png");
+      expect(bodyOf(parts)).not.toContain("http");
+      expect(bodyOf(parts)).not.toContain("<img");
+      expect(bodyOf(parts)).toContain("data-mdv-placeholder");
+      expect(bodyOf(parts)).toContain("/a.png");
     }),
   );
 
@@ -253,9 +256,9 @@ describe("content resolver", () => {
         allowRemote: false,
       });
 
-      expect(parts.bodyHtml).toContain('data-mdv-diagram-state="pending"');
-      expect(parts.bodyHtml).toContain("flowchart TD");
-      expect(parts.bodyHtml).not.toMatch(/<pre[^>]*\bhidden/u);
+      expect(bodyOf(parts)).toContain('data-mdv-diagram-state="pending"');
+      expect(bodyOf(parts)).toContain("flowchart TD");
+      expect(bodyOf(parts)).not.toMatch(/<pre[^>]*\bhidden/u);
     }),
   );
 
@@ -342,8 +345,8 @@ describe("content resolver", () => {
         allowRemote: true,
       });
 
-      expect(parts.bodyHtml).toContain('href="../other.md"');
-      expect(parts.bodyHtml).toContain('href="https://example.test/x"');
+      expect(bodyOf(parts)).toContain('href="../other.md"');
+      expect(bodyOf(parts)).toContain('href="https://example.test/x"');
     }),
   );
 
@@ -356,8 +359,8 @@ describe("content resolver", () => {
         allowRemote: true,
       });
 
-      expect(parts.bodyHtml).not.toContain("<img");
-      expect(parts.bodyHtml).toContain("data-mdv-placeholder");
+      expect(bodyOf(parts)).not.toContain("<img");
+      expect(bodyOf(parts)).toContain("data-mdv-placeholder");
     }),
   );
 });

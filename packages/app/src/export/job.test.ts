@@ -372,6 +372,48 @@ describe("export job", () => {
     }),
   );
 
+  it.effect("tries the next engine after a print failure but stops on a load failure", () =>
+    Effect.gen(function* () {
+      const clock: Clock = { value: 0 };
+      const attempted: string[] = [];
+      const candidates = [
+        { path: "/x/chrome", kind: "browser" as const },
+        { path: "/x/shell", kind: "developer" as const },
+      ];
+      const run = (stage: "load" | "print") =>
+        Effect.gen(function* () {
+          attempted.length = 0;
+          const h = yield* harness(clock, undefined, {
+            discover: () => Effect.succeed({ ok: true, candidates }),
+            print: (input) => {
+              attempted.push(input.executable);
+              return attempted.length === 1
+                ? (Effect.fail(
+                    CaptureError.make({ stage, message: `the ${stage} stage failed` }),
+                  ) as Effect.Effect<Uint8Array, CaptureError>)
+                : Effect.succeed(new Uint8Array([37, 80, 68, 70]));
+            },
+          });
+          return yield* Effect.result(
+            runJob(
+              h.deps,
+              requestOf("/tmp/a/notes.pdf", "pdf"),
+              reportInto(h.reports),
+              Effect.never,
+            ),
+          );
+        });
+
+      const onLoad = yield* run("load");
+      expect(attempted).toEqual(["/x/chrome"]);
+      expect(Result.isFailure(onLoad)).toBe(true);
+
+      const onPrint = yield* run("print");
+      expect(attempted).toEqual(["/x/chrome", "/x/shell"]);
+      expect(Result.isSuccess(onPrint)).toBe(true);
+    }),
+  );
+
   it.effect("kills the engine, closes the origin, and writes nothing when cancel arrives", () =>
     Effect.gen(function* () {
       const clock: Clock = { value: 0 };

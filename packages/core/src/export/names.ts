@@ -10,6 +10,16 @@ export const EXPORT_SCRIPT_ATTRIBUTE = "data-mdv-export-script";
 export const EXPORT_CSS_ATTRIBUTE = "data-mdv-export-css";
 export const EXPORT_FAMILY_ATTRIBUTE = "data-mdv-family";
 
+/** One top-level block's wrapper; the reading surface's prose rules key on it. */
+export const EXPORT_BLOCK_ATTRIBUTE = "data-block-id";
+
+/**
+ * The reading surface's own class. The client stylesheet scopes every prose
+ * rule to it (`.preview-body h2`, `.preview-body table`), so the exported
+ * document carries the same class; without it the file prints as bare HTML.
+ */
+export const EXPORT_BODY_CLASS = "preview-body";
+
 export type ExportStatus = "pending" | "ready" | "failed";
 
 export type ExportScriptSlot = "draw" | "readiness";

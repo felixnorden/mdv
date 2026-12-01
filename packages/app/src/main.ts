@@ -630,12 +630,16 @@ const printExportBytes = (input: {
                 header: input.options.header,
                 footer: input.options.footer,
                 pageName: pathService.basename(input.sourcePath),
-                families: [],
               },
             ),
           );
           if (Result.isSuccess(attempt)) return attempt.success;
           last = attempt.failure;
+          // A load failure is the document's, not the engine's: every engine
+          // reports the same one, and printing elsewhere would hide it.
+          if (attempt.failure.stage === "load") {
+            return yield* UsageError.make({ message: attempt.failure.message });
+          }
         }
         return yield* UsageError.make({
           message: last?.message ?? "Markdown Viewer: no print engine answered.",

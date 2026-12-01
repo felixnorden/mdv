@@ -2,7 +2,8 @@ import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
 import type { Block, DocumentModel } from "../render/document.ts";
-import { buildExportDocument, type ExportParts } from "./document.ts";
+import { buildExportDocument, wrapExportBlock, type ExportParts } from "./document.ts";
+import { EXPORT_BODY_CLASS } from "./names.ts";
 import type { ExportOptions } from "./options.ts";
 
 const options: ExportOptions = {
@@ -65,7 +66,7 @@ describe("export document", () => {
   it("puts the model's blocks under one main landmark in model order", () => {
     const html = htmlOf({});
 
-    expect(occurrences(html, "<main>")).toBe(1);
+    expect(occurrences(html, `<main class="${EXPORT_BODY_CLASS}">`)).toBe(1);
     expect(html.indexOf("<!doctype html>")).toBe(0);
     expect(html.trimEnd().endsWith("</html>")).toBe(true);
 
@@ -163,5 +164,13 @@ describe("export document", () => {
     });
 
     expect(occurrences(html, "data-mdv-family=")).toBe(0);
+  });
+});
+
+describe("export block wrapper", () => {
+  it("wraps one block in the reading surface's attribute and escapes the id", () => {
+    expect(wrapExportBlock({ id: 'a"b', html: "<p>x</p>" })).toBe(
+      '<div data-block-id="a&quot;b"><p>x</p></div>',
+    );
   });
 });

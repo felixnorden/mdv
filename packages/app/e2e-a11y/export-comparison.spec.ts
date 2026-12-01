@@ -55,7 +55,11 @@ test("the exported file and the preview agree on text and block order", async ({
   }
 });
 
-test("the exported file's computed colours come from the print theme", async ({ page }) => {
+test("the exported file stays light when the request asks for a dark print theme", async ({
+  page,
+}) => {
+  // Dark export ships later. Until then the light sheet is the only one built,
+  // so a stale `theme.print=dark` cell cannot produce a half-styled file.
   const exported = await exportFixture({
     fixture: "fixtures/export/print-surface.md",
     printTheme: "dark",
@@ -68,33 +72,74 @@ test("the exported file's computed colours come from the print theme", async ({ 
       const probe = document.createElement("div");
       probe.style.display = "none";
       document.body.append(probe);
-      const resolve = (value: string): string => {
-        probe.style.backgroundColor = value;
-        return getComputedStyle(probe).backgroundColor;
+      const resolveColor = (value: string): string => {
+        probe.style.color = value;
+        return getComputedStyle(probe).color;
       };
       const token = document.querySelector(".shiki span[style*='color']");
       const paragraph = document.querySelector("main p");
       const tokenVar =
         token === null ? "var(--mdv-token-keyword)" : (token as HTMLElement).style.color;
-      const resolveColor = (value: string): string => {
-        probe.style.color = value;
-        return getComputedStyle(probe).color;
-      };
       return {
+        mode: document.documentElement.getAttribute("data-color-mode"),
         background: getComputedStyle(document.body).backgroundColor,
         foreground: paragraph === null ? "" : getComputedStyle(paragraph).color,
         token: token === null ? "" : getComputedStyle(token).color,
-        expectedBackground: resolve("var(--mdv-background)"),
-        expectedForeground: resolve("var(--mdv-foreground)"),
+        expectedBackground: resolveColor("var(--mdv-background)"),
+        expectedForeground: resolveColor("var(--mdv-foreground)"),
         expectedToken: resolveColor(tokenVar),
       };
     });
 
+    expect(palette.mode).toBe("light");
     expect(palette.background).toBe(palette.expectedBackground);
     expect(palette.foreground).toBe(palette.expectedForeground);
     expect(palette.token).toBe(palette.expectedToken);
-    expect(palette.background).not.toBe("rgb(0, 0, 0)");
-    expect(palette.background).not.toBe("rgb(255, 255, 255)");
+    expect(palette.background).toBe("rgb(255, 255, 255)");
+  } finally {
+    exported.stop();
+  }
+});
+
+test("the exported file keeps the reading surface's prose rules", async ({ page }) => {
+  const exported = await exportFixture({ fixture: "fixtures/export/print-surface.md" });
+
+  try {
+    await page.emulateMedia({ media: "print" });
+    await page.goto(`file://${exported.file}`);
+    const surface = await page.evaluate(() => {
+      const styleOf = (selector: string) => {
+        const node = document.querySelector(selector);
+        return node === null ? null : getComputedStyle(node);
+      };
+      const sizeOf = (selector: string): number =>
+        Number.parseFloat(styleOf(selector)?.fontSize ?? "0");
+      return {
+        mainClass: document.querySelector("main")?.getAttribute("class") ?? "",
+        blocks: document.querySelectorAll("main > [data-block-id]").length,
+        bodySize: sizeOf("main p"),
+        headingSize: sizeOf("main h2"),
+        headingWeight: styleOf("main h2")?.fontWeight ?? "",
+        cellBorder: styleOf("main td")?.borderTopWidth ?? "0px",
+        fenceBorder: styleOf("main pre")?.borderTopWidth ?? "0px",
+        fenceWhiteSpace: styleOf("main pre")?.whiteSpace ?? "",
+        lastHeaderPadding: styleOf("main th:last-child")?.paddingInlineEnd ?? "",
+      };
+    });
+
+    // The stylesheet scopes every prose rule to the reading surface's class and
+    // its block wrappers.
+    expect(surface.mainClass).toContain("preview-body");
+    expect(surface.blocks).toBeGreaterThan(1);
+    // h2 is 1.647em of the 17px body, semibold: 28px at weight 600.
+    expect(surface.headingSize / surface.bodySize).toBeCloseTo(1.647, 2);
+    expect(surface.headingWeight).toBe("600");
+    expect(surface.cellBorder).not.toBe("0px");
+    expect(surface.fenceBorder).not.toBe("0px");
+    // On paper a fence wraps; it never clips a line or prints a scrollbar.
+    expect(surface.fenceWhiteSpace).toBe("pre-wrap");
+    // The header cell no longer reserves room for a copy chip that is absent.
+    expect(Number.parseFloat(surface.lastHeaderPadding)).toBeLessThan(20);
   } finally {
     exported.stop();
   }

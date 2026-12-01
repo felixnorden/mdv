@@ -1,10 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import {
-  EXPORT_FAILURE_ATTRIBUTE,
-  EXPORT_STATUS_ATTRIBUTE,
-  readinessScript,
-} from "@mdv/core/export";
+import { EXPORT_FAILURE_ATTRIBUTE, EXPORT_STATUS_ATTRIBUTE } from "@mdv/core/export";
 import { Clock, Duration, Effect, FileSystem, Path, Ref, Schema } from "effect";
 
 import {
@@ -41,7 +37,6 @@ export type CaptureInput = {
   readonly header: boolean;
   readonly footer: boolean;
   readonly pageName: string;
-  readonly families?: readonly string[];
 };
 
 export type CaptureDeps = {
@@ -150,7 +145,9 @@ const runCdp = (
     yield* cdp.send("Page.navigate", { url: input.url }, sessionId);
     yield* Ref.set(stage, "load");
 
-    const script = readinessScript({ families: input.families ?? [] });
+    // The document runs its own readiness script after its drawing glue. Poll
+    // its attribute only: injecting a second copy here would race the page's
+    // script and accept `ready` before a diagram attempt had settled.
     while (true) {
       const answer = yield* evaluate(cdp, readinessExpression, sessionId);
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -165,7 +162,6 @@ const runCdp = (
           message: `Markdown Viewer: the export could not read ${typeof asset === "string" && asset !== "" ? asset : "an asset"}.`,
         });
       }
-      yield* cdp.send("Runtime.evaluate", { expression: script, returnByValue: true }, sessionId);
       yield* clock.sleep(25);
     }
 

@@ -225,6 +225,13 @@ export const runExportJob = (
                   );
                   if (Result.isSuccess(attempt)) return attempt.success;
                   last = attempt.failure;
+                  // A load failure is the document's, not the engine's.
+                  if (attempt.failure.stage === "load") {
+                    return yield* ExportFailure.make({
+                      stage: "load",
+                      message: attempt.failure.message,
+                    });
+                  }
                 }
                 return yield* ExportFailure.make({
                   stage: last?.stage ?? "launch",

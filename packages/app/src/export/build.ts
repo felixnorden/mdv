@@ -7,6 +7,7 @@ import {
   insertDocumentToc,
   printSurface,
   readinessScript,
+  wrapExportBlock,
   type ExportOptions,
 } from "@mdv/core/export";
 import { Effect, FileSystem, Path, Schema } from "effect";
@@ -93,12 +94,13 @@ export const buildHtmlExport = (
       Effect.mapError((error) => ExportFailure.make({ stage: "resolve", message: error.message })),
     );
 
-    const bodyHtml = insertDocumentToc({
+    const blocks = insertDocumentToc({
       model,
-      bodyHtml: resolved.bodyHtml,
+      blocks: resolved.blocks,
       options: input.options,
       ...(input.tocListType === undefined ? {} : { listType: input.tocListType }),
     });
+    const bodyHtml = blocks.map(wrapExportBlock).join("\n");
 
     const families = yield* familyBundlesOf({ model, clientDir: input.clientDir });
     if (!families.ok) {

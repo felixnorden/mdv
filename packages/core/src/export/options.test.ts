@@ -78,6 +78,20 @@ describe("export options", () => {
     });
   });
 
+  it("accepts a dark print theme but builds the light document", () => {
+    // Dark export ships later. Until then the key is validated and ignored, so
+    // a stale adapter cell cannot produce a half-styled dark file.
+    const dark = optionsOf([
+      { key: "theme.print", value: "dark", source: "g:markdown_viewer_theme_print" },
+    ]);
+    const light = optionsOf([
+      { key: "theme.print", value: "light", source: "g:markdown_viewer_theme_print" },
+    ]);
+
+    expect(dark.printTheme).toBe("light");
+    expect(light.printTheme).toBe("light");
+  });
+
   it("rejects a key the export does not read", () => {
     const rejection = rejectionOf([
       { key: "logging.level", value: "debug", source: "g:markdown_viewer_logging_level" },
