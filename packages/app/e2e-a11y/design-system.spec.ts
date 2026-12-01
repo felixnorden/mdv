@@ -84,16 +84,22 @@ test("the panel floats and never narrows the document", async ({ page }) => {
     const open = await widthOf();
 
     expect(Math.abs(open - closed)).toBeLessThanOrEqual(1);
-    // It is an overlay: the card sits over the frame's trailing edge, which is
+    // It is an overlay: the card covers part of the frame on both axes, which is
     // exactly why nothing behind it has to move.
     const overlap = await page.evaluate(() => {
       const panel = document.querySelector("#preview-panel")?.getBoundingClientRect();
       const frame = document.querySelector(".preview-document")?.getBoundingClientRect();
-      if (panel === undefined || frame === undefined) return 0;
-      return Math.round(Math.min(panel.right, frame.right) - Math.max(panel.left, frame.left));
+      if (panel === undefined || frame === undefined) return { width: 0, height: 0 };
+      return {
+        width: Math.round(Math.min(panel.right, frame.right) - Math.max(panel.left, frame.left)),
+        height: Math.round(Math.min(panel.bottom, frame.bottom) - Math.max(panel.top, frame.top)),
+      };
     });
-    console.log(`overlay: ${overlap}px of the frame sits under the card`);
-    expect(overlap).toBeGreaterThan(0);
+    console.log(
+      `overlay: ${overlap.width}px wide and ${overlap.height}px tall of the frame sits under the card`,
+    );
+    expect(overlap.width).toBeGreaterThan(0);
+    expect(overlap.height).toBeGreaterThan(0);
     await expect(page.locator(".mdv-scrim")).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("inert", /.*/u);
   } finally {

@@ -612,38 +612,38 @@ Still owed, and a violation is a bug:
 
 What the gate proves today:
 
-| Rule                                                           | Proof                                                               |
-| -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Palette pairs meet 4.5:1 text, 3:1 focus                       | `src/client/palette.test.ts`                                        |
-| One palette file, two project themes, every token              | `src/client/daisyui.test.ts`                                        |
-| No colour literal outside the palette                          | `src/client/styles.test.ts`, `palette.test.ts`                      |
-| Role aliases only; one `:root`; no second palette              | `src/client/styles.test.ts`                                         |
-| Type, space, radius, and duration values come from the scales  | `src/client/design-system.test.ts`                                  |
-| No `transition: all`; every duration uses a token              | `src/client/design-system.test.ts`                                  |
-| Motion is opt-in or explicitly off under reduced motion        | `src/client/design-system.test.ts`                                  |
-| One focus ring painted from the focus token                    | `src/client/design-system.test.ts`                                  |
-| Every system glyph declares the 24 grid and paints no fill     | `src/client/design-system.test.ts`                                  |
-| The hit-target token is at least 44px                          | `src/client/design-system.test.ts`                                  |
-| Controls use the system primitives, never daisyUI components   | `src/client/design-system.test.ts`, `blocks.test.tsx`               |
-| Control names, aria state, group labelling                     | `src/client/system/controls.test.tsx`                               |
-| Toolbar landmark, one live region, sheet semantics             | `src/client/system/chrome.test.tsx`                                 |
-| App shell: one h1, two groups, inspector states, inert sheet   | `src/client/app.test.tsx`                                           |
-| Inspector state and storage                                    | `src/client/inspector-state.test.ts`                                |
-| One `h1` in a live page; the tab names the document            | `e2e-a11y/design-system.spec.ts`                                    |
-| Skip link lands in the document; controls keep a 44px region   | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip) |
-| Sheet: inert toolbar, scroll lock, mounted closed sheet        | `src/client/app.test.tsx`, `e2e-a11y/export-sheet.spec.ts`          |
-| The panel floats; nothing behind it moves                      | `e2e-a11y/design-system.spec.ts`                                    |
-| Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                    |
-| A wide block is a labelled tab stop; the arrows scroll it      | `e2e-a11y/a11y.spec.ts`                                             |
-| The stop goes back when the block fits again                   | `e2e-a11y/a11y.spec.ts`                                             |
-| A wide table prints every column, wrapped                      | `e2e-a11y/export-comparison.spec.ts`                                |
-| Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                    |
-| Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                    |
-| Fence edge and table alignment                                 | `e2e-a11y/design-system.spec.ts`                                    |
-| The code-theme background stays with the theme                 | `src/client/styles.test.ts`                                         |
-| A pressed toggle keeps a shape cue, forced colours included    | `e2e-a11y/design-system.spec.ts`                                    |
-| Outline rail: jump, active row, 44px rows, leading gutter      | `e2e-a11y/design-system.spec.ts`                                    |
-| Axe, focus rings, contrast, typography hierarchy               | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`   |
+| Rule                                                                  | Proof                                                               |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Palette pairs meet 4.5:1 text, 3:1 focus                              | `src/client/palette.test.ts`                                        |
+| One palette file, two project themes, every token                     | `src/client/daisyui.test.ts`                                        |
+| No colour literal outside the palette                                 | `src/client/styles.test.ts`, `palette.test.ts`                      |
+| Role aliases only; one `:root`; no second palette                     | `src/client/styles.test.ts`                                         |
+| Type, space, radius, and duration values come from the scales         | `src/client/design-system.test.ts`                                  |
+| No `transition: all`; every duration uses a token                     | `src/client/design-system.test.ts`                                  |
+| Motion is opt-in or explicitly off under reduced motion               | `src/client/design-system.test.ts`                                  |
+| One focus ring painted from the focus token                           | `src/client/design-system.test.ts`                                  |
+| Every system glyph declares the 24 grid and paints no fill            | `src/client/design-system.test.ts`                                  |
+| The hit-target token is at least 44px                                 | `src/client/design-system.test.ts`                                  |
+| Controls use the system primitives, never daisyUI components          | `src/client/design-system.test.ts`, `blocks.test.tsx`               |
+| Control names, aria state, group labelling                            | `src/client/system/controls.test.tsx`                               |
+| Toolbar landmark, one live region, sheet semantics                    | `src/client/system/chrome.test.tsx`                                 |
+| App shell: one h1, two groups, inspector states, inert sheet          | `src/client/app.test.tsx`                                           |
+| Inspector state and storage                                           | `src/client/inspector-state.test.ts`                                |
+| One `h1` in a live page; the tab names the document                   | `e2e-a11y/design-system.spec.ts`                                    |
+| Skip link lands in the document; controls keep a 44px region          | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip) |
+| Sheet: inert toolbar, scroll lock, mounted closed sheet               | `src/client/app.test.tsx`, `e2e-a11y/export-sheet.spec.ts`          |
+| The panel floats; nothing behind it moves                             | `e2e-a11y/design-system.spec.ts`                                    |
+| Sheet modal at every width; Escape, Close, and the scrim return focus | `e2e-a11y/export-sheet.spec.ts`                                     |
+| A wide block is a labelled tab stop; the arrows scroll it             | `e2e-a11y/a11y.spec.ts`                                             |
+| The stop goes back when the block fits again                          | `e2e-a11y/a11y.spec.ts`                                             |
+| A wide table prints every column, wrapped                             | `e2e-a11y/export-comparison.spec.ts`                                |
+| Specimen scale and column                                             | `e2e-a11y/design-system.spec.ts`                                    |
+| Labels are sentence case; icon hit regions stay 44px and apart        | `e2e-a11y/design-system.spec.ts`                                    |
+| Fence edge and table alignment                                        | `e2e-a11y/design-system.spec.ts`                                    |
+| The code-theme background stays with the theme                        | `src/client/styles.test.ts`                                         |
+| A pressed toggle keeps a shape cue, forced colours included           | `e2e-a11y/design-system.spec.ts`                                    |
+| Outline rail: jump, active row, 44px rows, leading gutter             | `e2e-a11y/design-system.spec.ts`                                    |
+| Axe, focus rings, contrast, typography hierarchy                      | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`   |
 
 `bun run check:design` runs the static rules alone; `bun run check` runs them with everything else.
 

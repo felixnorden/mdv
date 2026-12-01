@@ -111,10 +111,11 @@ test("Close and the scrim close an idle sheet and write no file", async ({ page 
     await expect(page.locator("#preview-export")).toHaveAttribute("data-state", "closed");
     expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toBe("Export");
 
-    // The scrim is the same dismissal.
+    // The scrim is the same dismissal, focus included.
     await exportButton(page).click();
     await page.locator("button.mdv-scrim").click();
     await expect(page.locator("#preview-export")).toHaveAttribute("data-state", "closed");
+    expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toBe("Export");
 
     // A dismissal from an idle sheet writes nothing and leaves the status quiet.
     expect(existsSync(join(source.dir, "notes.pdf"))).toBe(false);
