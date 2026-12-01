@@ -108,6 +108,45 @@ test("the panel floats and never narrows the document", async ({ page }) => {
   }
 });
 
+test("the panel is the same flat card as the rail", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(server.url);
+    await page.waitForSelector(".mdv-toc");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.locator("#preview-panel")).toBeVisible();
+
+    // Two chrome cards, one treatment: surface, a hairline, and no glow. Radius
+    // is the only difference, and the radius scale allows it (card 12, rail 16).
+    const cards = await page.evaluate(() => {
+      const read = (selector: string) => {
+        const node = document.querySelector(selector);
+        if (node === null) return null;
+        const style = getComputedStyle(node);
+        return {
+          surface: style.backgroundColor,
+          hairline: style.borderTopWidth,
+          hairlineColor: style.borderTopColor,
+          shadow: style.boxShadow,
+        };
+      };
+      return { panel: read("#preview-panel"), rail: read(".mdv-toc") };
+    });
+
+    expect(cards.panel).not.toBeNull();
+    expect(cards.rail).not.toBeNull();
+    expect(cards.panel?.shadow).toBe("none");
+    expect(cards.rail?.shadow).toBe("none");
+    expect(cards.panel).toEqual(cards.rail);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});
+
 test("the panel floats at any width and Escape returns focus to its toggle", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);

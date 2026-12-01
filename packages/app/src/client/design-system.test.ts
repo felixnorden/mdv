@@ -221,6 +221,18 @@ describe("the design system's source rules", () => {
     expect(violationsOf(all, radiusOffender)).toEqual([]);
   });
 
+  it("keeps the floating chrome cards flat", () => {
+    // design.md: elevation is the sheet's and the menu's, because those cover
+    // text. The inspector and the rail sit beside the prose, so they carry a
+    // hairline and no shadow; a glow on either is drift.
+    const card = /^\.mdv-(?:inspector|toc)$/u;
+    const lifted = all.filter(
+      (declaration) => declaration.property === "box-shadow" && card.test(declaration.selector),
+    );
+
+    expect(lifted.map(where)).toEqual([]);
+  });
+
   it("makes every motion opt-in or explicitly off when motion is reduced", () => {
     expect(violationsOf(all, motionOffender)).toEqual([]);
   });

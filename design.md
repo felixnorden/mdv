@@ -111,7 +111,9 @@ panel    (floating card, top-trailing, above the document)
 
 `inspector.tsx` + `system/chrome.tsx` (`Inspector`).
 
-- Trailing edge, 20rem wide, `--color-surface`, one hairline all round, `--shadow-popover`.
+- Trailing edge, 20rem wide, `--color-surface`, one hairline all round, and no shadow: the same
+  flat card as the rail. Only the radius differs, and the radius scale allows it (12px card, 16px
+  rail).
 - Fixed under the toolbar's trailing corner, so it overlays the document instead of taking a
   column: the frame, the rail, and the prose keep their boxes.
 - A heading (“Settings”) and a Close button; then titled groups. Today: Appearance (Page theme,
@@ -214,7 +216,8 @@ Rules:
   does not slide, the press does not translate, and the diagram skeleton does not fade.
 - Elevation: the sheet uses `--shadow-popover`; the open dropdown uses the smaller `--shadow-menu`,
   because a menu must read as floating over the text it covers. The toolbar, inspector, and outline
-  rail are flat with hairline borders.
+  rail are flat with hairline borders, and `bun run check:design` refuses a `box-shadow` on either
+  floating card.
 - Layers: `--layer-outline` 20, `--layer-toolbar` 30, `--layer-inspector` 32, `--layer-scrim` 35,
   `--layer-sheet` 40, `--layer-dropdown` 45, `--layer-skip` 50. A new fixed surface takes a name,
   never a bare number; the floating card sits above the bar and below the scrim, so a modal always

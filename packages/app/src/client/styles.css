@@ -349,7 +349,10 @@ a {
 /* ---------- Inspector ---------- */
 
 /* A card under the trailing edge of the toolbar. It floats above the document,
-   so opening it never moves the frame, the rail, or a line of prose. */
+   so opening it never moves the frame, the rail, or a line of prose. Like the
+   rail it is flat: surface, one hairline, no shadow. Elevation is the sheet's
+   and the menu's, the two surfaces that cover text instead of sitting beside
+   it. */
 .mdv-inspector {
   position: fixed;
   inset-block-start: calc(var(--toolbar-height) + var(--space-2));
@@ -366,7 +369,6 @@ a {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-popover);
 }
 
 .mdv-inspector[hidden] {
