@@ -147,6 +147,49 @@ test("the panel is the same flat card as the rail", async ({ page }) => {
   }
 });
 
+test("the open dropdown is a flat card on the field's fill", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(server.url);
+    await page.waitForSelector(".mdv-toc");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const trigger = page.locator(".mdv-dropdown__trigger").first();
+    await trigger.click();
+    const menu = page.locator(".mdv-dropdown__popup:not([hidden])");
+    await expect(menu).toBeVisible();
+
+    // One card language for everything that floats but the sheet: the list
+    // shares the trigger's fill and lifts by its hairline, not by a glow.
+    const cards = await page.evaluate(() => {
+      const read = (selector: string) => {
+        const node = document.querySelector(selector);
+        if (node === null) return null;
+        const style = getComputedStyle(node);
+        return {
+          surface: style.backgroundColor,
+          hairline: style.borderTopWidth,
+          shadow: style.boxShadow,
+        };
+      };
+      return {
+        trigger: read(".mdv-dropdown__trigger"),
+        menu: read(".mdv-dropdown__popup:not([hidden])"),
+      };
+    });
+
+    expect(cards.menu).not.toBeNull();
+    expect(cards.menu?.shadow).toBe("none");
+    expect(cards.menu?.hairline).toBe("1px");
+    expect(cards.menu?.surface).toBe(cards.trigger?.surface);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});
+
 test("the panel floats at any width and Escape returns focus to its toggle", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);

@@ -86,7 +86,6 @@
 
   /* Elevation: the sheet, and the menus that must float over content. */
   --shadow-popover: 0 0.75rem 2.5rem color-mix(in oklab, var(--color-fg) 18%, transparent);
-  --shadow-menu: 0 0.5rem 1.5rem color-mix(in oklab, var(--color-fg) 14%, transparent);
 
   /* Layout. The frame follows the session width; the prose measure does not. */
   --toolbar-height: 3.5rem;
@@ -757,17 +756,19 @@ a {
   color: var(--color-muted);
 }
 
-/* Fixed to the trigger's rect, so the panel's scroll cannot clip it. */
+/* Fixed to the trigger's rect, so the panel's scroll cannot clip it. A flat card
+   on the field's own fill: the menu lifts off the panel with a hairline, not a
+   glow, the same treatment the rail and the panel take. */
 .mdv-dropdown__popup {
   position: fixed;
   z-index: var(--layer-dropdown);
   max-block-size: min(18rem, 60dvh);
   padding: var(--space-1);
   overflow-y: auto;
-  background: var(--color-surface);
+  overscroll-behavior: contain;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-menu);
 }
 
 .mdv-dropdown__option {

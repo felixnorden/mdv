@@ -214,10 +214,10 @@ Rules:
 - Under `prefers-reduced-motion: reduce` no hover colour fades, the copy confirmation appears
   without its pop, the appearance glyphs swap instantly, the sheet does not travel, the switch
   does not slide, the press does not translate, and the diagram skeleton does not fade.
-- Elevation: the sheet uses `--shadow-popover`; the open dropdown uses the smaller `--shadow-menu`,
-  because a menu must read as floating over the text it covers. The toolbar, inspector, and outline
-  rail are flat with hairline borders, and `bun run check:design` refuses a `box-shadow` on either
-  floating card.
+- Elevation belongs to one surface: the sheet, which covers the page wholesale. Everything else that
+  floats is a flat card with a hairline — the open dropdown, the inspector, and the outline rail — so
+  a surface is told apart by its edge and its fill, not by a glow. `bun run check:design` refuses a
+  `box-shadow` on any of the three.
 - Layers: `--layer-outline` 20, `--layer-toolbar` 30, `--layer-inspector` 32, `--layer-scrim` 35,
   `--layer-sheet` 40, `--layer-dropdown` 45, `--layer-skip` 50. A new fixed surface takes a name,
   never a bare number; the floating card sits above the bar and below the scrim, so a modal always
@@ -385,7 +385,8 @@ daisyUI remains the theme and token source, not the control library.
 ### Dropdown
 
 - Anatomy: visible label, a 44px trigger (value leading, 16px chevron trailing, 8px radius), and a
-  listbox on `--color-surface` with `--shadow-menu`, 12px radius, 44px options.
+  listbox on the trigger's own `--color-bg` fill with one hairline, 12px radius, 44px options. The
+  list is a flat card: it lifts off the panel by its edge, never by a glow.
 - Semantics: the trigger is a button with `aria-haspopup="listbox"` + `aria-expanded` +
   `aria-controls`; the listbox is `role="listbox"` with `aria-activedescendant`; options are
   `role="option"` with `aria-selected`. The name is the field label; the current value is
@@ -719,8 +720,8 @@ Still owed, and a violation is a bug:
     typography, chevron, or colours, so the control is a button plus an APG listbox. The listbox is
     always in the DOM and `hidden` when closed (a valid `aria-controls`), fixed to the trigger while
     open (the inspector scrolls), and hands focus back to the trigger on Escape, a choice, or an
-    outside press; Tab closes the list and continues to the next stop. Its menu shadow is
-    `--shadow-menu`, the one other elevation besides the sheet.
+    outside press; Tab closes the list and continues to the next stop. Its list is a flat card on
+    the field's fill, so the one elevation in the system stays the sheet's.
 17. **The appearance toggle keeps both glyphs.** A swap that unmounts one icon and mounts the
     other cannot turn; both live in a 1rem grid, so the exchange is a 90° rotation plus a fade at
     `--dur-short` and the button's box never changes.
@@ -779,7 +780,7 @@ Still owed, and a violation is a bug:
     18% / 24% mixes, and `palette.test.ts` measures text on both tints.
 - 2026-12-03: the rail sits expanded and sticky, hidden under 72rem; the hover expansion and its
   layout shift are gone. The native select becomes the authored Dropdown (button + mounted listbox,
-  APG keys, `--shadow-menu`, `--layer-dropdown`); the specimen and inspector use it.
+  APG keys, `--layer-dropdown`); the specimen and inspector use it.
 - 2026-12-02: audit fixes. The tab names the document; the sheet contains focus and scroll; the skip
   link lands in the article; 44px regions reach every control; copy success and diagram failures
   announce; group titles are h3.
