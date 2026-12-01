@@ -304,7 +304,7 @@ Every element the viewer renders today, and who owns it.
 | Live region                   | `Toolbar`, written by `controls.ts`                              | Polite, off-screen, never paints; one per page         |
 | Icon button                   | `system/controls.tsx` `IconButton`                               | Dark mode, Line numbers, Settings, Close               |
 | Appearance toggle             | `toolbar.tsx`, `styles.css` `.mdv-mode-icon`                     | Sun/moon exchange, 160ms turn, instant under reduce    |
-| Inspector                     | `system/chrome.tsx` `Inspector`, `inspector.tsx`                 | Column or sheet, `#preview-panel`                      |
+| Inspector                     | `system/chrome.tsx` `Inspector`, `inspector.tsx`                 | Floating card, `#preview-panel`                        |
 | Group                         | `system/controls.tsx` `Group`                                    | Section + heading, `aria-labelledby`                   |
 | Dropdown                      | `system/controls.tsx` `Dropdown`                                 | Page theme, Code theme, specimen fields                |
 | Dropdown listbox              | `Dropdown`                                                       | Mounted-hidden; fixed to the trigger while open        |
@@ -589,8 +589,9 @@ Still owed, and a violation is a bug:
   link is first. The sheet moves focus in and returns it to its toggle; while it is open the toolbar
   is `inert`, `main` is `inert`, and Tab wraps at both edges, so focus cannot leave the sheet.
 - Keyboard: native controls wherever one exists. The dropdown is the one authored listbox: it keeps
-  the APG key set and never traps focus. Escape closes it, and closes the sheet, never the panel,
-  and never while a native picker is open. The outline rail is a labelled `nav` of real
+  the APG key set and never traps focus. Escape closes it and the sheet, and dismisses the
+  non-modal panel, which never traps focus either. No Escape fires while a native picker is open.
+  The outline rail is a labelled `nav` of real
   anchors with always-visible labels.
 - Announcements: one polite live region (the toolbar's clipped node) receives copy success and
   failure and clears after 4s. It never paints, so an announcement cannot shift the layout.
