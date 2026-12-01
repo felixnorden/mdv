@@ -25,13 +25,13 @@ lists-and-tables, text-fields. The mapping below names what each page decided.
 
 | HIG guidance                                                                            | What it decided here                                                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, a separate 40rem prose measure, and four width rules                  |
+| Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, one 48rem column for every block, and four width rules                |
 | Typography: 17pt body, 11pt floor, named text styles, avoid light weights               | The eleven-step scale in rem, body 17px, caption 11px, weights 400/500/600 only       |
 | Color: semantic roles, light and dark variants, never colour alone                      | Ten colour roles aliased onto theme tokens; state plus shape, never colour only       |
 | Buttons: 44×44pt hit region, one or two prominent buttons, style over size, verb labels | 32px paint with a 44px hit region, one primary variant, sentence-case verbs           |
 | Toolbars: leading title, trailing persistent actions, at most three groups              | Two groups: identity leading, quick actions trailing                                  |
 | Sidebars: leading, two levels at most, hideable                                         | The outline rail is the one leading surface: two levels, expanded, hidden under 72rem |
-| Sheets: one scoped task, one at a time, Cancel and Done paired, no nested sheets        | The inspector becomes a modal sheet under 64rem; export is the one future sheet       |
+| Sheets: one scoped task, one at a time, Cancel and Done paired, no nested sheets        | The inspector floats as a non-modal card; export is the one modal sheet               |
 | Segmented controls: two or more equal segments, about five at most, a single choice     | Width and scale use three segments each; a dropdown takes over beyond five            |
 | Toggles: opposing states, obvious difference, not colour alone                          | Toolbar toggles are pressed buttons; list settings use a switch with a knob           |
 | Settings: good defaults, in-context options first, grouped related settings             | Reading options live in the inspector; the toolbar keeps the two most used            |
@@ -47,8 +47,8 @@ no glass material is shipped; the system uses the system font stack and its own 
 
 1. **The document is the task.** Chrome earns its pixels. The toolbar holds identity and three
    actions; everything else waits in the inspector.
-2. **One measure, always.** The prose measure is 40rem and does not depend on the inspector. Wide
-   blocks may use the frame; prose never grows to fill it.
+2. **One measure, always.** Every block shares a 48rem column, and the column does not depend on
+   the inspector. The session width is the frame around it; nothing grows to fill the frame.
 3. **One idea per surface.** A button does one thing. A group holds one area of effect. A sheet
    holds one task.
 4. **State before decoration.** Every control shows default, hover, focus, pressed, disabled;
@@ -68,28 +68,25 @@ no glass material is shipped; the system uses the system font stack and its own 
 `app.tsx` renders a grid:
 
 ```txt
-toolbar                     (row 1, spans both columns)
-document (column 1)   inspector (column 2, when open)
+toolbar                              (row 1)
+document (row 2, full width)
+panel    (floating card, top-trailing, above the document)
 ```
 
-- Above 64rem, the inspector is a column. Opening it narrows the frame, never the prose measure.
-- Under 64rem, the inspector is a fixed modal sheet with a scrim; the document and the toolbar
-  become `inert`, and the page stops scrolling.
+- The inspector is a floating card under the trailing edge of the toolbar. It never takes a column,
+  so the frame, the rail, and every line of prose keep their exact box when it opens.
+- It is non-modal: no scrim, no `inert`, no scroll lock. The page stays readable and scrollable
+  behind it.
+- Escape, Close, a pointer outside, and focus leaving all dismiss it. Focus enters on open and
+  returns to the Settings button when the card closes.
 - Container: `--content-gutter: clamp(1rem, 4vw, 3rem)`. The frame is capped by the session width;
-  the prose is capped by `--measure: 40rem`.
-- Width rules: 40rem hides the file name; 64rem turns the inspector into a sheet
-  (`(max-width: 63.99rem)` in CSS and in `useNarrow`); 72rem shows the outline rail; 78.5rem keeps
-  it while the inspector is docked.
+  the prose is capped by `--measure: 48rem`.
+- Width rules: 40rem hides the file name; 72rem shows the outline rail.
 - At 72rem and above a rail that renders owns a leading gutter: `.preview-main` reserves
   `--outline-width` + `--space-5`, so the frame starts to its right. The session width is a
   maximum; the frame takes the smaller of it and the room beside the rail.
 - The gutter is the rail's, not the breakpoint's. A document with fewer than two headings renders
   no rail, leaves `data-outline` off, and keeps the whole width.
-- The docked inspector costs 320px. Below 78.5rem the rail steps aside while the inspector is
-  open, because 248px of gutter plus 320px of column would leave less than the 40rem measure. While
-  the column is docked from 64rem to 78.5rem the gutter tightens to `--space-5` on both sides, since
-  the default gutter would leave 622px at 64rem. The prose measure never changes; only the frame
-  yields.
 - No horizontal scroll is allowed at any width; `overflow-x: clip` on `html` and `body`.
 
 ### Toolbar
@@ -114,18 +111,19 @@ document (column 1)   inspector (column 2, when open)
 
 `inspector.tsx` + `system/chrome.tsx` (`Inspector`).
 
-- Trailing edge, 20rem wide, `--color-surface`, one hairline on its leading edge.
-- A heading ("Settings") and a Close button; then titled groups. Today: Appearance (Page theme,
+- Trailing edge, 20rem wide, `--color-surface`, one hairline all round, `--shadow-popover`.
+- Fixed under the toolbar's trailing corner, so it overlays the document instead of taking a
+  column: the frame, the rail, and the prose keep their boxes.
+- A heading (“Settings”) and a Close button; then titled groups. Today: Appearance (Page theme,
   Code theme) and Reading (Reading width, Font scale).
-- Docked: `position: sticky`, starts below the toolbar, scrolls on its own.
-- Sheet: `role="dialog"`, `aria-modal="true"`, labelled by its heading, a scrim, focus moves to
-  Close on open and returns to the Settings button on close, Escape closes it.
-- The panel id is `preview-panel` in both shapes. The sheet stays mounted with `hidden` while
-  closed, so `aria-controls` always resolves.
+- Non-modal: `role="dialog"`, labelled by its heading, no `aria-modal`, no scrim, no `inert`. The
+  page keeps its tab order, its scroll, and its reading.
+- Focus moves to Close on open and returns to the Settings button on close. Escape, Close, a
+  pointer outside, and focus leaving the card dismiss it.
+- The panel id is `preview-panel`, mounted with `hidden` while closed, so `aria-controls` always
+  resolves.
 - Group titles are `h3` under the panel's `h2`.
-- One sheet at a time. A second surface closes the first, per HIG.
-- A modal sheet contains focus: the toolbar is `inert`, the page does not scroll, and focus moves
-  to Close and returns to the Settings button.
+- One sheet at a time. The modal export sheet closes the floating inspector when it opens, per HIG.
 
 ### Outline rail
 
@@ -148,9 +146,8 @@ document (column 1)   inspector (column 2, when open)
   `scroll.smooth` and reduced motion, and writes the hash.
 - At 72rem and above the rail owns the leading gutter. `.preview-main` reserves the rail's width
   plus a space step, so the frame centres to its right and no fence, table, or figure ever passes
-  under it; the 40rem prose measure is untouched. Under 72rem, with fewer than two headings, or
-  while the docked inspector is open below 78.5rem, the rail is hidden and the frame keeps that
-  space.
+  under it; the 48rem prose measure is untouched. Under 72rem, with fewer than two headings, or
+  while the floating inspector is open, the rail keeps its place: the card sits above it.
 
 ### Skip link
 
@@ -263,16 +260,18 @@ the error banner carries text, the focus ring is a ring.
 - Body: `calc(var(--preview-font-size, 17px) * var(--preview-scale))`, line-height 1.6. The session
   value wins; the system fallback is 17px. Long-form reading keeps 1.6 rather than HIG's 22/17 UI
   leading, because paragraphs are not labels.
-- Frame and measure are separate. `--preview-width` (session) is the frame; `--measure` (40rem) caps
-  each prose block. Fences, tables, figures, and diagrams may use the whole frame.
-- Headings, against a 17px body: h2 1.294em (22px), h3 1.176em (20px), h4 1em semibold,
-  h5 0.882em semibold, h6 0.765em semibold muted. Margins: 1.5em above, 0.5em below, line-height
-  1.25.
+- Frame and measure are separate. `--preview-width` (session) is the frame; `--measure` (48rem) is
+  the column inside it. Every block — text, fence, table, figure, diagram — shares that column, so
+  the page's edges line up. A block that does not fit scrolls inside the column.
+- Headings, against a 17px body: h2 1.647em (28px) semibold, h3 1.412em (24px) semibold, h4
+  1em semibold, h5 0.882em semibold, h6 0.765em semibold muted. Margins: 1.5em above, 0.5em below,
+  line-height 1.25.
 - The document's `h1` is demoted to `h2` in `hast.tsx`: the toolbar owns the page's only `h1`.
   Core render goldens are unchanged; the mapping is a page concern.
 - Paragraph rhythm: 1em between blocks; list items 0.25em; blockquote 4px inline-start rule with
   1em padding; table cells 0.25em/0.75em with hairline rules; inline code 0.9em on the surface.
-  A table starts at the prose column's edge and grows to the frame edge when it needs to.
+  A table is only as wide as its cells and starts at the column's edge; a wider table scrolls
+  inside the column.
 - Code fences: Shiki token colours and the code theme's own background. The block is a card:
   `--radius` 12px, one hairline, padding `--space-3`/`--space-4`, `overflow-x: auto`, `tab-size: 4`.
   Code text is `--font-mono` at `0.9em` with 1.5 leading, so the reading preset scales it one step
@@ -291,7 +290,7 @@ Every element the viewer renders today, and who owns it.
 
 | Element                       | Source                                                           | Notes                                                  |
 | ----------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
-| Shell grid                    | `app.tsx`, `styles.css` `.preview-shell`                         | Two columns above 64rem, one below                     |
+| Shell grid                    | `app.tsx`, `styles.css` `.preview-shell`                         | One column at every width; the panel floats            |
 | Skip link                     | `system/chrome.tsx` `SkipLink`                                   | First tab stop                                         |
 | Toolbar                       | `system/chrome.tsx` `Toolbar`, `toolbar.tsx`                     | Banner landmark, two groups                            |
 | Toolbar title                 | `Toolbar`                                                        | The page's only `h1`, 17/22 semibold                   |
@@ -306,10 +305,10 @@ Every element the viewer renders today, and who owns it.
 | Segmented control             | `system/controls.tsx` `Segmented`                                | Reading width, Font scale, export format               |
 | Switch                        | `system/controls.tsx` `Switch`                                   | Specimen; configuration contract                       |
 | Progress bar                  | `styles.css` `.mdv-progress`, specimen                           | Export contract                                        |
-| Scrim                         | `system/chrome.tsx` `Inspector`                                  | Sheet only                                             |
+| Scrim                         | `system/chrome.tsx` `Sheet`                                      | Export sheet only                                      |
 | Banner                        | `system/chrome.tsx` `Banner`                                     | Warning (reconnect), error (failure), success (export) |
 | Document frame                | `app.tsx` `.preview-document`                                    | Session width, centred                                 |
-| Document body                 | `styles.css` `.preview-body`                                     | Session size, 40rem prose measure                      |
+| Document body                 | `styles.css` `.preview-body`                                     | Session size, 48rem column                             |
 | Rendered `h1`                 | `hast.tsx` `renderedTag`                                         | Demoted to `h2`                                        |
 | Prose `h2`–`h6`               | `styles.css`                                                     | Reading scale, 1.5em/0.5em rhythm                      |
 | Paragraphs, lists, task lists | `styles.css`                                                     | Markers, 0.25em item gap                               |
@@ -507,7 +506,7 @@ fields, and no duration control.
    render. The `:MarkdownExport` command stays the editor's entry, and it is not a second button.
 2. **Sheet.** One scoped task, width `min(var(--sheet-width), 92vw)`. Top: title and Close. Body:
    the format pair and a read-only destination line. Footer: Cancel leading, Done trailing. Escape,
-   Close, and the scrim all cancel; a docked inspector closes when the sheet opens.
+   Close, and the scrim all cancel; the floating inspector closes when the sheet opens.
 3. **Format.** Segmented `PDF` and `HTML`, opening on the configured `export.format` and falling
    back to PDF when the session names none. The destination line follows the choice: `notes.pdf`,
    then `notes.html`.
@@ -536,7 +535,7 @@ fields, and no duration control.
 
 Built in `packages/core/src/export/print-surface.ts`:
 
-- `@media print` hides `header.mdv-toolbar`, `nav.mdv-toc`, `aside.mdv-inspector`, `.mdv-sheet`,
+- `@media print` hides `header.mdv-toolbar`, `nav.mdv-toc`, `.mdv-inspector`, `.mdv-sheet`,
   `.mdv-scrim`, `.mdv-skip-link`, `.preview-status`, `[data-mdv-actions]`, and
   `[data-mdv-copy-link]`. The selectors name this system's chrome, not the retired header and
   sidebar.
@@ -544,9 +543,23 @@ Built in `packages/core/src/export/print-surface.ts`:
   20mm.
 - `break-inside: avoid` on fences, tables, and figures.
 - The body and fences keep the theme's background and foreground roles.
+- The exported document's main landmark carries the reading surface's class
+  (`.preview-body`), and each block keeps its wrapper (`data-block-id`), so the
+  file keeps the same prose rules: heading sizes and their rows, block rhythm and
+  measure, fence and table borders, the table's header tint, and the edge rules.
+  Both names come from `packages/core/src/export/names.ts`.
+- Print theme: light only. `theme.print` is still accepted and validated so an
+  adapter's cell cannot break, but the document always embeds the light token
+  and code sheets. The dark export ships later as its own option.
+- Readiness has one owner: the document's own script. The capture driver polls
+  the status attribute and never injects a second copy, so a diagram attempt
+  always settles before the status is read.
 - Links print in the accent with an underline, from the page's own link rule.
 - No shadows, no scrims, no sticky positioning, no hover-only content: the chrome rule removes the
   only surfaces that carry them.
+- Engine selection: candidates are tried in discovery order, but a `load` failure (a diagram the
+  renderer rejects, a missing image) stops the search at once. Another engine would print the same
+  document with different fonts, and the error would never reach the reader.
 
 Still owed, and a violation is a bug:
 
@@ -558,14 +571,15 @@ Still owed, and a violation is a bug:
 
 ## Accessibility contract
 
-- Landmarks: `header` is the banner, `main` holds the document, the docked panel is an `aside`, the
-  sheet is `dialog` with `aria-modal`. Exactly one `h1`; panel groups are `h3`.
+- Landmarks: `header` is the banner, `main` holds the document, the panel is a non-modal
+  `dialog`, the export sheet is a `dialog` with `aria-modal`. Exactly one `h1`; panel groups are
+  `h3`.
 - Focus: every interactive element has an instant, visible ring (2px accent, 2px offset). The skip
   link is first. The sheet moves focus in and returns it to its toggle; while it is open the toolbar
   is `inert`, `main` is `inert`, and Tab wraps at both edges, so focus cannot leave the sheet.
 - Keyboard: native controls wherever one exists. The dropdown is the one authored listbox: it keeps
-  the APG key set and never traps focus. Escape closes it, and closes the sheet, never the docked
-  column, and never while a native picker is open. The outline rail is a labelled `nav` of real
+  the APG key set and never traps focus. Escape closes it, and closes the sheet, never the panel,
+  and never while a native picker is open. The outline rail is a labelled `nav` of real
   anchors with always-visible labels.
 - Announcements: one polite live region (the toolbar's clipped node) receives copy success and
   failure and clears after 4s. It never paints, so an announcement cannot shift the layout.
@@ -607,8 +621,8 @@ What the gate proves today:
 | Inspector state and storage                                    | `src/client/inspector-state.test.ts`                                  |
 | One `h1` in a live page; the tab names the document            | `e2e-a11y/design-system.spec.ts`                                      |
 | Skip link lands in the document; controls keep a 44px region   | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip)   |
-| Sheet: inert toolbar, scroll lock, mounted closed panel        | `src/client/system/chrome.test.tsx`, `e2e-a11y/design-system.spec.ts` |
-| The inspector is a column; the prose measure does not move     | `e2e-a11y/design-system.spec.ts`                                      |
+| Sheet: inert toolbar, scroll lock, mounted closed sheet        | `src/client/system/chrome.test.tsx`, `e2e-a11y/design-system.spec.ts` |
+| The panel floats; nothing behind it moves                      | `e2e-a11y/design-system.spec.ts`                                      |
 | Sheet open, focus return, Escape                               | `e2e-a11y/design-system.spec.ts`                                      |
 | Specimen scale and column                                      | `e2e-a11y/design-system.spec.ts`                                      |
 | Labels are sentence case; icon hit regions stay 44px and apart | `e2e-a11y/design-system.spec.ts`                                      |
@@ -633,19 +647,21 @@ Still owed, and a violation is a bug:
 
 ## Decisions
 
-1. **Measure over frame.** The session width is the frame; prose is capped at 40rem. The reading
-   presets now change the frame (and wide blocks), not the prose column. Above 72rem the rail's
+1. **Measure over frame.** The session width is the frame; every block is capped at 48rem. The
+   reading presets now change the frame, not the column. Above 72rem the rail's
    gutter caps the frame, so the rail never covers a block. Requirement TH-6 still holds for the
    frame; the reading rule is the system's. The pinned defaults (900px/16px) give a frame of about
-   100 characters at 16px, so the measure cap is what keeps the text readable. Recommended
-   amendment: `preview.width` 640px and `preview.font_size` 17px in §5.3.
+   100 characters at 16px, so the measure cap is what keeps the text readable; 48rem is about 90
+   characters at 17px. Recommended amendment: `preview.width` 768px and `preview.font_size` 17px in
+   §5.3.
 2. **`h1` demotion.** `hast.tsx` renders a document `h1` as `h2`. The toolbar keeps the page's only
    `h1`, the reading scale starts below it, and core goldens stay byte-identical.
 3. **Inspector default closed.** The document is the task. The Settings button stays visible at all
    widths, so the panel is discoverable without covering text on first load. Storage key
    `preview-inspector`; the old `preview-sidebar` values are ignored.
-4. **No rail, no morph.** The docked inspector is a column, the narrow one a sheet. A morph between
-   two shapes was motion without a task.
+4. **No rail, no morph.** The inspector is one shape at every width: a floating card. One shape
+   was the point; a dock that becomes a sheet was a second. The card closes when focus leaves it, so
+   the keyboard walk needs no trap.
 5. **Error is red.** The banner uses the error role for failures and warning for reconnecting. The
    old single warning colour conflated the two.
 6. **Apple-adjacent, not a clone.** System font stack, flat surfaces, one blue accent, no glass, no
@@ -663,13 +679,13 @@ Still owed, and a violation is a bug:
 11. **The outline rail is chrome, not a sidebar.** It floats expanded in the leading gutter and
     never takes reading space from the prose. At 72rem and above the frame reserves the rail's
     gutter, so no fence or table passes under it; the gutter is reserved only when the rail
-    renders, and the rail steps aside under 72rem, for a document with fewer than two headings, and
-    while the docked inspector is open below 78.5rem — never at the cost of the 40rem measure. One
+    renders, and the rail steps aside under 72rem and for a document with fewer than two headings —
+    never at the cost of the 48rem measure. The floating panel sits above it rather than in it. One
     shape at rest: it never resizes on hover or focus, so nothing shifts under the pointer.
-12. **The sheet is mounted while closed.** `hidden` keeps it out of the page but leaves
-    `#preview-panel` in the DOM, so `aria-controls` resolves in both shapes. Opening a sheet makes
-    the toolbar and `main` `inert` and locks page scroll; the panel contains the tab order, wrapping
-    Tab at the last control back to Close and Shift+Tab at Close to the last control.
+12. **Both surfaces are mounted while closed.** `hidden` keeps each out of the page but leaves
+    `#preview-panel` and `#preview-export` in the DOM, so `aria-controls` resolves. The export sheet
+    is the modal one: opening it makes the toolbar and `main` `inert`, locks page scroll, and wraps
+    Tab at both edges. The floating inspector is non-modal and closes on focus leaving.
 13. **One selection tint.** `--tint-selected` (12% accent) marks the current rail row and a pressed
     control; `--tint-selected-hover` (18%) deepens it. Two roles, one value, measured in both
     schemes, instead of a separate blue per component.
@@ -693,6 +709,13 @@ Still owed, and a violation is a bug:
 
 ## Change log
 
+- 2026-12-09: the surface review. Every block shares one 48rem column, so a fence, a table, a
+  figure, and a diagram end on the same edge as the text; a table wider than the column scrolls
+  inside it. Headings take the HIG title sizes (h2 28px, h3 24px) at semibold. The inspector is a
+  floating non-modal card at every width, so opening Settings never moves the frame, the rail, or a
+  line of prose, and the docked-column breakpoints (71rem and 86.5rem) are gone with their gutter
+  band. On paper a fence wraps instead of clipping, and the table's header row drops the space the
+  copy chip reserves on screen.
 - 2026-12-08: fourth review pass. A pressed toggle draws its ring at 2px under forced colours,
   where system colours paint the rest-state border too, so the state never rests on hue alone. The
   dropdown decision states focus return per close path (Tab continues to the next stop), and the
