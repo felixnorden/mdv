@@ -1139,10 +1139,13 @@ a {
   }
 }
 
+/* One space step from the edge, because the 44px hit region reaches 6px past
+   the 32px paint: at 4px the region would hang 2px over a block that scrolls,
+   and a block whose content fits would still scroll by those 2px. */
 [data-mdv-actions] {
   position: absolute;
   inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
+  inset-inline-end: var(--space-2);
   display: flex;
   gap: var(--space-1);
 }
@@ -1152,7 +1155,7 @@ a {
 [data-mdv-copy-link] {
   position: absolute;
   inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
+  inset-inline-end: var(--space-2);
 }
 
 /* A heading carries its control on its own line, right after the text. The

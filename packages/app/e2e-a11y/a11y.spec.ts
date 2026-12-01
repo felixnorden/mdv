@@ -529,6 +529,20 @@ test("a fence that asks for no tab stop still gets one", async ({ page }) => {
   });
 });
 
+test("a block that fits has no scroll of its own", async ({ page }) => {
+  await withDocument(page, "fixtures/kitchen-sink.md", async () => {
+    const block = page.locator(".preview-body > [data-block-id]:has(> table)").first();
+
+    // The copy chip sits one space step in, so its 44px region ends inside the
+    // block: a table that fits leaves no scrollbar to appear.
+    const sizes = await block.evaluate((element) => ({
+      client: element.clientWidth,
+      scroll: element.scrollWidth,
+    }));
+    expect(sizes.scroll).toBe(sizes.client);
+  });
+});
+
 test("the panel floats and the prose measure never narrows", async ({ page }) => {
   await withDocument(page, "fixtures/kitchen-sink.md", async () => {
     const toggle = page.getByRole("button", { name: PANEL_TOGGLE, exact: true });

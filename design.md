@@ -362,8 +362,9 @@ daisyUI remains the theme and token source, not the control library.
   light or dark code theme. The hairline is drawn by a border, and `::after` measures the padding
   box (`100%`), so the 44px region survives it.
 - Glyphs are strokes on one 24 viewBox at 1.5 weight, never fills. A filled glyph is drift.
-- Edge cases: a document copy control uses the compact size (32px paint, 44px region) and sits 4px
-  inside the block's top-right corner. A heading's chip is the exception: it follows the text on
+- Edge cases: a document copy control uses the compact size (32px paint, 44px region) and sits one
+  space step (8px) inside the block's top-right corner, so its 44px region ends inside a block that
+  scrolls and never adds scroll of its own. A heading's chip is the exception: it follows the text on
   the heading's own row, so the row reads as a label with its control. The region overlaps the
   block's corner on purpose; a code fence reserves no strip. A table header cell reserves the target
   width for it.
