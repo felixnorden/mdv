@@ -12,6 +12,30 @@ import { fileURLToPath } from "node:url";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repo = resolve(here, "../../..");
 
+/**
+ * Every preview this harness spawned. A failed assertion still runs its
+ * `finally`, but a killed worker does not: without this net an abandoned
+ * server keeps the fixed dev port and the next spec reads `EADDRINUSE`.
+ */
+const spawnedServers = new Set<ChildProcess>();
+
+const stopSpawned = (): void => {
+  for (const child of spawnedServers) {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }
+  spawnedServers.clear();
+};
+
+process.on("exit", stopSpawned);
+process.on("SIGINT", () => {
+  stopSpawned();
+  process.exit(130);
+});
+process.on("SIGTERM", () => {
+  stopSpawned();
+  process.exit(143);
+});
+
 export const copyFixture = (
   fixture: string,
 ): { readonly file: string; readonly stop: () => void } => {
@@ -29,6 +53,8 @@ export const startPreview = async (
     cwd: repo,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  spawnedServers.add(child);
+  child.once("exit", () => spawnedServers.delete(child));
 
   const url = await new Promise<string>((resolveUrl, rejectUrl) => {
     let buffer = "";
@@ -173,6 +199,8 @@ export const startEditorPage = async (options: {
       { cwd: repo, stdio: ["pipe", "pipe", "pipe"] },
     );
     child = spawned;
+    spawnedServers.add(spawned);
+    spawned.once("exit", () => spawnedServers.delete(spawned));
     spawned.stdout?.on("data", (chunk: Buffer) => {
       frameBuffer = readFrames(chunk, frameBuffer, frames);
     });
