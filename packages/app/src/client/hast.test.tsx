@@ -264,6 +264,13 @@ describe("generated properties", () => {
     expect(attribute(markup, "tabindex")).toBe("0");
   });
 
+  it("drops a tabindex outside the two authored values", () => {
+    // Raw HTML is on by default, so a document could otherwise reorder the walk.
+    const markup = markupOf("pre", { tabindex: "3" });
+
+    expect(attribute(markup, "tabindex")).toBeUndefined();
+  });
+
   it("still drops an event handler and an unknown property", () => {
     const markup = markupOf("span", { onclick: "x()", unknownProp: "y" });
 

@@ -71,6 +71,7 @@ const withDocument = async (
 
 const TYPOGRAPHY = "fixtures/render-fidelity/typography.md";
 const WIDE_TABLE = "fixtures/render-fidelity/wide-table.md";
+const NEGATIVE_TABINDEX = "fixtures/render-fidelity/fence-tabindex.md";
 
 type Affordance = {
   readonly kind: "heading" | "link" | "table" | "code";
@@ -513,6 +514,18 @@ test("a block that fits again gives its tab stop back", async ({ page }) => {
         tabindex: element.getAttribute("tabindex"),
       })),
     ).toEqual({ role: null, label: null, tabindex: null });
+  });
+});
+
+test("a fence that asks for no tab stop still gets one", async ({ page }) => {
+  await withDocument(page, NEGATIVE_TABINDEX, async () => {
+    const fence = page.locator("[data-mdv-scroll][aria-label='Code block']");
+
+    await expect(fence).toHaveCount(1);
+    // `-1` is a programmatic stop, so the page raises it rather than leaving the
+    // scroll box unreachable by Tab.
+    await expect(fence).toHaveAttribute("tabindex", "0");
+    await expect(fence).toHaveAttribute("role", "group");
   });
 });
 

@@ -73,6 +73,17 @@ const overflows = (source: Element, box: HTMLElement): boolean =>
 /** The content each marked box was marked for, so the stop can be re-measured. */
 const sources = new WeakMap<HTMLElement, Element>();
 
+/** The `tabindex` an element carried before a stop was raised from a negative
+ * value, so the author's choice comes back when the stop goes. */
+const priorTabIndex = new WeakMap<HTMLElement, string | null>();
+
+const restoreTabIndex = (element: HTMLElement): void => {
+  const prior = priorTabIndex.get(element);
+  priorTabIndex.delete(element);
+  if (prior === null || prior === undefined) element.removeAttribute("tabindex");
+  else element.setAttribute("tabindex", prior);
+};
+
 /**
  * A scroll box is invisible to a keyboard until it can take focus. Every block
  * that outgrows the column becomes a labelled tab stop: `Tab` reaches it and the
@@ -85,7 +96,10 @@ export const installScrollableBlocks = (container: HTMLElement): (() => void) =>
       // Only what is absent is written: a fence arrives from the renderer with
       // its own `tabindex`, and a future renderer may name its own role.
       const added: string[] = [];
-      if (!element.hasAttribute("tabindex")) {
+      // A negative value is a programmatic stop, not a tab stop. The scroll box
+      // still needs one, so it is raised and the authored value is kept.
+      if (!element.hasAttribute("tabindex") || element.tabIndex < 0) {
+        priorTabIndex.set(element, element.getAttribute("tabindex"));
         element.tabIndex = 0;
         added.push("tabindex");
       }
@@ -109,7 +123,9 @@ export const installScrollableBlocks = (container: HTMLElement): (() => void) =>
   const unmark = (element: HTMLElement): void => {
     sources.delete(element);
     for (const name of (element.getAttribute(OWNER) ?? "").split(" ")) {
-      if (name !== "") element.removeAttribute(name);
+      if (name === "") continue;
+      if (name === "tabindex") restoreTabIndex(element);
+      else element.removeAttribute(name);
     }
     element.removeAttribute(OWNER);
     element.removeAttribute(MARKER);
