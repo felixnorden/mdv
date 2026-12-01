@@ -1219,8 +1219,10 @@ a {
    clipped at the viewport. A fence keeps its own scroller below: the card's
    background has to travel with the code. `controls.ts` turns an overflowing
    scroller into a tab stop, because a scroll box with no keyboard access hides
-   its content from a keyboard user. */
-.preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) {
+   its content from a keyboard user. The argument is wrapped in `:where`, so this
+   rule sits at (0,2,0) and the print sheet's own selector wins on specificity
+   instead of only on order. */
+.preview-body > [data-block-id]:has(> :where(table, figure, [data-mdv-diagram])) {
   overflow-x: auto;
   overscroll-behavior: contain;
 }

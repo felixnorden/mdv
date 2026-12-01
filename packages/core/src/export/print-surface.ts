@@ -22,14 +22,15 @@ export const printSurface = (options: ExportOptions): string =>
     // A wide table scrolls on screen, so the screen's scroll box would print as
     // its scrollport and drop every column past it. Undo the box on paper and
     // let a long token wrap, so the cells reach the page's own edge.
-    // The selector is the client's own: a narrower one would lose the cascade
-    // to it, because `:has(> :is(... [data-mdv-diagram]))` carries an attribute
-    // and outranks `:has(> table)`.
+    // The selector is the client's own, and the client wraps its argument in
+    // `:where`, so this rule outranks the screen's scroll box here rather than in
+    // the screen's own file.
     "  .preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) { overflow: visible; }",
     "  .preview-body th, .preview-body td { overflow-wrap: anywhere; }",
     // The header row keeps room for the copy chip on screen. No chip reaches
-    // the page, so the cell returns to the table's own cell padding.
-    "  .preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline); }",
+    // the page, so the cell returns to the table's own cell padding, and the
+    // fallback keeps that padding when a sheet carries no client tokens.
+    "  .preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline, 0.75em); }",
     "  body { background: var(--mdv-background); color: var(--mdv-foreground); }",
     "  .shiki { background: var(--mdv-background); color: var(--mdv-foreground); }",
     "}",

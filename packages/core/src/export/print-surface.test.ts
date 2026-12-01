@@ -75,7 +75,7 @@ describe("print surface", () => {
 
     expect(css).toContain("pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }");
     expect(css).toContain(
-      ".preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline); }",
+      ".preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline, 0.75em); }",
     );
   });
 

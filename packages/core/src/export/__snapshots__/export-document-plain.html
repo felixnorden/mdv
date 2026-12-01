@@ -16,7 +16,7 @@
   pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .preview-body > [data-block-id]:has(> :is(table, figure, [data-mdv-diagram])) { overflow: visible; }
   .preview-body th, .preview-body td { overflow-wrap: anywhere; }
-  .preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline); }
+  .preview-body table tr:first-child > :last-child { padding-inline-end: var(--mdv-cell-pad-inline, 0.75em); }
   body { background: var(--mdv-background); color: var(--mdv-foreground); }
   .shiki { background: var(--mdv-background); color: var(--mdv-foreground); }
 }
