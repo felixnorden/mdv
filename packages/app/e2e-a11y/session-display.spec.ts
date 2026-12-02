@@ -388,23 +388,12 @@ const firstPaint = (
   });
 
 /**
- * TH-11 records the switch at 70-73 ms against a first contentful paint at
- * 48-52 ms, so the gap is about 20 ms. The budget is five times that gap: it
- * fails a doubled switch and still survives a slow CI machine.
+ * The server writes the configured appearance into the page it serves, so the
+ * first frame is the reader's theme. Before the seed existed, this page painted
+ * the shipped pair and repainted ~50 ms after the first contentful paint.
  */
-const SWITCH_BUDGET_MS = 100;
-
-/**
- * The first paint resolves `sessionStorage` only, so a configured default lands
- * on the first session update. Measured: FCP at 48-52 ms, the switch at 70-73 ms.
- * TH-11 records that boundary; this case keeps the measurement honest.
- */
-test("a configured page theme applies on the first session update", async ({ page }) => {
-  await recordFirstPaint(page, {
-    "preview-page-theme-light": "mdv-light",
-    "preview-page-theme-dark": "dracula",
-    "preview-color-mode": "dark",
-  });
+test("a configured page theme paints the first frame", async ({ page }) => {
+  await recordFirstPaint(page, {});
 
   const server = await startEditorPage({
     configuration: [value("theme.mode", "dark"), value("theme.page_dark", "catppuccin-mocha")],
@@ -418,18 +407,15 @@ test("a configured page theme applies on the first session update", async ({ pag
 
     const measurement = await firstPaint(page);
     const themeWrites = measurement.writes.filter((write) => write.name === "data-theme");
-    const switched = themeWrites.findLast((write) => write.value === "catppuccin-mocha");
 
     expect(measurement.fcp).not.toBeNull();
-    expect(themeWrites[0]?.value).toBe("dracula");
+    // Write count is not the point: no write may name a theme other than the
+    // configured one, and the first lands no later than the first paint.
+    expect([...new Set(themeWrites.map((write) => write.value))]).toEqual(["catppuccin-mocha"]);
     expect(themeWrites[0]?.time ?? Infinity).toBeLessThanOrEqual(measurement.fcp ?? 0);
-    expect(switched).toBeDefined();
-    const gap = (switched?.time ?? 0) - (measurement.fcp ?? 0);
     console.log(
-      `first paint: fcp ${(measurement.fcp ?? 0).toFixed(1)} ms, switch ${(switched?.time ?? 0).toFixed(1)} ms, gap ${gap.toFixed(1)} ms`,
+      `first paint: fcp ${(measurement.fcp ?? 0).toFixed(1)} ms, writes ${themeWrites.length}`,
     );
-    expect(gap).toBeLessThanOrEqual(SWITCH_BUDGET_MS);
-    expect(themeWrites.at(-1)?.value).toBe("catppuccin-mocha");
   } finally {
     await server.stop();
   }

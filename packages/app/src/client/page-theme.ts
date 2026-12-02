@@ -1,6 +1,12 @@
 import { shippedTheme, THEMES } from "@mdv/core/theme";
 
-import { pageSlotOf, resolveStoredSlot, writeAppearanceSlot } from "./appearance.ts";
+import {
+  pageSlotOf,
+  resolveAppearanceSlot,
+  resolveStoredSlot,
+  writeAppearanceSlot,
+  type ConfiguredAppearance,
+} from "./appearance.ts";
 
 export { PAGE_THEME_DARK_KEY, PAGE_THEME_LIGHT_KEY } from "./appearance.ts";
 
@@ -54,20 +60,37 @@ const isColorMode = (value: string | null): value is PageThemeScheme =>
   value === "light" || value === "dark";
 
 /**
- * One validated name per slot; the stored value never decides the mode. The boot
- * path has no session, so no configured default is known and a stamped pick
- * still paints.
+ * One validated name per slot; the stored value never decides the mode. With no
+ * configured pair the stamp decides nothing, so a stamped pick still paints;
+ * with one, the configured default is the stamp's reference.
  */
-export const readPageTheme = (deps: { readonly storage: Storage }): PageThemeSlots => ({
-  light: resolveStoredSlot(pageSlotOf("light"), deps.storage),
-  dark: resolveStoredSlot(pageSlotOf("dark"), deps.storage),
-});
+export const readPageTheme = (deps: {
+  readonly storage: Storage;
+  readonly configured?: ConfiguredAppearance;
+}): PageThemeSlots => {
+  const read = (scheme: PageThemeScheme): string => {
+    const slot = pageSlotOf(scheme);
+    return deps.configured === undefined
+      ? resolveStoredSlot(slot, deps.storage)
+      : resolveAppearanceSlot(slot, deps.configured[scheme], deps.storage);
+  };
+  return { light: read("light"), dark: read("dark") };
+};
 
-/** A stored manual choice wins; otherwise the system preference decides. */
+/**
+ * A stored manual choice wins, then the configured mode, then the system
+ * preference. `system` names no scheme, so it falls through like an absent one.
+ */
 export const readColorMode = (deps: {
   readonly storage: Storage;
   readonly matchMedia: MatchMedia;
-}): PageThemeScheme => readStoredColorMode({ storage: deps.storage }) ?? systemColorMode(deps);
+  readonly configured?: "system" | "light" | "dark" | null;
+}): PageThemeScheme => {
+  const stored = readStoredColorMode({ storage: deps.storage });
+  if (stored !== null) return stored;
+  if (deps.configured === "light" || deps.configured === "dark") return deps.configured;
+  return systemColorMode(deps);
+};
 
 /** The stored manual mode, or null before the first toggle. */
 export const readStoredColorMode = (deps: {

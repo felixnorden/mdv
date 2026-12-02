@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { APPEARANCE_SEED_TOKEN } from "./appearance-seed.ts";
 import { testPlatform } from "./test-platform.ts";
 
 import type { Client } from "./client-hub.ts";
@@ -457,6 +458,73 @@ describe("startServer asset routes", () => {
       }).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, Digest.layerWebCrypto))),
     );
   };
+
+  const withSeededPage = async <A>(
+    page: string,
+    session: SessionMessage | null,
+    use: (url: string) => Effect.Effect<A, never, Digest.Digest>,
+  ): Promise<A> => {
+    const clientDir = makeRoot();
+    writeFileSync(join(clientDir, "index.html"), page);
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        const running = yield* startServer({
+          clientDir,
+          localRoot: null,
+          imageRoot: null,
+          fileName: "a.md",
+          title: null,
+          currentSnapshot: Effect.succeed(null),
+          currentSession: Effect.succeed(session),
+          currentCursor: Effect.succeed(null),
+          stylesheets: Effect.succeed({ markdown: null, code: null }),
+          updates: Stream.empty,
+        });
+        return yield* use(running.url);
+      }).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, Digest.layerWebCrypto))),
+    );
+  };
+
+  it("seeds the page with the configured appearance, before any frame", async () => {
+    const page = `<script>window.__mdvAppearance = ${APPEARANCE_SEED_TOKEN};</script>`;
+    const session: SessionMessage = {
+      _tag: "session",
+      fileName: "a.md",
+      title: null,
+      showFileName: true,
+      width: "900px",
+      fontSize: "16px",
+      markdownCss: null,
+      codeCss: null,
+      scrollMode: "middle",
+      smoothScroll: false,
+      themeMode: "dark",
+      pageThemeDark: "catppuccin-mocha",
+      codeThemeDark: "dark-plus",
+    };
+
+    const response = await withSeededPage(page, session, (url) =>
+      Effect.promise(() => fetch(new URL("/", url))),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe(
+      `<script>window.__mdvAppearance = {"mode":"dark","page":{"light":null,"dark":"catppuccin-mocha"},"code":{"light":null,"dark":"dark-plus"}};</script>`,
+    );
+  });
+
+  it("serves the page unchanged until a session frame arrives", async () => {
+    const page = `<script>window.__mdvAppearance = ${APPEARANCE_SEED_TOKEN};</script>`;
+
+    const response = await withSeededPage(page, null, (url) =>
+      Effect.promise(() => fetch(new URL("/index.html", url))),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(page);
+  });
 
   it("serves an image-root reference from the configured root", async () => {
     const imageRoot = makeRoot();

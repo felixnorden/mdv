@@ -9,6 +9,7 @@ type SnippetOptions = {
   readonly values?: Record<string, string>;
   readonly throws?: boolean;
   readonly prefersDark?: boolean;
+  readonly seed?: unknown;
 };
 
 /** Execute the snippet in a bare context: no runner globals, only the browser's. */
@@ -18,6 +19,7 @@ const runSnippet = (options: SnippetOptions = {}): Map<string, string> => {
 
   runInNewContext(prePaintScript, {
     window: {
+      __mdvAppearance: options.seed,
       sessionStorage: {
         getItem: (key: string) => {
           if (options.throws === true) throw new Error("storage denied");
@@ -110,10 +112,101 @@ describe("prePaintScript", () => {
     );
   });
 
-  it("names no configured source: storage and the shipped defaults only", () => {
-    expect(prePaintScript).toContain("sessionStorage");
-    expect(prePaintScript).not.toMatch(
-      /pageTheme(?:Light|Dark)|codeTheme(?:Light|Dark)|theme\.(?:page|code)_|configured/u,
-    );
+  it("paints the configured pair the served page carries", () => {
+    const attributes = runSnippet({
+      seed: {
+        mode: "dark",
+        page: { light: null, dark: "catppuccin-mocha" },
+        code: { light: null, dark: null },
+      },
+    });
+
+    expect(attributes.get("data-theme")).toBe("catppuccin-mocha");
+    expect(attributes.get("data-color-mode")).toBe("dark");
+  });
+
+  it("keeps a stamped pick when the stamp is the configured default", () => {
+    const attributes = runSnippet({
+      values: {
+        "preview-page-theme-dark": "dracula",
+        "preview-page-theme-dark-stamp": "catppuccin-mocha",
+      },
+      seed: {
+        mode: "dark",
+        page: { light: null, dark: "catppuccin-mocha" },
+        code: { light: null, dark: null },
+      },
+    });
+
+    expect(attributes.get("data-theme")).toBe("dracula");
+  });
+
+  it("retires a pick stamped under another default", () => {
+    const attributes = runSnippet({
+      values: {
+        "preview-page-theme-dark": "dracula",
+        "preview-page-theme-dark-stamp": "dim",
+      },
+      seed: {
+        mode: "dark",
+        page: { light: null, dark: "catppuccin-mocha" },
+        code: { light: null, dark: null },
+      },
+    });
+
+    expect(attributes.get("data-theme")).toBe("catppuccin-mocha");
+  });
+
+  it("treats a placeholder seed as no seed", () => {
+    // The dev server leaves the token in place; a string must not remove the stamp.
+    const attributes = runSnippet({
+      values: {
+        "preview-page-theme-dark": "dracula",
+        "preview-page-theme-dark-stamp": "catppuccin-mocha",
+        "preview-color-mode": "dark",
+      },
+      seed: "__MDV_APPEARANCE__",
+    });
+
+    expect(attributes.get("data-theme")).toBe("dracula");
+  });
+
+  it("keeps a stamped pick painting when the page carries no seed", () => {
+    const attributes = runSnippet({
+      values: {
+        "preview-page-theme-dark": "dracula",
+        "preview-page-theme-dark-stamp": "catppuccin-mocha",
+        "preview-color-mode": "dark",
+      },
+    });
+
+    expect(attributes.get("data-theme")).toBe("dracula");
+  });
+
+  it("lets a stored mode beat the configured mode", () => {
+    const attributes = runSnippet({
+      values: { "preview-color-mode": "light" },
+      seed: {
+        mode: "dark",
+        page: { light: "garden", dark: "dracula" },
+        code: { light: null, dark: null },
+      },
+    });
+
+    expect(attributes.get("data-color-mode")).toBe("light");
+    expect(attributes.get("data-theme")).toBe("garden");
+  });
+
+  it("falls back to the system preference for a configured system mode", () => {
+    expect(
+      runSnippet({
+        prefersDark: true,
+        seed: {
+          mode: "system",
+          page: { light: "garden", dark: "dracula" },
+          code: { light: null, dark: null },
+        },
+      }).get("data-theme"),
+    ).toBe("dracula");
   });
 });

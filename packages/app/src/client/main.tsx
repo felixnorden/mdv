@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { normalizeSeed } from "../appearance-seed.ts";
 import { App } from "./app.tsx";
 import { resolveAppearance } from "./appearance.ts";
 import { applyView, type View } from "./axes.ts";
@@ -54,13 +55,22 @@ import "./styles.css";
 const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("missing #root");
 
+// The served page may carry the configured appearance, so the first frame is
+// the reader's theme; without it the shipped pair paints and the first session
+// frame repaints, which is the flash the seed removes.
+const seed = normalizeSeed((window as unknown as { __mdvAppearance?: unknown }).__mdvAppearance);
+
 // The head snippet already painted these attributes; boot resolves the same
 // values for React state and stays the source of truth.
 const booted = bootView({
   matchMedia: (query) => window.matchMedia(query),
   storage: window.sessionStorage,
-  display: readDisplay({ storage: window.sessionStorage }),
+  display: readDisplay({
+    storage: window.sessionStorage,
+    ...(seed === null ? {} : { configured: seed.code }),
+  }),
   root: document.documentElement,
+  seed,
 });
 
 // The stored code-theme sheets load from the head, so they are requested before

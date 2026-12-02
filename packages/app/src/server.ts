@@ -20,6 +20,7 @@ import * as Socket from "effect/socket/Socket";
 
 import { stylesheetAddress } from "@mdv/core/config";
 
+import { appearanceSeedOf, seedHtml, type AppearanceSeed } from "./appearance-seed.ts";
 import { localAssetResponse, resolveAsset } from "./assets.ts";
 import { createClientHub, type Client, type ClientHub } from "./client-hub.ts";
 import type { PageExportHandlers } from "./editor-session.ts";
@@ -261,9 +262,15 @@ const serveFromRoot = (
     return yield* localAssetResponse(resolved.success).pipe(Effect.orElseSucceed(() => notFound()));
   });
 
+/**
+ * The page carries the configured appearance in its own head, because a value
+ * the page cannot read yet is a value it cannot paint: without the seed the
+ * first frame shows the shipped pair and the first `session` frame repaints.
+ */
 const serveStatic = (
   clientDir: string,
   pathname: string,
+  seed: Effect.Effect<AppearanceSeed | null, never, FileSystem.FileSystem | Path.Path>,
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   never,
@@ -274,9 +281,21 @@ const serveStatic = (
     if (filePath === null) return HttpServerResponse.text("Forbidden", { status: 403 });
 
     const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     const exists = yield* fs.exists(filePath).pipe(Effect.orElseSucceed(() => false));
     if (!exists) return notFound();
-    return yield* HttpServerResponse.file(filePath).pipe(Effect.orElseSucceed(() => notFound()));
+
+    if (path.basename(filePath) !== "index.html") {
+      return yield* HttpServerResponse.file(filePath).pipe(Effect.orElseSucceed(() => notFound()));
+    }
+
+    const html = yield* fs.readFileString(filePath).pipe(Effect.orElseSucceed(() => null));
+    if (html === null) return notFound();
+    const appearance = yield* seed;
+    return HttpServerResponse.text(seedHtml(html, appearance), {
+      contentType: "text/html; charset=utf-8",
+      headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+    });
   });
 
 const serveStylesheet = (
@@ -423,7 +442,11 @@ export const startServer = (
         return yield* serveFromRoot(options.imageRoot, rawPath, "/image-root/");
       }
 
-      return yield* serveStatic(options.clientDir, rawPath);
+      return yield* serveStatic(
+        options.clientDir,
+        rawPath,
+        Effect.map(options.currentSession, appearanceSeedOf),
+      );
     });
 
     const serveScope = yield* Scope.make();

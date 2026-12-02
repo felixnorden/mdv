@@ -43,6 +43,7 @@ const recordingRoot = () => {
 };
 
 const darkSystem = (query: string) => ({ matches: query.includes("dark") });
+const lightSystem = (query: string) => ({ matches: !query.includes("dark") });
 
 describe("bootView", () => {
   it("resolves and applies the validated view before the root renders", () => {
@@ -95,6 +96,57 @@ describe("bootView", () => {
       scale: "normal",
     });
     expect(calls[0]).toEqual(["data-theme", "garden"]);
+  });
+
+  it("boots the appearance the served page carried", () => {
+    // The server writes the configured pair into the page, so the first frame is
+    // the reader's theme even though no session frame has arrived yet.
+    const { storage } = fakeStorage();
+    const { calls, root } = recordingRoot();
+    const seed = {
+      mode: "dark" as const,
+      page: { light: null, dark: "catppuccin-mocha" },
+      code: { light: null, dark: "dark-plus" },
+    };
+
+    const booted = bootView({
+      storage,
+      matchMedia: lightSystem,
+      display: readDisplay({ storage, configured: seed.code }),
+      root,
+      seed,
+    });
+
+    expect(booted.view).toEqual({
+      pageTheme: "catppuccin-mocha",
+      colorMode: "dark",
+      width: "normal",
+      scale: "normal",
+    });
+    expect(calls[0]).toEqual(["data-theme", "catppuccin-mocha"]);
+    expect(booted.display.dark.id).toBe("dark-plus");
+  });
+
+  it("retires a pick the seed's stamp disagrees with", () => {
+    const { storage } = fakeStorage({
+      [PAGE_THEME_DARK_KEY]: "dracula",
+      [pageSlotOf("dark").stamp]: "dim",
+    });
+    const { calls, root } = recordingRoot();
+
+    bootView({
+      storage,
+      matchMedia: darkSystem,
+      display: readDisplay({ storage }),
+      root,
+      seed: {
+        mode: "dark",
+        page: { light: null, dark: "catppuccin-mocha" },
+        code: { light: null, dark: null },
+      },
+    });
+
+    expect(calls[0]).toEqual(["data-theme", "catppuccin-mocha"]);
   });
 
   it("a page with no session paints a stamped pick, not the shipped default", () => {
