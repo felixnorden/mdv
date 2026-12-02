@@ -1,7 +1,7 @@
 # packages/editor
 
-The Neovim and Vim preview adapters, their shared harness, and the generated
-codecs.
+The Vim preview adapter, the shared test harness, and the generated codecs. The
+Neovim adapter moved to the repository root, which is the installable plugin.
 
 ## Rules
 
@@ -14,15 +14,15 @@ codecs.
 
 ## Install and artifacts
 
-- `packages/editor/bin/` is generated and gitignored. An adapter-local `bin/`
-  is still checked for a standalone install. Never commit a binary or a client
-  build. `scripts/build-editor-server.ts` is the only writer of the shared
-  directory. `install.sh` downloads the release tarball first and falls back to
+- The binary lands in the plugin's `bin/`, which is `/bin/` at the repository
+  root and `packages/editor/vim/bin/` for a standalone Vim install. Both are
+  gitignored. Never commit a binary or a client build.
+  `scripts/build-editor-server.ts` is the only writer. `install.sh` downloads the release tarball first and falls back to
   that script, installing dependencies on a fresh clone.
 - The compiled server serves `client/` from the directory beside
   `process.execPath`. A checkout serves `packages/app/dist/client`.
 - Discovery checks the adapter's `bin/mdv-<os>-<arch>`, then the shared
-  `packages/editor/bin/mdv-<os>-<arch>`, and on Windows the `.exe` form. The
+  `bin/mdv-<os>-<arch>` at each level, and on Windows the `.exe` form. The
   checkout fallback comes last; `g:markdown_viewer_server` still wins.
 - `packages/editor/src/install-sh.test.ts` pins every install path: a good
   download, a mismatched checksum, no download with a warm checkout, a fresh

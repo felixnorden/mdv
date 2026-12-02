@@ -3,6 +3,6 @@
 local source = debug.getinfo(1, "S").source:sub(2)
 local root = vim.fn.fnamemodify(source, ":p:h:h:h:h")
 
-vim.opt.runtimepath:append(root .. "/packages/editor/nvim")
+vim.opt.runtimepath:append(root)
 vim.opt.swapfile = false
 vim.opt.shadafile = "NONE"

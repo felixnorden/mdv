@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import cases from "../packages/editor/tests/config-cases.json" with { type: "json" };
 
 const root = new URL("..", import.meta.url).pathname;
-const nvimRuntime = `${root}packages/editor/nvim`;
+const nvimRuntime = root;
 const vimRuntime = `${root}packages/editor/vim`;
 
 interface Entry {

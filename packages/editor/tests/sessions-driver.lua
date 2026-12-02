@@ -4,10 +4,10 @@
 --   nvim --headless -u NONE -l packages/editor/tests/sessions-driver.lua
 local source = debug.getinfo(1, "S").source:sub(2)
 local root = vim.fn.fnamemodify(source, ":p:h:h:h:h")
-vim.opt.runtimepath:prepend(root .. "/packages/editor/nvim")
+vim.opt.runtimepath:prepend(root)
 vim.opt.hidden = true
 
-local lua_dir = root .. "/packages/editor/nvim/lua"
+local lua_dir = root .. "/lua"
 package.path = lua_dir .. "/?.lua;" .. lua_dir .. "/?/init.lua;" .. package.path
 
 local function out(line)

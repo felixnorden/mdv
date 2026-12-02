@@ -1,9 +1,9 @@
 -- The recorded Neovim conformance run: decode every committed golden frame
 -- with the real generated codec, then run the shared discovery cases.
--- Run with: nvim --headless -u NONE -l packages/editor/nvim/tests/conformance.lua
+-- Run with: nvim --headless -u NONE -l tests/conformance.lua
 local source = debug.getinfo(1, "S").source:sub(2)
-local root = vim.fn.fnamemodify(source, ":p:h:h:h:h:h")
-local lua_dir = root .. "/packages/editor/nvim/lua"
+local root = vim.fn.fnamemodify(source, ":p:h:h")
+local lua_dir = root .. "/lua"
 package.path = lua_dir .. "/?.lua;" .. lua_dir .. "/?/init.lua;" .. package.path
 
 local frames_dir = root .. "/fixtures/generated/editor-frames"
@@ -512,8 +512,8 @@ if load_text == nil then
 end
 local load_suite = denull(vim.json.decode(load_text))
 
-local plugin_path = root .. "/packages/editor/nvim/plugin/markdown_viewer.lua"
-local plugin_dir = root .. "/packages/editor/nvim"
+local plugin_path = root .. "//plugin/markdown_viewer.lua"
+local plugin_dir = root
 local plug_names = {
   "<Plug>(MarkdownPreview)",
   "<Plug>(MarkdownPreviewStop)",

@@ -13,8 +13,9 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const installScript = readFileSync(path.join(packageRoot, "install.sh"), "utf8");
+// The repository root is the plugin root, so that is where the hook lives.
+const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+const installScript = readFileSync(path.join(repoRoot, "install.sh"), "utf8");
 
 const SHELL = "/bin/sh";
 
@@ -79,9 +80,8 @@ const fakeBun = (): { readonly path: string; readonly log: string } => {
 const checkout = (options: { readonly dependencies: boolean }): string => {
   const root = scratch("mdv-root-");
   mkdirSync(path.join(root, "packages/app/src"), { recursive: true });
-  mkdirSync(path.join(root, "packages/editor"), { recursive: true });
   writeFileSync(path.join(root, "packages/app/src/main.ts"), "");
-  writeFileSync(path.join(root, "packages/editor/install.sh"), installScript);
+  writeFileSync(path.join(root, "install.sh"), installScript);
   if (options.dependencies) mkdirSync(path.join(root, "node_modules"));
   return root;
 };
@@ -130,7 +130,7 @@ describe("install.sh", () => {
     const root = checkout({ dependencies: false });
     const name = hostName();
 
-    const result = run(path.join(root, "packages/editor/install.sh"), realPath(), {
+    const result = run(path.join(root, "install.sh"), realPath(), {
       MDV_RELEASE_BASE_URL: `file://${dir}`,
       MDV_INSTALL_DIR: target,
     });
@@ -147,7 +147,7 @@ describe("install.sh", () => {
     const root = checkout({ dependencies: true });
     const bun = fakeBun();
 
-    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+    const result = run(path.join(root, "install.sh"), `${bun.path}:${realPath()}`, {
       MDV_RELEASE_BASE_URL: `file://${dir}`,
       MDV_INSTALL_DIR: target,
     });
@@ -163,7 +163,7 @@ describe("install.sh", () => {
     const root = checkout({ dependencies: true });
     const bun = fakeBun();
 
-    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+    const result = run(path.join(root, "install.sh"), `${bun.path}:${realPath()}`, {
       MDV_RELEASE_BASE_URL: `file://${scratch("mdv-empty-")}`,
     });
 
@@ -179,7 +179,7 @@ describe("install.sh", () => {
     const bun = fakeBun();
     const dir = release({ checksum: "correct" });
 
-    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+    const result = run(path.join(root, "install.sh"), `${bun.path}:${realPath()}`, {
       MDV_RELEASE_BASE_URL: `file://${dir}`,
       MDV_BUILD_FROM_SOURCE: "1",
     });
@@ -194,7 +194,7 @@ describe("install.sh", () => {
     const root = checkout({ dependencies: false });
     const bun = fakeBun();
 
-    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+    const result = run(path.join(root, "install.sh"), `${bun.path}:${realPath()}`, {
       MDV_RELEASE_BASE_URL: `file://${scratch("mdv-empty-")}`,
     });
 
@@ -222,7 +222,7 @@ describe("install.sh", () => {
     const bun = fakeBun();
     const dir = release({ checksum: "correct" });
 
-    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${barePath()}`, {
+    const result = run(path.join(root, "install.sh"), `${bun.path}:${barePath()}`, {
       MDV_RELEASE_BASE_URL: `file://${dir}`,
     });
 

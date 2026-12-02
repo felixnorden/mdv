@@ -24,6 +24,6 @@ those live in `@mdv/core`.
   binary without an adjacent client reports a reinstall message instead of
   trying Vite.
 - `bun run build:server` is the editor artifact build. It writes the gitignored
-  `packages/editor/bin/` and its own CI step; do not commit either artifact.
+  `bin/` and its own CI step; do not commit either artifact.
 - Colours live in `src/client/styles.css` as variables. Components use the
   variables; they never contain a colour literal.

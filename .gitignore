@@ -15,9 +15,9 @@ pnpm-debug.log*
 dist
 
 # Editor server artifacts built by `bun run build:server`, and release tarballs
-packages/editor/bin/
+/bin/
 release/
-packages/editor/nvim/bin/
+packages/editor/bin/
 packages/editor/vim/bin/
 
 # TypeScript

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Installs the editor server into packages/editor/bin.
+# Installs the editor server into the plugin's bin directory.
 #
-#   packages/editor/bin/mdv-<os>-<arch>[.exe]
-#   packages/editor/bin/client/
+#   bin/mdv-<os>-<arch>[.exe]
+#   bin/client/
 #
 # Download first: the release publishes one tarball per platform, with a
 # .sha256 beside it, so a consumer needs neither Bun nor a compiler. Build from
@@ -11,8 +11,9 @@
 set -eu
 
 plugin_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-root=$(CDPATH= cd -- "$plugin_dir/../.." && pwd)
-install_dir=${MDV_INSTALL_DIR:-"$plugin_dir/bin"}
+# The repository root is the plugin root: `plugin/`, `lua/`, and this script.
+root=$plugin_dir
+install_dir=${MDV_INSTALL_DIR:-"$root/bin"}
 repo=${MDV_REPO:-felixnorden/mdv}
 
 fail() {

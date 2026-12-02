@@ -24,7 +24,7 @@ const platform =
   process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
 const arch = process.arch === "arm64" ? "arm64" : "x64";
 const suffix = platform === "win32" ? ".exe" : "";
-const binary = path.join(root, "packages/editor/bin", `mdv-${platform}-${arch}${suffix}`);
+const binary = path.join(root, "bin", `mdv-${platform}-${arch}${suffix}`);
 const client = path.join(path.dirname(binary), "client", "index.html");
 
 if (!existsSync(binary)) {

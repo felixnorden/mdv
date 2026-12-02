@@ -4,7 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+/** `packages/editor`: the Vim adapter and the test fixtures. */
 const root = fileURLToPath(new URL("../", import.meta.url));
+/** The repository root, which is the Neovim plugin: `plugin/` and `lua/`. */
+const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 const files = (dir: string): readonly string[] =>
   existsSync(dir)
@@ -14,16 +17,31 @@ const files = (dir: string): readonly string[] =>
       })
     : [];
 
-const nvimFiles = (): readonly string[] => files(path.join(root, "nvim"));
+/** A Neovim path resolves from the plugin root; anything else from the package. */
+const at = (relative: string): string =>
+  path.join(
+    relative.startsWith("plugin/") || relative.startsWith("lua/") ? pluginRoot : root,
+    relative,
+  );
+
+const nvimFiles = (): readonly string[] => [
+  ...files(path.join(pluginRoot, "plugin")),
+  ...files(path.join(pluginRoot, "lua")),
+];
 const vimFiles = (): readonly string[] => files(path.join(root, "vim"));
 
-const read = (relative: string): string => readFileSync(path.join(root, relative), "utf8");
+const read = (relative: string): string => readFileSync(at(relative), "utf8");
 
 const handWritten = (list: readonly string[]): readonly string[] =>
   list.filter((file) => !file.includes(`${path.sep}generated${path.sep}`));
 
 const describeFiles = (list: readonly string[]): string =>
-  list.map((file) => path.relative(root, file)).join(", ");
+  list
+    .map((file) => {
+      const fromPlugin = path.relative(pluginRoot, file);
+      return fromPlugin.startsWith("..") ? path.relative(root, file) : fromPlugin;
+    })
+    .join(", ");
 
 /** The plugin and autoload trees only; tests may read JSON to load the cases. */
 const vimModules = (): readonly string[] =>
@@ -47,15 +65,15 @@ const versionUnder = (text: string, marker: RegExp): number | null => {
 describe("editor assets", () => {
   it("has every Neovim module and calls the generated codec", () => {
     const required = [
-      "nvim/plugin/markdown_viewer.lua",
-      "nvim/lua/markdown_viewer/session.lua",
-      "nvim/lua/markdown_viewer/frames.lua",
-      "nvim/lua/markdown_viewer/discovery.lua",
-      "nvim/lua/markdown_viewer/messages.lua",
-      "nvim/lua/markdown_viewer/refresh.lua",
-      "nvim/lua/markdown_viewer/config.lua",
-      "nvim/lua/markdown_viewer/init.lua",
-      "nvim/lua/markdown_viewer/health.lua",
+      "plugin/markdown_viewer.lua",
+      "lua/markdown_viewer/session.lua",
+      "lua/markdown_viewer/frames.lua",
+      "lua/markdown_viewer/discovery.lua",
+      "lua/markdown_viewer/messages.lua",
+      "lua/markdown_viewer/refresh.lua",
+      "lua/markdown_viewer/config.lua",
+      "lua/markdown_viewer/init.lua",
+      "lua/markdown_viewer/health.lua",
       "tests/config-cases.json",
       "tests/load-cases.json",
       "tests/refresh-cases.json",
@@ -65,20 +83,20 @@ describe("editor assets", () => {
       "tests/cursor-cases.json",
       "tests/cursor-driver.lua",
       "tests/cursor-replay.lua",
-      "nvim/lua/markdown_viewer/generated/wire.lua",
-      "nvim/lua/markdown_viewer/generated/codec.lua",
-      "nvim/lua/markdown_viewer/generated/config.lua",
+      "lua/markdown_viewer/generated/wire.lua",
+      "lua/markdown_viewer/generated/codec.lua",
+      "lua/markdown_viewer/generated/config.lua",
     ];
 
     for (const file of required) {
-      expect(existsSync(path.join(root, file)), file).toBe(true);
+      expect(existsSync(at(file)), file).toBe(true);
     }
 
-    const session = read("nvim/lua/markdown_viewer/session.lua");
-    const frames = read("nvim/lua/markdown_viewer/frames.lua");
+    const session = read("lua/markdown_viewer/session.lua");
+    const frames = read("lua/markdown_viewer/frames.lua");
 
     expect(session).toContain('require("markdown_viewer.generated.codec")');
-    expect(read("nvim/plugin/markdown_viewer.lua")).toContain('require("markdown_viewer")');
+    expect(read("plugin/markdown_viewer.lua")).toContain('require("markdown_viewer")');
     for (const text of [session, frames]) {
       expect(text).not.toContain("vim.json");
       expect(text).not.toContain("vim.mpack");
@@ -87,7 +105,7 @@ describe("editor assets", () => {
   });
 
   it("defines the three commands, six maps, and no version literal", () => {
-    const plugin = read("nvim/plugin/markdown_viewer.lua");
+    const plugin = read("plugin/markdown_viewer.lua");
     const commands = ["MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle"];
 
     for (const command of commands) {
@@ -132,7 +150,7 @@ describe("editor assets", () => {
     ];
 
     for (const file of required) {
-      expect(existsSync(path.join(root, file)), file).toBe(true);
+      expect(existsSync(at(file)), file).toBe(true);
     }
 
     const frames = read("vim/autoload/markdown_viewer/frames.vim");
@@ -149,7 +167,7 @@ describe("editor assets", () => {
   });
 
   it("keeps both adapters on the same generated names", () => {
-    const lua = read("nvim/lua/markdown_viewer/generated/wire.lua");
+    const lua = read("lua/markdown_viewer/generated/wire.lua");
     const vim = read("vim/autoload/markdown_viewer/generated/wire.vim");
 
     const luaTags = tagsUnder(lua, /M\.tags = \{[^}]*\}/);

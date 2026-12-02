@@ -34,11 +34,11 @@ const targets: readonly Target[] = [
     expected: rendered.manifest,
   },
   {
-    file: path.join(packageRoot, "nvim/lua/markdown_viewer/generated/wire.lua"),
+    file: path.join(repositoryRoot, "lua/markdown_viewer/generated/wire.lua"),
     expected: rendered.nvim.wire,
   },
   {
-    file: path.join(packageRoot, "nvim/lua/markdown_viewer/generated/codec.lua"),
+    file: path.join(repositoryRoot, "lua/markdown_viewer/generated/codec.lua"),
     expected: rendered.nvim.codec,
   },
   {

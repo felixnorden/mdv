@@ -15,7 +15,7 @@ const framesDir = fileURLToPath(
   new URL("../../../fixtures/generated/editor-frames/", import.meta.url),
 );
 const nvimGenerated = fileURLToPath(
-  new URL("../../../packages/editor/nvim/lua/markdown_viewer/generated/", import.meta.url),
+  new URL("../../../lua/markdown_viewer/generated/", import.meta.url),
 );
 const vimGenerated = fileURLToPath(
   new URL("../../../packages/editor/vim/autoload/markdown_viewer/generated/", import.meta.url),

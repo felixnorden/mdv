@@ -56,9 +56,14 @@ function M.find(options)
     attempts[#attempts + 1] = configured
   end
 
-  local shared = vim.fn.simplify(plugin_dir .. "/../bin")
-  for _, base in ipairs({ plugin_dir .. "/bin", shared }) do
-    local binary = base .. "/mdv-" .. os .. "-" .. arch
+  -- A plugin may sit at the repository root (a tag install) or inside a
+  -- checkout, so the nearest `bin/` up to three levels up wins.
+  local roots = { plugin_dir }
+  for _, up in ipairs({ "/..", "/../..", "/../../.." }) do
+    roots[#roots + 1] = vim.fn.simplify(plugin_dir .. up)
+  end
+  for _, root in ipairs(roots) do
+    local binary = root .. "/bin/mdv-" .. os .. "-" .. arch
     local candidates = os == "win32" and { binary .. ".exe", binary } or { binary }
     for _, candidate in ipairs(candidates) do
       if exists(candidate) then
@@ -68,12 +73,14 @@ function M.find(options)
     end
   end
 
-  -- A repository checkout: the plugin sits at <root>/packages/editor/nvim.
-  local entry = vim.fn.simplify(plugin_dir .. "/../../../packages/app/src/main.ts")
-  if exists("bun") and exists(entry) then
-    return { ok = true, command = "bun", args = { entry } }
+  -- A repository checkout: the workspace sits beside the plugin.
+  for _, root in ipairs(roots) do
+    local entry = vim.fn.simplify(root .. "/packages/app/src/main.ts")
+    if exists("bun") and exists(entry) then
+      return { ok = true, command = "bun", args = { entry } }
+    end
+    attempts[#attempts + 1] = "bun " .. entry
   end
-  attempts[#attempts + 1] = "bun " .. entry
 
   return {
     ok = false,

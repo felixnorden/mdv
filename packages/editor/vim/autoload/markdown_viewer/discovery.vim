@@ -64,9 +64,14 @@ function! markdown_viewer#discovery#find(options) abort
     call add(l:attempts, l:configured)
   endif
 
-  let l:shared = simplify(l:plugin_dir . '/../bin')
-  for l:base in [l:plugin_dir . '/bin', l:shared]
-    let l:binary = l:base . '/mdv-' . l:os . '-' . l:arch
+  " A plugin may sit at the repository root (a tag install) or inside a
+  " checkout, so the nearest `bin/` up to three levels up wins.
+  let l:roots = [l:plugin_dir]
+  for l:up in ['/..', '/../..', '/../../..']
+    call add(l:roots, simplify(l:plugin_dir . l:up))
+  endfor
+  for l:root in l:roots
+    let l:binary = l:root . '/bin/mdv-' . l:os . '-' . l:arch
     let l:candidates = l:os ==# 'win32' ? [l:binary . '.exe', l:binary] : [l:binary]
     for l:candidate in l:candidates
       if l:Exists(l:candidate)
@@ -76,11 +81,13 @@ function! markdown_viewer#discovery#find(options) abort
     endfor
   endfor
 
-  let l:entry = simplify(l:plugin_dir . '/../../../packages/app/src/main.ts')
-  if l:Exists('bun') && l:Exists(l:entry)
-    return {'ok': 1, 'command': 'bun', 'args': [l:entry]}
-  endif
-  call add(l:attempts, 'bun ' . l:entry)
+  for l:root in l:roots
+    let l:entry = simplify(l:root . '/packages/app/src/main.ts')
+    if l:Exists('bun') && l:Exists(l:entry)
+      return {'ok': 1, 'command': 'bun', 'args': [l:entry]}
+    endif
+    call add(l:attempts, 'bun ' . l:entry)
+  endfor
 
   return {
         \ 'ok': 0,

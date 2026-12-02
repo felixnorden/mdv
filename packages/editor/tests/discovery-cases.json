@@ -3,7 +3,7 @@
     {
       "name": "configured hit",
       "configured": "/opt/mdv/bin/mdv",
-      "plugin_dir": "/repo/packages/editor/nvim",
+      "plugin_dir": "/repo",
       "os": "linux",
       "arch": "x64",
       "existing": ["/opt/mdv/bin/mdv"],
@@ -15,52 +15,39 @@
       }
     },
     {
-      "name": "platform binary hit",
-      "plugin_dir": "/repo/packages/editor/nvim",
+      "name": "plugin binary hit",
+      "plugin_dir": "/repo",
       "os": "linux",
       "arch": "x64",
-      "existing": ["/repo/packages/editor/nvim/bin/mdv-linux-x64"],
+      "existing": ["/repo/bin/mdv-linux-x64"],
       "realpath": {},
       "expect": {
         "ok": true,
-        "command": "/repo/packages/editor/nvim/bin/mdv-linux-x64",
-        "args": []
-      }
-    },
-    {
-      "name": "shared binary hit",
-      "plugin_dir": "/repo/packages/editor/nvim",
-      "os": "linux",
-      "arch": "x64",
-      "existing": ["/repo/packages/editor/bin/mdv-linux-x64"],
-      "realpath": {},
-      "expect": {
-        "ok": true,
-        "command": "/repo/packages/editor/bin/mdv-linux-x64",
+        "command": "/repo/bin/mdv-linux-x64",
         "args": []
       }
     },
     {
       "name": "windows executable hit",
-      "plugin_dir": "/repo/packages/editor/nvim",
+      "plugin_dir": "/repo",
       "os": "win32",
       "arch": "x64",
-      "existing": ["/repo/packages/editor/nvim/bin/mdv-win32-x64.exe"],
+      "existing": ["/repo/bin/mdv-win32-x64.exe"],
       "realpath": {},
       "expect": {
         "ok": true,
-        "command": "/repo/packages/editor/nvim/bin/mdv-win32-x64.exe",
+        "command": "/repo/bin/mdv-win32-x64.exe",
         "args": []
       }
     },
     {
       "name": "bun fallback through a symlinked plugin directory",
-      "plugin_dir": "/tmp/link/packages/editor/nvim",
+      "plugin_dir": "/tmp/link",
       "os": "linux",
       "arch": "x64",
       "existing": ["bun", "/repo/packages/app/src/main.ts"],
       "realpath": {
-        "/tmp/link/packages/editor/nvim": "/repo/packages/editor/nvim"
+        "/tmp/link": "/repo"
       },
       "expect": {
         "ok": true,
@@ -70,7 +57,7 @@
     },
     {
       "name": "all three missing",
-      "plugin_dir": "/repo/packages/editor/nvim",
+      "plugin_dir": "/repo",
       "os": "linux",
       "arch": "x64",
       "existing": [],
@@ -78,7 +65,7 @@
       "expect": {
         "ok": false,
         "contains": [
-          "/repo/packages/editor/nvim/bin/mdv-linux-x64",
+          "/repo/bin/mdv-linux-x64",
           "bun",
           "packages/app/src/main.ts",
           "g:markdown_viewer_server"
@@ -88,7 +75,7 @@
     {
       "name": "shell metacharacters stay data",
       "configured": "/tmp/mdv; touch /tmp/pwned $(id)",
-      "plugin_dir": "/repo/packages/editor/nvim",
+      "plugin_dir": "/repo",
       "os": "linux",
       "arch": "x64",
       "existing": [],

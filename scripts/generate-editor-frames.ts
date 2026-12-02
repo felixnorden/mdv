@@ -14,7 +14,7 @@ import { render } from "../packages/editor/src/render-codecs.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const framesDir = path.join(root, "fixtures/generated/editor-frames");
-const nvimGenerated = path.join(root, "packages/editor/nvim/lua/markdown_viewer/generated");
+const nvimGenerated = path.join(root, "lua/markdown_viewer/generated");
 const vimGenerated = path.join(root, "packages/editor/vim/autoload/markdown_viewer/generated");
 
 const rendered = render();

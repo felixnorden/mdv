@@ -2,8 +2,8 @@
 /**
  * Builds the editor server into the plugin's gitignored bin directory:
  *
- *   packages/editor/bin/mdv-<os>-<arch>
- *   packages/editor/bin/client/
+ *   bin/mdv-<os>-<arch>
+ *   bin/client/
  *
  * The client is rebuilt with Vite when it is missing or older than any input it
  * reads. The server is a compiled Bun binary, so a plugin install needs no Bun
@@ -19,7 +19,7 @@ import { clientBuildStale, newestMtime } from "../packages/app/src/client-assets
 import { platformLayer } from "../packages/app/src/platform.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const binDir = path.join(root, "packages/editor/bin");
+const binDir = path.join(root, "bin");
 const clientSource = path.join(root, "packages/app/dist/client");
 const clientIndex = path.join(clientSource, "index.html");
 const entry = path.join(root, "packages/app/src/main.ts");

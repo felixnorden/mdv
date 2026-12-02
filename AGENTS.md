@@ -15,7 +15,7 @@ bun run check
 The editor server has its own local build and evidence commands:
 
 ```sh
-bun run build:server          # writes gitignored packages/editor/bin
+bun run build:server          # writes the gitignored bin/
 bun run editor:bench:installed
 ```
 

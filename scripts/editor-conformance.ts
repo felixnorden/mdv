@@ -53,15 +53,8 @@ const runners: readonly Runner[] = [
   {
     label: "nvim",
     binary: "nvim",
-    adapter: path.join(root, "packages/editor/nvim/tests/conformance.lua"),
-    command: [
-      "nvim",
-      "--headless",
-      "-u",
-      "NONE",
-      "-l",
-      path.join(root, "packages/editor/nvim/tests/conformance.lua"),
-    ],
+    adapter: path.join(root, "tests/conformance.lua"),
+    command: ["nvim", "--headless", "-u", "NONE", "-l", path.join(root, "tests/conformance.lua")],
   },
   {
     label: "nvim cursor cases",

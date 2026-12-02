@@ -6,7 +6,7 @@ built React page.
 
 - `packages/core` — the renderer, the session, and the protocol. Source-only.
 - `packages/app` — file watch, the WebSocket server, and the rendered page.
-- `packages/editor` — the Neovim and Vim adapters, their shared harness, and the
+- `packages/editor` — the Vim adapter, its shared harness, and the
   generated codecs.
 
 ## Start
@@ -79,17 +79,17 @@ the remaining gaps.
 
 ## Editor
 
-The Neovim and Vim adapters live in `packages/editor`. Install them with your
-plugin manager and point its build hook at `./install.sh`; the package README
-has lazy.nvim and vim-plug examples.
+The repository root is the Neovim plugin: `plugin/`, `lua/`, and `install.sh`.
+Install it by tag or by `dir` with your plugin manager and point its build hook
+at `./install.sh`; the package README has lazy.nvim and vim-plug examples. The
+Vim adapter lives in `packages/editor/vim`.
 
 ```sh
 bun run build:server
 bun run editor:bench:installed
 ```
 
-`build:server` writes the gitignored `packages/editor/bin/mdv-<os>-<arch>` and
-`bin/client/`. It rebuilds the client when a client source is newer than
+`build:server` writes the gitignored `bin/mdv-<os>-<arch>` and `bin/client/`. It rebuilds the client when a client source is newer than
 `dist/client/index.html`, so the installed bundle never ships an old stylesheet.
 `install.sh` downloads the release tarball for the platform and verifies its
 checksum; when that cannot happen it builds from the checkout instead, running
@@ -106,6 +106,9 @@ Editor evidence runs beside the gate: `bun run editor:probe`,
 ## Layout
 
 ```txt
+plugin/, lua/            # the Neovim plugin: the repository root is installable
+install.sh               # download the server, or build from the checkout
+bin/                     # generated server and client, gitignored
 packages/
 ├─ core/src/
 │  ├─ model.ts          # block primitives
@@ -118,10 +121,9 @@ packages/
 │  ├─ src/client/       # the React page
 │  └─ vite.config.ts    # client build
 └─ editor/
-   ├─ nvim/             # Neovim adapter and its install wrapper
    ├─ vim/              # Vim adapter and its install wrapper
-   ├─ install.sh        # download the server, or build from the checkout
-   └─ bin/              # generated server and client, gitignored
+   ├─ src/              # harness and generated-codec checks
+   └─ tests/            # recorded editor cases
 ```
 
 ## Replace the app

@@ -1,6 +1,6 @@
 # Editor adapters
 
-Neovim (`nvim/`) and Vim (`vim/`) start the preview server, send document and
+Neovim (the repository root) and Vim (`vim/`) start the preview server, send document and
 cursor updates, and open the browser. `docs/editor-protocol.md` states every
 member, the start order, the cursor fraction and the health field order;
 `bun run editor:protocol` runs a second adapter written from that document.
@@ -20,7 +20,8 @@ The preview commands exist buffer-locally in a configured filetype
 
 ## Install
 
-Add the adapter directory to `runtimepath`. The server can be a compiled binary
+Add the plugin directory to `runtimepath`: the repository root for Neovim,
+`packages/editor/vim` for Vim. The server can be a compiled binary
 in the plugin's gitignored `bin/` directory, or a checkout run with Bun. Every
 snippet below uses `~/development/markdown-viewer` as the checkout path; change
 it to yours.
@@ -36,7 +37,7 @@ commands, so `lazy = true` with only a key mapping works.
 
 ```lua
 {
-  dir = vim.fn.expand("~/development/markdown-viewer/packages/editor/nvim"),
+  dir = vim.fn.expand("~/development/markdown-viewer"),
   name = "markdown-viewer",
   -- The spec name is dashed, the module is not. Without `main`, lazy calls
   -- require("markdown-viewer") and reports "module 'markdown-viewer' not found".
@@ -96,7 +97,7 @@ enough; the Vim adapter beside it is for Vim only.
 
 ```vim
 call plug#begin()
-Plug '~/development/markdown-viewer/packages/editor/nvim', { 'do': './install.sh' }
+Plug '~/development/markdown-viewer', { 'do': './install.sh' }
 call plug#end()
 
 lua << EOF
@@ -150,7 +151,7 @@ A `pack/*/start` package loads during startup, after `vimrc`, so the variables
 are already set and `packadd` is unnecessary. An `opt` package needs the
 `packadd` line, placed after the variables.
 
-Build the server once per checkout: `./install.sh` from the adapter directory, or
+Build the server once per checkout: `./install.sh` from the repository root, or
 `bun run build:server` from the checkout. A plugin manager's `do` hook runs it on
 install and update only.
 
@@ -200,8 +201,8 @@ bun run build:server
 This writes:
 
 ```text
-packages/editor/bin/mdv-<os>-<arch>[.exe]
-packages/editor/bin/client/
+bin/mdv-<os>-<arch>[.exe]
+bin/client/
 ```
 
 `bin/` is gitignored. Never commit the binary or the client build. A checkout
@@ -258,7 +259,7 @@ the Linux artifact, verifies every checksum, and runs `mdv-linux-x64 version`
 before attaching the files to the GitHub Release.
 
 The install hook fetches these files; extracting one by hand into
-`packages/editor/bin/` works too. A downloaded artifact is not notarized, but it
+`bin/` at the repository root works too. A downloaded artifact is not notarized, but it
 arrives through `curl`, so macOS sets no quarantine flag and Gatekeeper stays
 quiet.
 
@@ -267,9 +268,10 @@ quiet.
 The adapter tries, in order:
 
 1. `g:markdown_viewer_server`
-2. `bin/mdv-<os>-<arch>` in the adapter directory (`.exe` first on Windows)
-3. `bin/mdv-<os>-<arch>` in the shared `packages/editor/bin` directory
-4. `bun <checkout>/packages/app/src/main.ts`
+2. `bin/mdv-<os>-<arch>` in the plugin directory, then up to three levels up
+   (the nearest wins, so a checkout's `bin/` is found), with the
+   `.exe` form first on Windows
+3. `bun <root>/packages/app/src/main.ts`, probed at those same levels
 
 The compiled binary serves `client/` from the directory beside the executable.
 A checkout serves `packages/app/dist/client`.
