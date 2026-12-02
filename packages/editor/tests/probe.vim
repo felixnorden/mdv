@@ -62,6 +62,9 @@ endfunction
 
 call s:Out('vim version: ' . v:version)
 call s:Out('vim patch-8.2.1978: ' . (has('patch-8.2.1978') ? 1 : 0))
+if !has('patch-8.2.1978')
+  call s:Fail('patch-8.2.1978 is missing')
+endif
 
 let s:manifest_text = s:ReadFile(s:frames . '/cases.json')
 if s:manifest_text is v:null
@@ -127,11 +130,11 @@ else
 endif
 
 if !has('job') || !has('channel') || !exists('*job_start')
-  call s:Out('SKIP vim line channel: +job or +channel is missing')
+  call s:Fail('line channel: +job and +channel are required')
 elseif executable('cat') == 0
-  call s:Out('SKIP vim line channel: no cat binary')
+  call s:Fail('line channel: no cat binary')
 elseif empty($MDV_PROBE_LINE_FILE) || !filereadable($MDV_PROBE_LINE_FILE)
-  call s:Out('SKIP vim line channel: no one-megabyte line file')
+  call s:Fail('line channel: no one-megabyte line file')
 else
   let s:lines = []
   " The real server stays alive after a frame; a bare `cat` exits at the last

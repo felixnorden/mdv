@@ -20,7 +20,16 @@ const installed = (command: string): boolean =>
 let ran = false;
 let code = 0;
 
-if (installed("nvim")) {
+const selection = (() => {
+  const index = process.argv.indexOf("--editor");
+  if (index === -1) return "both";
+  const value = process.argv[index + 1];
+  if (value === "both" || value === "nvim" || value === "vim") return value;
+  console.error(`--editor expects both, nvim or vim; received ${value ?? "(none)"}`);
+  process.exit(2);
+})();
+
+if (selection !== "vim" && installed("nvim")) {
   ran = true;
   const status = run("nvim", [
     "--headless",
@@ -34,7 +43,7 @@ if (installed("nvim")) {
   }
 }
 
-if (installed("vim")) {
+if (selection !== "nvim" && installed("vim")) {
   ran = true;
   const status = run("vim", [
     "-u",
@@ -50,7 +59,7 @@ if (installed("vim")) {
 }
 
 if (!ran) {
-  console.log("SKIP editor:sessions: neither nvim nor vim is installed");
+  console.log(`SKIP editor:sessions: no ${selection} editor installed`);
 }
 
 process.exit(code);

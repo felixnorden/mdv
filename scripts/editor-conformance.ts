@@ -102,7 +102,17 @@ const runners: readonly Runner[] = [
 let failed = false;
 let ran = 0;
 
+const selection = (() => {
+  const index = process.argv.indexOf("--editor");
+  if (index === -1) return "both";
+  const value = process.argv[index + 1];
+  if (value === "both" || value === "nvim" || value === "vim") return value;
+  console.error(`--editor expects both, nvim or vim; received ${value ?? "(none)"}`);
+  process.exit(2);
+})();
+
 for (const runner of runners) {
+  if (selection !== "both" && !runner.label.startsWith(selection)) continue;
   if (Bun.which(runner.binary) === null) {
     console.log(`SKIP ${runner.label}: no ${runner.binary} binary on PATH`);
     continue;
@@ -112,7 +122,7 @@ for (const runner of runners) {
 }
 
 if (ran === 0) {
-  console.log("SKIP editor conformance: no editor binary on PATH");
+  console.log(`SKIP editor conformance: no ${selection} editor binary on PATH`);
   process.exit(0);
 }
 

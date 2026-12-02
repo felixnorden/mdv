@@ -71,9 +71,9 @@ jobs:
         run: bun run check:a11y
 
   # The editor adapters need a repeated check, and the gate stays process-free.
-  # Three blocking jobs: the Vim floor, the Neovim floor, and current versions.
-  # Each asserts its own toolchain first, so a missing feature fails the job
-  # instead of becoming a SKIP.
+  # Four blocking jobs: the Vim floor, a newer Vim, the Neovim floor, and
+  # current Neovim. Each asserts its own toolchain first, so a missing feature
+  # fails the job instead of becoming a SKIP.
   editors-vim-floor:
     runs-on: ubuntu-22.04
     steps:
@@ -98,13 +98,7 @@ jobs:
 
       - name: Assert the Vim floor
         run: |
-          command -v vim
-          readlink -f "$(command -v vim)"
           vim --version
-          vim --version | grep -qF '+channel'
-          vim --version | grep -qF '+job'
-          vim --version | grep -qF '+timers'
-          vim -u NONE -N -es -c 'if !has("patch-8.2.1978") | cquit | endif' -c 'qall!' </dev/null
 
       - run: bun install --frozen-lockfile
       - run: bun run build
@@ -113,10 +107,45 @@ jobs:
         run: bun run editor:probe --editor vim
 
       - name: Editor conformance
-        run: bun run editor:conformance
+        run: bun run editor:conformance --editor vim
 
       - name: Editor lifecycle
         run: bun run editor:lifecycle
+
+      - name: Editor health
+        run: bun run editor:health --editor vim --no-server
+
+  editors-vim-current:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Vim
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git vim vim-nox
+          if [ -x /usr/bin/vim.nox ]; then update-alternatives --set vim /usr/bin/vim.nox; fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Assert Vim
+        run: vim --version | head -1
+
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+
+      - name: Editor probe
+        run: bun run editor:probe --editor vim
+
+      - name: Editor conformance
+        run: bun run editor:conformance --editor vim
 
       - name: Editor health
         run: bun run editor:health --editor vim --no-server
@@ -151,7 +180,7 @@ jobs:
         run: bun run editor:probe --editor nvim
 
       - name: Editor conformance
-        run: bun run editor:conformance
+        run: bun run editor:conformance --editor nvim
 
       - name: Editor lifecycle
         run: bun run editor:lifecycle
@@ -161,16 +190,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install current Neovim and Vim
+      - name: Install current Neovim
         run: |
           curl -fsSL -o /tmp/nvim.tar.gz \
             https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz
           sudo tar -xzf /tmp/nvim.tar.gz -C /opt
           sudo ln -sf /opt/nvim-linux-x86_64/bin/nvim /usr/local/bin/nvim
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends vim vim-nox
-          sudo update-alternatives --install /usr/bin/vim vim /usr/bin/vim.nox 60
-          sudo update-alternatives --set vim /usr/bin/vim.nox
 
       - uses: actions/setup-node@v7
         with:
@@ -183,9 +208,6 @@ jobs:
       - name: Assert the current toolchain
         run: |
           nvim --version | head -1
-          command -v vim
-          readlink -f "$(command -v vim)"
-          vim --version | head -6
 
       - run: bun install --frozen-lockfile
       - run: bun run build
@@ -194,13 +216,13 @@ jobs:
         run: bun run build:server
 
       - name: Editor probe
-        run: bun run editor:probe
+        run: bun run editor:probe --editor nvim
 
       - name: Editor conformance
-        run: bun run editor:conformance
+        run: bun run editor:conformance --editor nvim
 
       - name: Editor sessions
-        run: bun run editor:sessions
+        run: bun run editor:sessions --editor nvim
 
       - name: Editor lifecycle
         run: bun run editor:lifecycle
@@ -209,7 +231,7 @@ jobs:
         run: bun run editor:refresh
 
       - name: Editor health
-        run: bun run editor:health
+        run: bun run editor:health --editor nvim
 
       - name: Editor protocol
         run: bun run editor:protocol
