@@ -35,11 +35,43 @@ const clientInputs = [
   path.join(root, "bun.lock"),
 ];
 
-const os =
-  process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
-const arch = process.arch === "arm64" ? "arm64" : "x64";
-const name = `mdv-${os}-${arch}${os === "win32" ? ".exe" : ""}`;
-const outfile = path.join(binDir, name);
+/** A Bun compile target, in Bun's spelling: `bun-<os>-<arch>`. */
+type Target = {
+  readonly name: string;
+  readonly os: "darwin" | "linux" | "win32";
+  readonly arch: "arm64" | "x64";
+};
+
+const nameFor = (target: { readonly os: string; readonly arch: string }): string =>
+  `mdv-${target.os}-${target.arch}${target.os === "win32" ? ".exe" : ""}`;
+
+/**
+ * `MDV_TARGET=bun-linux-arm64` cross-compiles that runner's artifact, which is
+ * how the release workflow builds all five from two machines. Absent, the build
+ * matches the machine it runs on.
+ */
+const resolveTarget = (spelling: string | undefined): Target => {
+  const current = { os: process.platform, arch: process.arch };
+  const platform = current.os === "darwin" ? "darwin" : current.os === "win32" ? "win32" : "linux";
+  const fallback: Target = {
+    name: nameFor({ os: platform, arch: current.arch }),
+    os: platform,
+    arch: current.arch === "arm64" ? "arm64" : "x64",
+  };
+  if (spelling === undefined || spelling === "") return fallback;
+
+  const parsed = /^bun-(darwin|linux|windows)-(arm64|x64)$/u.exec(spelling);
+  if (parsed === null) {
+    console.error(`MDV_TARGET must look like bun-linux-arm64; received ${spelling}`);
+    process.exit(1);
+  }
+  const os = parsed[1] === "windows" ? "win32" : (parsed[1] as "darwin" | "linux");
+  const arch = parsed[2] as "arm64" | "x64";
+  return { name: nameFor({ os, arch }), os, arch };
+};
+
+const target = resolveTarget(process.env["MDV_TARGET"]);
+const outfile = path.join(binDir, target.name);
 
 const run = (cmd: readonly string[], label: string): void => {
   const result = Bun.spawnSync({
@@ -88,11 +120,12 @@ if (!existsSync(clientIndex)) {
 }
 
 mkdirSync(binDir, { recursive: true });
-console.log(`compiling ${name}…`);
-run(
-  ["bun", "build", "--compile", "--minify", "--external", "vite", entry, "--outfile", outfile],
-  "server compile",
-);
+console.log(`compiling ${target.name}…`);
+const compile = ["bun", "build", "--compile", "--minify", "--external", "vite"];
+if (process.env["MDV_TARGET"] !== undefined && process.env["MDV_TARGET"] !== "") {
+  compile.push("--target", process.env["MDV_TARGET"]);
+}
+run([...compile, entry, "--outfile", outfile], "server compile");
 chmodSync(outfile, 0o755);
 
 const clientDest = path.join(binDir, "client");
@@ -101,3 +134,31 @@ cpSync(clientSource, clientDest, { recursive: true });
 
 console.log(`server: ${path.relative(root, outfile)} (${sizeOf(outfile)})`);
 console.log(`client: ${path.relative(root, clientDest)}`);
+
+/** The release tarball: the binary at the root, `client/` beside it. */
+const archiveDir = process.env["MDV_ARCHIVE_DIR"];
+if (archiveDir !== undefined && archiveDir !== "") {
+  const stage = path.join(archiveDir, "stage");
+  rmSync(stage, { recursive: true, force: true });
+  mkdirSync(stage, { recursive: true });
+  cpSync(outfile, path.join(stage, target.name));
+  cpSync(clientDest, path.join(stage, "client"), { recursive: true });
+
+  const tarball = path.join(archiveDir, `${target.name.replace(/\.exe$/u, "")}.tar.gz`);
+  const tar = Bun.spawnSync({
+    cmd: ["tar", "-czf", tarball, "-C", stage, "."],
+    stdin: "ignore",
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  if (tar.exitCode !== 0) throw new Error(`tar exited ${tar.exitCode}`);
+  rmSync(stage, { recursive: true, force: true });
+
+  const digest = new Bun.CryptoHasher("sha256")
+    .update(await Bun.file(tarball).arrayBuffer())
+    .digest("hex");
+  await Bun.write(`${tarball}.sha256`, `${digest}  ${path.basename(tarball)}\n`);
+
+  console.log(`archive: ${path.relative(root, tarball)} (${sizeOf(tarball)})`);
+  console.log(`checksum: ${digest}`);
+}

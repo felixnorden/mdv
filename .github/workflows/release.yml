@@ -1,0 +1,152 @@
+name: Release
+
+# A tag builds every artifact and publishes them as one GitHub Release. Dispatch
+# does the same from a branch, for a dry run or a re-cut.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the leading v, for example 0.1.0
+        required: true
+        type: string
+
+# One release at a time; a re-run replaces its assets instead of racing them.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  BUN_VERSION: 1.4.2
+
+jobs:
+  # Two runners produce five artifacts. Bun compiles any target from any host,
+  # so the macOS runner covers both macOS architectures and the Linux runner
+  # covers both Linux architectures and Windows.
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            targets: bun-darwin-arm64 bun-darwin-x64
+          - runner: ubuntu-latest
+            targets: bun-linux-x64 bun-linux-arm64 bun-windows-x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      # `mdv version` prints the package version, so the release binary must
+      # carry the tag rather than the 0.0.0 in the checkout. Nothing is
+      # committed: the stamp exists only inside this job.
+      - name: Stamp the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME}}"
+          version="${version#v}"
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "not a version: $version" >&2; exit 1 ;;
+          esac
+          bun pm pkg set version="$version"
+          (cd packages/app && bun pm pkg set version="$version")
+          echo "stamped $version"
+
+      # The client is the same on every platform, and every artifact carries it.
+      - name: Build the client
+        run: bun run build
+
+      - name: Build and package each target
+        run: |
+          for target in ${{ matrix.targets }}; do
+            MDV_TARGET="$target" MDV_ARCHIVE_DIR=release bun scripts/build-editor-server.ts
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.runner }}
+          path: |
+            release/*.tar.gz
+            release/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Resolve the tag and version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME}}"
+          version="${version#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The five names the plugin's install hook expects: mdv-<os>-<arch>.tar.gz
+      # with the binary at the root and client/ beside it, plus a .sha256 each.
+      - name: Check the artifact set
+        run: |
+          expected="darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64"
+          for suffix in $expected; do
+            test -f "dist/mdv-$suffix.tar.gz" || { echo "missing mdv-$suffix.tar.gz" >&2; exit 1; }
+            test -f "dist/mdv-$suffix.tar.gz.sha256" || { echo "missing checksum for $suffix" >&2; exit 1; }
+          done
+          ls -l dist
+
+      # A packaged binary is only useful if it runs, so the native one does here.
+      - name: Smoke the Linux artifact
+        run: |
+          mkdir -p smoke
+          (cd dist && sha256sum -c ./*.sha256)
+          tar -xzf dist/mdv-linux-x64.tar.gz -C smoke
+          test -d smoke/client || { echo "no client directory" >&2; exit 1; }
+          ./smoke/mdv-linux-x64 version | tee version.txt
+          grep -q '^wire ' version.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz dist/*.sha256 --clobber
+            exit 0
+          fi
+          # A dispatch has no tag yet; create it at the commit that was built, not
+          # at whatever the default branch points to by the time this job runs.
+          if [ "${{ github.ref_type }}" != "tag" ]; then
+            gh api "repos/${{ github.repository }}/git/refs" \
+              -f ref="refs/tags/$TAG" \
+              -f sha="${GITHUB_SHA}" >/dev/null
+          fi
+          gh release create "$TAG" dist/*.tar.gz dist/*.sha256 \
+            --title "v$VERSION" \
+            --generate-notes

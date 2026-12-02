@@ -14,8 +14,9 @@ pnpm-debug.log*
 # Vite build output
 dist
 
-# Editor server artifacts built by `bun run build:server`
+# Editor server artifacts built by `bun run build:server`, and release tarballs
 packages/editor/bin/
+release/
 packages/editor/nvim/bin/
 packages/editor/vim/bin/
 

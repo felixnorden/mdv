@@ -93,7 +93,9 @@ bun run editor:bench:installed
 `dist/client/index.html`, so the installed bundle never ships an old stylesheet.
 `install.sh` runs that build, and runs `bun install` first on a fresh clone. Bun
 is the install requirement; nothing is downloaded and no binary or client bundle
-is committed.
+is committed. Pushing a `v*` tag runs `.github/workflows/release.yml`, which
+builds five artifacts (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,
+`win32-x64`) and attaches them to a GitHub Release.
 
 Editor evidence runs beside the gate: `bun run editor:probe`,
 `bun run editor:conformance`, `bun run editor:lifecycle`,

@@ -234,6 +234,27 @@ For a read-only plugin directory, set `MDV_INSTALL_DIR` and point
 binary sets the same variable and skips this hook, which is the way to install
 without Bun.
 
+## Releases
+
+`.github/workflows/release.yml` runs on a `v*` tag, or by hand with a version
+input. Two runners build five targets with `MDV_TARGET`, because Bun compiles any
+target from any host:
+
+| Runner          | Targets                                               |
+| --------------- | ----------------------------------------------------- |
+| `macos-latest`  | `bun-darwin-arm64`, `bun-darwin-x64`                  |
+| `ubuntu-latest` | `bun-linux-x64`, `bun-linux-arm64`, `bun-windows-x64` |
+
+Each target produces `mdv-<os>-<arch>.tar.gz` plus `.sha256`, holding the binary
+at the root and `client/` beside it. The tag also stamps the package version, so
+`mdv version` prints the release rather than `0.0.0`. The publish job extracts
+the Linux artifact, verifies every checksum, and runs `mdv-linux-x64 version`
+before attaching the files to the GitHub Release.
+
+To use a tarball by hand, extract it into `packages/editor/bin/`, or anywhere,
+and set `g:markdown_viewer_server` to the binary path. The install hook still
+builds from source; it does not fetch these files.
+
 ## Server discovery
 
 The adapter tries, in order:

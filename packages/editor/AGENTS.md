@@ -28,6 +28,11 @@ codecs.
   the three paths: no Bun, warm checkout, and fresh clone. A machine with an
   existing binary sets `vim.g.markdown_viewer_server` (or `MDV_SERVER`) and never
   runs the hook.
+- `.github/workflows/release.yml` publishes the five artifacts on a `v*` tag.
+  `MDV_TARGET=bun-<os>-<arch>` cross-compiles one, `MDV_ARCHIVE_DIR` writes its
+  tarball and `.sha256`, and the tarball names are the ones the release job
+  checks: `mdv-darwin-arm64`, `mdv-darwin-x64`, `mdv-linux-arm64`,
+  `mdv-linux-x64`, `mdv-win32-x64`. Add a target in both places together.
 
 ## Refresh
 
