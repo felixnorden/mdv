@@ -15,6 +15,7 @@
     "build:server": "bun scripts/build-editor-server.ts",
     "render": "bun packages/app/src/main.ts render",
     "bench": "bun packages/app/src/bench.ts",
+    "banner:record": "bun scripts/record-readme-preview.ts",
     "fixtures:generate": "bun scripts/generate-fixtures.ts",
     "frames:generate": "bun scripts/generate-editor-frames.ts",
     "config:generate": "bun scripts/generate-config-tables.ts",

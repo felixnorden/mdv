@@ -1,11 +1,38 @@
 # mdv
 
+<p align="center">
+  <img src="docs/assets/readme-preview.gif" alt="The mdv preview rendering this README, split on a diagonal: light mode in the top-left half, dark mode in the bottom-right half, scrolled to the Commands table." width="880">
+</p>
+
 Markdown preview for Neovim and Vim. Your editor sends the buffer over a local
 socket, the renderer paints it in a browser page on a loopback port, and nothing
 leaves the machine.
 
 Built with Effect and Bun. The renderer is a TypeScript core package; the page is
 React; the editor adapters are plain Lua and Vimscript.
+
+## Why mdv
+
+- **Local by construction.** One loopback port serves the page; no script,
+  stylesheet, or font comes from a CDN, and the buffer never leaves the machine.
+- **Incremental, not re-rendered.** Only changed blocks are patched: an edit in
+  a 1 MB document repaints in 49 ms p95, and the page keeps its scroll and its
+  DOM identity.
+- **The buffer is the source.** Edits stream to the page on save and insert
+  leave, and the page follows the cursor in `middle`, `top`, or `relative` mode.
+  A hand scroll pauses placement until the next cursor move.
+- **More than CommonMark.** GFM tables and task lists, footnotes, definition
+  lists, emoji, image sizes, KaTeX math, front matter, eleven Mermaid diagram
+  families, and [47 highlighted code languages](#syntax-highlighting) render out
+  of the box.
+- **Themes for the whole page.** Page and code themes move independently —
+  `mdv` light and dark, Catppuccin, Dracula, GitHub, and daisyUI presets — plus
+  a separate print theme for export.
+- **Export from the same render.** `:MarkdownExport` writes a PDF or one
+  self-contained HTML file, with page size, margins, TOC, header, and footer.
+
+Commands, `<Plug>` maps, and the familiar `g:mkdp_*` keys still resolve, so
+moving from markdown-preview.nvim is mostly a change of `Plug` line.
 
 ## Install
 
@@ -112,6 +139,64 @@ Each command also has a `<Plug>` map, so a keymap looks like:
 vim.keymap.set("n", "<leader>cp", "<Plug>(MarkdownPreviewToggle)")
 ```
 
+## Syntax highlighting
+
+Fenced code is highlighted for 47 languages. Anything else renders as plain
+text.
+
+| Kind     | Language        | Fence                | Aliases                           |
+| -------- | --------------- | -------------------- | --------------------------------- |
+| Web      | CSS             | `css`                | —                                 |
+| Web      | HTML            | `html`               | —                                 |
+| Web      | HTTP            | `http`               | —                                 |
+| Web      | JavaScript      | `javascript`         | `js`, `cjs`, `mjs`                |
+| Web      | JSON            | `json`               | —                                 |
+| Web      | JSX             | `jsx`                | —                                 |
+| Web      | Markdown        | `markdown`           | `md`                              |
+| Web      | TSX             | `tsx`                | —                                 |
+| Web      | TypeScript      | `typescript`         | `ts`, `cts`, `mts`                |
+| Web      | YAML            | `yaml`               | `yml`                             |
+| Editor   | Bash            | `bash`               | `sh`, `shell`, `zsh`              |
+| Editor   | Vim script      | `viml`               | `vim`, `vimscript`                |
+| Language | Fortran (fixed) | `fortran-fixed-form` | `f`, `for`, `f77`                 |
+| Language | Fortran (free)  | `fortran-free-form`  | `f90`, `f95`, `f03`, `f08`, `f18` |
+| Language | Go              | `go`                 | —                                 |
+| Language | Julia           | `julia`              | `jl`                              |
+| Language | Lua             | `lua`                | —                                 |
+| Language | MATLAB          | `matlab`             | —                                 |
+| Language | Python          | `python`             | `py`                              |
+| Language | R               | `r`                  | —                                 |
+| Language | Rust            | `rust`               | `rs`                              |
+| Language | SAS             | `sas`                | —                                 |
+| Language | SQL             | `sql`                | —                                 |
+| Language | Stata           | `stata`              | —                                 |
+| Chain    | Cadence         | `cadence`            | `cdc`                             |
+| Chain    | Cairo           | `cairo`              | —                                 |
+| Chain    | Clarity         | `clarity`            | —                                 |
+| Chain    | Move            | `move`               | —                                 |
+| Chain    | Solidity        | `solidity`           | —                                 |
+| Chain    | Vyper           | `vyper`              | `vy`                              |
+| Shader   | GLSL            | `glsl`               | —                                 |
+| Shader   | HLSL            | `hlsl`               | —                                 |
+| Bytecode | WASM            | `wasm`               | —                                 |
+| Bytecode | WIT             | `wit`                | —                                 |
+| Config   | CMake           | `cmake`              | —                                 |
+| Config   | diff            | `diff`               | —                                 |
+| Config   | Dockerfile      | `dockerfile`         | `docker`                          |
+| Config   | dotenv          | `dotenv`             | —                                 |
+| Config   | HCL             | `hcl`                | —                                 |
+| Config   | Just            | `just`               | `justfile`                        |
+| Config   | Make            | `make`               | `makefile`                        |
+| Config   | Nix             | `nix`                | —                                 |
+| Config   | regexp          | `regexp`             | `regex`                           |
+| Config   | ssh-config      | `ssh-config`         | —                                 |
+| Config   | systemd         | `systemd`            | —                                 |
+| Config   | Terraform       | `terraform`          | `tf`, `tfvars`                    |
+| Config   | TOML            | `toml`               | —                                 |
+
+Missing your language? [Open an issue](https://github.com/felixnorden/mdv/issues/new?title=Syntax%20highlighting%20request)
+and name the fence you use.
+
 ## Configure
 
 Every key has a default, so an empty `setup{}` is a complete configuration: theme
@@ -196,6 +281,11 @@ bun run editor:conformance # replays the recorded adapter cases in both editors
 bun run bench:browser      # paint budgets against the stored baseline
 bun run check:bundle       # the page's gzip budget
 ```
+
+`banner:record` renders the README in light and dark mode, splits the frames on
+a diagonal, scrolls both to the Commands heading, and writes
+`docs/assets/readme-preview.gif`. It needs Chromium, `ffmpeg`, and ImageMagick.
+Re-run it after the README's opening sections change.
 
 Unit tests run on Node through Vitest because they use `layer()` from
 `@effect/vitest`, which `bun:test` does not provide. Bun runs the app.
