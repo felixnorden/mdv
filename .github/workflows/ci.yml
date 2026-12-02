@@ -75,18 +75,17 @@ jobs:
   # current Neovim. Each asserts its own toolchain first, so a missing feature
   # fails the job instead of becoming a SKIP.
   editors-vim-floor:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    container: debian:bullseye
     steps:
       - uses: actions/checkout@v7
 
       - name: Install the Vim floor
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends vim vim-nox
-          if [ -x /usr/bin/vim.nox ]; then
-            sudo update-alternatives --install /usr/bin/vim vim /usr/bin/vim.nox 60
-            sudo update-alternatives --set vim /usr/bin/vim.nox
-          fi
+          sed -i 's|deb.debian.org/debian|archive.debian.org/debian|g' /etc/apt/sources.list
+          apt-get -o Acquire::Check-Valid-Until=false update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip vim vim-nox
+          if [ -x /usr/bin/vim.nox ]; then update-alternatives --set vim /usr/bin/vim.nox; fi
 
       - uses: actions/setup-node@v7
         with:

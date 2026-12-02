@@ -61,7 +61,13 @@ endfunction
 
 function! markdown_viewer#session#cursor_fraction(winline, winheight) abort
   let l:fraction = (a:winline - 1) * 1.0 / max([1, a:winheight - 1])
-  return min([1.0, max([0.0, l:fraction])])
+  if l:fraction > 1.0
+    return 1.0
+  endif
+  if l:fraction < 0.0
+    return 0.0
+  endif
+  return l:fraction
 endfunction
 
 function! s:Dirname(path) abort

@@ -900,4 +900,4 @@ call s:Out(
       \   s:session_ran,
       \   s:opener_ran,
       \   s:cursor_ran))
-cquit 0
+qall!

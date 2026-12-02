@@ -50,4 +50,4 @@ for s:case in get(s:suite, 'progress', [])
 endfor
 
 call s:Out('OK editor:export (vim, ' . len(s:suite.cases) . ' cases)')
-cquit 0
+qall!

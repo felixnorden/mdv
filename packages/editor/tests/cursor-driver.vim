@@ -34,4 +34,4 @@ for s:case in s:suite.fractions
   endif
 endfor
 call s:Out('OK editor:cursors (vim, ' . len(s:suite.cases) . ' cases)')
-cquit 0
+qall!
