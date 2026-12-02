@@ -109,6 +109,7 @@ type GrammarKey =
   | "json"
   | "bash"
   | "markdown"
+  | "lua"
   | "yaml"
   | "html"
   | "css"
@@ -117,7 +118,37 @@ type GrammarKey =
   | "go"
   | "sql"
   | "diff"
-  | "dockerfile";
+  | "dockerfile"
+  | "viml"
+  | "toml"
+  | "http"
+  | "make"
+  | "cmake"
+  | "just"
+  | "hcl"
+  | "terraform"
+  | "nix"
+  | "ssh-config"
+  | "dotenv"
+  | "regexp"
+  | "systemd"
+  | "solidity"
+  | "vyper"
+  | "cairo"
+  | "cadence"
+  | "move"
+  | "clarity"
+  | "wasm"
+  | "wit"
+  | "hlsl"
+  | "glsl"
+  | "julia"
+  | "r"
+  | "matlab"
+  | "stata"
+  | "sas"
+  | "fortran-fixed-form"
+  | "fortran-free-form";
 
 /** Only the bundled grammars are loadable; anything else is plain text. */
 const GRAMMARS: Record<GrammarKey, () => Promise<unknown>> = {
@@ -128,6 +159,7 @@ const GRAMMARS: Record<GrammarKey, () => Promise<unknown>> = {
   json: () => import("shiki/langs/json.mjs"),
   bash: () => import("shiki/langs/bash.mjs"),
   markdown: () => import("shiki/langs/markdown.mjs"),
+  lua: () => import("shiki/langs/lua.mjs"),
   yaml: () => import("shiki/langs/yaml.mjs"),
   html: () => import("shiki/langs/html.mjs"),
   css: () => import("shiki/langs/css.mjs"),
@@ -137,31 +169,118 @@ const GRAMMARS: Record<GrammarKey, () => Promise<unknown>> = {
   sql: () => import("shiki/langs/sql.mjs"),
   diff: () => import("shiki/langs/diff.mjs"),
   dockerfile: () => import("shiki/langs/dockerfile.mjs"),
+  viml: () => import("shiki/langs/viml.mjs"),
+  toml: () => import("shiki/langs/toml.mjs"),
+  http: () => import("shiki/langs/http.mjs"),
+  make: () => import("shiki/langs/make.mjs"),
+  cmake: () => import("shiki/langs/cmake.mjs"),
+  just: () => import("shiki/langs/just.mjs"),
+  hcl: () => import("shiki/langs/hcl.mjs"),
+  terraform: () => import("shiki/langs/terraform.mjs"),
+  nix: () => import("shiki/langs/nix.mjs"),
+  "ssh-config": () => import("shiki/langs/ssh-config.mjs"),
+  dotenv: () => import("shiki/langs/dotenv.mjs"),
+  regexp: () => import("shiki/langs/regexp.mjs"),
+  systemd: () => import("shiki/langs/systemd.mjs"),
+  solidity: () => import("shiki/langs/solidity.mjs"),
+  vyper: () => import("shiki/langs/vyper.mjs"),
+  cairo: () => import("shiki/langs/cairo.mjs"),
+  cadence: () => import("shiki/langs/cadence.mjs"),
+  move: () => import("shiki/langs/move.mjs"),
+  clarity: () => import("shiki/langs/clarity.mjs"),
+  wasm: () => import("shiki/langs/wasm.mjs"),
+  wit: () => import("shiki/langs/wit.mjs"),
+  hlsl: () => import("shiki/langs/hlsl.mjs"),
+  glsl: () => import("shiki/langs/glsl.mjs"),
+  julia: () => import("shiki/langs/julia.mjs"),
+  r: () => import("shiki/langs/r.mjs"),
+  matlab: () => import("shiki/langs/matlab.mjs"),
+  stata: () => import("shiki/langs/stata.mjs"),
+  sas: () => import("shiki/langs/sas.mjs"),
+  "fortran-fixed-form": () => import("shiki/langs/fortran-fixed-form.mjs"),
+  "fortran-free-form": () => import("shiki/langs/fortran-free-form.mjs"),
 };
 
 const ALIASES: Record<string, GrammarKey> = {
   typescript: "typescript",
   ts: "typescript",
+  cts: "typescript",
+  mts: "typescript",
   tsx: "tsx",
   javascript: "javascript",
   js: "javascript",
+  cjs: "javascript",
+  mjs: "javascript",
   jsx: "jsx",
   json: "json",
   bash: "bash",
   sh: "bash",
   shell: "bash",
+  zsh: "bash",
   markdown: "markdown",
   md: "markdown",
+  lua: "lua",
   yaml: "yaml",
   yml: "yaml",
   html: "html",
   css: "css",
   python: "python",
+  py: "python",
   rust: "rust",
+  rs: "rust",
   go: "go",
   sql: "sql",
   diff: "diff",
   dockerfile: "dockerfile",
+  docker: "dockerfile",
+  viml: "viml",
+  vim: "viml",
+  vimscript: "viml",
+  toml: "toml",
+  http: "http",
+  make: "make",
+  makefile: "make",
+  cmake: "cmake",
+  just: "just",
+  justfile: "just",
+  hcl: "hcl",
+  terraform: "terraform",
+  tf: "terraform",
+  tfvars: "terraform",
+  nix: "nix",
+  "ssh-config": "ssh-config",
+  dotenv: "dotenv",
+  regexp: "regexp",
+  regex: "regexp",
+  systemd: "systemd",
+  solidity: "solidity",
+  vyper: "vyper",
+  vy: "vyper",
+  cairo: "cairo",
+  cadence: "cadence",
+  cdc: "cadence",
+  move: "move",
+  clarity: "clarity",
+  wasm: "wasm",
+  wit: "wit",
+  hlsl: "hlsl",
+  glsl: "glsl",
+  julia: "julia",
+  jl: "julia",
+  r: "r",
+  matlab: "matlab",
+  stata: "stata",
+  sas: "sas",
+  "fortran-fixed-form": "fortran-fixed-form",
+  f: "fortran-fixed-form",
+  for: "fortran-fixed-form",
+  f77: "fortran-fixed-form",
+  "fortran-free-form": "fortran-free-form",
+  f90: "fortran-free-form",
+  f95: "fortran-free-form",
+  f03: "fortran-free-form",
+  f08: "fortran-free-form",
+  f18: "fortran-free-form",
 };
 
 const TEXT = "text";

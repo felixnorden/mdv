@@ -26,7 +26,7 @@ const SHEET_DIR = new URL(
 const FIXTURES = new URL("../../../../fixtures/", import.meta.url);
 const LIMIT = 4.5;
 /** One pre foreground per highlighted fence, plus every unpainted token. */
-const RECORDED_FOREGROUND_FALLBACKS = 42;
+const RECORDED_FOREGROUND_FALLBACKS = 154;
 
 const matchesScope = (scope: string, target: string): boolean =>
   scope === target || scope.startsWith(`${target}.`);
@@ -230,6 +230,7 @@ describe("theme sheets", () => {
       "json",
       "bash",
       "markdown",
+      "lua",
       "yaml",
       "html",
       "css",
@@ -239,6 +240,36 @@ describe("theme sheets", () => {
       "sql",
       "diff",
       "dockerfile",
+      "viml",
+      "toml",
+      "http",
+      "make",
+      "cmake",
+      "just",
+      "hcl",
+      "terraform",
+      "nix",
+      "ssh-config",
+      "dotenv",
+      "regexp",
+      "systemd",
+      "solidity",
+      "vyper",
+      "cairo",
+      "cadence",
+      "move",
+      "clarity",
+      "wasm",
+      "wit",
+      "hlsl",
+      "glsl",
+      "julia",
+      "r",
+      "matlab",
+      "stata",
+      "sas",
+      "fortran-fixed-form",
+      "fortran-free-form",
     ]);
     await highlighter.loadTheme(ROLE_THEME as never);
     const markup: string[] = [];

@@ -157,6 +157,87 @@ describe("CodeHighlighting", () => {
     }),
   );
 
+  it.effect("loads the lua grammar for a lua fence", () =>
+    Effect.gen(function* () {
+      const { port, calls } = stubHighlighter({ getLoadedLanguages: () => [] });
+
+      yield* run(port, { code: "local value = 42", lang: "lua" });
+
+      expect(calls[0]).toEqual({ method: "loadLanguage", args: ["lua"] });
+      expect(codeToHastOptions(calls)?.lang).toBe("lua");
+    }),
+  );
+
+  it.effect("maps every supported fence onto its bundled grammar", () =>
+    Effect.gen(function* () {
+      const cases = [
+        ["docker", "dockerfile"],
+        ["cjs", "javascript"],
+        ["mjs", "javascript"],
+        ["cts", "typescript"],
+        ["mts", "typescript"],
+        ["py", "python"],
+        ["rs", "rust"],
+        ["zsh", "bash"],
+        ["viml", "viml"],
+        ["vim", "viml"],
+        ["vimscript", "viml"],
+        ["toml", "toml"],
+        ["http", "http"],
+        ["make", "make"],
+        ["makefile", "make"],
+        ["cmake", "cmake"],
+        ["just", "just"],
+        ["justfile", "just"],
+        ["hcl", "hcl"],
+        ["terraform", "terraform"],
+        ["tf", "terraform"],
+        ["tfvars", "terraform"],
+        ["nix", "nix"],
+        ["ssh-config", "ssh-config"],
+        ["dotenv", "dotenv"],
+        ["regexp", "regexp"],
+        ["regex", "regexp"],
+        ["systemd", "systemd"],
+        ["solidity", "solidity"],
+        ["vyper", "vyper"],
+        ["vy", "vyper"],
+        ["cairo", "cairo"],
+        ["cadence", "cadence"],
+        ["cdc", "cadence"],
+        ["move", "move"],
+        ["clarity", "clarity"],
+        ["wasm", "wasm"],
+        ["wit", "wit"],
+        ["hlsl", "hlsl"],
+        ["glsl", "glsl"],
+        ["julia", "julia"],
+        ["jl", "julia"],
+        ["r", "r"],
+        ["matlab", "matlab"],
+        ["stata", "stata"],
+        ["sas", "sas"],
+        ["fortran-fixed-form", "fortran-fixed-form"],
+        ["f", "fortran-fixed-form"],
+        ["for", "fortran-fixed-form"],
+        ["f77", "fortran-fixed-form"],
+        ["fortran-free-form", "fortran-free-form"],
+        ["f90", "fortran-free-form"],
+        ["f95", "fortran-free-form"],
+        ["f03", "fortran-free-form"],
+        ["f08", "fortran-free-form"],
+        ["f18", "fortran-free-form"],
+      ] as const;
+
+      for (const [fence, grammar] of cases) {
+        const { port, calls } = stubHighlighter({ getLoadedLanguages: () => [] });
+        yield* run(port, { code: "x", lang: fence });
+        expect(calls[0], fence).toEqual({ method: "loadLanguage", args: [grammar] });
+        expect(codeToHastOptions(calls)?.lang, fence).toBe(grammar);
+      }
+    }),
+  );
+
   it.effect("preloads unique allowlisted grammars in one call", () =>
     Effect.gen(function* () {
       const { port, calls } = stubHighlighter({ getLoadedLanguages: () => [] });
