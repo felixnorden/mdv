@@ -76,13 +76,8 @@ const Live = () => {
   const [display, setDisplay] = useState(() => booted.display);
   // The socket effect binds once, so the export send reads the live display here.
   const displayRef = useRef(display);
-  displayRef.current = display;
   const [slots, setSlots] = useState(() => booted.slots);
   const [view, setView] = useState<View>(() => booted.view);
-  // Each control reads the latest committed view, so two preset axes clicked
-  // one after the other cannot write each other's old value back.
-  const viewRef = useRef(view);
-  viewRef.current = view;
   // The document is the task, so the inspector starts closed. The toolbar
   // button is always visible, which keeps it discoverable.
   const [inspector, setInspector] = useState<InspectorState>(() =>
@@ -111,6 +106,12 @@ const Live = () => {
   const toggleInspector = (): void => {
     setInspector((current) => toggleInspectorState(current, { storage: storage() }));
   };
+
+  // A ref updated in an effect keeps the socket's export send current without
+  // writing during render, where React may discard the whole pass.
+  useEffect(() => {
+    displayRef.current = display;
+  }, [display]);
 
   // The view is the one source of the four root attributes.
   useEffect(() => {
@@ -284,32 +285,27 @@ const Live = () => {
         )
       }
       onToggleMode={() => {
-        const current = viewRef.current;
-        const colorMode = toggleColorMode(current.colorMode, { storage: storage() });
+        const colorMode = toggleColorMode(view.colorMode, { storage: storage() });
         storage().setItem(THEME_MODE_KEY, state.session?.themeMode ?? "system");
-        setView({ ...current, colorMode, pageTheme: pageThemeOf(slots, colorMode) });
+        setView({ ...view, colorMode, pageTheme: pageThemeOf(slots, colorMode) });
       }}
       onPageThemeChange={(name) => {
-        const current = viewRef.current;
         const session = state.session;
         const configured =
-          (current.colorMode === "light" ? session?.pageThemeLight : session?.pageThemeDark) ??
-          null;
-        const next = setPageTheme(slots, current.colorMode, name, {
+          (view.colorMode === "light" ? session?.pageThemeLight : session?.pageThemeDark) ?? null;
+        const next = setPageTheme(slots, view.colorMode, name, {
           storage: storage(),
           configured,
         });
         if (next === slots) return;
         setSlots(next);
-        setView({ ...current, pageTheme: pageThemeOf(next, current.colorMode) });
+        setView({ ...view, pageTheme: pageThemeOf(next, view.colorMode) });
       }}
       onPresetChange={(axis, value) => {
-        const current = viewRef.current;
-        const next = setPreset({ width: current.width, scale: current.scale }, axis, value, {
+        const next = setPreset({ width: view.width, scale: view.scale }, axis, value, {
           storage: storage(),
         });
-        if (next.width === current.width && next.scale === current.scale) return;
-        setView({ ...current, width: next.width, scale: next.scale });
+        setView({ ...view, width: next.width, scale: next.scale });
       }}
     />
   );

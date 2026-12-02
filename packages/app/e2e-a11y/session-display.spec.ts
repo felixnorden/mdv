@@ -387,8 +387,12 @@ const firstPaint = (
     return { writes, fcp: paint?.startTime ?? null };
   });
 
-/** The recorded boundary: a wrong-theme paint may not reach the first frame. */
-const SWITCH_BUDGET_MS = 250;
+/**
+ * TH-11 records the switch at 70-73 ms against a first contentful paint at
+ * 48-52 ms, so the gap is about 20 ms. The budget is five times that gap: it
+ * fails a doubled switch and still survives a slow CI machine.
+ */
+const SWITCH_BUDGET_MS = 100;
 
 /**
  * The first paint resolves `sessionStorage` only, so a configured default lands
@@ -420,7 +424,11 @@ test("a configured page theme applies on the first session update", async ({ pag
     expect(themeWrites[0]?.value).toBe("dracula");
     expect(themeWrites[0]?.time ?? Infinity).toBeLessThanOrEqual(measurement.fcp ?? 0);
     expect(switched).toBeDefined();
-    expect((switched?.time ?? 0) - (measurement.fcp ?? 0)).toBeLessThanOrEqual(SWITCH_BUDGET_MS);
+    const gap = (switched?.time ?? 0) - (measurement.fcp ?? 0);
+    console.log(
+      `first paint: fcp ${(measurement.fcp ?? 0).toFixed(1)} ms, switch ${(switched?.time ?? 0).toFixed(1)} ms, gap ${gap.toFixed(1)} ms`,
+    );
+    expect(gap).toBeLessThanOrEqual(SWITCH_BUDGET_MS);
     expect(themeWrites.at(-1)?.value).toBe("catppuccin-mocha");
   } finally {
     await server.stop();

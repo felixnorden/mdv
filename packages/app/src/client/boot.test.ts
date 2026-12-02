@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bootView } from "./boot.ts";
-import { CODE_THEME_DARK_KEY, codeSlotOf, pageSlotOf } from "./appearance.ts";
+import { CODE_THEME_DARK_KEY, CODE_THEME_LIGHT_KEY, codeSlotOf, pageSlotOf } from "./appearance.ts";
 import { readDisplay } from "./display.ts";
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./theme-defaults.ts";
 
@@ -49,7 +49,7 @@ describe("bootView", () => {
     const { storage } = fakeStorage({
       [PAGE_THEME_LIGHT_KEY]: "dracula",
       [PAGE_THEME_DARK_KEY]: "solarized",
-      "preview-code-theme-light": "no-such-theme",
+      [CODE_THEME_LIGHT_KEY]: "no-such-theme",
       "preview-width": "wide",
     });
     const { calls, root } = recordingRoot();

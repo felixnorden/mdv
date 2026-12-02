@@ -7,8 +7,11 @@ import {
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./theme-defaults.ts";
 import { THEME_OPTIONS, type ThemeOption } from "./theme-options.ts";
 
-export const LIGHT_THEME_KEY = "preview-code-theme-light";
-export const DARK_THEME_KEY = "preview-code-theme-dark";
+/** The code keys belong to the slot table; these names stay the display's. */
+export {
+  CODE_THEME_DARK_KEY as DARK_THEME_KEY,
+  CODE_THEME_LIGHT_KEY as LIGHT_THEME_KEY,
+} from "./appearance.ts";
 export const LINE_NUMBERS_KEY = "preview-line-numbers";
 
 export type ThemeSlot = "light" | "dark";
