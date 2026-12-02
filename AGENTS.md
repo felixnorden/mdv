@@ -2,7 +2,7 @@
 
 Read the package's `AGENTS.md` before changing it, and
 `node_modules/effect/AGENTS.md` before writing Effect code. Read the root
-`README.md` when you need setup, versions, or the replace-the-app guide.
+`README.md` when you need install steps, build commands, or the development notes.
 
 ## Commands
 

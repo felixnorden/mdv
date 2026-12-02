@@ -155,6 +155,24 @@ Build the server once per checkout: `./install.sh` from the repository root, or
 `bun run build:server` from the checkout. A plugin manager's `do` hook runs it on
 install and update only.
 
+## Build from source
+
+`install.sh` downloads the matching release tarball. When you change the
+renderer, the page, or an adapter, build the checkout instead:
+
+```sh
+bun install
+bun run build:server
+```
+
+That writes `bin/mdv-<os>-<arch>` and `bin/client/`. To make a plugin manager
+hook build rather than download, set `MDV_BUILD_FROM_SOURCE=1` in the
+environment that runs the hook, or run `./install.sh` with it set once.
+
+Bun is the build requirement and nothing else can substitute: the server is a
+`bun build --compile` binary, and the workspace's `catalog:` versions only Bun
+resolves. The runtime needs neither Bun nor Node, because the binary embeds it.
+
 ## Configure
 
 One declaration feeds two carriers: the `setup{}` table in Neovim and the

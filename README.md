@@ -1,197 +1,238 @@
 # mdv
 
-A local Markdown viewer, built as an Effect-first Bun workspace. The renderer is
-a source-only core package; the app is a thin preview edge with a statically
-built React page.
+Markdown preview for Neovim and Vim. Your editor sends the buffer over a local
+socket, the renderer paints it in a browser page on a loopback port, and nothing
+leaves the machine.
 
-- `packages/core` — the renderer, the session, and the protocol. Source-only.
-- `packages/app` — file watch, the WebSocket server, and the rendered page.
-- `packages/editor` — the Vim adapter, its shared harness, and the
-  generated codecs.
+Built with Effect and Bun. The renderer is a TypeScript core package; the page is
+React; the editor adapters are plain Lua and Vimscript.
 
-## Start
+## Install
 
-Bun 1.4+ installs and runs the app. Node 22.20+ runs Vitest and the
-`effect-tsgo` patch during install; `.nvmrc` pins Node.
+Requirements: Neovim 0.10+ or Vim 8.2+ built with `+channel`, `+job`, and
+`+timers`. Nothing else — the install hook downloads a compiled server for your
+platform, so Neovim and Vim users need no Node, Bun, or npm.
+
+Artifacts exist for macOS and Linux (arm64, x64) and Windows (x64).
+
+### lazy.nvim, LazyVim
+
+Drop this in `lua/plugins/markdown.lua`:
+
+```lua
+return {
+  {
+    "felixnorden/mdv",
+    version = "*", -- newest release tag; pin "v0.1.0" instead if you prefer
+    build = "./install.sh",
+    cmd = { "MarkdownPreview", "MarkdownExport", "MarkdownViewerHealth" },
+    keys = {
+      { "<leader>cp", ft = "markdown", "<cmd>MarkdownPreviewToggle<cr>", desc = "Preview markdown" },
+      { "<leader>ce", ft = "markdown", "<cmd>MarkdownExport<cr>", desc = "Export as PDF" },
+    },
+    opts = {
+      theme = { page_dark = "catppuccin-mocha" },
+    },
+  },
+}
+```
+
+`opts` is optional. Without it the page follows the system light or dark mode.
+
+Working on the plugin itself? Point `dir` at the checkout instead of using the
+repository name:
+
+```lua
+{ dir = "~/development/markdown-viewer", build = "./install.sh", ... }
+```
+
+### vim-plug, Neovim
+
+```vim
+call plug#begin()
+Plug 'felixnorden/mdv', { 'do': './install.sh', 'tag': 'v0.1.0' }
+call plug#end()
+
+lua << EOF
+require("markdown_viewer").setup({
+  theme = { page_dark = "catppuccin-mocha" },
+})
+EOF
+```
+
+### vim-plug, Vim
+
+Vim has no `setup{}`; the same settings arrive as variables, set before the
+plugin loads. The Vim adapter sits in `packages/editor/vim`, so it installs from
+a checkout rather than from the plugin root:
+
+```vim
+let g:markdown_viewer_theme_page_dark = 'catppuccin-mocha'
+
+call plug#begin()
+Plug '~/development/markdown-viewer/packages/editor/vim', { 'do': './install.sh' }
+call plug#end()
+```
+
+### Vim packages and other managers
+
+`pack/*/start` needs no command; an `opt` package needs `packadd mdv`. Set any
+`g:markdown_viewer_*` variables above the `packadd` line, because the plugin
+reads its configuration when it loads.
+
+For Neovim, the package is the repository root. For Vim, it is
+`packages/editor/vim`.
+
+### Check it worked
+
+```vim
+:checkhealth markdown-viewer      " Neovim
+:MarkdownViewerHealth             " Vim
+```
+
+Both print the server path, its version, the wire version, and the opener. If the
+server is missing, the fix line names the next step.
+
+## Commands
+
+| Command                  | Does                                                    |
+| ------------------------ | ------------------------------------------------------- |
+| `:MarkdownPreview`       | Open the preview, or refresh it with the current buffer |
+| `:MarkdownPreviewToggle` | Open or close the preview                               |
+| `:MarkdownPreviewStop`   | Close the preview                                       |
+| `:MarkdownExport [path]` | Write a PDF or HTML file, then open it                  |
+| `:MarkdownExportStop`    | Cancel a running export                                 |
+| `:MarkdownViewerHealth`  | Print the health report                                 |
+
+Commands are buffer-local in a configured filetype (`markdown` by default) and
+exist globally only when `preview.command_for_global` is on. No mappings ship.
+Each command also has a `<Plug>` map, so a keymap looks like:
+
+```lua
+vim.keymap.set("n", "<leader>cp", "<Plug>(MarkdownPreviewToggle)")
+```
+
+## Configure
+
+Every key has a default, so an empty `setup{}` is a complete configuration: theme
+mode follows the system, text is 16px in a 1024px frame, exports are A4 PDF with
+the header on, remote images are allowed, and logging is `warn`.
+
+The full table — setup path, Vim variable, admitted values, default — lives in
+[`packages/editor/README.md`](packages/editor/README.md#configure). The theme
+keys are the ones most people touch:
+
+| Key                | Values                                                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme.mode`       | `system` (default), `light`, `dark`                                                                                                            |
+| `theme.page_light` | `mdv-light`, `catppuccin-latte`, `corporate`, `garden`                                                                                         |
+| `theme.page_dark`  | `mdv-dark`, `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dim`, `dracula`                                                  |
+| `theme.code_light` | `github-light`, `github-light-default`, `github-light-high-contrast`, `light-plus`                                                             |
+| `theme.code_dark`  | `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark-plus`, `github-dark-default`, `github-dark-high-contrast`, `slack-dark` |
+| `theme.print`      | `light` (default), `dark` — export only                                                                                                        |
+
+A name is refused when it is not in its own scheme: `catppuccin-latte` is a
+light page theme, so setting it as `page_dark` warns once and behaves as absent.
+
+## Build from source
+
+Needed only when you change the renderer, the page, or an adapter. Bun 1.4+ and
+Node 22.20+ (`.nvmrc` pins Node; it runs Vitest and the install patch).
 
 ```sh
+git clone https://github.com/felixnorden/mdv
+cd mdv
 bun install
-bun run dev
-bun run preview fixtures/kitchen-sink.md
-bun run render fixtures/kitchen-sink.md
-bun run bench
-bun run fixtures:generate  # rewrites the committed large fixtures
-bun run themes:generate    # rewrites the committed theme sheets and offerable list
+bun run build:server
 ```
 
-`bun run preview fixtures/kitchen-sink.md` renders the file, builds the page
-once when `packages/app/dist/client` is missing, serves it on an OS-assigned
-loopback port, prints the URL, and opens it. Saving the file patches the page.
+That writes two gitignored paths:
 
-`bun run render` prints one Markdown file's document model, and `bun run bench`
-prints render timings for the fixtures. Scripts live in `package.json`;
-`bun run check` is the gate and covers types, lint, format, and tests. No account
-or env file is required.
+```txt
+bin/mdv-<os>-<arch>[.exe]   # the compiled server, a Bun binary
+bin/client/                 # the page, built by Vite
+```
 
-## Browser accessibility suite
+`build:server` rebuilds the client only when a source file is newer than
+`dist/client/index.html`, so a stale page cannot ship.
+
+`./install.sh` does the same thing for a plugin manager, and it downloads a
+release tarball first. Force the local build instead:
 
 ```sh
-bunx playwright install chromium
-bun run check:a11y   # axe, contrast, math console, and scroll/focus evidence
+MDV_BUILD_FROM_SOURCE=1 ./install.sh
 ```
 
-`check:a11y` builds the page and runs its own Playwright suite, so it sits
-outside `bun run check` and runs as its own `a11y` CI job. It prints the axe
-violations on the kitchen sink and the TOC fixture, the contrast ratio of every
-sampled text family in both themes, the math console and request result, and
-the scroll/focus result of an edit above the viewport.
+Useful variables:
 
-## Browser bench
+| Variable                | Effect                                                  |
+| ----------------------- | ------------------------------------------------------- |
+| `MDV_BUILD_FROM_SOURCE` | `1` skips the download and builds from the checkout     |
+| `MDV_INSTALL_DIR`       | Where the binary and `client/` land                     |
+| `MDV_VERSION`           | Download a specific release instead of the latest       |
+| `MDV_TARGET`            | `bun-linux-arm64` and friends: cross-compile one target |
+| `MDV_ARCHIVE_DIR`       | Also write `mdv-<os>-<arch>.tar.gz` plus `.sha256`      |
 
-```sh
-bunx playwright install chromium
-bun run bench:browser                  # compare against the stored baseline
-BASELINE=write bun run bench:browser   # record a new baseline on this machine
-```
-
-`bench:browser` measures PF-3 (100 KB page paint), PF-4 (one-paragraph edit to
-the next paint), and PF-5 (1 MB paint and update), prints the p95 beside the
-baseline, and fails on a 20 % regression. It stays outside `bun run check`, and
-the stored baseline is per machine. PF-3 uses a warm browser, so its 2 s
-browser-launch clause is not measured.
+Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds five
+artifacts — `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,
+`win32-x64` — verifies the checksums, runs the Linux binary once, and attaches
+everything to a GitHub Release.
 
 ## Development
 
-The page is developed as two processes:
+Two processes, one origin:
 
 ```sh
-bun run dev         # app under watch on the fixed dev-only port 4317
+bun run dev         # the app, watching, on the dev-only port 4317
 bun run dev:client  # Vite, proxying /ws and /local to 4317
 ```
 
-Open Vite's URL. The fixed dev port is defined once in
-`packages/app/src/dev-config.ts`; `preview` never reads it. Development uses
-`fixtures/kitchen-sink.md` unless you edit the `dev` script.
-
-The suite runs on Vitest. `bun run coverage` writes an opt-in coverage report and
-stays outside the gate. `docs/test-suite-audit.md` records the measurements and
-the remaining gaps.
-
-## Editor
-
-The repository root is the Neovim plugin: `plugin/`, `lua/`, and `install.sh`.
-Install it by tag or by `dir` with your plugin manager and point its build hook
-at `./install.sh`; the package README has lazy.nvim and vim-plug examples. The
-Vim adapter lives in `packages/editor/vim`.
+Open Vite's URL and edit `fixtures/kitchen-sink.md`.
 
 ```sh
-bun run build:server
-bun run editor:bench:installed
+bun run check              # types, lint, format, unit tests
+bun run check:a11y         # needs Chromium: axe, contrast, focus, scroll
+bun run editor:conformance # replays the recorded adapter cases in both editors
+bun run bench:browser      # paint budgets against the stored baseline
+bun run check:bundle       # the page's gzip budget
 ```
 
-`build:server` writes the gitignored `bin/mdv-<os>-<arch>` and `bin/client/`. It rebuilds the client when a client source is newer than
-`dist/client/index.html`, so the installed bundle never ships an old stylesheet.
-`install.sh` downloads the release tarball for the platform and verifies its
-checksum; when that cannot happen it builds from the checkout instead, running
-`bun install` first on a fresh clone. No binary or client bundle is committed.
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds five
-artifacts (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,
-`win32-x64`) and attaches them to a GitHub Release.
+Unit tests run on Node through Vitest because they use `layer()` from
+`@effect/vitest`, which `bun:test` does not provide. Bun runs the app.
 
-Editor evidence runs beside the gate: `bun run editor:probe`,
-`bun run editor:conformance`, `bun run editor:lifecycle`,
-`bun run editor:refresh`, `bun run editor:bench`, and
-`bun run editor:bench:installed`.
+Generators own the committed files they write; do not edit those by hand:
+
+```sh
+bun run fixtures:generate  # large Markdown fixtures
+bun run themes:generate    # theme sheets and the offerable theme list
+bun run config:generate    # the Lua and Vim configuration tables
+bun run frames:generate    # editor wire frames and both codecs
+```
 
 ## Layout
 
 ```txt
 plugin/, lua/            # the Neovim plugin: the repository root is installable
 install.sh               # download the server, or build from the checkout
-bin/                     # generated server and client, gitignored
+bin/                     # the server and the page, gitignored
 packages/
-├─ core/src/
-│  ├─ model.ts          # block primitives
-│  ├─ render/           # options, blocks, sanitizer, Shiki, renderer
-│  ├─ session/          # block diff and the document session
-│  ├─ protocol.ts       # preview protocol v1
-│  └─ index.ts          # public surface
-├─ app/
-│  ├─ src/main.ts       # CLI entrypoint
-│  ├─ src/client/       # the React page
-│  └─ vite.config.ts    # client build
+├─ core/                 # renderer, document session, protocol
+├─ app/                  # CLI, file watch, server, React page
 └─ editor/
-   ├─ vim/              # Vim adapter and its install wrapper
-   ├─ src/              # harness and generated-codec checks
-   └─ tests/            # recorded editor cases
+   ├─ vim/               # the Vim adapter
+   ├─ src/               # adapter checks and the install tests
+   └─ tests/             # recorded editor cases
 ```
 
-## Replace the app
+## Project notes
 
-`packages/app/src/main.ts` is a placeholder. Keep `effect`,
-`@mdv/core` as `workspace:*`, the `check:types` script, and the
-package name (or update the root `dev` filter). Then change the entrypoint and
-the `dev` script. Add a `test` script if the replacement has tests; the root
-command picks it up.
-
-Hono, React, a Cloudflare Worker, or a CLI all work. Keep domain logic and
-config reads in core. If the replacement adds a build, add the package script, a
-root `build`, and a CI step together. `bun run build` writes
-`packages/app/dist/client`. The editor server has its own root build,
-`bun run build:server`, and its own CI step in the editors job.
-
-## Core example
-
-`packages/core/src/render/renderer.ts` shows the shape to copy: a
-`Context.Service` with a static `Layer`, a `Schema.TaggedError` (`RenderError`),
-and an `Effect.fn` method with a trace span. `DocumentSession` shows the
-`Layer.succeed` variant. Tests build the same layer from a record, so they never
-read the real environment.
-
-Export new services from `src/index.ts` and test them with `layer()` from
-`@effect/vitest`. Read `node_modules/effect/AGENTS.md` before writing Effect
-code.
-
-## Tests
-
-`bun run test` runs every package with a `test` script and skips the rest. The
-core and app tests run on Node with Vitest; Bun runs the app itself. The suites
-use `layer()` from `@effect/vitest`, which `bun:test` does not provide, so the
-test pools stay on Node. Keep `vitest.config.ts` plugin-free in both packages.
-
-## Task runner
-
-Bun runs workspace scripts in package dependency order, which is enough for this
-starter and keeps the dependency count down. If the repo grows a real build
-graph, with tasks that depend on other tasks and caching between runs, add
-Turborepo or similar.
-
-## Versions
-
-Shared versions are in the root `catalog`; packages use `"catalog:"`. `bun.lock`
-records the resolved versions. Bump `effect` with `@effect/vitest`, and
-`@effect/tsgo` with `typescript` and the Oxlint pair.
-
-## Effect diagnostics
-
-`bun install` runs the `postinstall` patch that gives `tsc` and `oxlint` the
-Effect diagnostics. Run it at the root only; all packages share one TypeScript
-binary.
-
-The root `package.json` declares `typescript` so `node_modules/.bin/tsc` exists
-for editors. `packages/app/src/main.ts` disables `strictEffectProvide` because it
-is the entrypoint; do not copy that into library code.
-
-## Skills
-
-`.agents/` is gitignored. Check first, then sync only when something is missing:
-
-```sh
-bun run skills:check
-bun run skills:sync
-```
-
-`bun install` does not restore skills.
+- Versions live in the root `catalog`; packages use `"catalog:"`. Bump `effect`
+  together with `@effect/vitest`, and `@effect/tsgo` with `typescript`.
+- `bun install` patches `tsc` and `oxlint` for Effect diagnostics. Run it at the
+  root only; every package shares one TypeScript binary.
+- Read `node_modules/effect/AGENTS.md` before writing Effect code, and
+  `design.md` before changing the page.
+- `.agents/` is gitignored: `bun run skills:check`, then `bun run skills:sync`.
 
 ## License
 
