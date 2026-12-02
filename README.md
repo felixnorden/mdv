@@ -91,9 +91,9 @@ bun run editor:bench:installed
 `build:server` writes the gitignored `packages/editor/bin/mdv-<os>-<arch>` and
 `bin/client/`. It rebuilds the client when a client source is newer than
 `dist/client/index.html`, so the installed bundle never ships an old stylesheet.
-With Bun and a checkout, `install.sh` runs that build. Otherwise
-it downloads `mdv-<os>-<arch>.tar.gz` and its `.sha256` from
-`MDV_RELEASE_BASE_URL`. No binary or client bundle is committed.
+`install.sh` runs that build, and runs `bun install` first on a fresh clone. Bun
+is the install requirement; nothing is downloaded and no binary or client bundle
+is committed.
 
 Editor evidence runs beside the gate: `bun run editor:probe`,
 `bun run editor:conformance`, `bun run editor:lifecycle`,
@@ -117,7 +117,7 @@ packages/
 └─ editor/
    ├─ nvim/             # Neovim adapter and its install wrapper
    ├─ vim/              # Vim adapter and its install wrapper
-   ├─ install.sh        # build or download the server
+   ├─ install.sh        # build the server from the checkout
    └─ bin/              # generated server and client, gitignored
 ```
 

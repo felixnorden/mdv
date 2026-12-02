@@ -17,16 +17,17 @@ codecs.
 - `packages/editor/bin/` is generated and gitignored. An adapter-local `bin/`
   is still checked for a standalone install. Never commit a binary or a client
   build. `scripts/build-editor-server.ts` is the only writer of the shared
-  directory; `install.sh` delegates to it or downloads a release tarball into
-  that directory.
+  directory; `install.sh` installs dependencies on a fresh clone and delegates to
+  that script. It never downloads: there is no release artifact.
 - The compiled server serves `client/` from the directory beside
   `process.execPath`. A checkout serves `packages/app/dist/client`.
 - Discovery checks the adapter's `bin/mdv-<os>-<arch>`, then the shared
   `packages/editor/bin/mdv-<os>-<arch>`, and on Windows the `.exe` form. The
   checkout fallback comes last; `g:markdown_viewer_server` still wins.
-- The release tarball is `mdv-<os>-<arch>.tar.gz` with the binary at the root and
-  `client/` beside it. `MDV_RELEASE_BASE_URL` names the directory that holds the
-  tarball and its `.sha256`.
+- Bun is the install requirement. `packages/editor/src/install-sh.test.ts` pins
+  the three paths: no Bun, warm checkout, and fresh clone. A machine with an
+  existing binary sets `vim.g.markdown_viewer_server` (or `MDV_SERVER`) and never
+  runs the hook.
 
 ## Refresh
 

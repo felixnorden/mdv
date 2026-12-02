@@ -216,22 +216,23 @@ client file to force a rebuild.
 `install.sh` wrapper that runs the package-level script, so a plugin manager can
 use `./install.sh` from the adapter root.
 
-1. If the checkout has `packages/app/src/main.ts` and Bun is on `PATH`, it runs
-   `bun run build:server`.
-2. Otherwise it downloads `mdv-<os>-<arch>.tar.gz` and its `.sha256` from
-   `MDV_RELEASE_BASE_URL`, verifies the checksum, and extracts the binary and
-   `client/` into `packages/editor/bin/`.
+It builds from the checkout, always:
 
-The tarball layout is:
+1. It exits with the reason when the script is outside a checkout, or when Bun
+   is not on `PATH`. Bun compiles the binary, and the workspace's catalog
+   versions only Bun resolves, so no other toolchain can substitute.
+2. It runs `bun install --frozen-lockfile` when `node_modules` is missing, so a
+   fresh clone needs one command.
+3. It runs `scripts/build-editor-server.ts`, which rebuilds the client only when
+   it is stale and then compiles `bin/mdv-<os>-<arch>`.
 
-```text
-mdv-<os>-<arch>[.exe]
-client/index.html
-client/assets/...
-```
+Nothing is downloaded: there is no release artifact to fetch. That makes a clean
+install cost one registry round trip and one build.
 
 For a read-only plugin directory, set `MDV_INSTALL_DIR` and point
-`g:markdown_viewer_server` at the installed binary.
+`g:markdown_viewer_server` at the installed binary. A machine that already has a
+binary sets the same variable and skips this hook, which is the way to install
+without Bun.
 
 ## Server discovery
 
