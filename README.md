@@ -91,10 +91,11 @@ bun run editor:bench:installed
 `build:server` writes the gitignored `packages/editor/bin/mdv-<os>-<arch>` and
 `bin/client/`. It rebuilds the client when a client source is newer than
 `dist/client/index.html`, so the installed bundle never ships an old stylesheet.
-`install.sh` runs that build, and runs `bun install` first on a fresh clone. Bun
-is the install requirement; nothing is downloaded and no binary or client bundle
-is committed. Pushing a `v*` tag runs `.github/workflows/release.yml`, which
-builds five artifacts (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,
+`install.sh` downloads the release tarball for the platform and verifies its
+checksum; when that cannot happen it builds from the checkout instead, running
+`bun install` first on a fresh clone. No binary or client bundle is committed.
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds five
+artifacts (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,
 `win32-x64`) and attaches them to a GitHub Release.
 
 Editor evidence runs beside the gate: `bun run editor:probe`,
@@ -119,7 +120,7 @@ packages/
 └─ editor/
    ├─ nvim/             # Neovim adapter and its install wrapper
    ├─ vim/              # Vim adapter and its install wrapper
-   ├─ install.sh        # build the server from the checkout
+   ├─ install.sh        # download the server, or build from the checkout
    └─ bin/              # generated server and client, gitignored
 ```
 

@@ -17,17 +17,18 @@ codecs.
 - `packages/editor/bin/` is generated and gitignored. An adapter-local `bin/`
   is still checked for a standalone install. Never commit a binary or a client
   build. `scripts/build-editor-server.ts` is the only writer of the shared
-  directory; `install.sh` installs dependencies on a fresh clone and delegates to
-  that script. It never downloads: there is no release artifact.
+  directory. `install.sh` downloads the release tarball first and falls back to
+  that script, installing dependencies on a fresh clone.
 - The compiled server serves `client/` from the directory beside
   `process.execPath`. A checkout serves `packages/app/dist/client`.
 - Discovery checks the adapter's `bin/mdv-<os>-<arch>`, then the shared
   `packages/editor/bin/mdv-<os>-<arch>`, and on Windows the `.exe` form. The
   checkout fallback comes last; `g:markdown_viewer_server` still wins.
-- Bun is the install requirement. `packages/editor/src/install-sh.test.ts` pins
-  the three paths: no Bun, warm checkout, and fresh clone. A machine with an
-  existing binary sets `vim.g.markdown_viewer_server` (or `MDV_SERVER`) and never
-  runs the hook.
+- `packages/editor/src/install-sh.test.ts` pins every install path: a good
+  download, a mismatched checksum, no download with a warm checkout, a fresh
+  clone, `MDV_BUILD_FROM_SOURCE=1`, no curl, and no way out at all. A machine
+  with an existing binary sets `vim.g.markdown_viewer_server` (or `MDV_SERVER`)
+  and never runs the hook.
 - `.github/workflows/release.yml` publishes the five artifacts on a `v*` tag.
   `MDV_TARGET=bun-<os>-<arch>` cross-compiles one, `MDV_ARCHIVE_DIR` writes its
   tarball and `.sha256`, and the tarball names are the ones the release job

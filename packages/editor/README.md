@@ -212,27 +212,33 @@ when that index is missing or older than any client source, then copies the
 result to `bin/client/`. A stale bundle is therefore never installed; touch a
 client file to force a rebuild.
 
-`install.sh` is the plugin-manager build hook. Each adapter has a thin
+`install.sh` is the plugin-manager install hook. Each adapter has a thin
 `install.sh` wrapper that runs the package-level script, so a plugin manager can
 use `./install.sh` from the adapter root.
 
-It builds from the checkout, always:
+1. **Download first.** It fetches `mdv-<os>-<arch>.tar.gz` and its `.sha256`
+   from the releases of `felixnorden/mdv` (latest, or `MDV_VERSION`), verifies
+   the checksum, and extracts the binary and `client/` into `bin/`. A consumer
+   needs neither Bun nor a compiler.
+2. **Build as the fallback.** When the download cannot happen — offline, no
+   asset, no curl or wget, or a checksum mismatch — it builds from the checkout:
+   `bun install --frozen-lockfile` when `node_modules` is missing, then
+   `scripts/build-editor-server.ts`.
+3. **Fail with both ways out.** With no download, no checkout, and no Bun, the
+   message names Bun, `MDV_RELEASE_BASE_URL`, and
+   `vim.g.markdown_viewer_server`.
 
-1. It exits with the reason when the script is outside a checkout, or when Bun
-   is not on `PATH`. Bun compiles the binary, and the workspace's catalog
-   versions only Bun resolves, so no other toolchain can substitute.
-2. It runs `bun install --frozen-lockfile` when `node_modules` is missing, so a
-   fresh clone needs one command.
-3. It runs `scripts/build-editor-server.ts`, which rebuilds the client only when
-   it is stale and then compiles `bin/mdv-<os>-<arch>`.
+| Variable                | Effect                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `MDV_INSTALL_DIR`       | Where the binary and `client/` land; default is `bin/` beside the adapter           |
+| `MDV_VERSION`           | Download a tag, for example `0.1.0` or `v0.1.0`; default is latest                  |
+| `MDV_RELEASE_BASE_URL`  | Point at any directory holding the tarballs; wins over `MDV_VERSION`                |
+| `MDV_REPO`              | Change the `owner/name` the default URL is built from                               |
+| `MDV_BUILD_FROM_SOURCE` | `1` skips the download, so a developer's tree is never shadowed by the last release |
 
-Nothing is downloaded: there is no release artifact to fetch. That makes a clean
-install cost one registry round trip and one build.
-
-For a read-only plugin directory, set `MDV_INSTALL_DIR` and point
-`g:markdown_viewer_server` at the installed binary. A machine that already has a
-binary sets the same variable and skips this hook, which is the way to install
-without Bun.
+A machine that already has a binary sets `g:markdown_viewer_server` (or
+`MDV_SERVER`) and skips this hook entirely. For a read-only plugin directory,
+set `MDV_INSTALL_DIR` and point the same variable at the installed binary.
 
 ## Releases
 
@@ -251,9 +257,10 @@ at the root and `client/` beside it. The tag also stamps the package version, so
 the Linux artifact, verifies every checksum, and runs `mdv-linux-x64 version`
 before attaching the files to the GitHub Release.
 
-To use a tarball by hand, extract it into `packages/editor/bin/`, or anywhere,
-and set `g:markdown_viewer_server` to the binary path. The install hook still
-builds from source; it does not fetch these files.
+The install hook fetches these files; extracting one by hand into
+`packages/editor/bin/` works too. A downloaded artifact is not notarized, but it
+arrives through `curl`, so macOS sets no quarantine flag and Gatekeeper stays
+quiet.
 
 ## Server discovery
 

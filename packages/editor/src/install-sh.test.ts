@@ -16,7 +16,6 @@ import { afterEach, describe, expect, it } from "vitest";
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const installScript = readFileSync(path.join(packageRoot, "install.sh"), "utf8");
 
-/** The interpreter, named absolutely: the tests replace PATH on purpose. */
 const SHELL = "/bin/sh";
 
 const temporary: string[] = [];
@@ -27,34 +26,49 @@ afterEach(() => {
   }
 });
 
-/** A PATH with only the tools the script needs, so `bun` stays absent. */
-const emptyPath = (): string => {
-  const dir = mkdtempSync(path.join(tmpdir(), "mdv-path-"));
+const scratch = (prefix: string): string => {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
   temporary.push(dir);
-  const dirname = spawnSync(SHELL, ["-c", "command -v dirname"], {
-    encoding: "utf8",
-  }).stdout.trim();
-  for (const tool of [dirname]) {
-    if (tool !== "") {
-      symlinkSync(tool, path.join(dir, path.basename(tool)));
-    }
+  return dir;
+};
+
+const which = (tool: string): string | null => {
+  const found = spawnSync(SHELL, ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+  return found === "" ? null : found;
+};
+
+const realPath = (): string => process.env["PATH"] ?? "";
+
+/**
+ * A PATH with the shell tools the script calls, but no curl, wget, Bun, or
+ * checksum tool, so the download cannot happen and the build cannot either.
+ */
+const barePath = (): string => {
+  const dir = scratch("mdv-path-");
+  for (const tool of [
+    "awk",
+    "chmod",
+    "cp",
+    "dirname",
+    "mkdir",
+    "mktemp",
+    "rm",
+    "sed",
+    "tar",
+    "uname",
+  ]) {
+    const found = which(tool);
+    if (found !== null) symlinkSync(found, path.join(dir, tool));
   }
   return dir;
 };
 
-/** A fake `bun` that records its arguments instead of building anything. */
+/** A fake `bun` that records its arguments; prepended to the real PATH. */
 const fakeBun = (): { readonly path: string; readonly log: string } => {
-  const dir = mkdtempSync(path.join(tmpdir(), "mdv-bun-"));
-  temporary.push(dir);
+  const dir = scratch("mdv-bun-");
   const log = path.join(dir, "calls");
   const bin = path.join(dir, "bin");
   mkdirSync(bin);
-  const dirname = spawnSync(SHELL, ["-c", "command -v dirname"], {
-    encoding: "utf8",
-  }).stdout.trim();
-  if (dirname !== "") {
-    symlinkSync(dirname, path.join(bin, "dirname"));
-  }
   const script = path.join(bin, "bun");
   writeFileSync(script, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\n`);
   chmodSync(script, 0o755);
@@ -63,51 +77,127 @@ const fakeBun = (): { readonly path: string; readonly log: string } => {
 
 /** A checkout shaped like the repository, with or without node_modules. */
 const checkout = (options: { readonly dependencies: boolean }): string => {
-  const root = mkdtempSync(path.join(tmpdir(), "mdv-root-"));
-  temporary.push(root);
+  const root = scratch("mdv-root-");
   mkdirSync(path.join(root, "packages/app/src"), { recursive: true });
   mkdirSync(path.join(root, "packages/editor"), { recursive: true });
   writeFileSync(path.join(root, "packages/app/src/main.ts"), "");
   writeFileSync(path.join(root, "packages/editor/install.sh"), installScript);
-  if (options.dependencies) {
-    mkdirSync(path.join(root, "node_modules"));
-  }
+  if (options.dependencies) mkdirSync(path.join(root, "node_modules"));
   return root;
 };
 
-const run = (script: string, pathValue: string) =>
+/** The artifact name the script resolves on this host. */
+const hostName = (): string => {
+  const uname = (flag: string): string =>
+    spawnSync("uname", [flag], { encoding: "utf8" }).stdout.trim();
+  const os = uname("-s") === "Darwin" ? "darwin" : "linux";
+  const arch = uname("-m") === "arm64" || uname("-m") === "aarch64" ? "arm64" : "x64";
+  return `mdv-${os}-${arch}`;
+};
+
+/** A release directory holding this host's tarball and checksum, like a tag. */
+const release = (options: { readonly checksum: "correct" | "wrong" }): string => {
+  const dir = scratch("mdv-release-");
+  const payload = scratch("mdv-payload-");
+  const name = hostName();
+  mkdirSync(path.join(payload, "client"));
+  writeFileSync(path.join(payload, "client/index.html"), "<!doctype html>");
+  writeFileSync(path.join(payload, name), "binary");
+
+  const asset = path.join(dir, `${name}.tar.gz`);
+  const tar = spawnSync("tar", ["-czf", asset, "-C", payload, "."], { encoding: "utf8" });
+  if (tar.status !== 0) throw new Error(`tar failed: ${tar.stderr}`);
+
+  const shasum = which("sha256sum") === null ? "shasum -a 256" : "sha256sum";
+  const sum = spawnSync(SHELL, ["-c", `${shasum} '${asset}' | awk '{print $1}'`], {
+    encoding: "utf8",
+  }).stdout.trim();
+  const digest = options.checksum === "correct" ? sum : "0".repeat(64);
+  writeFileSync(`${asset}.sha256`, `${digest}  ${name}.tar.gz\n`);
+  return dir;
+};
+
+const run = (script: string, pathValue: string, env: Record<string, string> = {}) =>
   spawnSync(SHELL, [script], {
     encoding: "utf8",
-    env: { HOME: process.env["HOME"] ?? "", PATH: pathValue },
+    env: { HOME: process.env["HOME"] ?? "", PATH: pathValue, ...env },
   });
 
 describe("install.sh", () => {
-  it("names Bun as the requirement when Bun is absent", () => {
-    const root = checkout({ dependencies: true });
-    const result = run(path.join(root, "packages/editor/install.sh"), emptyPath());
+  it("installs the release tarball when the download succeeds", () => {
+    const dir = release({ checksum: "correct" });
+    const target = scratch("mdv-install-");
+    const root = checkout({ dependencies: false });
+    const name = hostName();
 
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("Bun is required to build the server");
-    expect(result.stderr).toContain("vim.g.markdown_viewer_server");
+    const result = run(path.join(root, "packages/editor/install.sh"), realPath(), {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: target,
+    });
+
+    expect(result.stdout).toContain(`downloading ${name}.tar.gz`);
+    expect(result.stdout).toContain(`server: ${path.join(target, name)}`);
+    expect(readFileSync(path.join(target, name), "utf8")).toBe("binary");
+    expect(readFileSync(path.join(target, "client/index.html"), "utf8")).toBe("<!doctype html>");
   });
 
-  it("builds without touching the dependencies when node_modules is present", () => {
+  it("refuses a download whose checksum does not match", () => {
+    const dir = release({ checksum: "wrong" });
+    const target = scratch("mdv-install-");
     const root = checkout({ dependencies: true });
     const bun = fakeBun();
-    const result = run(path.join(root, "packages/editor/install.sh"), bun.path);
+
+    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: target,
+    });
+
+    expect(result.stderr).toContain("checksum mismatch");
+    // The bad bytes never land; the build runs instead.
+    expect(result.stderr).toContain("building from source instead");
+    expect(readFileSync(bun.log, "utf8")).toContain("scripts/build-editor-server.ts");
+    expect(() => readFileSync(path.join(target, hostName()))).toThrow();
+  });
+
+  it("builds from the checkout when no download is possible", () => {
+    const root = checkout({ dependencies: true });
+    const bun = fakeBun();
+
+    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+      MDV_RELEASE_BASE_URL: `file://${scratch("mdv-empty-")}`,
+    });
 
     expect(result.status).toBe(0);
-    const calls = readFileSync(bun.log, "utf8").trim().split("\n");
-    expect(calls).toEqual([path.join(root, "scripts/build-editor-server.ts")]);
-    expect(result.stdout).not.toContain("installing dependencies");
+    expect(result.stderr).toContain("building from source instead");
+    expect(readFileSync(bun.log, "utf8").trim()).toBe(
+      path.join(root, "scripts/build-editor-server.ts"),
+    );
+  });
+
+  it("builds straight away when a developer asks for it", () => {
+    const root = checkout({ dependencies: true });
+    const bun = fakeBun();
+    const dir = release({ checksum: "correct" });
+
+    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_BUILD_FROM_SOURCE: "1",
+    });
+
+    expect(result.stdout).not.toContain("downloading");
+    expect(readFileSync(bun.log, "utf8").trim()).toBe(
+      path.join(root, "scripts/build-editor-server.ts"),
+    );
   });
 
   it("installs the dependencies first on a fresh clone", () => {
     const root = checkout({ dependencies: false });
     const bun = fakeBun();
-    const result = run(path.join(root, "packages/editor/install.sh"), bun.path);
 
-    expect(result.status).toBe(0);
+    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${realPath()}`, {
+      MDV_RELEASE_BASE_URL: `file://${scratch("mdv-empty-")}`,
+    });
+
     expect(result.stdout).toContain("installing dependencies");
     expect(readFileSync(bun.log, "utf8").trim().split("\n")).toEqual([
       "install --frozen-lockfile",
@@ -115,17 +205,28 @@ describe("install.sh", () => {
     ]);
   });
 
-  it("refuses to build outside a checkout", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "mdv-bare-"));
-    temporary.push(dir);
+  it("names both ways out when there is no download, no Bun, and no checkout", () => {
+    const dir = scratch("mdv-bare-");
     const script = path.join(dir, "install.sh");
     writeFileSync(script, installScript);
-    mkdirSync(path.join(dir, "..", "placeholder"), { recursive: true });
 
-    const bun = fakeBun();
-    const result = run(script, bun.path);
+    const result = run(script, barePath());
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("no checkout");
+    expect(result.stderr).toContain("MDV_RELEASE_BASE_URL");
+  });
+
+  it("falls back to the build when neither curl nor wget exists", () => {
+    const root = checkout({ dependencies: true });
+    const bun = fakeBun();
+    const dir = release({ checksum: "correct" });
+
+    const result = run(path.join(root, "packages/editor/install.sh"), `${bun.path}:${barePath()}`, {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+    });
+
+    expect(result.stderr).toContain("building from source instead");
+    expect(readFileSync(bun.log, "utf8")).toContain("scripts/build-editor-server.ts");
   });
 });
