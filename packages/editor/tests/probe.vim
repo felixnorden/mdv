@@ -134,7 +134,10 @@ elseif empty($MDV_PROBE_LINE_FILE) || !filereadable($MDV_PROBE_LINE_FILE)
   call s:Out('SKIP vim line channel: no one-megabyte line file')
 else
   let s:lines = []
-  let s:job = job_start(['cat', $MDV_PROBE_LINE_FILE], {'out_mode': 'nl', 'out_cb': function('s:OnOut')})
+  " The real server stays alive after a frame; a bare `cat` exits at the last
+  " byte, and Vim can drop the tail on Linux. Keep the job alive one second.
+  let s:command = 'cat ' . shellescape($MDV_PROBE_LINE_FILE) . '; sleep 1'
+  let s:job = job_start(['sh', '-c', s:command], {'out_mode': 'nl', 'out_cb': function('s:OnOut')})
   if type(s:job) == v:t_string
     call s:Fail('line channel: job_start failed: ' . s:job)
   endif

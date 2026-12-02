@@ -5,7 +5,7 @@
  * patch verdict. No binary or no generated frame prints `SKIP` and exits `0`;
  * a probe that runs and fails exits `1`.
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ const manifest = path.join(root, "fixtures/generated/editor-frames/cases.json");
 const probeDir = mkdtempSync(path.join(tmpdir(), "mdv-editor-probe-"));
 const lineFile = path.join(probeDir, "one-megabyte-line.txt");
 writeFileSync(lineFile, `${"a".repeat(1024 * 1024)}\n`);
+console.log(`line file: ${String(statSync(lineFile).size)} bytes`);
 const env = { ...process.env, MDV_PROBE_LINE_FILE: lineFile };
 
 const run = (label: string, command: readonly string[]): boolean => {

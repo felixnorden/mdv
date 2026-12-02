@@ -141,15 +141,20 @@ else
     end
   end
 
-  local job = vim.fn.jobstart({ cat, line_file }, {
-    stdout_buffered = false,
-    on_stdout = function(_, data)
-      append(data)
-    end,
-    on_exit = function()
-      finished = true
-    end,
-  })
+  -- The real server stays alive after a frame; a bare `cat` exits at the last
+  -- byte, and Neovim can drop the tail on Linux. Keep the job alive one second.
+  local job = vim.fn.jobstart(
+    { "sh", "-c", "cat " .. vim.fn.shellescape(line_file) .. "; sleep 1" },
+    {
+      stdout_buffered = false,
+      on_stdout = function(_, data)
+        append(data)
+      end,
+      on_exit = function()
+        finished = true
+      end,
+    }
+  )
   if job <= 0 then
     fail("line channel: jobstart failed")
   end
