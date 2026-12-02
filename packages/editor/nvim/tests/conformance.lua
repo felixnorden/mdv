@@ -18,6 +18,17 @@ local function fail(message)
   os.exit(1)
 end
 
+-- lazy.nvim resolves its default config target from `main or name`, and the
+-- canonical spec name is dashed. The dashed entry point must reach the real
+-- module, or `opts` fails with "module 'markdown-viewer' not found".
+do
+  local dashed = require("markdown-viewer")
+  local real = require("markdown_viewer")
+  if dashed ~= real then
+    fail("the dashed entry point does not return the real module")
+  end
+end
+
 local function read_file(path)
   local file = io.open(path, "rb")
   if file == nil then

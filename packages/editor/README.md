@@ -68,6 +68,11 @@ commands, so `lazy = true` with only a key mapping works.
 `config` function lazy does not call `setup(opts)` for you, so forward the table
 yourself: `config = function(_, opts) require("markdown_viewer").setup(opts) end`.
 
+`main` is exact: it must name the module, never the dashed spec name. The plugin
+also ships `lua/markdown-viewer.lua`, a one-line entry point returning the real
+module, so `opts` works under `name = "markdown-viewer"` even without `main`.
+Set `main` yourself for any other spec name.
+
 ### vim-plug
 
 ```vim
