@@ -75,16 +75,18 @@ jobs:
   # Each asserts its own toolchain first, so a missing feature fails the job
   # instead of becoming a SKIP.
   editors-vim-floor:
-    runs-on: ubuntu-latest
-    container: debian:bullseye
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
 
       - name: Install the Vim floor
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git vim vim-nox
-          if [ -x /usr/bin/vim.nox ]; then update-alternatives --set vim /usr/bin/vim.nox; fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends vim vim-nox
+          if [ -x /usr/bin/vim.nox ]; then
+            sudo update-alternatives --install /usr/bin/vim vim /usr/bin/vim.nox 60
+            sudo update-alternatives --set vim /usr/bin/vim.nox
+          fi
 
       - uses: actions/setup-node@v7
         with:
@@ -122,11 +124,10 @@ jobs:
 
       - name: Install the pinned Neovim 0.10.4
         run: |
-          curl -fsSL -o /tmp/nvim.appimage \
-            https://github.com/neovim/neovim/releases/download/v0.10.4/nvim-linux64.appimage
-          chmod +x /tmp/nvim.appimage
-          cd /tmp && ./nvim.appimage --appimage-extract
-          sudo ln -sf /tmp/squashfs-root/usr/bin/nvim /usr/local/bin/nvim
+          curl -fsSL -o /tmp/nvim.tar.gz \
+            https://github.com/neovim/neovim/releases/download/v0.10.4/nvim-linux-x86_64.tar.gz
+          sudo tar -xzf /tmp/nvim.tar.gz -C /opt
+          sudo ln -sf /opt/nvim-linux-x86_64/bin/nvim /usr/local/bin/nvim
 
       - uses: actions/setup-node@v7
         with:

@@ -24,10 +24,31 @@ env:
   BUN_VERSION: 1.4.2
 
 jobs:
+  # A tag publishes only what the gate has passed: the same build and checks as
+  # CI, before any artifact is compiled.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run check:bundle
+      - run: bun run check
+
   # Two runners produce five artifacts. Bun compiles any target from any host,
   # so the macOS runner covers both macOS architectures and the Linux runner
   # covers both Linux architectures and Windows.
   build:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -120,7 +141,9 @@ jobs:
           done
           ls -l dist
 
-      # A packaged binary is only useful if it runs, so the native one does here.
+      # A packaged binary is only useful if it runs, and its grammars must be
+      # inside it: render both a Lua and a Vim script fence, then require a
+      # variable role from each.
       - name: Smoke the Linux artifact
         run: |
           mkdir -p smoke
@@ -129,6 +152,17 @@ jobs:
           test -d smoke/client || { echo "no client directory" >&2; exit 1; }
           ./smoke/mdv-linux-x64 version | tee version.txt
           grep -q '^wire ' version.txt
+          cat > smoke.md <<'EOF'
+          ```lua
+          local value = 1
+          ```
+
+          ```viml
+          let g:value = 1
+          ```
+          EOF
+          ./smoke/mdv-linux-x64 render smoke.md > smoke.txt
+          test "$(grep -o -- '--mdv-token-variable' smoke.txt | wc -l)" -ge 2
 
       # This job has no checkout, so every gh call names the repository.
       - name: Publish the release

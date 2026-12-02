@@ -142,8 +142,12 @@ else
   while job_status(s:job) ==# 'run' && reltimefloat(reltime(s:started)) < 15.0
     sleep 10m
   endwhile
-  " Channel callbacks run while Vim waits; give the last message one window.
-  sleep 50m
+  " The job can exit before its last channel read is delivered; wait for the
+  " line itself, not a fixed window.
+  let s:settled = reltime()
+  while len(s:lines) < 1 && reltimefloat(reltime(s:settled)) < 5.0
+    sleep 10m
+  endwhile
   if len(s:lines) != 1
     call s:Fail(printf('line channel: expected one line, got %d', len(s:lines)))
   endif

@@ -127,8 +127,11 @@ else
   local lines = {}
   local partial = ""
   local finished = false
+  local received = 0
+  local expected = 1048576
   local function append(data)
     for index, value in ipairs(data) do
+      received = received + #value
       if index == 1 then
         partial = partial .. value
       else
@@ -150,11 +153,20 @@ else
   if job <= 0 then
     fail("line channel: jobstart failed")
   end
+  -- The job can exit before its last stdout read is delivered, so wait for the
+  -- bytes as well as the exit.
   local waited = vim.wait(15000, function()
-    return finished
+    return finished and received >= expected
   end, 10)
   if not waited then
-    fail("line channel: the 1 MB line did not arrive")
+    -- The job is gone; give one queued callback window before the byte count
+    -- decides whether the line was truncated.
+    vim.wait(250, function()
+      return false
+    end, 10)
+  end
+  if not finished then
+    fail(string.format("line channel: the 1 MB line did not arrive (%d bytes)", received))
   end
   if partial ~= "" then
     lines[#lines + 1] = partial
@@ -163,8 +175,8 @@ else
   if #lines ~= 1 then
     fail(string.format("line channel: expected one line, got %d", #lines))
   end
-  if #lines[1] ~= 1048576 then
-    fail(string.format("line channel: expected 1048576 bytes, got %d", #lines[1]))
+  if #lines[1] ~= expected then
+    fail(string.format("line channel: expected %d bytes, got %d", expected, #lines[1]))
   end
   out(string.format("nvim line channel: OK (%d bytes)", #lines[1]))
 end
