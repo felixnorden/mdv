@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bootView } from "./boot.ts";
+import { CODE_THEME_DARK_KEY, codeSlotOf, pageSlotOf } from "./appearance.ts";
 import { readDisplay } from "./display.ts";
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./theme-defaults.ts";
 
@@ -94,5 +95,32 @@ describe("bootView", () => {
       scale: "normal",
     });
     expect(calls[0]).toEqual(["data-theme", "garden"]);
+  });
+
+  it("a page with no session paints a stamped pick, not the shipped default", () => {
+    // A pick made under a configured default carries that default as its stamp.
+    // No session means no default is known, so the stamp cannot retire the pick:
+    // the first paint is the pick, and no shipped default is painted first.
+    const { storage } = fakeStorage({
+      [PAGE_THEME_DARK_KEY]: "dracula",
+      [pageSlotOf("dark").stamp]: "catppuccin-mocha",
+      [CODE_THEME_DARK_KEY]: "catppuccin-mocha",
+      [codeSlotOf("dark").stamp]: "dark-plus",
+      [COLOR_MODE_KEY]: "dark",
+    });
+    const { calls, root } = recordingRoot();
+
+    const booted = bootView({
+      storage,
+      matchMedia: darkSystem,
+      display: readDisplay({ storage }),
+      root,
+    });
+
+    expect(booted.slots.dark).toBe("dracula");
+    expect(booted.view.pageTheme).toBe("dracula");
+    expect(calls[0]).toEqual(["data-theme", "dracula"]);
+    expect(calls.filter(([name]) => name === "data-theme")).toEqual([["data-theme", "dracula"]]);
+    expect(booted.display.dark.id).toBe("catppuccin-mocha");
   });
 });

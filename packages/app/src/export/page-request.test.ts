@@ -1,4 +1,4 @@
-import { exportOptionEntries, exportOptionsOf } from "@mdv/core/export";
+import { exportOptionEntries, exportOptionsOf, withPageCodeTheme } from "@mdv/core/export";
 import { describe, expect, it } from "vitest";
 
 import type { NormalizedConfiguration } from "@mdv/core/config";
@@ -41,6 +41,26 @@ describe("the page request's option envelope", () => {
     const parsed = exportOptionsOf(projected);
     expect(parsed._tag).toBe("Success");
     if (parsed._tag === "Success") expect(parsed.success.pageSize.name).toBe("Letter");
+  });
+
+  it("carries plenty when the page supplies its own resolved slots", () => {
+    const entries = projectionOf({
+      "theme.code_light": { value: "light-plus", source: "setup:theme.code_light" },
+      "theme.print": { value: "light", source: "setup:theme.print" },
+    });
+    const parsed = exportOptionsOf(entries);
+    if (parsed._tag === "Failure") throw new Error("expected the envelope to parse");
+
+    const supplied = withPageCodeTheme(parsed.success, {
+      light: "github-light",
+      dark: "catppuccin-mocha",
+    });
+
+    // The envelope keeps its nine entries; only one sheet id moved.
+    expect(entries.map((entry) => entry.key)).toHaveLength(9);
+    expect(supplied.codeSheets.light).toBe("github-light");
+    expect(supplied.codeSheets.dark).toBeNull();
+    expect(entries.some((entry) => entry.key === "pageCodeThemes")).toBe(false);
   });
 
   it("carries a wrong value through, so the export's own validation names its four fields", () => {

@@ -2,12 +2,14 @@ import { Match, Result } from "effect";
 
 import { configDefaults, validateConfigValue } from "../config/declaration.ts";
 import type { ConfigurationRejection, NormalizedConfiguration } from "../config/validate.ts";
+import { admitsTheme } from "../theme/registry.ts";
 
 /**
- * The keys an export reads. Six `export.*` keys, the print theme, and the two
- * code themes are class `process`, so the configuration frame never carries
- * them; the adapter fills this envelope from its own cell and the server
- * re-validates it here.
+ * The keys an export reads. Six `export.*` keys and the print theme are class
+ * `process`, so the configuration frame never carries them; the two code themes
+ * are class `page-display` and ride both the frame and this envelope. The
+ * adapter fills this envelope from its own cell and the server re-validates it
+ * here.
  */
 export const EXPORT_OPTION_KEYS = [
   "export.footer",
@@ -280,7 +282,22 @@ export const exportOptionsOf = (
     if (entryFailure !== null) return Result.fail(entryFailure);
   }
 
-  // Light only, until the dark export has its own option. The key is still
-  // accepted and validated above, so an adapter can send it unchanged.
-  return Result.succeed({ ...options, printTheme: "light" });
+  // The configured print theme selects the sheet slot the document uses.
+  return Result.succeed(options);
+};
+
+/** The page's resolved slot for the print mode, when the registry admits it.
+ *  The envelope is untouched: this replaces one sheet id, not an entry. */
+export const withPageCodeTheme = (
+  options: ExportOptions,
+  supplied: { readonly light: string | null; readonly dark: string | null } | undefined,
+): ExportOptions => {
+  if (supplied === undefined) return options;
+  const id = supplied[options.printTheme];
+  if (id === null || !admitsTheme(id, "code", options.printTheme)) return options;
+
+  return {
+    ...options,
+    codeSheets: { ...options.codeSheets, [options.printTheme]: id },
+  };
 };

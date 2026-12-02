@@ -19,6 +19,7 @@ import {
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
+import { EXPORT_OPTION_KEYS } from "@mdv/core/export";
 import { Cause, Context, Deferred, Effect, Fiber, Layer, Path, Queue, Scope, Stream } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
@@ -612,6 +613,62 @@ describe("runEditorSession", () => {
           format: "html",
         });
       }),
+  );
+
+  it.effect("the page export carries the two resolved slots beside the nine-name envelope", () =>
+    Effect.gen(function* () {
+      const requested: import("./export/slot.ts").ExportSlotRequest[] = [];
+      const run = yield* runSession({
+        chunks: [
+          [
+            encodeFrame(
+              configurationOf([
+                {
+                  key: "theme.code_light",
+                  value: "light-plus",
+                  source: "setup:theme.code_light",
+                },
+              ]),
+            ),
+            encodeFrame(documentOf("# hello\n")),
+          ],
+        ],
+        export: (request, report) =>
+          Effect.gen(function* () {
+            requested.push(request);
+            const result = {
+              _tag: "result" as const,
+              outcome: "written" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
+      });
+
+      const handlers = lastPublished(run.published);
+      const frames: ServerMessage[] = [];
+      yield* handlers
+        .request({
+          format: "html",
+          codeThemeLight: "github-light",
+          codeThemeDark: "catppuccin-mocha",
+          send: (message) => frames.push(message),
+        })
+        .pipe(Effect.provide(testPlatform));
+      yield* until(() => frames.length === 1);
+
+      const request = requested[0];
+      expect(request?.pageCodeThemes).toEqual({
+        light: "github-light",
+        dark: "catppuccin-mocha",
+      });
+      const options = request?.options as readonly { readonly key: string }[];
+      expect(options.map((entry) => entry.key)).toEqual([...EXPORT_OPTION_KEYS]);
+      expect(options.map((entry) => entry.key)).not.toContain("theme.page_light");
+      expect(options.some((entry) => entry.key === "pageCodeThemes")).toBe(false);
+    }),
   );
 
   it.effect(
@@ -1328,6 +1385,78 @@ describe("runEditorSession", () => {
       expect(run.renders).toHaveLength(1);
       expect(run.sessions).toHaveLength(2);
       expect(run.sessions[1]?.width).toBe("1200px");
+    }),
+  );
+
+  it.effect("a changed page theme pushes one session member and renders nothing", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [
+          [encodeFrame(documentOf("# hello\n"))],
+          [
+            encodeFrame(
+              configurationOf([
+                {
+                  key: "theme.page_dark",
+                  value: "catppuccin-mocha",
+                  source: "setup:theme.page_dark",
+                },
+              ]),
+            ),
+          ],
+        ],
+      });
+
+      expect(run.renders).toHaveLength(1);
+      expect(run.sessions).toHaveLength(2);
+      expect(run.sessions[1]?.pageThemeDark).toBe("catppuccin-mocha");
+      expect(run.sessions[1]?.pageThemeLight).toBeNull();
+    }),
+  );
+
+  it.effect("a frame naming the same page themes pushes nothing", () =>
+    Effect.gen(function* () {
+      const frame = encodeFrame(
+        configurationOf([
+          {
+            key: "theme.page_dark",
+            value: "catppuccin-mocha",
+            source: "setup:theme.page_dark",
+          },
+        ]),
+      );
+      const run = yield* runSession({
+        chunks: [[encodeFrame(documentOf("# hello\n"))], [frame], [frame]],
+      });
+
+      expect(run.renders).toHaveLength(1);
+      expect(run.sessions).toHaveLength(2);
+    }),
+  );
+
+  it.effect("a changed code theme pushes one session member and renders nothing", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [
+          [encodeFrame(documentOf("# hello\n"))],
+          [
+            encodeFrame(
+              configurationOf([
+                {
+                  key: "theme.code_dark",
+                  value: "catppuccin-mocha",
+                  source: "setup:theme.code_dark",
+                },
+              ]),
+            ),
+          ],
+        ],
+      });
+
+      expect(run.renders).toHaveLength(1);
+      expect(run.sessions).toHaveLength(2);
+      expect(run.sessions[1]?.codeThemeDark).toBe("catppuccin-mocha");
+      expect(run.sessions[1]?.codeThemeLight).toBeNull();
     }),
   );
 

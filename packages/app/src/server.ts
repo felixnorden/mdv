@@ -145,7 +145,14 @@ export const handleClientFrame = (
 
       const exit =
         message._tag === "export"
-          ? yield* Effect.exit(handlers.request({ format: message.format, send: sendOnce }))
+          ? yield* Effect.exit(
+              handlers.request({
+                format: message.format,
+                codeThemeLight: message.codeThemeLight,
+                codeThemeDark: message.codeThemeDark,
+                send: sendOnce,
+              }),
+            )
           : yield* Effect.exit(handlers.cancel(sendOnce));
 
       if (Exit.isFailure(exit) && !answered) sendOnce(pageError(exportFailed));

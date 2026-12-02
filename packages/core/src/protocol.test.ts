@@ -62,6 +62,10 @@ const serverFixtures: Record<string, ServerMessage> = {
     themeMode: "system",
     exportFormat: "html",
     canExport: true,
+    pageThemeLight: "catppuccin-latte",
+    pageThemeDark: null,
+    codeThemeLight: "github-light-high-contrast",
+    codeThemeDark: "catppuccin-mocha",
   },
   cursor: {
     _tag: "cursor",
@@ -97,7 +101,7 @@ const GOLDEN = {
   hello: `{"_tag":"hello","protocolVersion":1}`,
   ack: `{"_tag":"ack"}`,
   requestSnapshot: `{"_tag":"requestSnapshot"}`,
-  session: `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system","exportFormat":"html","canExport":true}`,
+  session: `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system","exportFormat":"html","canExport":true,"pageThemeLight":"catppuccin-latte","pageThemeDark":null,"codeThemeLight":"github-light-high-contrast","codeThemeDark":"catppuccin-mocha"}`,
   cursor: `{"_tag":"cursor","blockId":"b1","line":7,"fraction":0.5,"seq":3}`,
   link: `{"_tag":"link","href":"/local/doc.md"}`,
   export: `{"_tag":"export","format":"html"}`,
@@ -106,8 +110,8 @@ const GOLDEN = {
   exportResult: `{"_tag":"exportResult","outcome":"written","fileName":"kitchen-sink.pdf","format":"pdf"}`,
 } as const;
 
-/** The `session` golden before Slice 6: the one string this branch moves, on purpose. */
-const SESSION_GOLDEN_BEFORE = `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system"}`;
+/** The `session` golden before this wire move: the one string the slice moves. */
+const SESSION_GOLDEN_BEFORE = `{"_tag":"session","fileName":"kitchen-sink.md","title":"Kitchen Sink","showFileName":true,"width":"900px","fontSize":"16px","markdownCss":null,"codeCss":null,"scrollMode":"middle","smoothScroll":true,"themeMode":"system","exportFormat":"html","canExport":true,"pageThemeLight":"catppuccin-latte","pageThemeDark":null}`;
 
 const decodeServer = (frame: string): ServerMessage => {
   const result = decodeServerMessage(frame);
@@ -175,14 +179,66 @@ describe("protocol", () => {
     );
   });
 
-  it("moves exactly one golden string, and moves it by the two session members", () => {
+  it("moves exactly one golden string, and moves it by the four appearance members", () => {
     const moved = GOLDEN.session;
 
     expect(SESSION_GOLDEN_BEFORE).not.toBe(moved);
     expect(moved.slice(0, SESSION_GOLDEN_BEFORE.length - 1)).toBe(
       SESSION_GOLDEN_BEFORE.slice(0, -1),
     );
-    expect(moved.endsWith(`,"exportFormat":"html","canExport":true}`)).toBe(true);
+    expect(
+      moved.endsWith(
+        `,"codeThemeLight":"github-light-high-contrast","codeThemeDark":"catppuccin-mocha"}`,
+      ),
+    ).toBe(true);
+  });
+
+  it("carries the two configured code defaults as optional members", () => {
+    const { codeThemeLight: _light, codeThemeDark: _dark, ...withoutMembers } = serverFixtures;
+
+    expect(decodeServer(encodeServerMessage(serverFixtures.session))).toEqual(
+      serverFixtures.session,
+    );
+    expect(decodeServer(encodeServerMessage(withoutMembers.session))).toEqual(
+      withoutMembers.session,
+    );
+  });
+
+  it("carries the two configured page defaults as optional members", () => {
+    const { pageThemeLight: _light, pageThemeDark: _dark, ...withoutMembers } = serverFixtures;
+
+    expect(decodeServer(encodeServerMessage(serverFixtures.session))).toEqual(
+      serverFixtures.session,
+    );
+    expect(decodeServer(encodeServerMessage(withoutMembers.session))).toEqual(
+      withoutMembers.session,
+    );
+    expect("pageThemeLight" in withoutMembers).toBe(false);
+  });
+
+  it("the two export fields are the client direction's only addition at version 1", () => {
+    const exported = clientShapes().find((shape) => shape.tag === "export");
+
+    expect(exported?.fields).toEqual(["_tag", "format", "codeThemeLight", "codeThemeDark"]);
+    expect(exported?.optionalFields).toEqual(["codeThemeLight", "codeThemeDark"]);
+    expect(PROTOCOL_VERSION).toBe(1);
+    expect(CLIENT_BASELINE.tags).toEqual(["hello", "ack", "requestSnapshot"]);
+  });
+
+  it("round-trips the export message with and without the supplied slots", () => {
+    const withSlots: ClientMessage = {
+      _tag: "export",
+      format: "pdf",
+      codeThemeLight: "light-plus",
+      codeThemeDark: null,
+    };
+    const withoutSlots: ClientMessage = { _tag: "export", format: "html" };
+
+    expect(decodeClient(encodeClientMessage(withSlots))).toEqual(withSlots);
+    expect(decodeClient(encodeClientMessage(withoutSlots))).toEqual(withoutSlots);
+    // Both fields are optional, so the committed golden moves for nothing.
+    expect(encodeClientMessage(clientFixtures.export)).toBe(GOLDEN.export);
+    expect(GOLDEN.export).toBe(`{"_tag":"export","format":"html"}`);
   });
 
   it("carries the exporter's failure stage on an error frame and keeps its golden", () => {
@@ -255,34 +311,45 @@ describe("protocol", () => {
     expect(decoded._tag === "hello" ? decoded.protocolVersion : null).toBe(99);
   });
 
-  it("pins the page tag and field table, additive-only", () => {
-    const failures = additiveViolations(PAGE_BASELINE, PAGE_ADDITIVE, pageShapes(), []);
+  it("pins the page and client tag tables, additive-only", () => {
+    const page = additiveViolations(PAGE_BASELINE, PAGE_ADDITIVE, pageShapes(), []);
+    const client = additiveViolations(CLIENT_BASELINE, CLIENT_ADDITIVE, clientShapes(), []);
 
-    expect(failures).toEqual([]);
+    expect(page).toEqual([]);
+    expect(client).toEqual([]);
     expect(PROTOCOL_VERSION).toBe(1);
+    expect(
+      PAGE_BASELINE.tags.filter((tag) => (CLIENT_BASELINE.tags as readonly string[]).includes(tag)),
+    ).toEqual([]);
+    expect(
+      PAGE_ADDITIVE.tags.filter((tag) => (CLIENT_ADDITIVE.tags as readonly string[]).includes(tag)),
+    ).toEqual([]);
   });
 
-  it("fails a page field rename and an unlisted additive tag", () => {
-    const renamed = structuredClone(PAGE_ADDITIVE) as unknown as {
+  it("fails a client field rename and an unlisted additive tag", () => {
+    const renamed = structuredClone(CLIENT_ADDITIVE) as unknown as {
       tags: string[];
       fields: Record<string, string[]>;
       optionalFields: Record<string, string[]>;
       stages: string[];
     };
     renamed.fields.link = ["_tag", "route"];
-    expect(additiveViolations(PAGE_BASELINE, renamed, pageShapes(), [])).toHaveLength(1);
+    expect(additiveViolations(CLIENT_BASELINE, renamed, clientShapes(), [])).toHaveLength(1);
 
     expect(
       additiveViolations(
-        PAGE_BASELINE,
+        CLIENT_BASELINE,
         {
-          ...PAGE_ADDITIVE,
-          tags: ["session", "link", "export", "exportCancel", "exportProgress", "exportResult"],
+          ...CLIENT_ADDITIVE,
+          tags: ["link", "export", "exportCancel", "exportDone"],
         },
-        pageShapes(),
+        clientShapes(),
         [],
       ),
     ).toHaveLength(1);
+  });
+
+  it("fails an unlisted server additive tag", () => {
     expect(
       additiveViolations(
         PAGE_BASELINE,
@@ -329,33 +396,27 @@ describe("diagram block", () => {
   });
 });
 
-/** Both directions at version 1: seven pinned tags plus the additive members. */
+/** Server-to-page at version 1: four pinned tags plus the additive members. */
 const PAGE_BASELINE = {
   version: 1,
-  tags: ["ready", "snapshot", "patch", "error", "hello", "ack", "requestSnapshot"],
+  tags: ["ready", "snapshot", "patch", "error"],
   fields: {
     ready: ["_tag", "protocolVersion", "title", "fileName"],
     snapshot: ["_tag", "seq", "title", "blocks"],
     patch: ["_tag", "seq", "title", "order", "upserts", "removed"],
     error: ["_tag", "stage", "message", "failureStage"],
-    hello: ["_tag", "protocolVersion"],
-    ack: ["_tag"],
-    requestSnapshot: ["_tag"],
   },
   optionalFields: {
     ready: [],
     snapshot: [],
     patch: ["order"],
     error: ["failureStage"],
-    hello: [],
-    ack: [],
-    requestSnapshot: [],
   },
   stages: [],
 } as const;
 
 const PAGE_ADDITIVE = {
-  tags: ["session", "cursor", "link", "export", "exportCancel", "exportProgress", "exportResult"],
+  tags: ["session", "cursor", "exportProgress", "exportResult"],
   fields: {
     session: [
       "_tag",
@@ -371,22 +432,59 @@ const PAGE_ADDITIVE = {
       "themeMode",
       "exportFormat",
       "canExport",
+      "pageThemeLight",
+      "pageThemeDark",
+      "codeThemeLight",
+      "codeThemeDark",
     ],
     cursor: ["_tag", "blockId", "line", "fraction", "seq"],
-    link: ["_tag", "href"],
-    export: ["_tag", "format"],
-    exportCancel: ["_tag"],
     exportProgress: ["_tag", "stage", "fraction"],
     exportResult: ["_tag", "outcome", "fileName", "format"],
   },
   optionalFields: {
-    session: ["exportFormat", "canExport"],
+    session: [
+      "exportFormat",
+      "canExport",
+      "pageThemeLight",
+      "pageThemeDark",
+      "codeThemeLight",
+      "codeThemeDark",
+    ],
     cursor: [],
-    link: [],
-    export: [],
-    exportCancel: [],
     exportProgress: [],
     exportResult: [],
+  },
+  stages: [],
+} as const;
+
+/** Page-to-server at version 1: three pinned tags plus the additive members. */
+const CLIENT_BASELINE = {
+  version: 1,
+  tags: ["hello", "ack", "requestSnapshot"],
+  fields: {
+    hello: ["_tag", "protocolVersion"],
+    ack: ["_tag"],
+    requestSnapshot: ["_tag"],
+  },
+  optionalFields: {
+    hello: [],
+    ack: [],
+    requestSnapshot: [],
+  },
+  stages: [],
+} as const;
+
+const CLIENT_ADDITIVE = {
+  tags: ["link", "export", "exportCancel"],
+  fields: {
+    link: ["_tag", "href"],
+    export: ["_tag", "format", "codeThemeLight", "codeThemeDark"],
+    exportCancel: ["_tag"],
+  },
+  optionalFields: {
+    link: [],
+    export: ["codeThemeLight", "codeThemeDark"],
+    exportCancel: [],
   },
   stages: [],
 } as const;
@@ -413,8 +511,7 @@ const shapesOf = (
   });
 };
 
-/** Both directions: a client tag is as pinned as a server tag. */
-const pageShapes = (): readonly WireShape[] => [
-  ...shapesOf(ServerMessageSchema),
-  ...shapesOf(ClientMessageSchema),
-];
+/** Each direction has its own baseline and additive list: one shape, pinned once. */
+const pageShapes = (): readonly WireShape[] => shapesOf(ServerMessageSchema);
+
+const clientShapes = (): readonly WireShape[] => shapesOf(ClientMessageSchema);

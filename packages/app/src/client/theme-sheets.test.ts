@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { defaultDisplay } from "./display.ts";
+import { defaultDisplay, readDisplay } from "./display.ts";
 import { sheetLinks, type SheetLink } from "./session.ts";
 import { syncThemeSheets, type HeadDocument } from "./theme-sheets.ts";
 
@@ -66,6 +66,11 @@ const fakeHead = () => {
 /** The two mode sheets, without a session: the shape a plain page links. */
 const modeLinks = (): readonly SheetLink[] => sheetLinks(defaultDisplay(), null);
 
+const emptyStorage = (): Storage =>
+  ({
+    getItem: () => null,
+  }) as unknown as Storage;
+
 /** A configured session: markdown first, code last, as the cascade requires. */
 const configuredLinks = (): readonly SheetLink[] => [
   ...modeLinks(),
@@ -119,6 +124,22 @@ describe("syncThemeSheets", () => {
     expect(linkOf("light")?.getAttribute("href")).toBe(before);
   });
 
+  it("a configured code default swaps one slot's href and keeps the link", () => {
+    const { head, nodes, linkOf } = fakeHead();
+    syncThemeSheets(head, modeLinks());
+    const dark = linkOf("dark");
+
+    const display = readDisplay({
+      storage: emptyStorage(),
+      configured: { light: null, dark: "catppuccin-mocha" },
+    });
+    syncThemeSheets(head, sheetLinks(display, null));
+
+    expect(linkOf("dark")).toBe(dark);
+    expect(dark?.getAttribute("href")).toBe("/theme-sheets/catppuccin-mocha.css");
+    expect(nodes.map((node) => node.getAttribute("data-slot"))).toEqual(["light", "dark"]);
+  });
+
   it("keeps the configured sheets after the mode sheets, code last", () => {
     const { head, slots } = fakeHead();
     syncThemeSheets(head, configuredLinks());
@@ -159,5 +180,16 @@ describe("main.tsx", () => {
     expect(boot).toBeGreaterThanOrEqual(0);
     expect(sync).toBeGreaterThan(boot);
     expect(sync).toBeLessThan(root);
+  });
+
+  it("names both resolved code slots on the export send", () => {
+    const send =
+      /sendExport\.current = \(format\) =>[\s\S]{0,400}?\n      \}\);/u.exec(entrySource)?.[0] ??
+      "";
+
+    expect(send).toContain('_tag: "export"');
+    expect(send).toContain("format,");
+    expect(send).toContain("codeThemeLight: displayRef.current.light.id");
+    expect(send).toContain("codeThemeDark: displayRef.current.dark.id");
   });
 });

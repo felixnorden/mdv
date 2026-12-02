@@ -1,5 +1,6 @@
 import type { SessionMessage } from "@mdv/core/protocol";
 
+import { resolveSlot } from "./appearance.ts";
 import { sheetUrl, type Display } from "./display.ts";
 import type { PageThemeScheme } from "./page-theme.ts";
 
@@ -16,12 +17,20 @@ export type ThemeChoiceInput = {
 
 /**
  * Configuration first, then a stored manual toggle chosen under that same mode,
- * then the system preference. A stored toggle under another mode is discarded.
+ * then the system preference. One rule, called with the mode axis's own
+ * admission: `system` is admitted only as a stamp and as the absent default, so
+ * a toggle made with no configured mode still wins; a resolved `system` maps to
+ * the system preference, so no consumer ever sees it.
  */
 export const resolveSessionTheme = (input: ThemeChoiceInput): PageThemeScheme => {
-  const configured = input.configured ?? "system";
-  if (input.stored !== null && input.storedMode === configured) return input.stored;
-  return configured === "system" ? input.system : configured;
+  const resolved = resolveSlot({
+    pick: input.stored,
+    stamp: input.storedMode,
+    configured: input.configured ?? "system",
+    shipped: "system",
+    admits: (name) => name === "light" || name === "dark" || name === "system",
+  });
+  return resolved === "dark" ? "dark" : resolved === "light" ? "light" : input.system;
 };
 
 /** The heading is the session title, else the document title, else the file name. */

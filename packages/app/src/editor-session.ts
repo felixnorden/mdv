@@ -42,6 +42,9 @@ import { bindLine, endLine, type LogSink } from "./log-sink.ts";
 export type PageExportHandlers = {
   readonly request: (input: {
     readonly format: "pdf" | "html";
+    /** The page's resolved code slots; an older page omits both. */
+    readonly codeThemeLight?: string | null;
+    readonly codeThemeDark?: string | null;
     readonly send: (message: ServerMessage) => void;
   }) => Effect.Effect<void>;
   readonly cancel: (send: (message: ServerMessage) => void) => Effect.Effect<void>;
@@ -357,6 +360,10 @@ export const runEditorSession = (
           exportFormat: configuredExportFormat(),
           // A buffer with no path has no derivable destination, so no control renders.
           canExport: lastDocument !== null && lastDocument.path !== "",
+          pageThemeLight: stringOf(configuration, "theme.page_light"),
+          pageThemeDark: stringOf(configuration, "theme.page_dark"),
+          codeThemeLight: stringOf(configuration, "theme.code_light"),
+          codeThemeDark: stringOf(configuration, "theme.code_dark"),
         };
 
         yield* page.pushSession(member);
@@ -607,6 +614,11 @@ export const runEditorSession = (
                 format: input.format,
                 destination: null,
                 options: exportOptionEntries(configuration),
+                // The page's resolved slots ride beside the envelope, never in it.
+                pageCodeThemes: {
+                  light: input.codeThemeLight ?? null,
+                  dark: input.codeThemeDark ?? null,
+                },
                 browser: null,
                 configuration,
               },

@@ -13,22 +13,22 @@ carriers (`docs/editor-protocol.md`).
 
 ## Messages
 
-| Direction | `_tag`            | Fields                                                                                                                                                                       |
-| --------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| client→   | `hello`           | `protocolVersion`                                                                                                                                                            |
-| client→   | `ack`             | none. Readiness only; it triggers nothing.                                                                                                                                   |
-| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount, reload, retry, and restore.                                                                                                  |
-| client→   | `link`            | `href`: the mapped route the page produced (`/local/…`)                                                                                                                      |
-| client→   | `export`          | `format`: `pdf` or `html`; the configured default preselects it                                                                                                              |
-| client→   | `exportCancel`    | none. Cancels the one request this connection may have in flight.                                                                                                            |
-| server→   | `ready`           | `protocolVersion`, `title`, `fileName`                                                                                                                                       |
-| server→   | `snapshot`        | `seq`, `title`, `blocks`                                                                                                                                                     |
-| server→   | `patch`           | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                                                                       |
-| server→   | `error`           | `stage`, `message`, optional `failureStage`                                                                                                                                  |
-| server→   | `session`         | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode`, optional `exportFormat`, optional `canExport` |
-| server→   | `cursor`          | `blockId`, `line`, `fraction`, `seq`                                                                                                                                         |
-| server→   | `exportProgress`  | `stage`, `fraction`                                                                                                                                                          |
-| server→   | `exportResult`    | `outcome`, `fileName`, `format`                                                                                                                                              |
+| Direction | `_tag`            | Fields                                                                                                                                                                                                                                                                                 |
+| --------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| client→   | `hello`           | `protocolVersion`                                                                                                                                                                                                                                                                      |
+| client→   | `ack`             | none. Readiness only; it triggers nothing.                                                                                                                                                                                                                                             |
+| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount, reload, retry, and restore.                                                                                                                                                                                                            |
+| client→   | `link`            | `href`: the mapped route the page produced (`/local/…`)                                                                                                                                                                                                                                |
+| client→   | `export`          | `format`: `pdf` or `html`; optional `codeThemeLight` and `codeThemeDark`, the page's resolved code slots for the print mode                                                                                                                                                            |
+| client→   | `exportCancel`    | none. Cancels the one request this connection may have in flight.                                                                                                                                                                                                                      |
+| server→   | `ready`           | `protocolVersion`, `title`, `fileName`                                                                                                                                                                                                                                                 |
+| server→   | `snapshot`        | `seq`, `title`, `blocks`                                                                                                                                                                                                                                                               |
+| server→   | `patch`           | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                                                                                                                                                                                 |
+| server→   | `error`           | `stage`, `message`, optional `failureStage`                                                                                                                                                                                                                                            |
+| server→   | `session`         | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode`, optional `exportFormat`, optional `canExport`, optional `pageThemeLight`, optional `pageThemeDark`, optional `codeThemeLight`, optional `codeThemeDark` |
+| server→   | `cursor`          | `blockId`, `line`, `fraction`, `seq`                                                                                                                                                                                                                                                   |
+| server→   | `exportProgress`  | `stage`, `fraction`                                                                                                                                                                                                                                                                    |
+| server→   | `exportResult`    | `outcome`, `fileName`, `format`                                                                                                                                                                                                                                                        |
 
 A `WireBlock` is `{ id, hash, kind, range, hast, diagram? }`. `hast` is an
 unknown envelope field: the server sends a tree it just built, and the page
@@ -52,11 +52,28 @@ resolved path, no line, no options. The server resolves it against its local roo
 or drops it silently; a page with no editor attached answers nothing.
 `PROTOCOL_VERSION` stays `1`.
 
+`export` carries the closed format pair and, additively, the page's two resolved
+code slots. The server admits each supplied id through the theme registry for
+the print scheme and takes the supplied slot when it is admitted, else the
+export envelope's configured value, else the shipped sheet. An older page omits
+both fields and keeps the envelope's value. The supplied slots ride beside the
+nine-name option envelope and are never merged into it.
+
 `session` carries two optional export members. `exportFormat` is the configured
 `export.format`, so the sheet opens on the same default the CLI uses, and a page
 that receives no such member opens on `pdf`. `canExport` is `false` for a buffer
 with no path: the destination cannot be derived, so the page renders no control.
 Neither member is ever sent as a standalone frame.
+
+`session` also carries four optional appearance members: `pageThemeLight` and
+`pageThemeDark` are the configured `theme.page_light` and `theme.page_dark`
+defaults, and `codeThemeLight` and `codeThemeDark` are the configured
+`theme.code_light` and `theme.code_dark` sheet ids. Absent and `null` both mean
+"no configured default", so the page falls back to its shipped theme. The page
+resolves each slot with one total rule (a pick stamped under the configured
+default, else the configured default, else the shipped default). Before the first
+member arrives no default is known, so a stamped pick still paints; and the page
+never sends the resolution back.
 
 ## Export
 

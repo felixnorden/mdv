@@ -38,6 +38,10 @@
       "types": "./src/config/index.ts",
       "default": "./src/config/index.ts"
     },
+    "./theme": {
+      "types": "./src/theme/registry.ts",
+      "default": "./src/theme/registry.ts"
+    },
     "./log-directory": {
       "types": "./src/log-directory.ts",
       "default": "./src/log-directory.ts"

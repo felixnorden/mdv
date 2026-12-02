@@ -4,7 +4,9 @@
  * A pinned baseline entry must still exist with the same field names, order and
  * optionality. A schema tag or field outside the baseline passes only when the
  * same commit lists it in the additive set. A breaking edit therefore fails even
- * after a regenerate, while an additive one passes at the same version.
+ * after a regenerate, while an additive one passes at the same version. Each
+ * direction carries its own baseline and additive pair, so one shape is pinned
+ * once and neither pair shares a tag with the other.
  */
 
 export type WireShape = {

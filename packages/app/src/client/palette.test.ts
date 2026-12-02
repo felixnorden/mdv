@@ -60,17 +60,21 @@ const contrastShape = (foreground: string, background: string, label: string): v
   expect(ratio ?? 0, `${label} = ${ratio?.toFixed(2)}`).toBeGreaterThanOrEqual(MINIMUM_NON_TEXT);
 };
 
+/** Every block the file declares; the matrix is the file's own list, not a pair. */
+const MATRIX_THEMES = [...themes().keys()];
+
 describe("the project palette", () => {
   it("reads the same alias ratios styles.css declares", () => {
     expect(MUTED_PERCENT).toBe(75);
     expect(ACCENT_PERCENT).toBe(65);
   });
 
-  it("covers both schemes", () => {
-    expect([...themes().keys()]).toEqual(["mdv-light", "mdv-dark"]);
+  it("measures every declared block, skipping none", () => {
+    expect(MATRIX_THEMES).toEqual([...themes().keys()]);
+    expect(MATRIX_THEMES.length).toBeGreaterThanOrEqual(6);
   });
 
-  for (const name of ["mdv-light", "mdv-dark"]) {
+  for (const name of MATRIX_THEMES) {
     const theme = themes().get(name);
     if (theme === undefined) throw new Error(`no theme ${name}`);
 

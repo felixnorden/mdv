@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./app.tsx";
+import { resolveAppearance } from "./appearance.ts";
 import { applyView, type View } from "./axes.ts";
 import { bootView } from "./boot.ts";
 import {
@@ -73,8 +74,15 @@ const matchMedia = (query: string): { readonly matches: boolean } => window.matc
 const Live = () => {
   const [state, setState] = useState(emptyPreviewState);
   const [display, setDisplay] = useState(() => booted.display);
+  // The socket effect binds once, so the export send reads the live display here.
+  const displayRef = useRef(display);
+  displayRef.current = display;
   const [slots, setSlots] = useState(() => booted.slots);
   const [view, setView] = useState<View>(() => booted.view);
+  // Each control reads the latest committed view, so two preset axes clicked
+  // one after the other cannot write each other's old value back.
+  const viewRef = useRef(view);
+  viewRef.current = view;
   // The document is the task, so the inspector starts closed. The toolbar
   // button is always visible, which keeps it discoverable.
   const [inspector, setInspector] = useState<InspectorState>(() =>
@@ -114,21 +122,33 @@ const Live = () => {
     syncThemeSheets(document, sheetLinks(display, state.session));
   }, [display, state.session]);
 
-  // The member's configured mode wins; a manual toggle is remembered under it.
+  // One rule resolves both axes: a configured member wins over a pick stamped
+  // under another default, and the mode axis is resolved beside them.
   useEffect(() => {
     if (state.session === null) return;
+    const page = {
+      light: state.session.pageThemeLight ?? null,
+      dark: state.session.pageThemeDark ?? null,
+    };
+    const code = {
+      light: state.session.codeThemeLight ?? null,
+      dark: state.session.codeThemeDark ?? null,
+    };
+    const appearance = resolveAppearance({ page, code, storage: storage() });
     const colorMode = resolveSessionTheme({
       configured: state.session.themeMode,
       stored: readStoredColorMode({ storage: storage() }),
       storedMode: storage().getItem(THEME_MODE_KEY),
       system: systemColorMode({ matchMedia }),
     });
+    setSlots(appearance.page);
+    setDisplay(readDisplay({ storage: storage(), configured: code }));
     setView((current) =>
-      current.colorMode === colorMode
+      current.colorMode === colorMode && current.pageTheme === appearance.page[colorMode]
         ? current
-        : { ...current, colorMode, pageTheme: pageThemeOf(slots, colorMode) },
+        : { ...current, colorMode, pageTheme: appearance.page[colorMode] },
     );
-  }, [state.session, slots]);
+  }, [state.session]);
 
   // The export sheet is modal, so the document behind it must not scroll.
   const sheetOpen = state.export.sheet;
@@ -200,7 +220,13 @@ const Live = () => {
       },
     });
     sendLink.current = (href) => client.send({ _tag: "link", href });
-    sendExport.current = (format) => client.send({ _tag: "export", format });
+    sendExport.current = (format) =>
+      client.send({
+        _tag: "export",
+        format,
+        codeThemeLight: displayRef.current.light.id,
+        codeThemeDark: displayRef.current.dark.id,
+      });
     sendExportCancel.current = () => client.send({ _tag: "exportCancel" });
     // `pageshow` fires on the first load too; only a reported restore re-handshakes.
     const onPageShow = (event: PageTransitionEvent): void => {
@@ -248,24 +274,42 @@ const Live = () => {
         setDisplay((current) => toggleLineNumbers(current, { storage: storage() }))
       }
       onThemeChange={(slot, id) =>
-        setDisplay((current) => withTheme(current, slot, id, { storage: storage() }))
+        setDisplay((current) =>
+          withTheme(current, slot, id, {
+            storage: storage(),
+            configured:
+              (slot === "light" ? state.session?.codeThemeLight : state.session?.codeThemeDark) ??
+              null,
+          }),
+        )
       }
       onToggleMode={() => {
-        const colorMode = toggleColorMode(view.colorMode, { storage: storage() });
+        const current = viewRef.current;
+        const colorMode = toggleColorMode(current.colorMode, { storage: storage() });
         storage().setItem(THEME_MODE_KEY, state.session?.themeMode ?? "system");
-        setView({ ...view, colorMode, pageTheme: pageThemeOf(slots, colorMode) });
+        setView({ ...current, colorMode, pageTheme: pageThemeOf(slots, colorMode) });
       }}
       onPageThemeChange={(name) => {
-        const next = setPageTheme(slots, view.colorMode, name, { storage: storage() });
+        const current = viewRef.current;
+        const session = state.session;
+        const configured =
+          (current.colorMode === "light" ? session?.pageThemeLight : session?.pageThemeDark) ??
+          null;
+        const next = setPageTheme(slots, current.colorMode, name, {
+          storage: storage(),
+          configured,
+        });
         if (next === slots) return;
         setSlots(next);
-        setView({ ...view, pageTheme: pageThemeOf(next, view.colorMode) });
+        setView({ ...current, pageTheme: pageThemeOf(next, current.colorMode) });
       }}
       onPresetChange={(axis, value) => {
-        const next = setPreset({ width: view.width, scale: view.scale }, axis, value, {
+        const current = viewRef.current;
+        const next = setPreset({ width: current.width, scale: current.scale }, axis, value, {
           storage: storage(),
         });
-        setView({ ...view, width: next.width, scale: next.scale });
+        if (next.width === current.width && next.scale === current.scale) return;
+        setView({ ...current, width: next.width, scale: next.scale });
       }}
     />
   );

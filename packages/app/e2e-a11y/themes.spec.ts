@@ -5,10 +5,12 @@
  * half proves N line numbers and the exact copied source.
  */
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-server.ts";
 import { chooseCodeTheme, openPanel } from "./panel.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -338,5 +340,97 @@ test("the toolbar toggles paint hover and pressed from the page theme", async ({
   } finally {
     await server.stop();
     copy.stop();
+  }
+});
+
+test("a configured code theme repaints the fences in place", async ({ page }) => {
+  // Record the tags the page receives, so "repainted in place" also means no
+  // document frame arrived: the colours may move, the markup may not.
+  await page.addInitScript(() => {
+    const tags: string[] = [];
+    (window as unknown as { __frameTags: string[] }).__frameTags = tags;
+    const Original = window.WebSocket;
+    window.WebSocket = class extends Original {
+      constructor(...args: ConstructorParameters<typeof Original>) {
+        super(...args);
+        this.addEventListener("message", (event) => {
+          try {
+            tags.push(String((JSON.parse(String(event.data)) as { _tag: string })._tag));
+          } catch {
+            // A frame the page cannot read is the protocol's problem, not this case's.
+          }
+        });
+      }
+    };
+  });
+
+  const server = await startEditorPage({
+    configuration: [
+      { key: "theme.mode", value: "dark", source: "setup:theme.mode" },
+      {
+        key: "theme.code_dark",
+        value: "catppuccin-mocha",
+        source: "setup:theme.code_dark",
+      },
+    ],
+    document: {
+      path: join(tmpdir(), "notes.md"),
+      text: "# Fences\n\n\u0060\u0060\u0060js\nconst answer = 42;\n\u0060\u0060\u0060\n",
+    },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector(".shiki");
+    await expect
+      .poll(() => page.locator('link[data-slot="dark"]').getAttribute("href"))
+      .toBe("/theme-sheets/catppuccin-mocha.css");
+
+    const before = await fenceColours(page);
+    const fencesBefore = await page.evaluate(() => {
+      const fence = document.querySelector(".shiki");
+      (window as unknown as { __fence?: Element | null }).__fence = fence;
+      return document.querySelectorAll(".shiki").length;
+    });
+    const tagsBefore = await page.evaluate(
+      () => (window as unknown as { __frameTags: string[] }).__frameTags.length,
+    );
+
+    server.write({
+      _tag: "configuration",
+      editorProtocolVersion: 1,
+      values: [
+        { key: "theme.mode", value: "dark", source: "setup:theme.mode" },
+        { key: "theme.code_dark", value: "dark-plus", source: "setup:theme.code_dark" },
+      ],
+    });
+
+    const after = await waitForRepaint(page, before);
+
+    expect(after).toHaveLength(before.length);
+    for (const [index, colours] of after.entries()) {
+      expect(colours, `fence ${index}`).not.toEqual(before[index]);
+    }
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { __fence?: Element | null }).__fence ===
+          document.querySelector(".shiki"),
+      ),
+    ).toBe(true);
+    expect(await page.evaluate(() => document.querySelectorAll(".shiki").length)).toBe(
+      fencesBefore,
+    );
+
+    // The theme changed; the document did not, so no frame may replace it.
+    const tagsAfter = await page.evaluate(() =>
+      (window as unknown as { __frameTags: string[] }).__frameTags.slice(),
+    );
+    expect(
+      tagsAfter.slice(tagsBefore).filter((tag) => tag === "patch" || tag === "snapshot"),
+    ).toEqual([]);
+    expect(tagsAfter.slice(tagsBefore)).toEqual(["session"]);
+  } finally {
+    await server.stop();
   }
 });

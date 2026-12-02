@@ -1,3 +1,9 @@
+import {
+  codeSlotOf,
+  resolveAppearanceSlot,
+  resolveStoredSlot,
+  writeAppearanceSlot,
+} from "./appearance.ts";
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./theme-defaults.ts";
 import { THEME_OPTIONS, type ThemeOption } from "./theme-options.ts";
 
@@ -11,11 +17,6 @@ export type Display = {
   readonly light: ThemeOption;
   readonly dark: ThemeOption;
   readonly lineNumbers: boolean;
-};
-
-const KEY_OF: Record<ThemeSlot, string> = {
-  light: LIGHT_THEME_KEY,
-  dark: DARK_THEME_KEY,
 };
 
 /** Every offered theme of one mode: the one filter a selector and a read share. */
@@ -35,11 +36,21 @@ export const defaultDisplay = (): Display => ({
   lineNumbers: false,
 });
 
-/** A stored id when it is offered for that slot, else that slot's default. */
-export const readDisplay = (deps: { readonly storage: Storage }): Display => {
+/**
+ * A configured default or a stamped pick, resolved by the one rule. Before the
+ * first session member the configured pair is unknown, so a caller omits it and
+ * a stamped pick still paints: that is the boot path.
+ */
+export const readDisplay = (deps: {
+  readonly storage: Storage;
+  readonly configured?: { readonly light: string | null; readonly dark: string | null };
+}): Display => {
   const read = (slot: ThemeSlot): ThemeOption => {
-    const stored = deps.storage.getItem(KEY_OF[slot]);
-    return optionsForMode(slot).find((option) => option.id === stored) ?? defaultFor(slot);
+    const id =
+      deps.configured === undefined
+        ? resolveStoredSlot(codeSlotOf(slot), deps.storage)
+        : resolveAppearanceSlot(codeSlotOf(slot), deps.configured[slot], deps.storage);
+    return optionsForMode(slot).find((option) => option.id === id) ?? defaultFor(slot);
   };
 
   return {
@@ -62,16 +73,17 @@ export const toggleLineNumbers = (
 /** The one URL spelling, shared by the links and the tests. */
 export const sheetUrl = (id: string): string => `/theme-sheets/${id}.css`;
 
-/** Flip one slot, persist exactly that key, leave the other slot alone. */
+/** Flip one slot, persist its pick and its stamp, leave the other slot alone. */
 export const withTheme = (
   display: Display,
   slot: ThemeSlot,
   id: string,
-  deps: { readonly storage: Storage },
+  deps: { readonly storage: Storage; readonly configured: string | null },
 ): Display => {
   const option = optionsForMode(slot).find((entry) => entry.id === id);
   if (option === undefined) return display;
-
-  deps.storage.setItem(KEY_OF[slot], option.id);
+  if (!writeAppearanceSlot(codeSlotOf(slot), option.id, deps.configured, deps.storage)) {
+    return display;
+  }
   return { ...display, [slot]: option };
 };

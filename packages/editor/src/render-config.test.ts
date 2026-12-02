@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CONFIG_ERROR_FORMAT, configKeys } from "@mdv/core/config";
+import { themeNames } from "@mdv/core/theme";
 
 import { renderConfig } from "./render-config.ts";
 
@@ -37,6 +38,41 @@ describe("rendered configuration tables", () => {
         row.class === null ? "'class': v:null" : `'class': '${row.class}'`,
       );
     }
+  });
+
+  it("carries a scheme-scoped values list for every appearance key", () => {
+    const rowOf = (name: string) => {
+      const row = rendered.rows.find((entry) => entry.name === name);
+      if (row === undefined) throw new Error(`no rendered row ${name}`);
+      return row;
+    };
+    const expected = [
+      ["theme.page_light", "page", "light"],
+      ["theme.page_dark", "page", "dark"],
+      ["theme.code_light", "code", "light"],
+      ["theme.code_dark", "code", "dark"],
+    ] as const;
+
+    for (const [name, axis, scheme] of expected) {
+      const values = rowOf(name).values;
+
+      expect(values, name).toEqual(themeNames(axis, scheme));
+      expect(values.length, name).toBeGreaterThan(0);
+      expect(rendered.nvim.source, name).toContain(
+        `values = { ${values.map((value) => `"${value}"`).join(", ")} }`,
+      );
+      expect(rendered.vim.source, name).toContain(
+        `'values': [${values.map((value) => `'${value}'`).join(", ")}]`,
+      );
+    }
+
+    expect(new Set(rowOf("theme.page_light").values)).not.toEqual(
+      new Set(rowOf("theme.page_dark").values),
+    );
+    expect(new Set(rowOf("theme.code_light").values)).not.toEqual(
+      new Set(rowOf("theme.code_dark").values),
+    );
+    expect(rowOf("theme.print").values).toEqual(["light", "dark"]);
   });
 
   it("carries one identical error format string", () => {

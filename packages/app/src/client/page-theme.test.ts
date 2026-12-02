@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pageSlotOf } from "./appearance.ts";
 import {
   COLOR_MODE_KEY,
   defaultPageTheme,
@@ -21,6 +22,7 @@ const SCHEMES: readonly PageThemeScheme[] = ["light", "dark"];
 const fakeStorage = (values: Record<string, string> = {}) => {
   const data = new Map(Object.entries(values));
   const writes: Array<readonly [string, string]> = [];
+  const removals: string[] = [];
 
   const storage = {
     getItem: (key: string) => data.get(key) ?? null,
@@ -30,6 +32,7 @@ const fakeStorage = (values: Record<string, string> = {}) => {
     },
     removeItem: (key: string) => {
       data.delete(key);
+      removals.push(key);
     },
     clear: () => data.clear(),
     key: (index: number) => [...data.keys()][index] ?? null,
@@ -38,34 +41,63 @@ const fakeStorage = (values: Record<string, string> = {}) => {
     },
   } as Storage;
 
-  return { storage, writes };
+  return { storage, writes, removals, data };
 };
 
 const darkSystem = (query: string) => ({ matches: query.includes("dark") });
 const lightSystem = (query: string) => ({ matches: !query.includes("dark") });
 
 describe("PAGE_THEMES", () => {
-  it("offers three page themes per colour scheme", () => {
-    for (const scheme of SCHEMES) {
-      const themes = pageThemesFor(scheme);
-
-      expect(themes).toHaveLength(3);
-      expect(themes.every((theme) => theme.scheme === scheme)).toBe(true);
-      expect(themes.every((theme) => theme.name.length > 0)).toBe(true);
-      expect(themes.every((theme) => theme.label.length > 0)).toBe(true);
-    }
-  });
-
-  it("names the two project themes and the four daisyUI presets", () => {
+  it("offers ten page themes in a pinned catalogue order", () => {
     expect(PAGE_THEMES.map((theme) => theme.name)).toEqual([
       "mdv-light",
+      "catppuccin-latte",
       "corporate",
       "garden",
       "mdv-dark",
+      "catppuccin-frappe",
+      "catppuccin-macchiato",
+      "catppuccin-mocha",
       "dim",
       "dracula",
     ]);
     expect(new Set(PAGE_THEMES.map((theme) => theme.name)).size).toBe(PAGE_THEMES.length);
+    for (const scheme of SCHEMES) {
+      expect(pageThemesFor(scheme).every((theme) => theme.scheme === scheme)).toBe(true);
+    }
+  });
+
+  it("names each scheme's themes in catalogue order", () => {
+    expect(pageThemesFor("light").map((theme) => theme.name)).toEqual([
+      "mdv-light",
+      "catppuccin-latte",
+      "corporate",
+      "garden",
+    ]);
+    expect(pageThemesFor("dark").map((theme) => theme.name)).toEqual([
+      "mdv-dark",
+      "catppuccin-frappe",
+      "catppuccin-macchiato",
+      "catppuccin-mocha",
+      "dim",
+      "dracula",
+    ]);
+  });
+
+  it("carries every generated label, including the spelt flavours", () => {
+    expect(PAGE_THEMES.map((theme) => theme.label)).toEqual([
+      "Light",
+      "Catppuccin Latte",
+      "Corporate",
+      "Garden",
+      "Dark",
+      "Catppuccin Frappé",
+      "Catppuccin Macchiato",
+      "Catppuccin Mocha",
+      "Dim",
+      "Dracula",
+    ]);
+    expect(PAGE_THEMES.every((theme) => theme.label.length > 0)).toBe(true);
   });
 });
 
@@ -81,6 +113,15 @@ describe("isPageTheme", () => {
     expect(isPageTheme("garden", "dark")).toBe(false);
     expect(isPageTheme("garden", "light")).toBe(true);
     expect(isPageTheme("solarized", "light")).toBe(false);
+  });
+
+  it("keeps every Catppuccin flavor out of the other scheme's slot", () => {
+    for (const name of ["catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha"]) {
+      expect(isPageTheme(name, "light"), name).toBe(false);
+      expect(isPageTheme(name, "dark"), name).toBe(true);
+    }
+    expect(isPageTheme("catppuccin-latte", "dark")).toBe(false);
+    expect(isPageTheme("catppuccin-latte", "light")).toBe(true);
   });
 });
 
@@ -125,6 +166,7 @@ describe("setPageTheme", () => {
 
     const next = setPageTheme({ light: "mdv-light", dark: "mdv-dark" }, "dark", "dracula", {
       storage,
+      configured: null,
     });
 
     expect(next).toEqual({ light: "mdv-light", dark: "dracula" });
@@ -135,8 +177,36 @@ describe("setPageTheme", () => {
     const { storage, writes } = fakeStorage();
     const slots = { light: "mdv-light", dark: "mdv-dark" };
 
-    expect(setPageTheme(slots, "dark", "garden", { storage })).toBe(slots);
+    expect(setPageTheme(slots, "dark", "garden", { storage, configured: null })).toBe(slots);
     expect(writes).toEqual([]);
+  });
+
+  it("stores the configured default as the pick's stamp", () => {
+    const { storage, data } = fakeStorage();
+
+    setPageTheme({ light: "mdv-light", dark: "catppuccin-mocha" }, "dark", "dracula", {
+      storage,
+      configured: "catppuccin-mocha",
+    });
+
+    expect(data.get(PAGE_THEME_DARK_KEY)).toBe("dracula");
+    expect(data.get(pageSlotOf("dark").stamp)).toBe("catppuccin-mocha");
+    expect(data.get(PAGE_THEME_LIGHT_KEY)).toBeUndefined();
+    expect(data.get(pageSlotOf("light").stamp)).toBeUndefined();
+  });
+
+  it("clears the stamp when no configured default exists", () => {
+    const { storage, data } = fakeStorage({
+      [pageSlotOf("dark").stamp]: "catppuccin-mocha",
+    });
+
+    setPageTheme({ light: "mdv-light", dark: "mdv-dark" }, "dark", "dracula", {
+      storage,
+      configured: null,
+    });
+
+    expect(data.get(PAGE_THEME_DARK_KEY)).toBe("dracula");
+    expect(data.get(pageSlotOf("dark").stamp)).toBeUndefined();
   });
 });
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { configKeys, type ConfigKey } from "./declaration.ts";
+import { configClassOf, configKeys, type ConfigKey } from "./declaration.ts";
 
 const requirementsPath = fileURLToPath(
   new URL("../../../../docs/requirements.md", import.meta.url),
@@ -150,13 +150,131 @@ const compareKeyTables = (rows: readonly KeyRow[], declared: readonly ConfigKey[
 
 const realRows = (): readonly KeyRow[] => parseKeyRows(readFileSync(requirementsPath, "utf8"));
 
+/** The six §1.1 status tables, each ending where the next section starts. */
+const STATUS_SECTIONS = [
+  ["### Done", "### Configuration keys"],
+  ["### Narrowed", "### Measured"],
+  ["### Measured", "### Miss"],
+  ["### Miss", "### Partial"],
+  ["### Partial", "### Not started"],
+  ["### Not started", "## 2. Baseline analysis"],
+] as const;
+
+const REQUIREMENT_ID = /^\|\s*([A-Z]{2,3}-\d+)\s*\|/u;
+const ID_TOKEN = /\b([A-Z]{2,3}-\d+)\b/gu;
+
+/** A §1.1 status row's first cell is the id the row implements. */
+const statusIds = (text: string): ReadonlySet<string> => {
+  const ids = new Set<string>();
+  for (const [heading, next] of STATUS_SECTIONS) {
+    for (const line of sectionOf(text, heading, next).split("\n")) {
+      const found = REQUIREMENT_ID.exec(line.trim());
+      if (found?.[1] !== undefined) ids.add(found[1]);
+    }
+  }
+  return ids;
+};
+
+/** Every requirement id §5.3 or §5.4 names, in any cell of a table row. */
+const citedIds = (text: string): ReadonlySet<string> => {
+  const ids = new Set<string>();
+  for (const section of [
+    sectionOf(text, "### 5.3 New settings", "### 5.4"),
+    sectionOf(text, "### 5.4 Vim variable names", "## 6."),
+  ]) {
+    for (const line of section.split("\n")) {
+      if (!line.trimStart().startsWith("|")) continue;
+      for (const match of line.matchAll(ID_TOKEN)) ids.add(match[1] ?? "");
+    }
+  }
+  return ids;
+};
+
+/** A cited id without a §1.1 status row is a claim with no record. */
+const missingRequirementRows = (text: string): readonly string[] => {
+  const documented = statusIds(text);
+  return [...citedIds(text)].filter((id) => !documented.has(id)).toSorted();
+};
+
 const replaced = (
   rows: readonly KeyRow[],
   key: string,
   patch: Partial<KeyRow>,
 ): readonly KeyRow[] => rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
 
+/** EVERY §5 key is in the class table, and its class cell is the declaration's. */
+type ClassRow = {
+  readonly key: string;
+  readonly class: string;
+  readonly disposition: string;
+};
+
+const classRows = (text: string): readonly ClassRow[] =>
+  tableRows(sectionOf(text, "### Configuration keys", "### Narrowed")).map((cells) => ({
+    key: codeOf(cells[0] ?? ""),
+    class: cells[1] ?? "",
+    disposition: cells[2] ?? "",
+  }));
+
+describe("§1.1 configuration class table", () => {
+  it("states every key's class as the declaration does", () => {
+    const rows = classRows(readFileSync(requirementsPath, "utf8"));
+
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.class, row.key).toBe(configClassOf(row.key) ?? "container");
+    }
+  });
+
+  it("states each appearance row's disposition from its class", () => {
+    const rows = classRows(readFileSync(requirementsPath, "utf8"));
+    const appearance = rows.filter((row) => /^theme\.(?:page|code)_(?:light|dark)$/u.test(row.key));
+
+    expect(appearance.map((row) => row.key)).toEqual([
+      "theme.code_dark",
+      "theme.code_light",
+      "theme.page_dark",
+      "theme.page_light",
+    ]);
+
+    for (const row of appearance) {
+      if (configClassOf(row.key) === "page-display") {
+        expect(row.disposition, row.key).toBe("behaviour: TH-11");
+      } else {
+        expect(row.disposition, row.key).toMatch(/^accept-and-validate: /u);
+      }
+    }
+  });
+});
+
 describe("§5 configuration documentation", () => {
+  it("cites only requirement ids that have a §1.1 status row", () => {
+    expect(missingRequirementRows(readFileSync(requirementsPath, "utf8"))).toEqual([]);
+  });
+
+  it("cites TH-11 on the page keys and TH-3 on the code keys", () => {
+    const text = readFileSync(requirementsPath, "utf8");
+    const rows = tableRows(sectionOf(text, "### 5.3 New settings", "### 5.4"));
+    const requirementOf = new Map(
+      rows.map((cells) => [codeOf(cells[0] ?? ""), cells[2] ?? ""] as const),
+    );
+
+    expect(requirementOf.get("theme.page_light")).toBe("TH-11");
+    expect(requirementOf.get("theme.page_dark")).toBe("TH-11");
+    expect(requirementOf.get("theme.code_light")).toBe("TH-3");
+    expect(requirementOf.get("theme.code_dark")).toBe("TH-3");
+    expect(requirementOf.get("theme.print")).toBe("TH-7");
+  });
+
+  it("does not count a class table's disposition as a status row", () => {
+    const text = readFileSync(requirementsPath, "utf8");
+    const doctored = text.replace(/^\| TH-11 \|.*$/mu, "");
+
+    expect(doctored).not.toBe(text);
+    // §5.3 still cites TH-11 and the class table still names it in a Disposition.
+    expect(missingRequirementRows(doctored)).toEqual(["TH-11"]);
+  });
+
   it("compares documented keys, defaults and Vim names with the declaration", () => {
     const rows = realRows();
     const declared = configKeys();

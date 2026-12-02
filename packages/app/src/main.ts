@@ -12,7 +12,7 @@ import {
   type DocumentModel,
 } from "@mdv/core";
 import { logDirectoryFrom } from "@mdv/core/log-directory";
-import { exportOptionsOf, type ExportOptions } from "@mdv/core/export";
+import { exportOptionsOf, withPageCodeTheme, type ExportOptions } from "@mdv/core/export";
 import {
   configurationErrorMessage,
   projectRenderOptions,
@@ -464,13 +464,16 @@ const runEditor = (
       Path.Path | FileSystem.FileSystem | Digest.Digest
     > =>
       Effect.gen(function* () {
-        const options = yield* Effect.fromResult(exportOptionsOf(request.options)).pipe(
-          Effect.mapError((rejection) =>
-            ExportFailure.make({
-              stage: "build",
-              message: configurationErrorMessage(rejection),
-            }),
+        const options = withPageCodeTheme(
+          yield* Effect.fromResult(exportOptionsOf(request.options)).pipe(
+            Effect.mapError((rejection) =>
+              ExportFailure.make({
+                stage: "build",
+                message: configurationErrorMessage(rejection),
+              }),
+            ),
           ),
+          request.pageCodeThemes,
         );
         yield* ensureClient.pipe(
           Effect.mapError((error) =>

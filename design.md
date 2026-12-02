@@ -471,6 +471,8 @@ Specified for the roadmap; not built.
 | Group      | Control             | Key                     | Kind                            |
 | ---------- | ------------------- | ----------------------- | ------------------------------- |
 | Appearance | Theme mode          | `theme.mode`            | Dropdown: system, light, dark   |
+| Appearance | Page theme (light)  | `theme.page_light`      | Dropdown, generated list        |
+| Appearance | Page theme (dark)   | `theme.page_dark`       | Dropdown, generated list        |
 | Appearance | Code theme (light)  | `theme.code_light`      | Dropdown, generated list        |
 | Appearance | Code theme (dark)   | `theme.code_dark`       | Dropdown, generated list        |
 | Appearance | Markdown CSS        | `theme.markdown_css`    | Text field, absolute path       |

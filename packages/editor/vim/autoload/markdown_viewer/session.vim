@@ -901,7 +901,7 @@ function! s:Toggle(session, bufnr) abort
   endif
 endfunction
 
-" The nine `process` keys, declaration order; the server re-validates them.
+" The nine export keys, declaration order; the server re-validates them.
 function! s:ExportOptions(normalized) abort
   let l:options = []
   for l:key in markdown_viewer#generated#config#get().keys

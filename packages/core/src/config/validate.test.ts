@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { configKeys } from "./declaration.ts";
+import { themeNames } from "../theme/registry.ts";
 import { validateConfiguration } from "./validate.ts";
 
 const nonContainer = (): number => configKeys().filter((key) => !key.container).length;
@@ -84,6 +85,39 @@ describe("server configuration validation", () => {
         expect(result.rejection.source, key).toBe("setup:x");
       }
     }
+  });
+
+  it("rejects a page theme name its key does not admit, with the four fields", () => {
+    const result = validateConfiguration([
+      { key: "theme.page_light", value: "dracula", source: "setup:theme.page_light" },
+    ]);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.rejection).toEqual({
+      reason: "type",
+      key: "theme.page_light",
+      expected: themeNames("page", "light").join("|"),
+      received: "dracula",
+      source: "setup:theme.page_light",
+    });
+  });
+
+  it("accepts a legal page theme name from the frame", () => {
+    const result = validateConfiguration([
+      {
+        key: "theme.page_dark",
+        value: "catppuccin-mocha",
+        source: "g:markdown_viewer_theme_page_dark",
+      },
+    ]);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.config.values["theme.page_dark"]).toEqual({
+      value: "catppuccin-mocha",
+      source: "g:markdown_viewer_theme_page_dark",
+    });
   });
 
   it("rejects a values member that is not an array", () => {

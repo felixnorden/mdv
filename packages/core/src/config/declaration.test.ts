@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { themeNames } from "../theme/registry.ts";
 import {
   CONFIG_ERROR_FORMAT,
   configAliasOf,
@@ -109,6 +110,67 @@ describe("configuration declaration", () => {
     expect(configAliasOf("preview.width")).toBeNull();
     expect(configVimNameOf("preview.width")).toBe("g:markdown_viewer_preview_width");
     expect(configVimNameOf("preview.auto_start")).toBe("g:markdown_viewer_auto_start");
+  });
+
+  it("declares each appearance key's admitted names from the registry", () => {
+    const appearance = [
+      ["theme.page_light", "page", "light"],
+      ["theme.page_dark", "page", "dark"],
+      ["theme.code_light", "code", "light"],
+      ["theme.code_dark", "code", "dark"],
+    ] as const;
+
+    for (const [name, axis, scheme] of appearance) {
+      const declared = key(name);
+
+      expect(declared.values, name).toEqual(themeNames(axis, scheme));
+      expect(declared.values.length, name).toBeGreaterThan(0);
+      expect(declared.default, name).toBeNull();
+      expect(declared.type, name).toBe("string");
+    }
+  });
+
+  it("admits no name of the other scheme on either light or dark key", () => {
+    for (const [light, dark] of [
+      ["theme.page_light", "theme.page_dark"],
+      ["theme.code_light", "theme.code_dark"],
+    ] as const) {
+      const lightValues = new Set(key(light).values);
+
+      expect(
+        key(dark).values.filter((value) => lightValues.has(value)),
+        light,
+      ).toEqual([]);
+    }
+  });
+
+  it("classifies all four appearance keys as page-display", () => {
+    expect(configClassOf("theme.page_light")).toBe("page-display");
+    expect(configClassOf("theme.page_dark")).toBe("page-display");
+    expect(configClassOf("theme.code_light")).toBe("page-display");
+    expect(configClassOf("theme.code_dark")).toBe("page-display");
+  });
+
+  it("leaves the seven process keys in their class", () => {
+    for (const key of [
+      "export.footer",
+      "export.format",
+      "export.header",
+      "export.margins",
+      "export.page_size",
+      "export.toc",
+      "theme.print",
+    ]) {
+      expect(configClassOf(key), key).toBe("process");
+    }
+  });
+
+  it("admits exactly the closed print pair and keeps its default and class", () => {
+    const declared = key("theme.print");
+
+    expect(declared.values).toEqual(["light", "dark"]);
+    expect(declared.default).toBe("light");
+    expect(declared.class).toBe("process");
   });
 
   it("renders one four-field message from a rejection", () => {

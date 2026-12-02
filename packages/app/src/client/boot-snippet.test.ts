@@ -95,7 +95,25 @@ describe("prePaintScript", () => {
     });
   });
 
-  it("carries every shipped page theme name", () => {
-    for (const theme of PAGE_THEMES) expect(prePaintScript).toContain(`"${theme.name}"`);
+  it("bakes exactly the catalogue's names, one ordered list per scheme", () => {
+    const literal = /var themes = (\{[^;]*\});/u.exec(prePaintScript)?.[1];
+    if (literal === undefined) throw new Error("the snippet bakes no theme list");
+
+    const baked = JSON.parse(literal) as Record<string, readonly string[]>;
+
+    expect(baked).toEqual({
+      light: PAGE_THEMES.filter((theme) => theme.scheme === "light").map((theme) => theme.name),
+      dark: PAGE_THEMES.filter((theme) => theme.scheme === "dark").map((theme) => theme.name),
+    });
+    expect(Object.values(baked).flat().toSorted()).toEqual(
+      PAGE_THEMES.map((theme) => theme.name).toSorted(),
+    );
+  });
+
+  it("names no configured source: storage and the shipped defaults only", () => {
+    expect(prePaintScript).toContain("sessionStorage");
+    expect(prePaintScript).not.toMatch(
+      /pageTheme(?:Light|Dark)|codeTheme(?:Light|Dark)|theme\.(?:page|code)_|configured/u,
+    );
   });
 });

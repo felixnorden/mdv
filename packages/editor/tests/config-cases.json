@@ -74,6 +74,8 @@
           "markdown_viewer_theme_code_light": "light-plus",
           "markdown_viewer_markdown_css": "/markdown.css",
           "markdown_viewer_theme": "dark",
+          "markdown_viewer_theme_page_light": "corporate",
+          "markdown_viewer_theme_page_dark": "catppuccin-mocha",
           "markdown_viewer_theme_print": "dark"
         }
       },
@@ -140,6 +142,8 @@
           "theme.code_light": "light-plus",
           "theme.markdown_css": "/markdown.css",
           "theme.mode": "dark",
+          "theme.page_light": "corporate",
+          "theme.page_dark": "catppuccin-mocha",
           "theme.print": "dark"
         },
         "sources": {
@@ -188,6 +192,8 @@
           "theme.code_light": "g:markdown_viewer_theme_code_light",
           "theme.markdown_css": "g:markdown_viewer_markdown_css",
           "theme.mode": "g:markdown_viewer_theme",
+          "theme.page_light": "g:markdown_viewer_theme_page_light",
+          "theme.page_dark": "g:markdown_viewer_theme_page_dark",
           "theme.print": "g:markdown_viewer_theme_print"
         },
         "warnings": 0
@@ -342,6 +348,83 @@
           "diagonal",
           "g:mkdp_preview_options.sync_scroll_type"
         ]
+      }
+    },
+    {
+      "name": "a page theme outside its scheme is refused and falls back to nil",
+      "settings": {
+        "nvim": {
+          "setup": {
+            "theme": {
+              "page_light": "dracula"
+            }
+          }
+        },
+        "g": {
+          "markdown_viewer_theme_page_light": "dracula"
+        }
+      },
+      "expect": {
+        "sources": {
+          "theme.page_light": "default"
+        },
+        "warnings": 1,
+        "messageContains": [
+          "theme.page_light",
+          "dracula",
+          "mdv-light|catppuccin-latte|corporate|garden"
+        ]
+      }
+    },
+    {
+      "name": "a page theme on a code key is refused and falls back to nil",
+      "settings": {
+        "nvim": {
+          "setup": {
+            "theme": {
+              "code_dark": "dracula"
+            }
+          }
+        },
+        "g": {
+          "markdown_viewer_theme_code_dark": "dracula"
+        }
+      },
+      "expect": {
+        "sources": {
+          "theme.code_dark": "default"
+        },
+        "warnings": 1,
+        "messageContains": [
+          "theme.code_dark",
+          "dracula",
+          "catppuccin-frappe|catppuccin-macchiato|catppuccin-mocha|dark-plus|github-dark-default|github-dark-high-contrast|slack-dark"
+        ]
+      }
+    },
+    {
+      "name": "a print mode outside the closed pair warns once and falls back",
+      "settings": {
+        "nvim": {
+          "setup": {
+            "theme": {
+              "print": "auto"
+            }
+          }
+        },
+        "g": {
+          "markdown_viewer_theme_print": "auto"
+        }
+      },
+      "expect": {
+        "values": {
+          "theme.print": "light"
+        },
+        "sources": {
+          "theme.print": "default"
+        },
+        "warnings": 1,
+        "messageContains": ["theme.print", "light|dark", "auto"]
       }
     },
     {

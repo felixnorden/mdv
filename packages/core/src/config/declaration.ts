@@ -11,6 +11,8 @@
 
 import { Match } from "effect";
 
+import { themeNames } from "../theme/registry.ts";
+
 /** What consumes a key's value. `process` is accepted, validated, never sent. */
 export type ConfigValueClass = "editor" | "endpoint" | "render" | "page-display" | "process";
 
@@ -46,6 +48,10 @@ export type ConfigRejection = {
   readonly received: string;
   readonly source: string;
 };
+
+/** The four appearance keys differ only in (axis, scheme); a key is never a branch. */
+const appearanceValues = (axis: "page" | "code", scheme: "light" | "dark"): readonly string[] =>
+  themeNames(axis, scheme);
 
 const entry = (
   name: string,
@@ -272,8 +278,16 @@ const DECLARED: readonly ConfigKey[] = [
     aliasScope: "global",
     class: "page-display",
   }),
-  entry("theme.code_dark", "string", { default: null, class: "process" }),
-  entry("theme.code_light", "string", { default: null, class: "process" }),
+  entry("theme.code_dark", "string", {
+    values: appearanceValues("code", "dark"),
+    default: null,
+    class: "page-display",
+  }),
+  entry("theme.code_light", "string", {
+    values: appearanceValues("code", "light"),
+    default: null,
+    class: "page-display",
+  }),
   entry("theme.markdown_css", "string", {
     default: null,
     alias: "markdown_css",
@@ -287,7 +301,21 @@ const DECLARED: readonly ConfigKey[] = [
     aliasScope: "global",
     class: "page-display",
   }),
-  entry("theme.print", "string", { default: "light", class: "process" }),
+  entry("theme.page_dark", "string", {
+    values: appearanceValues("page", "dark"),
+    default: null,
+    class: "page-display",
+  }),
+  entry("theme.page_light", "string", {
+    values: appearanceValues("page", "light"),
+    default: null,
+    class: "page-display",
+  }),
+  entry("theme.print", "string", {
+    default: "light",
+    values: ["light", "dark"],
+    class: "process",
+  }),
 ];
 
 /** Every declared key, sorted by dotted name, the container row included. */

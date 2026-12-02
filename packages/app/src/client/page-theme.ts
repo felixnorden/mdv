@@ -1,7 +1,13 @@
+import { shippedTheme, THEMES } from "@mdv/core/theme";
+
+import { pageSlotOf, resolveStoredSlot, writeAppearanceSlot } from "./appearance.ts";
+
+export { PAGE_THEME_DARK_KEY, PAGE_THEME_LIGHT_KEY } from "./appearance.ts";
+
 export type PageThemeScheme = "light" | "dark";
 
 export type PageTheme = {
-  /** A daisyUI built-in theme name. */
+  /** A daisyUI theme name. */
   readonly name: string;
   /** What the picker shows. */
   readonly label: string;
@@ -9,21 +15,24 @@ export type PageTheme = {
 };
 
 /**
- * The one enumeration the pickers, boot, the pre-paint snippet, the plugin
- * configuration test, and the contrast matrix read. Six names: three per scheme.
- * The two project themes are declared in daisyui.css; the rest ship with daisyUI.
+ * The project's default pair, generated from the blocks that declare the
+ * shipped markers in daisyui.css.
  */
-export const DEFAULT_LIGHT_PAGE_THEME = "mdv-light";
-export const DEFAULT_DARK_PAGE_THEME = "mdv-dark";
+export const DEFAULT_LIGHT_PAGE_THEME = shippedTheme("page", "light");
+export const DEFAULT_DARK_PAGE_THEME = shippedTheme("page", "dark");
 
-export const PAGE_THEMES: readonly PageTheme[] = [
-  { name: DEFAULT_LIGHT_PAGE_THEME, label: "Light", scheme: "light" },
-  { name: "corporate", label: "Corporate", scheme: "light" },
-  { name: "garden", label: "Garden", scheme: "light" },
-  { name: DEFAULT_DARK_PAGE_THEME, label: "Dark", scheme: "dark" },
-  { name: "dim", label: "Dim", scheme: "dark" },
-  { name: "dracula", label: "Dracula", scheme: "dark" },
-];
+/**
+ * The one enumeration the pickers, boot, the pre-paint snippet, the plugin
+ * configuration test, and the contrast matrix read. Ten names, projected from
+ * the generated registry in catalogue order: the light group, then the dark one.
+ */
+export const PAGE_THEMES: readonly PageTheme[] = THEMES.filter((entry) =>
+  entry.axes.includes("page"),
+).map((entry) => ({
+  name: entry.name,
+  label: entry.label,
+  scheme: entry.schemes[0] === "dark" ? "dark" : "light",
+}));
 
 export const pageThemesFor = (scheme: PageThemeScheme): readonly PageTheme[] =>
   PAGE_THEMES.filter((theme) => theme.scheme === scheme);
@@ -35,31 +44,23 @@ export const defaultPageTheme = (scheme: PageThemeScheme): string =>
 export const isPageTheme = (name: string, scheme: PageThemeScheme): boolean =>
   pageThemesFor(scheme).some((theme) => theme.name === name);
 
-export const PAGE_THEME_LIGHT_KEY = "preview-page-theme-light";
-export const PAGE_THEME_DARK_KEY = "preview-page-theme-dark";
 export const COLOR_MODE_KEY = "preview-color-mode";
 
 export type PageThemeSlots = { readonly light: string; readonly dark: string };
 
 type MatchMedia = (query: string) => { readonly matches: boolean };
 
-const KEY_OF: Record<PageThemeScheme, string> = {
-  light: PAGE_THEME_LIGHT_KEY,
-  dark: PAGE_THEME_DARK_KEY,
-};
-
 const isColorMode = (value: string | null): value is PageThemeScheme =>
   value === "light" || value === "dark";
 
-const readSlot = (scheme: PageThemeScheme, storage: Storage): string => {
-  const stored = storage.getItem(KEY_OF[scheme]);
-  return stored !== null && isPageTheme(stored, scheme) ? stored : defaultPageTheme(scheme);
-};
-
-/** One validated name per slot; the stored value never decides the mode. */
+/**
+ * One validated name per slot; the stored value never decides the mode. The boot
+ * path has no session, so no configured default is known and a stamped pick
+ * still paints.
+ */
 export const readPageTheme = (deps: { readonly storage: Storage }): PageThemeSlots => ({
-  light: readSlot("light", deps.storage),
-  dark: readSlot("dark", deps.storage),
+  light: resolveStoredSlot(pageSlotOf("light"), deps.storage),
+  dark: resolveStoredSlot(pageSlotOf("dark"), deps.storage),
 });
 
 /** A stored manual choice wins; otherwise the system preference decides. */
@@ -79,15 +80,17 @@ export const readStoredColorMode = (deps: {
 export const systemColorMode = (deps: { readonly matchMedia: MatchMedia }): PageThemeScheme =>
   deps.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
-/** Persist one slot, and only when the name belongs to that scheme. */
+/** Persist one slot and its stamp, and only when the name belongs to that scheme. */
 export const setPageTheme = (
   slots: PageThemeSlots,
   scheme: PageThemeScheme,
   name: string,
-  deps: { readonly storage: Storage },
+  deps: { readonly storage: Storage; readonly configured: string | null },
 ): PageThemeSlots => {
   if (!isPageTheme(name, scheme)) return slots;
-  deps.storage.setItem(KEY_OF[scheme], name);
+  if (!writeAppearanceSlot(pageSlotOf(scheme), name, deps.configured, deps.storage)) {
+    return slots;
+  }
   return { ...slots, [scheme]: name };
 };
 

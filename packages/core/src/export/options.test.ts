@@ -2,7 +2,7 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { rejectionMessage } from "../config/validate.ts";
-import { exportOptionsOf, type ExportOptions } from "./options.ts";
+import { exportOptionsOf, withPageCodeTheme, type ExportOptions } from "./options.ts";
 
 const optionsOf = (values: unknown): ExportOptions => Result.getOrThrow(exportOptionsOf(values));
 
@@ -78,9 +78,7 @@ describe("export options", () => {
     });
   });
 
-  it("accepts a dark print theme but builds the light document", () => {
-    // Dark export ships later. Until then the key is validated and ignored, so
-    // a stale adapter cell cannot produce a half-styled dark file.
+  it("reads the configured print theme and selects that sheet slot", () => {
     const dark = optionsOf([
       { key: "theme.print", value: "dark", source: "g:markdown_viewer_theme_print" },
     ]);
@@ -88,8 +86,60 @@ describe("export options", () => {
       { key: "theme.print", value: "light", source: "g:markdown_viewer_theme_print" },
     ]);
 
-    expect(dark.printTheme).toBe("light");
+    expect(dark.printTheme).toBe("dark");
     expect(light.printTheme).toBe("light");
+  });
+
+  it("let the page's supplied slot win over the envelope's configured value", () => {
+    const options = optionsOf([
+      { key: "theme.print", value: "dark", source: "g:markdown_viewer_theme_print" },
+      { key: "theme.code_dark", value: "dark-plus", source: "g:markdown_viewer_theme_code_dark" },
+    ]);
+
+    const supplied = withPageCodeTheme(options, {
+      light: "light-plus",
+      dark: "catppuccin-mocha",
+    });
+
+    expect(supplied.codeSheets.dark).toBe("catppuccin-mocha");
+    expect(supplied.codeSheets.light).toBeNull();
+    expect(supplied.printTheme).toBe("dark");
+  });
+
+  it("falls back to the envelope's configured value for an unadmitted supplied id", () => {
+    const options = optionsOf([
+      { key: "theme.print", value: "dark", source: "g:markdown_viewer_theme_print" },
+      { key: "theme.code_dark", value: "dark-plus", source: "g:markdown_viewer_theme_code_dark" },
+    ]);
+
+    // `dracula` is a page preset, not a committed code sheet.
+    const supplied = withPageCodeTheme(options, { light: null, dark: "dracula" });
+
+    expect(supplied.codeSheets.dark).toBe("dark-plus");
+  });
+
+  it("leaves an untouched print mode's opposite slot alone", () => {
+    const options = optionsOf([
+      { key: "theme.print", value: "dark", source: "g:markdown_viewer_theme_print" },
+      {
+        key: "theme.code_light",
+        value: "light-plus",
+        source: "g:markdown_viewer_theme_code_light",
+      },
+    ]);
+
+    const supplied = withPageCodeTheme(options, { light: "github-light", dark: null });
+
+    expect(supplied.codeSheets).toEqual({ light: "light-plus", dark: null });
+  });
+
+  it("keeps the envelope's own resolution when the page supplies nothing", () => {
+    const options = optionsOf([
+      { key: "theme.print", value: "dark", source: "g:markdown_viewer_theme_print" },
+      { key: "theme.code_dark", value: "dark-plus", source: "g:markdown_viewer_theme_code_dark" },
+    ]);
+
+    expect(withPageCodeTheme(options, undefined)).toBe(options);
   });
 
   it("rejects a key the export does not read", () => {

@@ -95,6 +95,14 @@ const SessionSchema = Schema.Struct({
   exportFormat: Schema.optionalKey(Schema.Literals(EXPORT_FORMATS)),
   // False for a buffer with no path: the destination cannot be derived.
   canExport: Schema.optionalKey(Schema.Boolean),
+  // The configured per-scheme page defaults; absent and null both mean "use the
+  // shipped default". Additive at version 1, listed in protocol.test.ts.
+  pageThemeLight: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  pageThemeDark: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  // The configured per-scheme code defaults; absent and null both mean "use the
+  // shipped sheet". Additive at version 1, listed in protocol.test.ts.
+  codeThemeLight: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  codeThemeDark: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
 /** Server-to-page only. `seq` is the document seq the cursor resolved against. */
@@ -127,6 +135,11 @@ const LinkSchema = Schema.Struct({
 const ExportSchema = Schema.Struct({
   _tag: Schema.Literal("export"),
   format: Schema.Literals(EXPORT_FORMATS),
+  // The page's resolved code slots; absent from an older page, which keeps the
+  // envelope's value. Additive at version 1, listed in protocol.test.ts's
+  // CLIENT_ADDITIVE.
+  codeThemeLight: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  codeThemeDark: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
 const ExportCancelSchema = Schema.Struct({ _tag: Schema.Literal("exportCancel") });

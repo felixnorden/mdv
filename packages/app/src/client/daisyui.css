@@ -79,3 +79,142 @@
   --depth: 0;
   --noise: 0;
 }
+
+/*
+ * Catppuccin, four flavors, published surfaces converted to oklch. Each flavor
+ * keeps its published base, mantle, surface, mauve, blue, teal, and surface2
+ * values; only the *-content roles are tuned, and only to clear the 4.5:1
+ * matrix palette.test.ts measures. Latte's base-content is darkened for the
+ * same reason. One flavor per scheme, never offered on the other slot.
+ */
+@plugin "daisyui/theme" {
+  name: "catppuccin-latte";
+  color-scheme: light;
+  --color-base-100: oklch(95.8% 0.006 264.5); /* base #eff1f5 */
+  --color-base-200: oklch(93.3% 0.009 264.5); /* mantle #e6e9ef */
+  --color-base-300: oklch(85.7% 0.014 268.5); /* surface0 #ccd0da */
+  --color-base-content: oklch(33% 0.045 280); /* text, darkened for the muted alias */
+  --color-primary: oklch(55.5% 0.25 297); /* mauve #8839ef */
+  --color-primary-content: oklch(95.8% 0.006 264.5);
+  --color-secondary: oklch(55.9% 0.226 262.1); /* blue #1e66f5 */
+  --color-secondary-content: oklch(100% 0 0);
+  --color-accent: oklch(60.2% 0.098 201.1); /* teal #179299 */
+  --color-accent-content: oklch(22% 0.02 260);
+  --color-neutral: oklch(75.8% 0.02 273.2); /* surface2 #acb0be */
+  --color-neutral-content: oklch(22% 0.02 260);
+  --color-info: oklch(64.8% 0.107 212.9); /* sapphire #209fb5 */
+  --color-info-content: oklch(22% 0.02 260);
+  --color-success: oklch(62.5% 0.177 140.4); /* green #40a02b */
+  --color-success-content: oklch(22% 0.02 260);
+  --color-warning: oklch(71.4% 0.149 67.8); /* yellow #df8e1d */
+  --color-warning-content: oklch(22% 0.02 260);
+  --color-error: oklch(55% 0.216 19.8); /* red #d20f39 */
+  --color-error-content: oklch(95.8% 0.006 264.5);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "catppuccin-frappe";
+  color-scheme: dark;
+  --color-base-100: oklch(32.9% 0.032 274.8); /* base #303446 */
+  --color-base-200: oklch(29.7% 0.029 276.2); /* mantle #292c3c */
+  --color-base-300: oklch(39.5% 0.034 275.9); /* surface0 #414559 */
+  --color-base-content: oklch(86.2% 0.053 273.3); /* text #c6d0f5 */
+  --color-primary: oklch(76.5% 0.111 311.7); /* mauve #ca9ee6 */
+  --color-primary-content: oklch(32.9% 0.032 274.8);
+  --color-secondary: oklch(74.2% 0.104 265.7); /* blue #8caaee */
+  --color-secondary-content: oklch(32.9% 0.032 274.8);
+  --color-accent: oklch(78.3% 0.073 184.6); /* teal #81c8be */
+  --color-accent-content: oklch(32.9% 0.032 274.8);
+  --color-neutral: oklch(52.1% 0.039 274); /* surface2 #626880 */
+  --color-neutral-content: oklch(32.9% 0.032 274.8);
+  --color-info: oklch(78% 0.073 227.9); /* sapphire #85c1dc */
+  --color-info-content: oklch(32.9% 0.032 274.8);
+  --color-success: oklch(81.2% 0.107 133.4); /* green #a6d189 */
+  --color-success-content: oklch(32.9% 0.032 274.8);
+  --color-warning: oklch(84.4% 0.08 83.5); /* yellow #e5c890 */
+  --color-warning-content: oklch(32.9% 0.032 274.8);
+  --color-error: oklch(71.7% 0.124 19.4); /* red #e78284 */
+  --color-error-content: oklch(32.9% 0.032 274.8);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "catppuccin-macchiato";
+  color-scheme: dark;
+  --color-base-100: oklch(27.9% 0.035 276.9); /* base #24273a */
+  --color-base-200: oklch(24.9% 0.03 278.4); /* mantle #1e2030 */
+  --color-base-300: oklch(35.4% 0.037 276); /* surface0 #363a4f */
+  --color-base-content: oklch(87.1% 0.048 273.7); /* text #cad3f5 */
+  --color-primary: oklch(77.2% 0.126 303.9); /* mauve #c6a0f6 */
+  --color-primary-content: oklch(27.9% 0.035 276.9);
+  --color-secondary: oklch(75% 0.11 263.8); /* blue #8aadf4 */
+  --color-secondary-content: oklch(27.9% 0.035 276.9);
+  --color-accent: oklch(82.1% 0.076 184.1); /* teal #8bd5ca */
+  --color-accent-content: oklch(27.9% 0.035 276.9);
+  --color-neutral: oklch(49.4% 0.039 275.7); /* surface2 #5b6078 */
+  --color-neutral-content: oklch(27.9% 0.035 276.9);
+  --color-info: oklch(78.5% 0.085 228.4); /* sapphire #7dc4e4 */
+  --color-info-content: oklch(27.9% 0.035 276.9);
+  --color-success: oklch(83.5% 0.108 138.2); /* green #a6da95 */
+  --color-success-content: oklch(27.9% 0.035 276.9);
+  --color-warning: oklch(87.9% 0.074 84.8); /* yellow #eed49f */
+  --color-warning-content: oklch(27.9% 0.035 276.9);
+  --color-error: oklch(73.7% 0.125 11.2); /* red #ed8796 */
+  --color-error-content: oklch(27.9% 0.035 276.9);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "catppuccin-mocha";
+  color-scheme: dark;
+  --color-base-100: oklch(24.3% 0.03 283.9); /* base #1e1e2e */
+  --color-base-200: oklch(21.6% 0.025 284.1); /* mantle #181825 */
+  --color-base-300: oklch(32.4% 0.032 282); /* surface0 #313244 */
+  --color-base-content: oklch(87.9% 0.043 272.3); /* text #cdd6f4 */
+  --color-primary: oklch(78.7% 0.119 304.8); /* mauve #cba6f7 */
+  --color-primary-content: oklch(24.3% 0.03 283.9);
+  --color-secondary: oklch(76.6% 0.111 259.9); /* blue #89b4fa */
+  --color-secondary-content: oklch(24.3% 0.03 283.9);
+  --color-accent: oklch(85.8% 0.079 182.7); /* teal #94e2d5 */
+  --color-accent-content: oklch(24.3% 0.03 283.9);
+  --color-neutral: oklch(47.7% 0.034 278.6); /* surface2 #585b70 */
+  --color-neutral-content: oklch(24.3% 0.03 283.9);
+  --color-info: oklch(79.1% 0.096 228.7); /* sapphire #74c7ec */
+  --color-info-content: oklch(24.3% 0.03 283.9);
+  --color-success: oklch(85.8% 0.109 142.7); /* green #a6e3a1 */
+  --color-success-content: oklch(24.3% 0.03 283.9);
+  --color-warning: oklch(91.9% 0.07 86.5); /* yellow #f9e2af */
+  --color-warning-content: oklch(24.3% 0.03 283.9);
+  --color-error: oklch(75.6% 0.13 2.8); /* red #f38ba8 */
+  --color-error-content: oklch(24.3% 0.03 283.9);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}

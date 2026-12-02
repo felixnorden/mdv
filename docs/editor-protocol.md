@@ -108,12 +108,19 @@ buffer before they send.
 
 `options` is an envelope of `{ key, value, source }` in declaration order. It
 carries the six `export.*` keys, `theme.print`, `theme.code_light`, and
-`theme.code_dark`: every one is class `process`, so the configuration frame never
-admits it. The server re-validates the envelope against the same declaration and
+`theme.code_dark`. The seven `export.*`/print keys are class `process`, so the
+configuration frame never admits them; the two code themes are class
+`page-display` and ride both the configuration frame and this envelope, which is
+why the exported document's code theme agrees with the live page's for one
+editor. The server re-validates the envelope against the same declaration and
 answers one four-field `config`-shaped rejection when a value is wrong.
 `browser` is the configured `browser.name`, read as an absolute path to an engine
 executable; the configuration frame cannot carry it because its class is
-`editor`.
+`editor`. A custom markdown CSS may override theme tokens; that cascade is the
+reader's choice. A custom code CSS is not fetched or inlined by export, so an
+exported document ignores it. The page carrier also sends its two resolved code
+slots beside the envelope, on the page wire's `export` frame; the editor carrier
+sends none, so an editor export keeps the envelope's value.
 
 `exportProgress` reports one stage from the closed set `discover`, `launch`,
 `build`, `load`, `print`, `write`, `teardown`, with a monotonic fraction in

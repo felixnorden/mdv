@@ -3,7 +3,7 @@
  * Slice 7's browser evidence: the session member drives title, header, layout,
  * theme mode and the two configured sheets.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -102,13 +102,38 @@ test("the reading joins zoom a configured width and font size", async ({ page })
 
     const width = page.getByRole("group", { name: "Reading width" });
     const scale = page.getByRole("group", { name: "Font scale" });
+    const axes = () =>
+      page.evaluate(() => ({
+        width: document.documentElement.getAttribute("data-width"),
+        scale: document.documentElement.getAttribute("data-scale"),
+        pressed: [...document.querySelectorAll("[data-preset-axis='width'] button")].map((button) =>
+          button.getAttribute("aria-pressed"),
+        ),
+      }));
 
     await width.getByRole("button", { name: "Wide", exact: true }).click();
     await expect.poll(async () => (await sample()).width).toBeGreaterThan(normal.width);
     const wide = await sample();
+    expect(await axes()).toEqual({
+      width: "wide",
+      scale: "normal",
+      pressed: ["false", "false", "true"],
+    });
 
+    // The second axis must not undo the first: each control reads the committed
+    // view, so a width pick survives the font pick and the next width pick lands.
     await scale.getByRole("button", { name: "Large", exact: true }).click();
     await expect.poll(async () => (await sample()).fontSize).not.toBe(wide.fontSize);
+    expect((await axes()).width).toBe("wide");
+
+    const large = await sample();
+    await width.getByRole("button", { name: "Narrow", exact: true }).click();
+    await expect.poll(async () => (await sample()).width).toBeLessThan(large.width);
+    expect(await axes()).toEqual({
+      width: "narrow",
+      scale: "large",
+      pressed: ["true", "false", "false"],
+    });
 
     console.log(
       `joins under a session: ${normal.width}px/${normal.fontSize} -> ${wide.width}px/${(await sample()).fontSize}`,
@@ -216,6 +241,224 @@ test("the page keeps its built-in sheet when the configured address is null", as
 
     await expect(page.locator("link[data-slot=markdown]")).toHaveCount(0);
     await expect(page.locator("link[data-slot=light]")).toHaveCount(1);
+  } finally {
+    await server.stop();
+  }
+});
+
+/** Open the inspector and choose one page theme from the active slot's list. */
+const choosePageTheme = async (page: Page, mode: "light" | "dark", name: string): Promise<void> => {
+  await openPanel(page);
+  const trigger = page.locator(`[data-page-theme-select="${mode}"]`);
+  await trigger.click();
+  await page.locator(`[role="option"][data-option-value="${name}"]`).click();
+  await expect(trigger).toHaveAttribute("data-value", name);
+};
+
+test("a configured page theme applies, and a pick sticks under it", async ({ page }) => {
+  const server = await startEditorPage({
+    configuration: [
+      value("theme.mode", "dark"),
+      value("theme.page_dark", "catppuccin-mocha"),
+      value("theme.page_light", "mdv-light"),
+    ],
+    document: { path: join(tmpdir(), "notes.md"), text: documentText },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "catppuccin-mocha");
+
+    // A pick made under the configured default is stamped with it and sticks.
+    await choosePageTheme(page, "dark", "dracula");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dracula");
+    await page.reload();
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dracula");
+
+    // Changing the configured default retires the pick without erasing it.
+    await page.evaluate(() => {
+      document.documentElement.dataset.survived = "yes";
+    });
+    server.write({
+      _tag: "configuration",
+      editorProtocolVersion: 1,
+      values: [
+        value("theme.mode", "dark"),
+        value("theme.page_dark", "mdv-dark"),
+        value("theme.page_light", "mdv-light"),
+      ],
+    });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "mdv-dark");
+    expect(await page.evaluate(() => document.documentElement.dataset.survived)).toBe("yes");
+
+    // Setting the configured default back makes the same pick live again.
+    server.write({
+      _tag: "configuration",
+      editorProtocolVersion: 1,
+      values: [
+        value("theme.mode", "dark"),
+        value("theme.page_dark", "catppuccin-mocha"),
+        value("theme.page_light", "mdv-light"),
+      ],
+    });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dracula");
+  } finally {
+    await server.stop();
+  }
+});
+
+test("a changed page theme repaints the open page in place", async ({ page }) => {
+  const server = await startEditorPage({
+    configuration: [
+      value("theme.mode", "dark"),
+      value("theme.page_dark", "mdv-dark"),
+      value("theme.page_light", "mdv-light"),
+    ],
+    document: { path: join(tmpdir(), "notes.md"), text: documentText },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "mdv-dark");
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.survived = "yes";
+    });
+    server.write({
+      _tag: "configuration",
+      editorProtocolVersion: 1,
+      values: [
+        value("theme.mode", "dark"),
+        value("theme.page_dark", "catppuccin-mocha"),
+        value("theme.page_light", "mdv-light"),
+      ],
+    });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "catppuccin-mocha");
+    expect(await page.evaluate(() => document.documentElement.dataset.survived)).toBe("yes");
+  } finally {
+    await server.stop();
+  }
+});
+
+type ThemeWrite = { readonly name: string; readonly value: string | null; readonly time: number };
+
+/**
+ * Record every root theme write and the first contentful paint. The boot read
+ * knows no configured default, so a stored pick must paint unchanged; the first
+ * session update is the only write allowed to differ from it.
+ */
+const recordFirstPaint = async (
+  page: Page,
+  values: Readonly<Record<string, string>>,
+): Promise<void> => {
+  await page.addInitScript((entries) => {
+    for (const [key, value] of entries) window.sessionStorage.setItem(key, value);
+    const writes: ThemeWrite[] = [];
+    (window as unknown as { __themeWrites: ThemeWrite[] }).__themeWrites = writes;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const name = record.attributeName ?? "";
+        if (name !== "data-theme" && name !== "data-color-mode") continue;
+        writes.push({
+          name,
+          value: document.documentElement.getAttribute(name),
+          time: performance.now(),
+        });
+      }
+    }).observe(document, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-theme", "data-color-mode"],
+    });
+  }, Object.entries(values));
+};
+
+const firstPaint = (
+  page: Page,
+): Promise<{ readonly writes: readonly ThemeWrite[]; readonly fcp: number | null }> =>
+  page.evaluate(() => {
+    const writes = (window as unknown as { __themeWrites: ThemeWrite[] }).__themeWrites;
+    const paint = performance
+      .getEntriesByType("paint")
+      .find((entry) => entry.name === "first-contentful-paint");
+    return { writes, fcp: paint?.startTime ?? null };
+  });
+
+/** The recorded boundary: a wrong-theme paint may not reach the first frame. */
+const SWITCH_BUDGET_MS = 250;
+
+/**
+ * The first paint resolves `sessionStorage` only, so a configured default lands
+ * on the first session update. Measured: FCP at 48-52 ms, the switch at 70-73 ms.
+ * TH-11 records that boundary; this case keeps the measurement honest.
+ */
+test("a configured page theme applies on the first session update", async ({ page }) => {
+  await recordFirstPaint(page, {
+    "preview-page-theme-light": "mdv-light",
+    "preview-page-theme-dark": "dracula",
+    "preview-color-mode": "dark",
+  });
+
+  const server = await startEditorPage({
+    configuration: [value("theme.mode", "dark"), value("theme.page_dark", "catppuccin-mocha")],
+    document: { path: join(tmpdir(), "notes.md"), text: documentText },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "catppuccin-mocha");
+
+    const measurement = await firstPaint(page);
+    const themeWrites = measurement.writes.filter((write) => write.name === "data-theme");
+    const switched = themeWrites.findLast((write) => write.value === "catppuccin-mocha");
+
+    expect(measurement.fcp).not.toBeNull();
+    expect(themeWrites[0]?.value).toBe("dracula");
+    expect(themeWrites[0]?.time ?? Infinity).toBeLessThanOrEqual(measurement.fcp ?? 0);
+    expect(switched).toBeDefined();
+    expect((switched?.time ?? 0) - (measurement.fcp ?? 0)).toBeLessThanOrEqual(SWITCH_BUDGET_MS);
+    expect(themeWrites.at(-1)?.value).toBe("catppuccin-mocha");
+  } finally {
+    await server.stop();
+  }
+});
+
+/**
+ * A pick made under a configured default carries that default as its stamp. The
+ * page has no default before the session arrives, so the boot read must not use
+ * the stamp to reject the pick: the stored theme is the only theme ever painted.
+ */
+test("a stamped pick paints before the session and never flashes the shipped default", async ({
+  page,
+}) => {
+  await recordFirstPaint(page, {
+    "preview-page-theme-light": "mdv-light",
+    "preview-page-theme-dark": "dracula",
+    "preview-page-theme-dark-stamp": "catppuccin-mocha",
+    "preview-color-mode": "dark",
+  });
+
+  const server = await startEditorPage({
+    configuration: [value("theme.mode", "dark"), value("theme.page_dark", "catppuccin-mocha")],
+    document: { path: join(tmpdir(), "notes.md"), text: documentText },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector("[data-inspector-toggle]");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dracula");
+
+    const measurement = await firstPaint(page);
+    const painted = new Set(
+      measurement.writes.filter((write) => write.name === "data-theme").map((write) => write.value),
+    );
+
+    expect(measurement.fcp).not.toBeNull();
+    expect([...painted]).toEqual(["dracula"]);
   } finally {
     await server.stop();
   }

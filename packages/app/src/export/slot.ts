@@ -37,6 +37,8 @@ export type ExportSlotRequest = {
   readonly destination: string | null;
   /** The carrier's option envelope; the exporter validates it before use. */
   readonly options: unknown;
+  /** The page's resolved code slots; the editor supplies none, so it omits them. */
+  readonly pageCodeThemes?: { readonly light: string | null; readonly dark: string | null };
   /** The editor's `browser.name`; the page has no such option, so it sends null. */
   readonly browser: string | null;
   readonly configuration: NormalizedConfiguration;

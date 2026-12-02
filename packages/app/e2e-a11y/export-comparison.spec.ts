@@ -4,11 +4,13 @@
  * same text, the same block order, the print theme's colours, and the same break
  * declarations on the same block kinds.
  */
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-server.ts";
 import { exportFixture } from "./export-helpers.ts";
 
 const clientBuild = fileURLToPath(new URL("../dist/client", import.meta.url));
@@ -55,11 +57,7 @@ test("the exported file and the preview agree on text and block order", async ({
   }
 });
 
-test("the exported file stays light when the request asks for a dark print theme", async ({
-  page,
-}) => {
-  // Dark export ships later. Until then the light sheet is the only one built,
-  // so a stale `theme.print=dark` cell cannot produce a half-styled file.
+test("the exported file uses the dark print theme the request names", async ({ page }) => {
   const exported = await exportFixture({
     fixture: "fixtures/export/print-surface.md",
     printTheme: "dark",
@@ -91,12 +89,63 @@ test("the exported file stays light when the request asks for a dark print theme
       };
     });
 
-    expect(palette.mode).toBe("light");
+    expect(palette.mode).toBe("dark");
     expect(palette.background).toBe(palette.expectedBackground);
     expect(palette.foreground).toBe(palette.expectedForeground);
     expect(palette.token).toBe(palette.expectedToken);
   } finally {
     exported.stop();
+  }
+});
+
+/** Every painted token colour in reading order, for one document. */
+const tokenColours = (page: import("@playwright/test").Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll(".shiki span")]
+      .map((token) => getComputedStyle(token).color)
+      .filter((colour) => colour !== ""),
+  );
+
+test("an exported document uses the code theme the page shows", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "mdv-export-theme-"));
+  const sourcePath = join(dir, "notes.md");
+  const text = "# Fences\n\n```js\nconst answer = 42;\n```\n";
+  writeFileSync(sourcePath, text);
+  const server = await startEditorPage({
+    configuration: [
+      { key: "theme.mode", value: "light", source: "setup:theme.mode" },
+      {
+        key: "theme.code_light",
+        value: "light-plus",
+        source: "setup:theme.code_light",
+      },
+    ],
+    document: { path: sourcePath, text },
+  });
+
+  try {
+    await page.goto(server.url);
+    await page.waitForSelector(".shiki");
+    await expect
+      .poll(() => page.locator('link[data-slot="light"]').getAttribute("href"))
+      .toBe("/theme-sheets/light-plus.css");
+    const previewTokens = await tokenColours(page);
+
+    // The page's own sheet drives the export: it supplies both resolved slots.
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: "HTML", exact: true }).click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.locator(".mdv-banner--success")).toContainText("notes.html");
+
+    await page.emulateMedia({ media: "print" });
+    await page.goto(`file://${join(dir, "notes.html")}`);
+    const exportedTokens = await tokenColours(page);
+
+    expect(exportedTokens.length).toBeGreaterThan(0);
+    expect(exportedTokens).toEqual(previewTokens);
+  } finally {
+    await server.stop();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

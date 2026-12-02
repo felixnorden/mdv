@@ -617,7 +617,7 @@ function M.new(effects)
 
   local export_state = nil
 
-  --- The nine `process` keys, declaration order; the server re-validates them.
+  --- The nine export keys, declaration order; the server re-validates them.
   local function export_options(normalized)
     local options = {}
     for _, key in ipairs(config_table.keys) do
