@@ -50,39 +50,52 @@ const vim = Bun.which("vim");
 let failed = false;
 let ran = 0;
 
-if (nvim === null) {
-  console.log("SKIP nvim: no nvim binary on PATH");
-} else {
-  ran += 1;
-  failed =
-    !run("nvim", [
-      nvim,
-      "--headless",
-      "-u",
-      path.join(root, "packages/editor/tests/minimal.lua"),
-      "-l",
-      path.join(root, "packages/editor/tests/probe.lua"),
-    ]) || failed;
+const selection = (() => {
+  const index = process.argv.indexOf("--editor");
+  if (index === -1) return "both";
+  const value = process.argv[index + 1];
+  if (value === "both" || value === "nvim" || value === "vim") return value;
+  console.error(`--editor expects both, nvim or vim; received ${value ?? "(none)"}`);
+  process.exit(2);
+})();
+
+if (selection !== "vim") {
+  if (nvim === null) {
+    console.log("SKIP nvim: no nvim binary on PATH");
+  } else {
+    ran += 1;
+    failed =
+      !run("nvim", [
+        nvim,
+        "--headless",
+        "-u",
+        path.join(root, "packages/editor/tests/minimal.lua"),
+        "-l",
+        path.join(root, "packages/editor/tests/probe.lua"),
+      ]) || failed;
+  }
 }
 
-if (vim === null) {
-  console.log("SKIP vim: no vim binary on PATH");
-} else {
-  ran += 1;
-  failed =
-    !run("vim", [
-      vim,
-      "-u",
-      "NONE",
-      "-N",
-      "-es",
-      "-S",
-      path.join(root, "packages/editor/tests/probe.vim"),
-    ]) || failed;
+if (selection !== "nvim") {
+  if (vim === null) {
+    console.log("SKIP vim: no vim binary on PATH");
+  } else {
+    ran += 1;
+    failed =
+      !run("vim", [
+        vim,
+        "-u",
+        "NONE",
+        "-N",
+        "-es",
+        "-S",
+        path.join(root, "packages/editor/tests/probe.vim"),
+      ]) || failed;
+  }
 }
 
 if (ran === 0) {
-  console.log("SKIP editor probe: no editor binary on PATH");
+  console.log("SKIP editor probe: no selected editor binary on PATH");
 }
 
 rmSync(probeDir, { recursive: true, force: true });

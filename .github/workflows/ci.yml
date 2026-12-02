@@ -98,17 +98,19 @@ jobs:
 
       - name: Assert the Vim floor
         run: |
-          vim --version | head -1
-          vim --version | grep -q '\+channel'
-          vim --version | grep -q '\+job'
-          vim --version | grep -q '\+timers'
+          command -v vim
+          readlink -f "$(command -v vim)"
+          vim --version
+          vim --version | grep -qF '+channel'
+          vim --version | grep -qF '+job'
+          vim --version | grep -qF '+timers'
           vim -u NONE -N -es -c 'if !has("patch-8.2.1978") | cquit | endif' -c 'qall!' </dev/null
 
       - run: bun install --frozen-lockfile
       - run: bun run build
 
       - name: Editor probe
-        run: bun run editor:probe
+        run: bun run editor:probe --editor vim
 
       - name: Editor conformance
         run: bun run editor:conformance
@@ -131,13 +133,6 @@ jobs:
           sudo tar -xzf /tmp/nvim.tar.gz -C /opt
           sudo ln -sf /opt/nvim-linux-x86_64/bin/nvim /usr/local/bin/nvim
 
-      - name: Install Vim for the shared probe
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends vim vim-nox
-          sudo update-alternatives --install /usr/bin/vim vim /usr/bin/vim.nox 60
-          sudo update-alternatives --set vim /usr/bin/vim.nox
-
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -153,7 +148,7 @@ jobs:
       - run: bun run build
 
       - name: Editor probe
-        run: bun run editor:probe
+        run: bun run editor:probe --editor nvim
 
       - name: Editor conformance
         run: bun run editor:conformance
@@ -188,7 +183,9 @@ jobs:
       - name: Assert the current toolchain
         run: |
           nvim --version | head -1
-          vim --version | head -1
+          command -v vim
+          readlink -f "$(command -v vim)"
+          vim --version | head -6
 
       - run: bun install --frozen-lockfile
       - run: bun run build
