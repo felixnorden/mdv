@@ -928,8 +928,10 @@ a {
   line-height: 1.6;
   /* One column for every block. The session width is the frame; this is the
      page inside it, so text, fences, tables, figures, and diagrams all end on
-     the same edge. */
-  max-inline-size: var(--measure);
+     the same edge. The reading preset scales the column with the frame, or the
+     narrow and wide steps would move only the frame's empty margins. The frame
+     still caps it: the column never leaves its parent. */
+  max-inline-size: calc(var(--measure) * var(--preview-width-factor));
   margin-inline: auto;
 }
 

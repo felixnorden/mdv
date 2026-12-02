@@ -80,7 +80,8 @@ panel    (floating card, top-trailing, above the document)
 - Escape, Close, a pointer outside, and focus leaving all dismiss it. Focus enters on open and
   returns to the Settings button when the card closes.
 - Container: `--content-gutter: clamp(1rem, 4vw, 3rem)`. The frame is capped by the session width;
-  the prose is capped by `--measure: 48rem`.
+  the prose is capped by `--measure: 48rem` times the reading preset's factor, so the column
+  follows the preset instead of standing still inside a resized frame.
 - Width rules: 40rem hides the file name; 72rem shows the outline rail.
 - At 72rem and above a rail that renders owns a leading gutter: `.preview-main` reserves
   `--outline-width` + `--space-5`, so the frame starts to its right. The session width is a
@@ -266,8 +267,9 @@ the error banner carries text, the focus ring is a ring.
 - Body: `calc(var(--preview-font-size, 17px) * var(--preview-scale))`, line-height 1.6. The session
   value wins; the system fallback is 17px. Long-form reading keeps 1.6 rather than HIG's 22/17 UI
   leading, because paragraphs are not labels.
-- Frame and measure are separate. `--preview-width` (session) is the frame; `--measure` (48rem) is
-  the column inside it. Every block — text, fence, table, figure, diagram — shares that column, so
+- Frame and measure are separate, and the preset scales both. `--preview-width` (session) is the
+  frame; `--measure` (48rem) times `--preview-width-factor` is the column inside it, capped by the
+  frame, so the three width steps move the text rather than only the frame's margins. Every block — text, fence, table, figure, diagram — shares that column, so
   the page's edges line up. A block that does not fit scrolls inside the column: a fence scrolls
   itself, a table, figure, or diagram scrolls as a block. A block that scrolls is a labelled tab
   stop (`role="group"`, "Code block", "Table", "Figure", "Diagram"), so the keyboard can reach the
@@ -290,8 +292,9 @@ the error banner carries text, the focus ring is a ring.
   designed against it, and moving the surface broke 4.5:1 in the default light pair.
 - Images: `max-width: 100%`. A failed image becomes a dashed placeholder with the resolved path.
 - Math: KaTeX, no custom chrome. Footnotes and definition lists keep the document defaults.
-- Reading presets scale the frame (`narrow` 0.857, `wide` 1.286) and the prose (`small` 0.9,
-  `large` 1.15). Both are factors of the session value, never replacements.
+- Reading presets scale the frame and its column (`narrow` 0.857, `wide` 1.286) and the prose
+  (`small` 0.9, `large` 1.15). Both are factors of the session value, never replacements; the frame
+  caps the column, so `wide` reaches 1.286x only when the window has the room.
 
 ## Component inventory
 
@@ -668,9 +671,10 @@ Still owed, and a violation is a bug:
 
 ## Decisions
 
-1. **Measure over frame.** The session width is the frame; every block is capped at 48rem. The
-   reading presets now change the frame, not the column. Above 72rem the rail's
-   gutter caps the frame, so the rail never covers a block. Requirement TH-6 still holds for the
+1. **Measure over frame.** The session width is the frame; every block is capped at 48rem times the
+   reading preset's factor, so a preset moves the text and not only the frame's margins, and the
+   frame still caps the column. Above 72rem the rail's gutter caps the frame, so the rail never
+   covers a block. Requirement TH-6 still holds for the
    frame; the reading rule is the system's. The pinned defaults (900px/16px) give a frame of about
    100 characters at 16px, so the measure cap is what keeps the text readable; 48rem is about 90
    characters at 17px. Recommended amendment: `preview.width` 768px and `preview.font_size` 17px in

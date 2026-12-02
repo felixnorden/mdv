@@ -429,16 +429,18 @@ test("the reading joins apply and remember the chosen preset", async ({ page }) 
     await expect(wide).toHaveAttribute("aria-pressed", "false");
     await wide.click();
     await expect(wide).toHaveAttribute("aria-pressed", "true");
-    // The preset widens the frame. The column is the measure and never moves,
-    // so a fence still ends on the same edge as the text.
+    // The preset widens the frame and the column inside it, so the text moves;
+    // the column never leaves the frame, and every block shares that edge.
     await expect.poll(frame, "a wider preset widens the frame").toBeGreaterThan(normalFrame);
-    expect(await paper()).toBe(normal);
+    await expect.poll(paper, "a wider preset widens the column").toBeGreaterThan(normal);
+    const widePaper = await paper();
+    expect(widePaper).toBeLessThanOrEqual(await frame());
     expect(await page.evaluate(() => sessionStorage.getItem("preview-width"))).toBe("wide");
 
     await scale.getByRole("button", { name: "Large", exact: true }).click();
     expect(await page.evaluate(() => sessionStorage.getItem("preview-scale"))).toBe("large");
     console.log(
-      `reading joins: frame ${Math.round(normalFrame)}px normal, ${Math.round(await frame())}px wide; column ${Math.round(normal)}px`,
+      `reading joins: frame ${Math.round(normalFrame)}px normal, ${Math.round(await frame())}px wide; column ${Math.round(normal)}px normal, ${Math.round(widePaper)}px wide`,
     );
 
     await page.reload();

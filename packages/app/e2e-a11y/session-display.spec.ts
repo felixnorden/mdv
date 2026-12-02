@@ -92,7 +92,9 @@ test("the reading joins zoom a configured width and font size", async ({ page })
         const body = document.querySelector(".preview-body");
         const shell = document.querySelector(".preview-document");
         return {
-          width: shell === null ? 0 : shell.getBoundingClientRect().width,
+          // The column is what a reader sees; the frame is only its ceiling.
+          width: body === null ? 0 : body.getBoundingClientRect().width,
+          frame: shell === null ? 0 : shell.getBoundingClientRect().width,
           fontSize: body === null ? "" : getComputedStyle(body).fontSize,
         };
       });
@@ -114,6 +116,9 @@ test("the reading joins zoom a configured width and font size", async ({ page })
     await width.getByRole("button", { name: "Wide", exact: true }).click();
     await expect.poll(async () => (await sample()).width).toBeGreaterThan(normal.width);
     const wide = await sample();
+    console.log(
+      `reading width: column ${Math.round(normal.width)} -> ${Math.round(wide.width)} px in a ${Math.round(wide.frame)} px frame`,
+    );
     expect(await axes()).toEqual({
       width: "wide",
       scale: "normal",
@@ -129,6 +134,10 @@ test("the reading joins zoom a configured width and font size", async ({ page })
     const large = await sample();
     await width.getByRole("button", { name: "Narrow", exact: true }).click();
     await expect.poll(async () => (await sample()).width).toBeLessThan(large.width);
+    const narrow = await sample();
+    // Three steps must be three columns, not one column inside three frames.
+    expect(narrow.width).toBeLessThan(normal.width);
+    expect(new Set([narrow.width, normal.width, wide.width]).size).toBe(3);
     expect(await axes()).toEqual({
       width: "narrow",
       scale: "large",
