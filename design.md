@@ -26,7 +26,7 @@ lists-and-tables, text-fields. The mapping below names what each page decided.
 | HIG guidance                                                                            | What it decided here                                                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Layout: respect margins; restrict text width for readability; adapt by size class       | A capped frame, one 48rem column for every block, and four width rules                |
-| Typography: 17pt body, 11pt floor, named text styles, avoid light weights               | The eleven-step scale in rem, body 17px, caption 11px, weights 400/500/600 only       |
+| Typography: 17pt body, 11pt floor, named text styles, avoid light weights               | The eleven-step scale in rem, body 1rem/16px, caption 11px, weights 400/500/600 only  |
 | Color: semantic roles, light and dark variants, never colour alone                      | Ten colour roles aliased onto theme tokens; state plus shape, never colour only       |
 | Buttons: 44×44pt hit region, one or two prominent buttons, style over size, verb labels | 32px paint with a 44px hit region, one primary variant, sentence-case verbs           |
 | Toolbars: leading title, trailing persistent actions, at most three groups              | Two groups: identity leading, quick actions trailing                                  |
@@ -264,9 +264,9 @@ the error banner carries text, the focus ring is a ring.
 
 `styles.css` governs rendered Markdown.
 
-- Body: `calc(var(--preview-font-size, 17px) * var(--preview-scale))`, line-height 1.6. The session
-  value wins; the system fallback is 17px. Long-form reading keeps 1.6 rather than HIG's 22/17 UI
-  leading, because paragraphs are not labels.
+- Body: `calc(var(--preview-font-size, var(--text-body)) * var(--preview-scale))`, line-height 1.6.
+  The session value wins; the system fallback is `--text-body`, 1rem. Long-form reading keeps 1.6
+  rather than HIG's 22/17 UI leading, because paragraphs are not labels.
 - Frame and measure are separate, and the preset scales both. `--preview-width` (session) is the
   frame; `--measure` (48rem) times `--preview-width-factor` is the column inside it, capped by the
   frame, so the three width steps move the text rather than only the frame's margins. Every block — text, fence, table, figure, diagram — shares that column, so
@@ -274,8 +274,8 @@ the error banner carries text, the focus ring is a ring.
   itself, a table, figure, or diagram scrolls as a block. A block that scrolls is a labelled tab
   stop (`role="group"`, "Code block", "Table", "Figure", "Diagram"), so the keyboard can reach the
   part the column hides; a block that fits gives the stop back.
-- Headings, against a 17px body: h2 1.647em (28px) semibold, h3 1.412em (24px) semibold, h4
-  1em semibold, h5 0.882em semibold, h6 0.765em semibold muted. Margins: 1.5em above, 0.5em below,
+- Headings, against the 1rem body: h2 1.75em (28px) semibold, h3 1.5em (24px) semibold, h4
+  1.0625em (17px) semibold, h5 0.9375em (15px) semibold, h6 0.8125em (13px) semibold muted. Margins: 1.5em above, 0.5em below,
   line-height 1.25.
 - The document's `h1` is demoted to `h2` in `hast.tsx`: the toolbar owns the page's only `h1`.
   Core render goldens are unchanged; the mapping is a page concern.
@@ -292,9 +292,11 @@ the error banner carries text, the focus ring is a ring.
   designed against it, and moving the surface broke 4.5:1 in the default light pair.
 - Images: `max-width: 100%`. A failed image becomes a dashed placeholder with the resolved path.
 - Math: KaTeX, no custom chrome. Footnotes and definition lists keep the document defaults.
-- Reading presets scale the frame and its column (`narrow` 0.857, `wide` 1.286) and the prose
+- Reading presets scale the frame and its column (`narrow` 0.75, `wide` 4/3) and the prose
   (`small` 0.9, `large` 1.15). Both are factors of the session value, never replacements; the frame
-  caps the column, so `wide` reaches 1.286x only when the window has the room.
+  caps the column, so `wide` reaches 64rem only when the window has the room. The factors are
+  geometric around the middle (`0.75 x 4/3 = 1`), so `normal` is the middle of 36, 48, and 64rem at
+  the shipped measure and `normal` is the default preset.
 
 ## Component inventory
 
@@ -496,8 +498,8 @@ editor keys above are the document defaults; the inspector shows the effective v
 - **Control choice.** Switch for a boolean; segmented for 2–3 presets; dropdown for 4 or more, or when
   the list is generated; text field for a path or free value; stepper for a bounded number. Never a
   slider for an exact value.
-- **Defaults.** The requirements pin `preview.width` 900px and `preview.font_size` 16px; the system
-  fallback is 17px and the recommended session is 640px/17px. See "Decisions".
+- **Defaults.** The requirements pin `preview.width` 1024px and `preview.font_size` 16px, and the
+  system fallback is `--text-body`, 1rem, so the sheet and the session agree at zero config. See "Decisions".
 - **Apply.** Every page-display change applies immediately. A render key re-renders the document
   once. A process key is validated when the session starts. Nothing is applied silently.
 - **Validation.** An invalid value never applies. The message sits under the field, names the
@@ -675,10 +677,9 @@ Still owed, and a violation is a bug:
    reading preset's factor, so a preset moves the text and not only the frame's margins, and the
    frame still caps the column. Above 72rem the rail's gutter caps the frame, so the rail never
    covers a block. Requirement TH-6 still holds for the
-   frame; the reading rule is the system's. The pinned defaults (900px/16px) give a frame of about
-   100 characters at 16px, so the measure cap is what keeps the text readable; 48rem is about 90
-   characters at 17px. Recommended amendment: `preview.width` 768px and `preview.font_size` 17px in
-   §5.3.
+   frame; the reading rule is the system's. The type scale is rebased on a 1rem body, so prose and
+   the session default agree: 16px text, a 48rem column, and a 64rem frame. The three presets are
+   36, 48, and 64rem, which puts the default preset in the middle.
 2. **`h1` demotion.** `hast.tsx` renders a document `h1` as `h2`. The toolbar keeps the page's only
    `h1`, the reading scale starts below it, and core goldens stay byte-identical.
 3. **Inspector default closed.** The document is the task. The Settings button stays visible at all

@@ -182,7 +182,7 @@ const DECLARED: readonly ConfigKey[] = [
     inverted: true,
     class: "page-display",
   }),
-  entry("preview.width", "string", { default: "900px", class: "page-display" }),
+  entry("preview.width", "string", { default: "1024px", class: "page-display" }),
   // §5.2 — the nested render options.
   entry("render.flowchart", "json", {
     default: {},

@@ -24,7 +24,7 @@ describe("server configuration validation", () => {
       value: { breaks: true },
       source: "setup:render.markdown_it",
     });
-    expect(result.config.values["preview.width"]).toEqual({ value: "900px", source: "default" });
+    expect(result.config.values["preview.width"]).toEqual({ value: "1024px", source: "default" });
   });
 
   it("a frame replaces the cell, so an omitted key returns to its default", () => {
@@ -39,7 +39,7 @@ describe("server configuration validation", () => {
     const reverted = validateConfiguration([]);
     expect(reverted.ok).toBe(true);
     if (!reverted.ok) return;
-    expect(reverted.config.values["preview.width"]).toEqual({ value: "900px", source: "default" });
+    expect(reverted.config.values["preview.width"]).toEqual({ value: "1024px", source: "default" });
   });
 
   it("rejects an unknown key and a wrong type with the four fields", () => {

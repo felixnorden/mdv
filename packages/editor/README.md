@@ -74,7 +74,7 @@ commands, so `lazy = true` with only a key mapping works.
       code_dark = "catppuccin-mocha",
       print = "light",
     },
-    preview = { width = "900px", font_size = "16px", filetypes = { "markdown" } },
+    preview = { width = "1024px", font_size = "16px", filetypes = { "markdown" } },
     export = { format = "pdf" },
   },
 }
@@ -109,7 +109,7 @@ require("markdown_viewer").setup({
     code_dark = "catppuccin-mocha",
     print = "light",
   },
-  preview = { width = "900px", font_size = "16px", filetypes = { "markdown" } },
+  preview = { width = "1024px", font_size = "16px", filetypes = { "markdown" } },
   export = { format = "pdf" },
 })
 EOF
@@ -168,7 +168,7 @@ spelled as a nested table, so `theme.page_dark` is `theme = { page_dark = … }`
 | `theme.code_light`  | `g:markdown_viewer_theme_code_light`  | `github-light`, `github-light-default`, `github-light-high-contrast`, `light-plus`                                                             | shipped light    |
 | `theme.code_dark`   | `g:markdown_viewer_theme_code_dark`   | `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark-plus`, `github-dark-default`, `github-dark-high-contrast`, `slack-dark` | shipped dark     |
 | `theme.print`       | `g:markdown_viewer_theme_print`       | `light`, `dark`                                                                                                                                | `light`          |
-| `preview.width`     | `g:markdown_viewer_preview_width`     | a CSS length                                                                                                                                   | `900px`          |
+| `preview.width`     | `g:markdown_viewer_preview_width`     | a CSS length                                                                                                                                   | `1024px`         |
 | `preview.font_size` | `g:markdown_viewer_preview_font_size` | a CSS length                                                                                                                                   | `16px`           |
 | `preview.filetypes` | `g:markdown_viewer_filetypes`         | a list of filetypes                                                                                                                            | `{ "markdown" }` |
 | `export.format`     | `g:markdown_viewer_export_format`     | `pdf`, `html`                                                                                                                                  | `pdf`            |

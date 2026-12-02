@@ -327,7 +327,7 @@ describe("§5 configuration documentation", () => {
 
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain("preview.width");
-    expect(failures[0]).toContain("900px");
+    expect(failures[0]).toContain("1024px");
     expect(failures[0]).toContain("800px");
   });
 
@@ -352,8 +352,8 @@ describe("§5 configuration documentation", () => {
   it("throws on a default cell the parser cannot read", () => {
     const text = readFileSync(requirementsPath, "utf8");
     const doctored = text.replace(
-      /(\| `preview\.width`\s*\| )`"900px"`/,
-      (_match, prefix: string) => `${prefix}900px`,
+      /(\| `preview\.width`\s*\| )`"1024px"`/,
+      (_match, prefix: string) => `${prefix}1024px`,
     );
 
     expect(doctored).not.toBe(text);

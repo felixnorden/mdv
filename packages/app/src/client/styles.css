@@ -23,8 +23,9 @@
   --color-button-bg: var(--color-base-200);
   --radius: var(--radius-box);
 
-  /* Type: the HIG text styles, iOS Large. Sizes are rem, so the browser's own
-     text-size setting scales the chrome. The last two are the 11px floor. */
+  /* Type: the HIG text styles, iOS Large, rebased on a 1rem (16px) body so the
+     prose scale and the preview default agree. Sizes are rem, so the browser's
+     own text-size setting scales the chrome. The last two are the 11px floor. */
   --text-large-title: 2.125rem;
   --leading-large-title: 2.5625rem;
   --text-title1: 1.75rem;
@@ -35,7 +36,7 @@
   --leading-title3: 1.5625rem;
   --text-headline: 1.0625rem;
   --leading-headline: 1.375rem;
-  --text-body: 1.0625rem;
+  --text-body: 1rem;
   --leading-body: 1.375rem;
   --text-callout: 1rem;
   --leading-callout: 1.3125rem;
@@ -936,7 +937,8 @@ a {
 }
 
 /* Preflight removes the browser's element typography; this layer authors a
-   deliberate one. Ratios are the HIG text styles against a 17px body. */
+   deliberate one. Ratios are the HIG text styles against the 1rem body, so h2
+   through h6 land on 28, 24, 17, 15, and 13px. */
 .preview-body :is(h2, h3, h4, h5, h6) {
   margin-block: 1.5em 0.5em;
   line-height: 1.25;
@@ -945,27 +947,27 @@ a {
 }
 
 .preview-body h2 {
-  font-size: 1.647em;
+  font-size: 1.75em;
   font-weight: var(--weight-semibold);
 }
 
 .preview-body h3 {
-  font-size: 1.412em;
+  font-size: 1.5em;
   font-weight: var(--weight-semibold);
 }
 
 .preview-body h4 {
-  font-size: 1em;
+  font-size: 1.0625em;
   font-weight: var(--weight-semibold);
 }
 
 .preview-body h5 {
-  font-size: 0.882em;
+  font-size: 0.9375em;
   font-weight: var(--weight-semibold);
 }
 
 .preview-body h6 {
-  font-size: 0.765em;
+  font-size: 0.8125em;
   font-weight: var(--weight-semibold);
   color: var(--color-muted);
 }
@@ -1046,12 +1048,14 @@ a {
   font-size: 0.8125em;
 }
 
+/* The steps are geometric around the middle: 0.75 x 4/3 = 1, so the default
+   preset is the middle of 36rem, 48rem, and 64rem at the shipped measure. */
 [data-width="narrow"] {
-  --preview-width-factor: 0.857142857;
+  --preview-width-factor: 0.75;
 }
 
 [data-width="wide"] {
-  --preview-width-factor: 1.285714286;
+  --preview-width-factor: 1.333333333;
 }
 
 [data-scale="small"] {
@@ -1174,23 +1178,23 @@ a {
 }
 
 [data-block-id]:has(> h2) {
-  font-size: 1.647em;
+  font-size: 1.75em;
 }
 
 [data-block-id]:has(> h3) {
-  font-size: 1.412em;
+  font-size: 1.5em;
 }
 
 [data-block-id]:has(> h4) {
-  font-size: 1em;
+  font-size: 1.0625em;
 }
 
 [data-block-id]:has(> h5) {
-  font-size: 0.882em;
+  font-size: 0.9375em;
 }
 
 [data-block-id]:has(> h6) {
-  font-size: 0.765em;
+  font-size: 0.8125em;
 }
 
 [data-block-id]:has(> :is(h2, h3, h4, h5, h6)) > :is(h2, h3, h4, h5, h6) {
@@ -1634,6 +1638,6 @@ a {
    browser's 2em default. */
 .preview-body h1 {
   margin-block: 1.5em 0.5em;
-  font-size: 1.647em;
+  font-size: 1.75em;
   line-height: 1.25;
 }

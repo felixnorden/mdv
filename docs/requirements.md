@@ -645,26 +645,26 @@ so a name from the other slot is refused at setup.
 setup and falls back to its `"light"` default. A code theme that is not a
 committed sheet id is refused at setup rather than at export.
 
-| Key                   | Default   | Requirement |
-| --------------------- | --------- | ----------- |
-| `theme.code_light`    | `nil`     | TH-3        |
-| `theme.code_dark`     | `nil`     | TH-3        |
-| `theme.page_light`    | `nil`     | TH-11       |
-| `theme.page_dark`     | `nil`     | TH-11       |
-| `theme.print`         | `"light"` | TH-7        |
-| `preview.font_size`   | `"16px"`  | TH-6        |
-| `preview.width`       | `"900px"` | TH-6        |
-| `export.format`       | `"pdf"`   | EX-1        |
-| `export.page_size`    | `"A4"`    | EX-3        |
-| `export.margins`      | `"20mm"`  | EX-3        |
-| `export.header`       | `true`    | EX-3        |
-| `export.footer`       | `false`   | EX-3        |
-| `export.toc`          | `false`   | EX-3        |
-| `assets.allow_remote` | `true`    | AS-3        |
-| `assets.allowlist`    | `[]`      | AS-2        |
-| `security.allow_html` | `true`    | RD-10       |
-| `scroll.smooth`       | `true`    | SS-3        |
-| `logging.level`       | `"warn"`  | SE-8        |
+| Key                   | Default    | Requirement |
+| --------------------- | ---------- | ----------- |
+| `theme.code_light`    | `nil`      | TH-3        |
+| `theme.code_dark`     | `nil`      | TH-3        |
+| `theme.page_light`    | `nil`      | TH-11       |
+| `theme.page_dark`     | `nil`      | TH-11       |
+| `theme.print`         | `"light"`  | TH-7        |
+| `preview.font_size`   | `"16px"`   | TH-6        |
+| `preview.width`       | `"1024px"` | TH-6        |
+| `export.format`       | `"pdf"`    | EX-1        |
+| `export.page_size`    | `"A4"`     | EX-3        |
+| `export.margins`      | `"20mm"`   | EX-3        |
+| `export.header`       | `true`     | EX-3        |
+| `export.footer`       | `false`    | EX-3        |
+| `export.toc`          | `false`    | EX-3        |
+| `assets.allow_remote` | `true`     | AS-3        |
+| `assets.allowlist`    | `[]`       | AS-2        |
+| `security.allow_html` | `true`     | RD-10       |
+| `scroll.smooth`       | `true`     | SS-3        |
+| `logging.level`       | `"warn"`   | SE-8        |
 
 `preview.width` and `preview.font_size` are applied as written; an invalid CSS
 length is a recorded boundary, and an empty string is a four-field rejection.

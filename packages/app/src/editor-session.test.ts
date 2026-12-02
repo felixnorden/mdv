@@ -1495,7 +1495,7 @@ describe("runEditorSession", () => {
         ],
       });
 
-      expect(run.sessions.at(-1)?.width).toBe("900px");
+      expect(run.sessions.at(-1)?.width).toBe("1024px");
       expect(run.sessions.at(-1)?._tag).toBe("session");
     }),
   );

@@ -181,8 +181,8 @@ test("the exported file keeps the reading surface's prose rules", async ({ page 
     // its block wrappers.
     expect(surface.mainClass).toContain("preview-body");
     expect(surface.blocks).toBeGreaterThan(1);
-    // h2 is 1.647em of the 17px body, semibold: 28px at weight 600.
-    expect(surface.headingSize / surface.bodySize).toBeCloseTo(1.647, 2);
+    // h2 is 1.75em of the 1rem body, semibold: 28px at weight 600.
+    expect(surface.headingSize / surface.bodySize).toBeCloseTo(1.75, 2);
     expect(surface.headingWeight).toBe("600");
     expect(surface.cellBorder).not.toBe("0px");
     expect(surface.fenceBorder).not.toBe("0px");
