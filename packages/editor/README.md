@@ -25,8 +25,17 @@ commands, so `lazy = true` with only a key mapping works.
 {
   dir = vim.fn.expand("~/development/markdown-viewer/packages/editor/nvim"),
   name = "markdown-viewer",
+  -- The spec name is dashed, the module is not. Without `main`, lazy calls
+  -- require("markdown-viewer") and reports "module 'markdown-viewer' not found".
+  main = "markdown_viewer",
   build = "./install.sh",
-  cmd = { "MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle" },
+  cmd = {
+    "MarkdownPreview",
+    "MarkdownPreviewStop",
+    "MarkdownPreviewToggle",
+    "MarkdownExport",
+    "MarkdownExportStop",
+  },
   keys = {
     {
       "<leader>cp",
@@ -34,9 +43,30 @@ commands, so `lazy = true` with only a key mapping works.
       "<cmd>MarkdownPreviewToggle<cr>",
       desc = "Markdown Preview",
     },
+    {
+      "<leader>cE",
+      ft = "markdown",
+      function()
+        require("markdown_viewer.session").export(vim.fn.expand("%:t:r") .. ".html")
+      end,
+      desc = "Export as HTML",
+    },
+  },
+  opts = {
+    theme = {
+      mode = "system",
+      page_light = "catppuccin-latte",
+      page_dark = "catppuccin-mocha",
+      code_light = "light-plus",
+      code_dark = "catppuccin-mocha",
+    },
   },
 }
 ```
+
+`opts` reaches `require("markdown_viewer").setup(opts)`. With an explicit
+`config` function lazy does not call `setup(opts)` for you, so forward the table
+yourself: `config = function(_, opts) require("markdown_viewer").setup(opts) end`.
 
 ### vim-plug
 
