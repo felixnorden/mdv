@@ -18,7 +18,11 @@ function! s:ReadFile(path) abort
   if !filereadable(a:path)
     return v:null
   endif
-  return list2str(blob2list(readblob(a:path)))
+  if exists('*readblob') && exists('*blob2list')
+    return list2str(blob2list(readblob(a:path)))
+  endif
+  " Vim 8.2.2434 has readblob() without blob2list(); the frames are text.
+  return join(readfile(a:path), "\n") . "\n"
 endfunction
 
 function! s:Equal(left, right) abort

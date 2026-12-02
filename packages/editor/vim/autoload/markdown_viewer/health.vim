@@ -27,7 +27,9 @@ function! s:ServerVersion(found) abort
   if !a:found.ok
     return v:null
   endif
-  let l:cmd = [a:found.command] + a:found.args + ['version']
+  " system() takes a List only in newer Vim; build one escaped command line.
+  let l:parts = [a:found.command] + a:found.args + ['version']
+  let l:cmd = join(map(copy(l:parts), 'shellescape(v:val)'), ' ')
   return s:SplitLines(system(l:cmd))
 endfunction
 

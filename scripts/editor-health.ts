@@ -59,7 +59,7 @@ const nvimReport = (): readonly Entry[] => {
     "-c",
     'lua io.write(vim.json.encode(require("markdown_viewer.health").report()))',
     "-c",
-    "q",
+    "qall!",
   ]);
   if (!result.ok) return failure(`nvim: ${result.error}`);
   try {
@@ -81,7 +81,7 @@ const vimReport = (): readonly Entry[] => {
     "-c",
     `call writefile([json_encode(markdown_viewer#health#report())], "${out}")`,
     "-c",
-    "q",
+    "qall!",
   ]);
   if (!result.ok) return failure(`vim: ${result.error}`);
   try {
