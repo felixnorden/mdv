@@ -27,11 +27,10 @@ const run = (label: string, command: readonly string[]): boolean => {
     env,
     // Ex mode reads standard input; an inherited terminal hangs the probe.
     stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
+    // Vim writes to /dev/stdout; a captured pipe fails on Linux, so inherit.
+    stdout: "inherit",
+    stderr: "inherit",
   });
-  const output = `${result.stdout.toString()}${result.stderr.toString()}`.trimEnd();
-  if (output !== "") console.log(output);
   if (result.exitCode !== 0) {
     console.log(`FAIL ${label}: exit ${result.exitCode}`);
     return false;

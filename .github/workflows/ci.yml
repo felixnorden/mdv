@@ -124,7 +124,7 @@ jobs:
       - name: Install Vim
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git vim vim-nox
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip vim vim-nox
           if [ -x /usr/bin/vim.nox ]; then update-alternatives --set vim /usr/bin/vim.nox; fi
 
       - uses: actions/setup-node@v7
