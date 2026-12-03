@@ -20,7 +20,19 @@ import {
 } from "@mdv/core/editor-protocol";
 import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
 import { EXPORT_OPTION_KEYS } from "@mdv/core/export";
-import { Cause, Context, Deferred, Effect, Fiber, Layer, Path, Queue, Scope, Stream } from "effect";
+import {
+  Cause,
+  Context,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  Option,
+  Path,
+  Queue,
+  Scope,
+  Stream,
+} from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
@@ -1252,11 +1264,16 @@ describe("runEditorSession", () => {
 
         const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
         const written: ServerToEditorMessage[] = [];
+        const readySignal =
+          yield* Deferred.make<Extract<ServerToEditorMessage, { _tag: "ready" }>>();
         const fiber = yield* runEditorSession({
           input: Stream.fromQueue(queue),
           write: (message) =>
             Effect.sync(() => {
               written.push(message);
+              if (message._tag === "ready") {
+                Deferred.doneUnsafe(readySignal, Effect.succeed(message));
+              }
             }),
           startPage,
           render: (text) => Effect.succeed(modelOfWithText(text)),
@@ -1276,14 +1293,13 @@ describe("runEditorSession", () => {
 
         Queue.offerUnsafe(queue, encodeFrame(documentOf("# from the buffer\n")));
 
-        let ready: ServerToEditorMessage | undefined;
-        for (let attempt = 0; attempt < 200 && ready === undefined; attempt += 1) {
-          yield* Effect.yieldNow;
-          ready = written.find((message) => message._tag === "ready");
-        }
-        if (ready === undefined || ready._tag !== "ready") {
+        const readyOption = yield* Deferred.await(readySignal).pipe(
+          Effect.timeoutOption("10 seconds"),
+        );
+        if (Option.isNone(readyOption)) {
           return yield* Effect.die(new Error("no ready frame"));
         }
+        const ready = readyOption.value;
 
         for (let attempt = 0; attempt < 50; attempt += 1) yield* Effect.yieldNow;
         const current = yield* snapshot;
