@@ -251,10 +251,18 @@ Useful variables:
 | Variable                | Effect                                                  |
 | ----------------------- | ------------------------------------------------------- |
 | `MDV_BUILD_FROM_SOURCE` | `1` skips the download and builds from the checkout     |
+| `MDV_CACHE_DIR`         | Tarball cache; an empty value disables it               |
 | `MDV_INSTALL_DIR`       | Where the binary and `client/` land                     |
 | `MDV_VERSION`           | Download a specific release instead of the latest       |
 | `MDV_TARGET`            | `bun-linux-arm64` and similar: cross-compile one target |
 | `MDV_ARCHIVE_DIR`       | Also write `mdv-<os>-<arch>.tar.gz` plus `.sha256`      |
+
+A repeat run fetches only the release checksum. The installed digest is kept in
+`bin/.mdv-sha256`; when the fresh checksum matches it, the hook stops. The
+tarball is cached under the platform cache directory (`~/Library/Caches/mdv` on
+macOS, `~/.cache/mdv` elsewhere), so a fresh checkout reuses it. Set
+`MDV_CACHE_DIR` to move the cache, or set it to an empty value to disable it.
+When the checksum cannot be fetched, an installed server stays in place.
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`. It runs the test gate,
 builds five artifacts (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,

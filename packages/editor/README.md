@@ -153,7 +153,8 @@ are already set and `packadd` is unnecessary. An `opt` package needs the
 
 Build the server once per checkout: `./install.sh` from the repository root, or
 `bun run build:server` from the checkout. A plugin manager's `do` hook runs it on
-install and update only.
+install and update only. A run with no release change fetches one checksum and
+stops.
 
 ## Build from source
 
@@ -235,25 +236,28 @@ client file to force a rebuild.
 `install.sh` wrapper that runs the package-level script, so a plugin manager can
 use `./install.sh` from the adapter root.
 
-1. **Download first.** It fetches `mdv-<os>-<arch>.tar.gz` and its `.sha256`
-   from the releases of `felixnorden/mdv` (latest, or `MDV_VERSION`), verifies
-   the checksum, and extracts the binary and `client/` into `bin/`. A consumer
-   needs neither Bun nor a compiler.
-2. **Build as the fallback.** When the download cannot happen — offline, no
-   asset, no curl or wget, or a checksum mismatch — it builds from the checkout:
-   `bun install --frozen-lockfile` when `node_modules` is missing, then
-   `scripts/build-editor-server.ts`.
-3. **Fail with both ways out.** With no download, no checkout, and no Bun, the
+1. **Download first.** It fetches the `.sha256` from the releases of
+   `felixnorden/mdv` (latest, or `MDV_VERSION`). When the checksum matches
+   `bin/.mdv-sha256`, the run stops. Otherwise the tarball comes from the cache,
+   or is downloaded, verified against that checksum, and extracted with
+   `client/` into `bin/`. A consumer needs neither Bun nor a compiler.
+2. **Keep a working server.** When the checksum cannot be fetched, or the
+   download does not match it, an installed server stays in place.
+3. **Build as the fallback.** With no usable download and no installed server,
+   it builds from the checkout: `bun install --frozen-lockfile` when
+   `node_modules` is missing, then `scripts/build-editor-server.ts`.
+4. **Fail with both ways out.** With no download, no checkout, and no Bun, the
    message names Bun, `MDV_RELEASE_BASE_URL`, and
    `vim.g.markdown_viewer_server`.
 
-| Variable                | Effect                                                                              |
-| ----------------------- | ----------------------------------------------------------------------------------- |
-| `MDV_INSTALL_DIR`       | Where the binary and `client/` land; default is `bin/` beside the adapter           |
-| `MDV_VERSION`           | Download a tag, for example `0.1.0` or `v0.1.0`; default is latest                  |
-| `MDV_RELEASE_BASE_URL`  | Point at any directory holding the tarballs; wins over `MDV_VERSION`                |
-| `MDV_REPO`              | Change the `owner/name` the default URL is built from                               |
-| `MDV_BUILD_FROM_SOURCE` | `1` skips the download, so a developer's tree is never shadowed by the last release |
+| Variable                | Effect                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `MDV_INSTALL_DIR`       | Where the binary and `client/` land; default is `bin/` beside the adapter                |
+| `MDV_CACHE_DIR`         | Tarball cache; default is `~/.cache/mdv` (macOS: `~/Library/Caches/mdv`); empty disables |
+| `MDV_VERSION`           | Download a tag, for example `0.1.0` or `v0.1.0`; default is latest                       |
+| `MDV_RELEASE_BASE_URL`  | Point at any directory holding the tarballs; wins over `MDV_VERSION`                     |
+| `MDV_REPO`              | Change the `owner/name` the default URL is built from                                    |
+| `MDV_BUILD_FROM_SOURCE` | `1` skips the download, so a developer's tree is never shadowed by the last release      |
 
 A machine that already has a binary sets `g:markdown_viewer_server` (or
 `MDV_SERVER`) and skips this hook entirely. For a read-only plugin directory,

@@ -5,9 +5,11 @@
 #   bin/client/
 #
 # Download first: the release publishes one tarball per platform, with a
-# .sha256 beside it, so a consumer needs neither Bun nor a compiler. Build from
-# a checkout when the download cannot happen, or when MDV_BUILD_FROM_SOURCE=1
-# says to (a developer's tree must not be shadowed by the last release).
+# .sha256 beside it, so a consumer needs neither Bun nor a compiler. A repeat
+# run fetches only the .sha256: a matching bin/.mdv-sha256 ends it, and the
+# tarball comes from the cache when one exists. Build from a checkout when the
+# download cannot happen, or when MDV_BUILD_FROM_SOURCE=1 says to (a developer's
+# tree must not be shadowed by the last release).
 set -eu
 
 plugin_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -73,6 +75,22 @@ digest() {
   fi
 }
 
+# An empty MDV_CACHE_DIR disables the cache; an unset one picks the platform
+# cache directory. The installed digest lives in the install directory, so a
+# repeat run stops before it looks at the cache.
+if [ "${MDV_CACHE_DIR+x}" = x ]; then
+  cache_dir=$MDV_CACHE_DIR
+elif [ -n "${HOME:-}" ]; then
+  if [ "$os" = darwin ]; then
+    cache_dir=$HOME/Library/Caches/mdv
+  else
+    cache_dir=${XDG_CACHE_HOME:-$HOME/.cache}/mdv
+  fi
+else
+  cache_dir=
+fi
+stamp_file=$install_dir/.mdv-sha256
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
@@ -89,33 +107,80 @@ build_from_source() {
   exec bun "$root/scripts/build-editor-server.ts"
 }
 
+cache_entry() {
+  [ -n "$cache_dir" ] || return 1
+  [ -n "${1:-}" ] || return 1
+  printf '%s/%s/%s' "$cache_dir" "$1" "$asset"
+}
+
+cache_store() {
+  entry=$(cache_entry "$expected") || return 0
+  mkdir -p "$(dirname -- "$entry")" 2>/dev/null || return 0
+  cp "$tmp/$asset" "$entry.tmp.$$" 2>/dev/null || {
+    rm -f "$entry.tmp.$$"
+    return 0
+  }
+  mv "$entry.tmp.$$" "$entry" 2>/dev/null || rm -f "$entry.tmp.$$"
+  return 0
+}
+
+installed_current() {
+  [ -f "$install_dir/$name" ] || return 1
+  [ -d "$install_dir/client" ] || return 1
+  [ -f "$stamp_file" ] || return 1
+  [ "$(awk 'NR == 1 {print $1}' "$stamp_file")" = "$1" ]
+}
+
+install_archive() {
+  rm -rf "$tmp/extract"
+  mkdir -p "$tmp/extract"
+  tar -xzf "$1" -C "$tmp/extract" || return 1
+  [ -f "$tmp/extract/$name" ] || return 1
+  [ -d "$tmp/extract/client" ] || return 1
+
+  mkdir -p "$install_dir"
+  cp "$tmp/extract/$name" "$install_dir/$name" || return 1
+  rm -rf "$install_dir/client"
+  cp -R "$tmp/extract/client" "$install_dir/client" || return 1
+  chmod +x "$install_dir/$name" 2>/dev/null || true
+  printf '%s\n' "$expected" > "$stamp_file" || return 1
+
+  printf 'server: %s\n' "$install_dir/$name"
+  printf 'client: %s\n' "$install_dir/client"
+}
+
 install_download() {
   base=$(release_base)
+
+  fetch "$base/$asset.sha256" "$tmp/$asset.sha256" || return 1
+  expected=$(awk 'NR == 1 {print $1}' "$tmp/$asset.sha256")
+  [ -n "$expected" ] || return 1
+
+  if installed_current "$expected"; then
+    note "already current; no download needed"
+    return 0
+  fi
+
+  cached=$(cache_entry "$expected") || cached=
+  if [ -n "$cached" ] && [ -f "$cached" ]; then
+    actual=$(digest "$cached") || actual=
+    if [ "$actual" = "$expected" ] && install_archive "$cached"; then
+      note "used the cached $asset"
+      return 0
+    fi
+    rm -f "$cached"
+  fi
+
   printf 'downloading %s from %s…\n' "$asset" "$base"
   fetch "$base/$asset" "$tmp/$asset" || return 1
-  fetch "$base/$asset.sha256" "$tmp/$asset.sha256" || return 1
-
-  expected=$(awk 'NR == 1 {print $1}' "$tmp/$asset.sha256")
   actual=$(digest "$tmp/$asset") || return 1
-  [ -n "$expected" ] || return 1
   if [ "$expected" != "$actual" ]; then
     note "checksum mismatch for $asset; not installing the download"
     return 1
   fi
 
-  mkdir -p "$tmp/extract"
-  tar -xzf "$tmp/$asset" -C "$tmp/extract" || return 1
-  [ -f "$tmp/extract/$name" ] || return 1
-  [ -d "$tmp/extract/client" ] || return 1
-
-  mkdir -p "$install_dir"
-  cp "$tmp/extract/$name" "$install_dir/$name"
-  rm -rf "$install_dir/client"
-  cp -R "$tmp/extract/client" "$install_dir/client"
-  chmod +x "$install_dir/$name" 2>/dev/null || true
-
-  printf 'server: %s\n' "$install_dir/$name"
-  printf 'client: %s\n' "$install_dir/client"
+  cache_store
+  install_archive "$tmp/$asset"
 }
 
 if [ "${MDV_BUILD_FROM_SOURCE:-}" = "1" ]; then
@@ -123,6 +188,12 @@ if [ "${MDV_BUILD_FROM_SOURCE:-}" = "1" ]; then
 fi
 
 if install_download; then
+  exit 0
+fi
+
+# The release check failed, but a server from an earlier run still works.
+if [ -f "$stamp_file" ] && [ -f "$install_dir/$name" ] && [ -d "$install_dir/client" ]; then
+  note "no usable download; keeping the installed server"
   exit 0
 fi
 

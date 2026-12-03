@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -96,13 +97,16 @@ const hostName = (): string => {
 };
 
 /** A release directory holding this host's tarball and checksum, like a tag. */
-const release = (options: { readonly checksum: "correct" | "wrong" }): string => {
+const release = (options: {
+  readonly checksum: "correct" | "wrong";
+  readonly binary?: string;
+}): string => {
   const dir = scratch("mdv-release-");
   const payload = scratch("mdv-payload-");
   const name = hostName();
   mkdirSync(path.join(payload, "client"));
   writeFileSync(path.join(payload, "client/index.html"), "<!doctype html>");
-  writeFileSync(path.join(payload, name), "binary");
+  writeFileSync(path.join(payload, name), options.binary ?? "binary");
 
   const asset = path.join(dir, `${name}.tar.gz`);
   const tar = spawnSync("tar", ["-czf", asset, "-C", payload, "."], { encoding: "utf8" });
@@ -120,7 +124,12 @@ const release = (options: { readonly checksum: "correct" | "wrong" }): string =>
 const run = (script: string, pathValue: string, env: Record<string, string> = {}) =>
   spawnSync(SHELL, [script], {
     encoding: "utf8",
-    env: { HOME: process.env["HOME"] ?? "", PATH: pathValue, ...env },
+    env: {
+      HOME: process.env["HOME"] ?? "",
+      PATH: pathValue,
+      MDV_CACHE_DIR: scratch("mdv-cache-"),
+      ...env,
+    },
   });
 
 describe("install.sh", () => {
@@ -139,6 +148,129 @@ describe("install.sh", () => {
     expect(result.stdout).toContain(`server: ${path.join(target, name)}`);
     expect(readFileSync(path.join(target, name), "utf8")).toBe("binary");
     expect(readFileSync(path.join(target, "client/index.html"), "utf8")).toBe("<!doctype html>");
+  });
+
+  it("does not download again when the installed digest matches", () => {
+    const dir = release({ checksum: "correct" });
+    const target = scratch("mdv-install-");
+    const root = checkout({ dependencies: false });
+    const name = hostName();
+    const env = {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: target,
+    };
+
+    expect(run(path.join(root, "install.sh"), realPath(), env).status).toBe(0);
+    const second = run(path.join(root, "install.sh"), realPath(), env);
+
+    expect(second.status).toBe(0);
+    expect(second.stdout).not.toContain("downloading");
+    expect(second.stderr).toContain("already current");
+    expect(readFileSync(path.join(target, name), "utf8")).toBe("binary");
+  });
+
+  it("reuses a cached tarball for a fresh install directory", () => {
+    const dir = release({ checksum: "correct" });
+    const cache = scratch("mdv-cache-");
+    const root = checkout({ dependencies: false });
+    const name = hostName();
+    const sum =
+      readFileSync(path.join(dir, `${name}.tar.gz.sha256`), "utf8")
+        .trim()
+        .split(/\s+/)[0] ?? "";
+
+    const first = run(path.join(root, "install.sh"), realPath(), {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: scratch("mdv-install-"),
+      MDV_CACHE_DIR: cache,
+    });
+    expect(first.status).toBe(0);
+    expect(existsSync(path.join(cache, sum, `${name}.tar.gz`))).toBe(true);
+
+    const target = scratch("mdv-install-");
+    const second = run(path.join(root, "install.sh"), realPath(), {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: target,
+      MDV_CACHE_DIR: cache,
+    });
+
+    expect(second.status).toBe(0);
+    expect(second.stdout).not.toContain("downloading");
+    expect(second.stderr).toContain("used the cached");
+    expect(readFileSync(path.join(target, name), "utf8")).toBe("binary");
+  });
+
+  it("downloads when the release digest changes", () => {
+    const first = release({ checksum: "correct" });
+    const second = release({ checksum: "correct", binary: "newer" });
+    const target = scratch("mdv-install-");
+    const cache = scratch("mdv-cache-");
+    const root = checkout({ dependencies: false });
+    const name = hostName();
+    const env = { MDV_INSTALL_DIR: target, MDV_CACHE_DIR: cache };
+
+    expect(
+      run(path.join(root, "install.sh"), realPath(), {
+        ...env,
+        MDV_RELEASE_BASE_URL: `file://${first}`,
+      }).status,
+    ).toBe(0);
+    const result = run(path.join(root, "install.sh"), realPath(), {
+      ...env,
+      MDV_RELEASE_BASE_URL: `file://${second}`,
+    });
+
+    expect(result.stdout).toContain(`downloading ${name}.tar.gz`);
+    expect(readFileSync(path.join(target, name), "utf8")).toBe("newer");
+  });
+
+  it("replaces a corrupt cache entry", () => {
+    const dir = release({ checksum: "correct" });
+    const cache = scratch("mdv-cache-");
+    const root = checkout({ dependencies: false });
+    const name = hostName();
+    const sum =
+      readFileSync(path.join(dir, `${name}.tar.gz.sha256`), "utf8")
+        .trim()
+        .split(/\s+/)[0] ?? "";
+    const entry = path.join(cache, sum, `${name}.tar.gz`);
+    mkdirSync(path.dirname(entry), { recursive: true });
+    writeFileSync(entry, "corrupt");
+
+    const target = scratch("mdv-install-");
+    const result = run(path.join(root, "install.sh"), realPath(), {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: target,
+      MDV_CACHE_DIR: cache,
+    });
+
+    expect(result.stdout).toContain("downloading");
+    expect(readFileSync(path.join(target, name), "utf8")).toBe("binary");
+    expect(readFileSync(entry).subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]));
+  });
+
+  it("keeps the installed server when the release cannot be checked", () => {
+    const dir = release({ checksum: "correct" });
+    const target = scratch("mdv-install-");
+    const root = checkout({ dependencies: true });
+    const bun = fakeBun();
+    const name = hostName();
+
+    const first = run(path.join(root, "install.sh"), realPath(), {
+      MDV_RELEASE_BASE_URL: `file://${dir}`,
+      MDV_INSTALL_DIR: target,
+    });
+    expect(first.status).toBe(0);
+
+    const second = run(path.join(root, "install.sh"), `${bun.path}:${realPath()}`, {
+      MDV_RELEASE_BASE_URL: `file://${scratch("mdv-empty-")}`,
+      MDV_INSTALL_DIR: target,
+    });
+
+    expect(second.status).toBe(0);
+    expect(second.stderr).toContain("keeping the installed server");
+    expect(existsSync(bun.log)).toBe(false);
+    expect(readFileSync(path.join(target, name), "utf8")).toBe("binary");
   });
 
   it("refuses a download whose checksum does not match", () => {
