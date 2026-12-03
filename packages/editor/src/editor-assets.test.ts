@@ -74,6 +74,7 @@ describe("editor assets", () => {
       "lua/markdown_viewer/config.lua",
       "lua/markdown_viewer/init.lua",
       "lua/markdown_viewer/health.lua",
+      "lua/markdown_viewer/install.lua",
       "tests/config-cases.json",
       "tests/load-cases.json",
       "tests/refresh-cases.json",
@@ -91,6 +92,7 @@ describe("editor assets", () => {
     for (const file of required) {
       expect(existsSync(at(file)), file).toBe(true);
     }
+    expect(existsSync(path.join(pluginRoot, "build.lua"))).toBe(true);
 
     const session = read("lua/markdown_viewer/session.lua");
     const frames = read("lua/markdown_viewer/frames.lua");
@@ -121,6 +123,11 @@ describe("editor assets", () => {
     }
   });
 
+  it("exposes the install command in both editors", () => {
+    expect(read("plugin/markdown_viewer.lua")).toContain('"MarkdownViewerInstall"');
+    expect(read("vim/plugin/markdown_viewer.vim")).toContain("MarkdownViewerInstall");
+  });
+
   it("the protocol adapter imports only the frame encoder", () => {
     const text = read("tests/protocol-adapter/adapter.ts");
     const imports = [...text.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1]);
@@ -138,6 +145,7 @@ describe("editor assets", () => {
       "vim/autoload/markdown_viewer/config.vim",
       "vim/autoload/markdown_viewer/init.vim",
       "vim/autoload/markdown_viewer/health.vim",
+      "vim/autoload/markdown_viewer/install.vim",
       "vim/autoload/markdown_viewer/generated/wire.vim",
       "vim/autoload/markdown_viewer/generated/codec.vim",
       "vim/autoload/markdown_viewer/generated/config.vim",

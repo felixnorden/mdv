@@ -32,6 +32,7 @@ if s:baseline isnot v:null
 endif
 
 command! MarkdownViewerHealth call markdown_viewer#health#print()
+command! MarkdownViewerInstall call markdown_viewer#install#run()
 
 function! s:Configured(filetype) abort
   let l:filetypes = get(markdown_viewer#init#get().values, 'preview.filetypes', ['markdown'])

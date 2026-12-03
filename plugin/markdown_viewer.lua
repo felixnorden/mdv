@@ -40,6 +40,13 @@ vim.api.nvim_create_user_command("MarkdownViewerHealth", function()
   require("markdown_viewer.health").check()
 end, { force = true })
 
+vim.api.nvim_create_user_command("MarkdownViewerInstall", function()
+  local ok, err = require("markdown_viewer.install").run()
+  if not ok then
+    vim.notify("Markdown Viewer: " .. err, vim.log.levels.ERROR)
+  end
+end, { force = true, desc = "Download or refresh the preview server" })
+
 local function command_set(bufnr)
   local map = { silent = true }
   if bufnr ~= nil then
