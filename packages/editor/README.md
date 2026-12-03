@@ -40,8 +40,8 @@ commands, so `lazy = true` with only a key mapping works.
 {
   dir = vim.fn.expand("~/development/markdown-viewer"),
   name = "markdown-viewer",
-  -- The spec name is dashed, the module is not. Without `main`, lazy calls
-  -- require("markdown-viewer") and reports "module 'markdown-viewer' not found".
+  -- The module is underscored. The alias files cover the default names; an
+  -- explicit main is the general answer for any other spec name.
   main = "markdown_viewer",
   cmd = {
     "MarkdownPreview",
@@ -88,9 +88,10 @@ commands, so `lazy = true` with only a key mapping works.
 yourself: `config = function(_, opts) require("markdown_viewer").setup(opts) end`.
 
 `main` is exact: it must name the module, never the dashed spec name. The plugin
-also ships `lua/markdown-viewer.lua`, a one-line entry point returning the real
-module, so `opts` works under `name = "markdown-viewer"` even without `main`.
-Set `main` yourself for any other spec name.
+ships `lua/mdv.lua` and `lua/markdown-viewer.lua`, one-line entry points
+returning the real module, so `opts` works under the repository name (`mdv`) or
+`name = "markdown-viewer"` without `main`. Set `main` yourself for any other
+spec name.
 
 ### vim-plug
 

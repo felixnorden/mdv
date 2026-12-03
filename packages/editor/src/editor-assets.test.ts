@@ -75,6 +75,8 @@ describe("editor assets", () => {
       "lua/markdown_viewer/init.lua",
       "lua/markdown_viewer/health.lua",
       "lua/markdown_viewer/install.lua",
+      "lua/markdown-viewer.lua",
+      "lua/mdv.lua",
       "tests/config-cases.json",
       "tests/load-cases.json",
       "tests/refresh-cases.json",
