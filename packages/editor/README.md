@@ -13,10 +13,11 @@ Both adapters keep the same commands:
   stem beside the buffer
 - `:MarkdownExportStop` cancels the export in flight
 - `:MarkdownViewerHealth` prints the eight health fields
+- `:MarkdownViewerInstall` downloads or refreshes the server
 
 The preview commands exist buffer-locally in a configured filetype
 (`preview.filetypes`, `markdown` by default). They are global only when
-`preview.command_for_global` is on.
+`preview.command_for_global` is on. Health and install are global.
 
 ## Install
 
@@ -42,13 +43,14 @@ commands, so `lazy = true` with only a key mapping works.
   -- The spec name is dashed, the module is not. Without `main`, lazy calls
   -- require("markdown-viewer") and reports "module 'markdown-viewer' not found".
   main = "markdown_viewer",
-  build = "./install.sh",
   cmd = {
     "MarkdownPreview",
     "MarkdownPreviewStop",
     "MarkdownPreviewToggle",
     "MarkdownExport",
     "MarkdownExportStop",
+    "MarkdownViewerInstall",
+    "MarkdownViewerHealth",
   },
   keys = {
     {
@@ -131,6 +133,10 @@ let g:markdown_viewer_theme_page_dark = 'catppuccin-mocha'
 let g:markdown_viewer_theme_code_dark = 'catppuccin-mocha'
 ```
 
+On Windows, `do` cannot run `./install.sh` from `cmd.exe`. Run
+`:MarkdownViewerInstall` after the plugin loads; it finds Git for Windows and
+runs the script.
+
 ### Vim and Neovim packages
 
 Link or clone the adapter into a package directory, then load it. Values must
@@ -154,7 +160,9 @@ are already set and `packadd` is unnecessary. An `opt` package needs the
 Build the server once per checkout: `./install.sh` from the repository root, or
 `bun run build:server` from the checkout. A plugin manager's `do` hook runs it on
 install and update only. A run with no release change fetches one checksum and
-stops.
+stops. `:MarkdownViewerInstall` runs the same hook by hand. lazy.nvim uses
+`build.lua` when the spec has no `build`; it finds a POSIX shell, so the hook
+also works from a Windows GUI.
 
 ## Build from source
 
@@ -254,7 +262,7 @@ use `./install.sh` from the adapter root.
 | ----------------------- | ---------------------------------------------------------------------------------------- |
 | `MDV_INSTALL_DIR`       | Where the binary and `client/` land; default is `bin/` beside the adapter                |
 | `MDV_CACHE_DIR`         | Tarball cache; default is `~/.cache/mdv` (macOS: `~/Library/Caches/mdv`); empty disables |
-| `MDV_VERSION`           | Download a tag, for example `0.1.0` or `v0.1.0`; default is latest                       |
+| `MDV_VERSION`           | Download a tag, for example `0.3.0` or `v0.3.0`; default is latest                       |
 | `MDV_RELEASE_BASE_URL`  | Point at any directory holding the tarballs; wins over `MDV_VERSION`                     |
 | `MDV_REPO`              | Change the `owner/name` the default URL is built from                                    |
 | `MDV_BUILD_FROM_SOURCE` | `1` skips the download, so a developer's tree is never shadowed by the last release      |

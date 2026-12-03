@@ -40,6 +40,11 @@ server for your platform, so Neovim and Vim users need no Node, Bun, or npm.
 
 Artifacts exist for macOS and Linux (arm64, x64) and Windows (x64).
 
+lazy.nvim runs `build.lua` when the spec has no `build`. It finds a POSIX shell,
+including Git for Windows, so the hook also works from a Windows GUI. vim-plug
+and packer run `./install.sh` from their `do` or `run` hook; if that fails, run
+`:MarkdownViewerInstall` once after the plugin loads.
+
 ### lazy.nvim, LazyVim
 
 Add this to `lua/plugins/markdown.lua`:
@@ -48,9 +53,13 @@ Add this to `lua/plugins/markdown.lua`:
 return {
   {
     "felixnorden/mdv",
-    version = "*", -- newest release tag; pin "v0.2.0" instead if you prefer
-    build = "./install.sh",
-    cmd = { "MarkdownPreview", "MarkdownExport", "MarkdownViewerHealth" },
+    version = "*", -- newest release tag; pin "v0.3.0" instead if you prefer
+    cmd = {
+      "MarkdownPreview",
+      "MarkdownExport",
+      "MarkdownViewerInstall",
+      "MarkdownViewerHealth",
+    },
     keys = {
       { "<leader>cp", ft = "markdown", "<cmd>MarkdownPreviewToggle<cr>", desc = "Preview markdown" },
       { "<leader>ce", ft = "markdown", "<cmd>MarkdownExport<cr>", desc = "Export as PDF" },
@@ -68,14 +77,14 @@ Working on the plugin itself? Point `dir` at the checkout instead of using the
 repository name:
 
 ```lua
-{ dir = "~/development/markdown-viewer", build = "./install.sh", ... }
+{ dir = "~/development/markdown-viewer", ... }
 ```
 
 ### vim-plug, Neovim
 
 ```vim
 call plug#begin()
-Plug 'felixnorden/mdv', { 'do': './install.sh', 'tag': 'v0.2.0' }
+Plug 'felixnorden/mdv', { 'do': './install.sh', 'tag': 'v0.3.0' }
 call plug#end()
 
 lua << EOF
@@ -116,7 +125,8 @@ For Neovim, the package is the repository root. For Vim, it is
 ```
 
 Both print the server path, its version, the wire version, and the opener. If the
-server is missing, the fix line names the next step.
+server is missing, the fix line names the next step. Run `:MarkdownViewerInstall`
+to download it without restarting.
 
 ## Commands
 
@@ -128,10 +138,12 @@ server is missing, the fix line names the next step.
 | `:MarkdownExport [path]` | Write a PDF or HTML file, then open it                  |
 | `:MarkdownExportStop`    | Cancel a running export                                 |
 | `:MarkdownViewerHealth`  | Print the health report                                 |
+| `:MarkdownViewerInstall` | Download or refresh the preview server                  |
 
-Commands are buffer-local in a configured filetype (`markdown` by default) and
-exist globally only when `preview.command_for_global` is on. No mappings ship.
-Each command also has a `<Plug>` map:
+The preview and export commands are buffer-local in a configured filetype
+(`markdown` by default) and exist globally only when
+`preview.command_for_global` is on. Health and install are global. No mappings
+ship. The preview and export commands also have a `<Plug>` map:
 
 ```lua
 vim.keymap.set("n", "<leader>cp", "<Plug>(MarkdownPreviewToggle)")
