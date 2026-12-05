@@ -54,7 +54,7 @@ Add this to `lua/plugins/markdown.lua`:
 return {
   {
     "felixnorden/mdv",
-    version = "*", -- newest release tag; pin "v0.3.0" instead if you prefer
+    version = "*", -- newest release tag; pin "v0.4.1" instead if you prefer
     cmd = {
       "MarkdownPreview",
       "MarkdownExport",
@@ -85,7 +85,7 @@ repository name:
 
 ```vim
 call plug#begin()
-Plug 'felixnorden/mdv', { 'do': './install.sh', 'tag': 'v0.3.0' }
+Plug 'felixnorden/mdv', { 'do': './install.sh', 'tag': 'v0.4.1' }
 call plug#end()
 
 lua << EOF
