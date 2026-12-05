@@ -84,7 +84,7 @@ jobs:
         run: |
           sed -i 's|deb.debian.org/debian|archive.debian.org/debian|g' /etc/apt/sources.list
           apt-get -o Acquire::Check-Valid-Until=false update
-          apt-get install -y --no-install-recommends ca-certificates curl git unzip vim vim-nox
+          apt-get install -y --no-install-recommends ca-certificates curl git libatomic1 unzip vim vim-nox
           if [ -x /usr/bin/vim.nox ]; then update-alternatives --set vim /usr/bin/vim.nox; fi
 
       - uses: actions/setup-node@v7
@@ -123,7 +123,7 @@ jobs:
       - name: Install Vim
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git unzip vim vim-nox
+          apt-get install -y --no-install-recommends ca-certificates curl git libatomic1 unzip vim vim-nox
           if [ -x /usr/bin/vim.nox ]; then update-alternatives --set vim /usr/bin/vim.nox; fi
 
       - uses: actions/setup-node@v7
