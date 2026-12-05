@@ -23,12 +23,14 @@ export const APPEARANCE_SEED_TOKEN = '"__MDV_APPEARANCE__"';
 
 const name = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const modeOf = (value: unknown): AppearanceSeed["mode"] =>
   value === "system" || value === "light" || value === "dark" ? value : null;
 
 const pairOf = (value: unknown): { light: string | null; dark: string | null } => {
-  const record =
-    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const record = isRecord(value) ? value : {};
   return { light: name(record["light"]), dark: name(record["dark"]) };
 };
 
@@ -50,12 +52,11 @@ export const appearanceSeedOf = (session: SessionMessage | null): AppearanceSeed
 
 /** A seed read back from a page, tolerating whatever a hand-edited page holds. */
 export const normalizeSeed = (value: unknown): AppearanceSeed | null => {
-  if (typeof value !== "object" || value === null) return null;
-  const record = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
   return {
-    mode: modeOf(record["mode"]),
-    page: pairOf(record["page"]),
-    code: pairOf(record["code"]),
+    mode: modeOf(value["mode"]),
+    page: pairOf(value["page"]),
+    code: pairOf(value["code"]),
   };
 };
 
@@ -65,4 +66,4 @@ export const normalizeSeed = (value: unknown): AppearanceSeed | null => {
  * substitution pattern.
  */
 export const seedHtml = (html: string, seed: AppearanceSeed | null): string =>
-  seed === null ? html : html.replace(APPEARANCE_SEED_TOKEN, () => JSON.stringify(seed) as string);
+  seed === null ? html : html.replace(APPEARANCE_SEED_TOKEN, () => JSON.stringify(seed));

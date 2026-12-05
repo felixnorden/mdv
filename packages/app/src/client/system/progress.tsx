@@ -1,5 +1,11 @@
 import type { CSSProperties } from "react";
 
+type ProgressStyle = CSSProperties & { readonly "--progress": string };
+
+const styleOf = (percentage: number): ProgressStyle => ({
+  "--progress": `${percentage}%`,
+});
+
 export type ProgressProps = {
   /** The accessible name of the bar. */
   readonly label: string;
@@ -22,7 +28,7 @@ export const Progress = ({ label, valueText, percentage }: ProgressProps) => (
     aria-valuemax={100}
     aria-valuenow={percentage}
     aria-valuetext={valueText}
-    style={{ "--progress": `${percentage}%` } as CSSProperties}
+    style={styleOf(percentage)}
   >
     <span />
   </div>

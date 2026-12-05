@@ -27,7 +27,7 @@ export default defineConfig({
     // underscore by design.
     "eslint/no-underscore-dangle": [
       "warn",
-      { allow: ["_tag", "__mdvDraw", "__mdvBlock"], allowAfterThis: true },
+      { allow: ["_tag", "__mdvAppearance", "__mdvDraw", "__mdvBlock"], allowAfterThis: true },
     ],
     // This repo exports plain helpers. Making every exported function dual
     // would widen the API without a call site that pipes it.

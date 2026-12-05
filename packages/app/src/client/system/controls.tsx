@@ -326,10 +326,12 @@ export type GroupProps = {
   readonly children: ReactNode;
 };
 
+const GROUP_HEADINGS = { 2: "h2", 3: "h3", 4: "h4" } as const;
+
 /** One titled area of effect in the inspector. */
 export const Group = ({ title, level = 3, children }: GroupProps) => {
   const id = useId();
-  const Heading = `h${String(level)}` as "h2" | "h3" | "h4";
+  const Heading = GROUP_HEADINGS[level];
 
   return (
     <section className="mdv-inspector__group" aria-labelledby={id}>

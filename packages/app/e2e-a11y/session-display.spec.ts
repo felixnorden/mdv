@@ -364,7 +364,7 @@ const recordFirstPaint = async (
   values: Readonly<Record<string, string>>,
 ): Promise<void> => {
   await page.addInitScript((entries) => {
-    for (const [key, value] of entries) window.sessionStorage.setItem(key, value);
+    for (const [key, storedValue] of entries) window.sessionStorage.setItem(key, storedValue);
     const writes: ThemeWrite[] = [];
     (window as unknown as { __themeWrites: ThemeWrite[] }).__themeWrites = writes;
     new MutationObserver((records) => {

@@ -27,6 +27,7 @@ const selection = (() => {
   if (value === "both" || value === "nvim" || value === "vim") return value;
   console.error(`--editor expects both, nvim or vim; received ${value ?? "(none)"}`);
   process.exit(2);
+  return "both";
 })();
 
 if (selection !== "vim" && installed("nvim")) {

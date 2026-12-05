@@ -54,8 +54,10 @@ const scrollerOf = (
   for (const { selector, label, self } of SCROLLERS) {
     const source = node.closest(selector);
     if (source === null) continue;
-    const element = self ? source : node.closest<HTMLElement>("[data-block-id]");
-    if (element !== null) return { element: element as HTMLElement, source, label };
+    const element = self
+      ? node.closest<HTMLElement>(selector)
+      : node.closest<HTMLElement>("[data-block-id]");
+    if (element !== null) return { element, source, label };
   }
   return null;
 };
@@ -84,6 +86,88 @@ const restoreTabIndex = (element: HTMLElement): void => {
   else element.setAttribute("tabindex", prior);
 };
 
+/** Mark one outgrowing box and record the source it was measured from. */
+const mark = (element: HTMLElement, source: Element, label: string): void => {
+  if (!element.hasAttribute(MARKER)) {
+    // Only what is absent is written: a fence arrives from the renderer with
+    // its own `tabindex`, and a future renderer may name its own role.
+    const added: string[] = [];
+    // A negative value is a programmatic stop, not a tab stop. The scroll box
+    // still needs one, so it is raised and the authored value is kept.
+    if (!element.hasAttribute("tabindex") || element.tabIndex < 0) {
+      priorTabIndex.set(element, element.getAttribute("tabindex"));
+      element.tabIndex = 0;
+      added.push("tabindex");
+    }
+    if (!element.hasAttribute("role")) {
+      element.setAttribute("role", "group");
+      added.push("role");
+    }
+    if (!element.hasAttribute("aria-label")) {
+      element.setAttribute("aria-label", label);
+      added.push("aria-label");
+    }
+    element.setAttribute(OWNER, added.join(" "));
+    element.setAttribute(MARKER, "true");
+  } else if ((element.getAttribute(OWNER) ?? "").includes("aria-label")) {
+    // The kind can change in place, so the name this function wrote follows it.
+    element.setAttribute("aria-label", label);
+  }
+  sources.set(element, source);
+};
+
+/** Remove only the attributes this function wrote. */
+const unmark = (element: HTMLElement): void => {
+  sources.delete(element);
+  for (const name of (element.getAttribute(OWNER) ?? "").split(" ")) {
+    if (name === "") continue;
+    if (name === "tabindex") restoreTabIndex(element);
+    else element.removeAttribute(name);
+  }
+  element.removeAttribute(OWNER);
+  element.removeAttribute(MARKER);
+};
+
+/** Mark or unmark one scroller from its current width. */
+const apply = (node: Element): void => {
+  const scroller = scrollerOf(node);
+  if (scroller === null) return;
+  if (overflows(scroller.source, scroller.element)) {
+    mark(scroller.element, scroller.source, scroller.label);
+    return;
+  }
+  if (scroller.element.hasAttribute(MARKER)) unmark(scroller.element);
+};
+
+/** Every scroller in these subtrees. */
+const sweep = (roots: Iterable<Element>): void => {
+  for (const root of roots) {
+    if (root.matches(SCROLLER_SELECTOR)) apply(root);
+    for (const node of root.querySelectorAll(SCROLLER_SELECTOR)) apply(node);
+  }
+};
+
+/** Re-measure one marked box from the content it was marked for. Without a
+ * record the stop goes: the sweep that follows marks it again if it still
+ * overflows, so the state settles correct either way. */
+const reconcile = (element: HTMLElement): void => {
+  const source = sources.get(element);
+  if (source !== undefined && overflows(source, element)) return;
+  unmark(element);
+};
+
+/** A marked box whose content shrank has no scroller left to find, so the stop
+ * is released from the marker rather than from a kind. */
+const recheck = (block: Element | null): void => {
+  if (block === null) return;
+  for (const element of block.querySelectorAll<HTMLElement>(`[${MARKER}]`)) {
+    reconcile(element);
+  }
+  const marked = block.closest<HTMLElement>(`[${MARKER}]`);
+  if (marked === block) reconcile(marked);
+  sweep([block]);
+};
+
 /**
  * A scroll box is invisible to a keyboard until it can take focus. Every block
  * that outgrows the column becomes a labelled tab stop: `Tab` reaches it and the
@@ -91,85 +175,6 @@ const restoreTabIndex = (element: HTMLElement): void => {
  * prose keeps a short tab order. The page's own scroll position is untouched.
  */
 export const installScrollableBlocks = (container: HTMLElement): (() => void) => {
-  const mark = (element: HTMLElement, source: Element, label: string): void => {
-    if (!element.hasAttribute(MARKER)) {
-      // Only what is absent is written: a fence arrives from the renderer with
-      // its own `tabindex`, and a future renderer may name its own role.
-      const added: string[] = [];
-      // A negative value is a programmatic stop, not a tab stop. The scroll box
-      // still needs one, so it is raised and the authored value is kept.
-      if (!element.hasAttribute("tabindex") || element.tabIndex < 0) {
-        priorTabIndex.set(element, element.getAttribute("tabindex"));
-        element.tabIndex = 0;
-        added.push("tabindex");
-      }
-      if (!element.hasAttribute("role")) {
-        element.setAttribute("role", "group");
-        added.push("role");
-      }
-      if (!element.hasAttribute("aria-label")) {
-        element.setAttribute("aria-label", label);
-        added.push("aria-label");
-      }
-      element.setAttribute(OWNER, added.join(" "));
-      element.setAttribute(MARKER, "true");
-    } else if ((element.getAttribute(OWNER) ?? "").includes("aria-label")) {
-      // The kind can change in place, so the name this function wrote follows it.
-      element.setAttribute("aria-label", label);
-    }
-    sources.set(element, source);
-  };
-
-  const unmark = (element: HTMLElement): void => {
-    sources.delete(element);
-    for (const name of (element.getAttribute(OWNER) ?? "").split(" ")) {
-      if (name === "") continue;
-      if (name === "tabindex") restoreTabIndex(element);
-      else element.removeAttribute(name);
-    }
-    element.removeAttribute(OWNER);
-    element.removeAttribute(MARKER);
-  };
-
-  /** Mark or unmark one scroller from its current width. */
-  const apply = (node: Element): void => {
-    const scroller = scrollerOf(node);
-    if (scroller === null) return;
-    if (overflows(scroller.source, scroller.element)) {
-      mark(scroller.element, scroller.source, scroller.label);
-      return;
-    }
-    if (scroller.element.hasAttribute(MARKER)) unmark(scroller.element);
-  };
-
-  /** Every scroller in these subtrees. */
-  const sweep = (roots: Iterable<Element>): void => {
-    for (const root of roots) {
-      if (root.matches(SCROLLER_SELECTOR)) apply(root);
-      for (const node of root.querySelectorAll(SCROLLER_SELECTOR)) apply(node);
-    }
-  };
-
-  /** Re-measure one marked box from the content it was marked for. Without a
-   * record the stop goes: the sweep that follows marks it again if it still
-   * overflows, so the state settles correct either way. */
-  const reconcile = (element: HTMLElement): void => {
-    const source = sources.get(element);
-    if (source !== undefined && overflows(source, element)) return;
-    unmark(element);
-  };
-
-  /** A marked box whose content shrank has no scroller left to find, so the stop
-   * is released from the marker rather than from a kind. */
-  const recheck = (block: Element | null): void => {
-    if (block === null) return;
-    for (const element of block.querySelectorAll<HTMLElement>(`[${MARKER}]`)) {
-      reconcile(element);
-    }
-    if (block.hasAttribute(MARKER)) reconcile(block as HTMLElement);
-    sweep([block]);
-  };
-
   // A resize can narrow the column, and a font-scale change redraws every block.
   const resized = new ResizeObserver(() => {
     sweep([container]);
@@ -382,10 +387,12 @@ export const handleContentClick = (
     () => {
       flash(control, deps, generation, "copied");
       announce(deps, KIND_STATUS[kind]);
+      return undefined;
     },
     () => {
       flash(control, deps, generation, "failed");
       announce(deps, FAILED_LABEL);
+      return undefined;
     },
   );
 };

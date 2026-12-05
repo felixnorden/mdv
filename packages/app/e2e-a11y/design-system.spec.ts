@@ -272,7 +272,7 @@ test("the dropdown and a segment keep their 44px targets", async ({ page }) => {
         if (node === null) return null;
         const rect = node.getBoundingClientRect();
         const found = document.elementFromPoint(rect.left + rect.width / 2, rect.top - distance);
-        return found === null ? null : String(found.className);
+        return found === null ? null : found.className;
       };
       return {
         dropdown: box(".mdv-dropdown__trigger"),

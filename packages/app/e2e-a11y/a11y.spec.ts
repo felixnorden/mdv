@@ -500,8 +500,8 @@ test("a fence that overflows is a labelled tab stop and keeps its own", async ({
 test("a block that fits again gives its tab stop back", async ({ page }) => {
   await withDocument(page, WIDE_TABLE, async () => {
     const handle = await page.locator("[data-mdv-scroll][aria-label='Table']").elementHandle();
-    expect(handle).not.toBeNull();
-    const block = handle as NonNullable<typeof handle>;
+    if (handle === null) throw new Error("missing scroll box");
+    const block = handle;
 
     // The patch path: the wide content leaves, so the block stops overflowing.
     await page.evaluate(() => document.querySelector("main table")?.remove());

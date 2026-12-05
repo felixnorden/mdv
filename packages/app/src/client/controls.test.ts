@@ -509,7 +509,7 @@ describe("handleContentClick", () => {
 
     handleContentClick({ target: targetOf(button) }, deps);
     await Promise.resolve();
-    const [firstClear] = [...pending.values()].filter((entry) => entry.ms === 4000);
+    const firstClear = [...pending.values()].find((entry) => entry.ms === 4000);
 
     handleContentClick({ target: targetOf(button) }, deps);
     await Promise.resolve();

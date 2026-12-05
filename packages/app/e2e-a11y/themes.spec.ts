@@ -355,7 +355,7 @@ test("a configured code theme repaints the fences in place", async ({ page }) =>
         super(...args);
         this.addEventListener("message", (event) => {
           try {
-            tags.push(String((JSON.parse(String(event.data)) as { _tag: string })._tag));
+            tags.push((JSON.parse(String(event.data)) as { _tag: string })._tag);
           } catch {
             // A frame the page cannot read is the protocol's problem, not this case's.
           }

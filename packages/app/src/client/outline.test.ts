@@ -28,8 +28,8 @@ const heading = (id: string, tagName: string, text: string, blockId = id): WireB
 
 const outlineOfBlocks = (...blocks: readonly WireBlock[]) =>
   outlineOf(
-    blocks.map((block) => block.id),
-    new Map(blocks.map((block) => [block.id, block])),
+    blocks.map((wireBlock) => wireBlock.id),
+    new Map(blocks.map((wireBlock) => [wireBlock.id, wireBlock])),
   );
 
 describe("outlineOf", () => {

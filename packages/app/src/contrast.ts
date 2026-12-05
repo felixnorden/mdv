@@ -110,12 +110,13 @@ export const contrastRatio = (foreground: string, background: string): number | 
   return (high + 0.05) / (low + 0.05);
 };
 
+const linear = (channel: number): number => {
+  const value = channel / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+
 /** sRGB → OKLab, the space `color-mix(in oklab, …)` interpolates in. */
 const toOklab = ({ r, g, b }: Rgb): readonly [number, number, number] => {
-  const linear = (channel: number): number => {
-    const value = channel / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
   const [red, green, blue] = [linear(r), linear(g), linear(b)];
   const l = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
   const m = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);

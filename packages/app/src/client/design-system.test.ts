@@ -58,7 +58,7 @@ const declarations = (css: string): readonly Declaration[] => {
   const ruleAt = (): Context | null => {
     for (let index = stack.length - 1; index >= 0; index -= 1) {
       const entry = stack[index];
-      if (entry?.rule === true) return entry;
+      if (entry?.rule) return entry;
     }
     return null;
   };

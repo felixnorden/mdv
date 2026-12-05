@@ -53,13 +53,19 @@ import "katex/dist/katex.min.css";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./styles.css";
 
+declare global {
+  interface Window {
+    readonly __mdvAppearance?: unknown;
+  }
+}
+
 const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("missing #root");
 
 // The served page may carry the configured appearance, so the first frame is
 // the reader's theme; without it the shipped pair paints and the first session
 // frame repaints, which is the flash the seed removes.
-const seed = normalizeSeed((window as unknown as { __mdvAppearance?: unknown }).__mdvAppearance);
+const seed = normalizeSeed(window.__mdvAppearance);
 
 // The head snippet already painted these attributes; boot resolves the same
 // values for React state and stays the source of truth.

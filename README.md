@@ -233,7 +233,7 @@ light page theme, so setting it as `page_dark` warns once and behaves as absent.
 ## Build from source
 
 Needed only when you change the renderer, the page, or an adapter. Bun 1.4+ and
-Node 22.20+ (`.nvmrc` pins Node; it runs Vitest and the install patch).
+Node 26+ (`.nvmrc` pins Node 26.14.0; it runs Vitest and the install patch).
 
 ```sh
 git clone https://github.com/felixnorden/mdv

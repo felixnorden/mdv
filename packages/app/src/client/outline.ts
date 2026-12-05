@@ -103,7 +103,7 @@ export const useOutlineActive = (entries: readonly OutlineEntry[]): string | nul
   useEffect(() => {
     if (entries.length === 0) {
       setActive(null);
-      return;
+      return () => undefined;
     }
 
     let frame = 0;

@@ -6,6 +6,11 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Development and release builds use Node 26, and the release workflow uses
+  Node 24-based artifact actions. The lint baseline is warning-free.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

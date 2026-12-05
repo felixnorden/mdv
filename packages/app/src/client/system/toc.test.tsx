@@ -20,7 +20,7 @@ const render = (
 describe("TableOfContents", () => {
   it("renders nothing for zero or one entry", () => {
     expect(render([])).toBe("");
-    expect(render([ENTRIES[0] as TocEntry])).toBe("");
+    expect(render([ENTRIES[0]])).toBe("");
   });
 
   it("renders one nav with one anchor per entry", () => {

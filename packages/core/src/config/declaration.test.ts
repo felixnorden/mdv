@@ -152,7 +152,7 @@ describe("configuration declaration", () => {
   });
 
   it("leaves the seven process keys in their class", () => {
-    for (const key of [
+    for (const configKey of [
       "export.footer",
       "export.format",
       "export.header",
@@ -161,7 +161,7 @@ describe("configuration declaration", () => {
       "export.toc",
       "theme.print",
     ]) {
-      expect(configClassOf(key), key).toBe("process");
+      expect(configClassOf(configKey), configKey).toBe("process");
     }
   });
 
