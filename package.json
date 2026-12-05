@@ -1,6 +1,6 @@
 {
   "name": "mdv",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "A local Markdown viewer: an Effect render core and a thin preview app",
   "license": "MIT",

@@ -6,6 +6,19 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-05
+
+### Fixed
+
+- A buffer switch in one window no longer ends the hidden buffer's preview.
+  Each buffer keeps its own tab, job, and page address, and switching back
+  reuses them.
+- `preview.auto_close` closes a page on buffer delete or wipe, not on
+  `BufHidden`, so hidden buffers keep their pages. The Vim adapter now honors
+  the key on deletion.
+- Combined preview keeps its row when a former member is deleted and ends only
+  when the last loaded member unloads with auto-close on.
+
 ## [0.4.2] - 2026-12-05
 
 ### Changed
@@ -62,7 +75,8 @@ All notable changes to mdv are recorded here. The format follows
 - `MDV_DEBUG_MENTIONS` response excerpts redact the Discord authorization
   token.
 
-[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/felixnorden/mdv/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/felixnorden/mdv/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/felixnorden/mdv/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/felixnorden/mdv/compare/v0.3.0...v0.4.0
