@@ -6,6 +6,8 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-05
+
 ### Changed
 
 - `mention.scope` is optional. User, channel, emoji, and timestamp tokens expand
@@ -60,6 +62,7 @@ All notable changes to mdv are recorded here. The format follows
 - `MDV_DEBUG_MENTIONS` response excerpts redact the Discord authorization
   token.
 
-[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/felixnorden/mdv/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/felixnorden/mdv/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/felixnorden/mdv/compare/v0.3.0...v0.4.0
