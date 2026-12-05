@@ -6,6 +6,8 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Added
 
 - Optional Discord mention expansion. A document declares one `mention`
@@ -40,4 +42,5 @@ All notable changes to mdv are recorded here. The format follows
 - `MDV_DEBUG_MENTIONS` response excerpts redact the Discord authorization
   token.
 
-[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/felixnorden/mdv/compare/v0.3.0...v0.4.0
