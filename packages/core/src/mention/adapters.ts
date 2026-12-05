@@ -44,7 +44,7 @@ export type MentionAdapter = {
   readonly id: "discord";
   /** Recognises a token at an offset, or null. Pure. */
   readonly tokenAt: (source: string, offset: number) => MentionTokenShape | null;
-  /** The scope grammar the profile value must match. Pure. */
+  /** The scope grammar a present profile scope must match. Pure. */
   readonly isValidScope: (value: string) => boolean;
   /** Declares its credential convention; reads it only at lookup time. */
   readonly credential: { readonly variables: readonly ["DISCORD_TOKEN"] };

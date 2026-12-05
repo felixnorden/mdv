@@ -9,6 +9,7 @@ import type { MentionDiagnostics } from "./diagnostics.ts";
 export const DIAGNOSTIC_REASONS = [
   "unknown_provider",
   "invalid_profile",
+  "scope_missing",
   "credentials_missing",
   "credentials_rejected",
   "lookup_failed",
@@ -25,6 +26,7 @@ export const reasonScope = (reason: DiagnosticReason): ReasonScope =>
   Match.value(reason).pipe(
     Match.whenOr("unknown_provider", "invalid_profile", () => "document" as const),
     Match.whenOr(
+      "scope_missing",
       "credentials_missing",
       "credentials_rejected",
       "lookup_failed",
@@ -51,6 +53,7 @@ const CLAUSES: Record<DiagnosticReason, (known: readonly string[]) => string> = 
   unknown_provider: (known) =>
     `the mention profile names an unknown provider (known: ${known.join(", ")})`,
   invalid_profile: () => "the mention profile is malformed",
+  scope_missing: () => "the mention profile has no scope for role lookups",
   credentials_missing: () => "DISCORD_TOKEN is not set",
   credentials_rejected: () => "DISCORD_TOKEN was rejected",
   lookup_failed: () => "the provider did not answer",

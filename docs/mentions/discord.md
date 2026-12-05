@@ -1,3 +1,8 @@
+---
+mention:
+  provider: discord
+---
+
 # Discord mentions
 
 mdv can replace Discord identity tokens with names and formatted timestamps.
@@ -16,15 +21,15 @@ A profile claims only these token shapes:
 | `<@123456789012345678>`       | The user's global name, else the username                   | yes     |
 | `<@!123456789012345678>`      | The same user, in the legacy spelling                       | yes     |
 | `<#123456789012345678>`       | The channel name                                            | yes     |
-| `<@&123456789012345678>`      | The role name from the profile's guild                      | yes     |
+| `<@&123456789012345678>`      | The role name from the profile's guild (needs `scope`)      | yes     |
 | `<:name:123456789012345678>`  | `:name:` for a custom emoji                                 | no      |
 | `<a:name:123456789012345678>` | `:name:` for an animated custom emoji                       | no      |
 | `<t:1700000000:f>`            | A formatted timestamp; the style may be omitted (means `f`) | no      |
 
 The timestamp styles are `t`, `T`, `d`, `D`, `f`, `F`, and `R`. Emoji and
-timestamp tokens are answered from the token itself, so they need no token and
-no Discord request. They still need a valid profile because the profile decides
-which bytes are claimed.
+timestamp tokens are answered from the token itself, so they need neither a
+token nor a `scope`. They still need a valid profile because the profile
+decides which bytes are claimed.
 
 Without a `mention` profile, mdv claims nothing. Every document renders exactly
 as it did before the feature.
@@ -95,16 +100,25 @@ Add one profile to the document's front matter:
 ---
 mention:
   provider: discord
+---
+```
+
+This is enough for user, channel, emoji, and timestamp tokens. Add `scope`
+when the document mentions role names:
+
+```yaml
+---
+mention:
+  provider: discord
   scope: "123456789012345678"
 ---
 ```
 
 The value may also be a one-element list holding the same object. The provider
-name is lowercase. The scope is a quoted string so YAML does not treat the
-large number as an integer.
+name is lowercase. `scope` is a quoted string so YAML does not treat the large
+number as an integer.
 
-Every profile needs a valid `scope`, even a document that contains only emoji
-or timestamp tokens. A document can declare only one profile.
+A document can declare only one profile.
 
 ## What `scope` means
 
@@ -113,10 +127,15 @@ or timestamp tokens. A document can declare only one profile.
 It selects the guild whose role list is fetched. Role tokens are resolved
 against that one guild map, so a role from another guild cannot resolve unless
 the document uses that guild's id. User and channel requests use their own ids
-and do not read the scope, but the profile still requires a valid one.
+and do not read the scope.
 
-The value is 17–20 decimal digits. A malformed profile claims no tokens and
-reports a document-level `invalid_profile` diagnostic.
+`scope` is optional. User, channel, emoji, and timestamp tokens never read it.
+In `preview`, role tokens do: without a scope a role stays literal and reports
+`the mention profile has no scope for role lookups`. `render` and `export`
+report `offline_export` instead, like every identity on those surfaces.
+
+The value is 17–20 decimal digits. A present but malformed scope claims no
+tokens and reports a document-level `invalid_profile` diagnostic.
 
 ## OAuth2 scopes and permissions
 
@@ -164,13 +183,14 @@ first time a document sends ids to `discord.com`.
 
 Common reasons:
 
-| Reason                                  | Meaning and fix                                                       |
-| --------------------------------------- | --------------------------------------------------------------------- |
-| `DISCORD_TOKEN is not set`              | Set the token before starting the editor, then restart the preview.   |
-| `DISCORD_TOKEN was rejected`            | The token is wrong, revoked, or a user token. Reset the bot token.    |
-| `the provider did not answer`           | Check the id, the bot's guild membership, and the channel visibility. |
-| `the provider rate-limited the request` | Wait for Discord's retry window, then preview again.                  |
-| `this surface renders offline`          | Expected in `render` and `export`; use `preview` for lookups.         |
+| Reason                                              | Meaning and fix                                                       |
+| --------------------------------------------------- | --------------------------------------------------------------------- |
+| `DISCORD_TOKEN is not set`                          | Set the token before starting the editor, then restart the preview.   |
+| `DISCORD_TOKEN was rejected`                        | The token is wrong, revoked, or a user token. Reset the bot token.    |
+| `the provider did not answer`                       | Check the id, the bot's guild membership, and the channel visibility. |
+| `the mention profile has no scope for role lookups` | Add `mention.scope` with the guild id to expand role names.           |
+| `the provider rate-limited the request`             | Wait for Discord's retry window, then preview again.                  |
+| `this surface renders offline`                      | Expected in `render` and `export`; use `preview` for lookups.         |
 
 The page's issues card and hover tooltip show the same reasons. The editor
 prints one diagnostics frame per reason set. `preview.diagnostics` controls

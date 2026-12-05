@@ -40,7 +40,8 @@ export type MentionKey = {
   readonly provider: string;
   readonly kind: MentionKind;
   readonly id: string;
-  readonly scope: string;
+  /** The guild a role lookup reads; absent when the profile omitted it. */
+  readonly scope?: string;
   readonly name?: string;
   readonly animated?: boolean;
   readonly instant?: number;
@@ -51,7 +52,7 @@ export const mentionKeyOf = (token: MentionTokenShape, profile: MentionProfile):
   provider: profile.provider,
   kind: token.kind,
   id: token.id,
-  scope: profile.scope,
+  ...(profile.scope === undefined ? {} : { scope: profile.scope }),
   ...(token.name === undefined ? {} : { name: token.name }),
   ...(token.animated === undefined ? {} : { animated: token.animated }),
   ...(token.instant === undefined ? {} : { instant: token.instant }),
@@ -60,7 +61,7 @@ export const mentionKeyOf = (token: MentionTokenShape, profile: MentionProfile):
 
 /** The cache key: the four provider facts and nothing an answer could change. */
 export const mentionKeyId = (key: MentionKey): string =>
-  [key.provider, key.kind, key.id, key.scope].join("\u0000");
+  [key.provider, key.kind, key.id, key.scope ?? ""].join("\u0000");
 
 /**
  * The batch and assembly key. Offline shapes carry what their answer shows, so a
@@ -164,7 +165,9 @@ export class MentionResolver extends Context.Service<
           if (adapter === undefined) return Effect.succeed(unresolved("lookup_failed"));
 
           if (key.kind === "role") {
-            const roles = state.roleMaps.get(key.scope);
+            const scope = key.scope;
+            if (scope === undefined) return Effect.succeed(unresolved("scope_missing"));
+            const roles = state.roleMaps.get(scope);
             return Effect.succeed(
               roles === undefined
                 ? unresolved("lookup_failed")
@@ -209,7 +212,7 @@ export class MentionResolver extends Context.Service<
               const rolesByScope = new Map<string, number[]>();
               for (const index of indexes) {
                 const key = batch[index];
-                if (key === undefined || key.kind !== "role") continue;
+                if (key === undefined || key.kind !== "role" || key.scope === undefined) continue;
                 const list = rolesByScope.get(key.scope) ?? [];
                 list.push(index);
                 rolesByScope.set(key.scope, list);
@@ -271,6 +274,8 @@ export class MentionResolver extends Context.Service<
 
             for (const [index, key] of batch.entries()) {
               if (isOfflineKind(key.kind)) answers.set(index, offlineOutcome(key, nowMillis));
+              else if (key.kind === "role" && key.scope === undefined)
+                answers.set(index, unresolved("scope_missing"));
               else lookupIndexes.push(index);
             }
 

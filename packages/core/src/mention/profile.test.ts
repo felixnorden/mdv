@@ -16,6 +16,19 @@ describe("readMentionProfile", () => {
     );
   });
 
+  it("reads a profile with no scope as valid", () => {
+    for (const mention of [
+      { provider: "discord" },
+      { provider: "discord", scope: null },
+      [{ provider: "discord" }],
+    ]) {
+      expect(readMentionProfile({ mention })).toEqual({
+        profile: { provider: "discord" },
+        problem: null,
+      });
+    }
+  });
+
   it("rejects zero or more than one entry as invalid_profile", () => {
     for (const root of [
       { mention: [] },
@@ -37,9 +50,11 @@ describe("readMentionProfile", () => {
     expect(readMentionProfile({ mention: null })).toEqual({ profile: null, problem: null });
   });
 
-  it("validates the scope against the adapter grammar", () => {
+  it("validates a present scope against the adapter grammar", () => {
     for (const mention of [
       { provider: "discord", scope: "general" },
+      { provider: "discord", scope: "" },
+      { provider: "discord", scope: "   " },
       { provider: "Discord", scope: SCOPE },
     ]) {
       expect(readMentionProfile({ mention })).toEqual({
@@ -57,12 +72,7 @@ describe("readMentionProfile", () => {
   });
 
   it("reads a malformed entry as no profile with invalid_profile", () => {
-    for (const mention of [
-      { provider: "discord" },
-      { provider: "discord", scope: 42 },
-      "discord",
-      [42],
-    ]) {
+    for (const mention of [{ provider: "discord", scope: 42 }, "discord", [42]]) {
       expect(readMentionProfile({ mention })).toEqual({
         profile: null,
         problem: { reason: "invalid_profile", known: [] },

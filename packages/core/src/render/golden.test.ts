@@ -36,6 +36,7 @@ const FIXTURE_NAMES = [
   "mentions-offline",
   "mentions-malformed",
   "mentions-invalid-profile",
+  "mentions-scope-optional",
   "mentions-lookup",
   "mentions-unresolved-credentials",
   "mentions-unresolved-failed",

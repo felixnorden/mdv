@@ -1420,6 +1420,52 @@ exports[`renderer fidelity goldens > pins the block models together 1`] = `
         "hash": "06323e6b2ab88268",
         "kind": "frontMatter",
         "range": {
+          "endLine": 5,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "76e831b60fc144ca",
+        "kind": "heading",
+        "range": {
+          "endLine": 7,
+          "startLine": 7,
+        },
+      },
+      {
+        "hash": "271013778ba452ca",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 9,
+          "startLine": 9,
+        },
+      },
+      {
+        "hash": "b2bdf82e356b2f8d",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 11,
+          "startLine": 11,
+        },
+      },
+      {
+        "hash": "aef31b65766ad7fd",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 13,
+          "startLine": 13,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Mentions without a scope",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
           "endLine": 6,
           "startLine": 1,
         },

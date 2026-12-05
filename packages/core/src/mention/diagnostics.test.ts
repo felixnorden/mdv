@@ -52,6 +52,7 @@ describe("reasonPhrase", () => {
     }
     expect(DIAGNOSTIC_REASONS).not.toContain("no_profile");
     expect(reasonPhrase("unknown_provider", ["discord"])).toContain("discord");
+    expect(reasonPhrase("scope_missing")).toContain("scope");
     expect(reasonPhrase("credentials_missing")).toContain("DISCORD_TOKEN");
     expect(reasonPhrase("credentials_missing")).toContain("not set");
   });
@@ -65,6 +66,7 @@ describe("reasonScope", () => {
       if (reason === "unknown_provider" || reason === "invalid_profile") continue;
       expect(reasonScope(reason)).toBe("identity");
     }
+    expect(reasonScope("scope_missing")).toBe("identity");
   });
 });
 

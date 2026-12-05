@@ -1,7 +1,7 @@
 import { knownProviderIds, MENTION_ADAPTERS } from "./adapters.ts";
 
-/** One declared provider and the scope its role requests read. */
-export type MentionProfile = { readonly provider: string; readonly scope: string };
+/** One declared provider and, when it names one, the scope its role requests read. */
+export type MentionProfile = { readonly provider: string; readonly scope?: string };
 
 /** At most one cause; the reader never throws and never names a second reason. */
 export type MentionProfileProblem = {
@@ -63,6 +63,9 @@ export const readMentionProfile = (root: unknown): MentionProfileRead => {
     return { profile: null, problem: { reason: "unknown_provider", known: knownProviderIds() } };
   }
 
+  // A scope is optional: user and channel lookups never read it. A present one
+  // must match the adapter grammar, and role lookups report `scope_missing`.
+  if (scope === undefined || scope === null) return { profile: { provider }, problem: null };
   if (typeof scope !== "string" || !adapter.isValidScope(scope)) return invalid();
 
   return { profile: { provider, scope }, problem: null };

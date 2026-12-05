@@ -50,6 +50,12 @@ const timestampKey: MentionKey = {
   style: "R",
 };
 
+const keyWithoutScope = (kind: MentionKey["kind"], id: string): MentionKey => ({
+  provider: "discord",
+  kind,
+  id,
+});
+
 const providerOf = (record: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(record));
 
@@ -415,6 +421,52 @@ describe("MentionResolver", () => {
       }).pipe(Effect.provide(layer));
     }),
   );
+
+  it.effect("a user lookup needs no scope and a role without one is scope_missing", () => {
+    const { calls, roleCalls, transport } = recordingTransport(() => ({
+      _tag: "answer" as const,
+      payload: { username: "ada" },
+    }));
+
+    return Effect.gen(function* () {
+      const outcomes = yield* resolveWith(
+        Layer.merge(
+          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
+          tokenProvider,
+        ),
+        [
+          keyWithoutScope("user", "123456789012345678"),
+          keyWithoutScope("role", "111222333444555666"),
+        ],
+      );
+
+      expect(outcomes).toEqual([
+        { _tag: "resolved", chip: { _tag: "handle", handle: "ada" } },
+        { _tag: "unresolved", reason: "scope_missing" },
+      ]);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toBe("https://discord.com/api/v10/users/123456789012345678");
+      expect(roleCalls).toEqual([]);
+    });
+  });
+
+  it.effect("a role without a scope needs no credential", () => {
+    const { calls, roleCalls, transport } = failingTransport();
+
+    return Effect.gen(function* () {
+      const outcomes = yield* resolveWith(
+        Layer.merge(
+          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
+          noTokenProvider,
+        ),
+        [keyWithoutScope("role", "111222333444555666")],
+      );
+
+      expect(outcomes).toEqual([{ _tag: "unresolved", reason: "scope_missing" }]);
+      expect(calls).toEqual([]);
+      expect(roleCalls).toEqual([]);
+    });
+  });
 
   it.effect("role lookups fetch the guild map once per scope", () => {
     const { roleCalls, calls, transport } = recordingTransport((request) =>

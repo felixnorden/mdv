@@ -275,6 +275,49 @@ describe("claimed mentions", () => {
     expect(elementsOf(role, "span")[0]?.children).toEqual([{ type: "text", value: "@mods" }]);
   });
 
+  it("expands a user without a scope and reports the role's missing scope", async () => {
+    const { calls, transport } = tableTransport({ username: "ada" });
+    const document = await renderWith(
+      `---\ntitle: No scope\nmention:\n  provider: discord\n---\nhi <@123456789012345678> and <@&111222333444555666>`,
+      Layer.merge(
+        MentionResolver.layerOf({
+          transport,
+          now: () => 1_712_345_678_000,
+          budgetMillis: 50,
+        }),
+        tokenProvider,
+      ),
+    );
+    const spans = elementsOf(document, "span");
+
+    expect(calls).toHaveLength(1);
+    expect(spans[0]?.children).toEqual([{ type: "text", value: "@ada" }]);
+    expect(spans[1]?.properties[MENTION_ATTR_REASON]).toBe("scope_missing");
+    expect(spans[1]?.children).toEqual([{ type: "text", value: "<@&111222333444555666>" }]);
+    expect(document.mentions).toMatchObject({ counts: { scope_missing: 1 } });
+    expect(documentToHtml(document)).toContain('data-mdv-mention-reason="scope_missing"');
+  });
+
+  it("resolves timestamps and emoji without a scope", async () => {
+    const document = await renderWith(
+      `---\ntitle: No scope\nmention:\n  provider: discord\n---\nat <t:1712345678:F> and <:blob:111111111111111111>`,
+      Layer.merge(
+        MentionResolver.layerOf({
+          transport: silentTransport,
+          now: () => 1_712_345_678_000,
+          budgetMillis: 50,
+        }),
+        noTokenProvider,
+      ),
+    );
+    const html = documentToHtml(document);
+
+    expect(html).toContain("Friday, April 5, 2024 at 7:34:38 PM");
+    expect(html).toContain(":blob:");
+    expect(html).not.toContain("&#x3C;t:1712345678:F>");
+    expect(html).not.toContain("&#x3C;:blob:");
+  });
+
   it("stamps an unresolved occurrence with its reason, kind, and raw source", async () => {
     const document = await renderWith(
       `${PROFILE_BLOCK}hi <@123456789012345678>`,

@@ -6,6 +6,12 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `mention.scope` is optional. User, channel, emoji, and timestamp tokens expand
+  without it; a role token reports `scope_missing` until the profile names its
+  guild.
+
 ## [0.4.1] - 2026-12-05
 
 ### Changed
