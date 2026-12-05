@@ -220,7 +220,7 @@
           "1": ["configuration", "document"]
         },
         "configurations": 1,
-        "notifications": ["server.port", "next start"]
+        "notifications": ["Markdown Viewer: server.port applies at the next start."]
       }
     },
     {
@@ -268,7 +268,10 @@
           "1": ["configuration", "document"]
         },
         "configurations": 1,
-        "notifications": ["preview.combine", "preview.filetypes", "next start"]
+        "notifications": [
+          "Markdown Viewer: preview.combine applies at the next start.",
+          "Markdown Viewer: preview.filetypes applies at the next start."
+        ]
       }
     },
     {
@@ -469,7 +472,9 @@
         "opened": 0,
         "closed": 0,
         "jobs": 0,
-        "notifications": ["PT-5", "0.0.0.0"]
+        "notifications": [
+          "Markdown Viewer: refusing non-loopback host 0.0.0.0. PT-5 keeps the endpoint on loopback."
+        ]
       }
     },
     {
@@ -602,6 +607,58 @@
         "opened": 1,
         "closed": 1,
         "edits": []
+      }
+    },
+    {
+      "name": "a diagnostics frame notifies once per reason set and a repeat stays quiet",
+      "events": [
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "frame",
+          "job": 1,
+          "message": {
+            "_tag": "diagnostics",
+            "editorProtocolVersion": 1,
+            "lines": ["1 mention not expanded: the provider did not answer (1)."]
+          }
+        },
+        {
+          "_tag": "frame",
+          "job": 1,
+          "message": {
+            "_tag": "diagnostics",
+            "editorProtocolVersion": 1,
+            "lines": ["1 mention not expanded: the provider did not answer (1)."]
+          }
+        },
+        {
+          "_tag": "frame",
+          "job": 1,
+          "message": {
+            "_tag": "diagnostics",
+            "editorProtocolVersion": 1,
+            "lines": [
+              "2 mentions not expanded: DISCORD_TOKEN is not set (1), the provider rate-limited the request (1)."
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rows": [1],
+        "opened": 1,
+        "closed": 0,
+        "sends": {
+          "1": ["configuration", "document"]
+        },
+        "notifications": [
+          "1 mention not expanded: the provider did not answer (1).",
+          "2 mentions not expanded: DISCORD_TOKEN is not set (1), the provider rate-limited the request (1)."
+        ]
       }
     }
   ]

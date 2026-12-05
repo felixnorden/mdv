@@ -5,11 +5,14 @@ import { BunHttpServer } from "@effect/platform-bun";
 import {
   CodeHighlighting,
   defaultRenderOptions,
+  diagnosticLines,
   DocumentSession,
+  MentionResolver,
   Renderer,
   resolveLine,
   type CursorBlock,
   type DocumentModel,
+  type MentionDiagnostics,
 } from "@mdv/core";
 import { logDirectoryFrom } from "@mdv/core/log-directory";
 import { exportOptionsOf, withPageCodeTheme, type ExportOptions } from "@mdv/core/export";
@@ -29,6 +32,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Match,
   Option,
   Path,
   Ref,
@@ -68,6 +72,7 @@ import { PreviewSession } from "./preview-session.ts";
 import { ReadError, runRender } from "./render-command.ts";
 import { startServer, type StylesheetMap } from "./server.ts";
 import { mintSessionId } from "./session-identity.ts";
+import { httpMentionTransport } from "./mention-transport.ts";
 import { fileSource, hashSource } from "./sources/file-source.ts";
 import { createFrameSource } from "./sources/frame-source.ts";
 
@@ -215,6 +220,8 @@ const runExportCommand = (file: string, destination: string) =>
     }).pipe(Effect.mapError((error) => UsageError.make({ message: error.message })));
 
     console.log(target.destination);
+    // The printing edge reduces at the declared default: it has no configuration source.
+    for (const line of diagnosticLines(built.mentions, "summary")) console.error(line);
     return written;
   });
 
@@ -236,7 +243,7 @@ const runServer = (file: string, open: boolean) =>
       render: () =>
         Effect.gen(function* () {
           const source = yield* readSource(absolute);
-          const document = yield* renderer.render(source, defaultRenderOptions);
+          const document = yield* renderer.render(source, defaultRenderOptions, "defer");
           yield* Ref.set(rendered, document);
           yield* Ref.set(initialSource, source);
         }),
@@ -251,14 +258,15 @@ const runServer = (file: string, open: boolean) =>
             return yield* Effect.die(new Error("render did not produce a document"));
           }
           const source = yield* Ref.get(initialSource);
+          const contentHash = yield* hashSource(source);
           const fileProducer = yield* fileSource(absolute);
 
           const previewLayer = PreviewSession.layer({
             events: fileProducer.events,
             read: fileProducer.read,
-            initialContentHash: yield* hashSource(source),
-            initialDocument: document,
-            render: (next) => renderer.render(next, defaultRenderOptions),
+            initial: { document, source, contentHash },
+            render: (next) => renderer.render(next, defaultRenderOptions, "defer"),
+            refine: (next) => renderer.render(next, defaultRenderOptions),
           }).pipe(Layer.provide(DocumentSession.layer));
 
           // The layer scope must outlive the startup read: the watcher and the
@@ -314,6 +322,7 @@ const editorLogDirectory = Effect.gen(function* () {
  */
 const runEditor = (
   logFile: string | null,
+  printing: Layer.Layer<Renderer>,
 ): Effect.Effect<
   number,
   never,
@@ -356,11 +365,17 @@ const runEditor = (
       readonly render: (
         text: string,
       ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError, Digest.Digest>;
+      readonly refine: (
+        text: string,
+      ) => Effect.Effect<DocumentModel, import("@mdv/core").RenderError, Digest.Digest>;
       readonly open: (path: string) => Effect.Effect<void>;
     }): Effect.Effect<PageHandle, never, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
         const localRoot = options.path === "" ? null : pathService.dirname(options.path);
-        const frameProducer = yield* createFrameSource({ render: options.render });
+        const frameProducer = yield* createFrameSource({
+          render: options.render,
+          refine: options.refine,
+        });
 
         // One page per process: the session layer's scope outlives this call.
         const pageScope = yield* Scope.make();
@@ -459,22 +474,26 @@ const runEditor = (
     const runExport = (
       request: ExportSlotRequest,
     ): Effect.Effect<
-      { readonly bytes: Uint8Array; readonly fetchedRemote: boolean },
+      {
+        readonly bytes: Uint8Array;
+        readonly fetchedRemote: boolean;
+        readonly mentions: MentionDiagnostics;
+      },
       ExportFailure,
-      Path.Path | FileSystem.FileSystem | Digest.Digest
+      Path.Path | FileSystem.FileSystem | Digest.Digest | Renderer
     > =>
       Effect.gen(function* () {
-        const options = withPageCodeTheme(
-          yield* Effect.fromResult(exportOptionsOf(request.options)).pipe(
-            Effect.mapError((rejection) =>
-              ExportFailure.make({
-                stage: "build",
-                message: configurationErrorMessage(rejection),
-              }),
-            ),
+        // An in-editor export takes the printing tier, so it never reaches a provider.
+        const exportRenderer = yield* Renderer;
+        const exportOptions = yield* Effect.fromResult(exportOptionsOf(request.options)).pipe(
+          Effect.mapError((rejection) =>
+            ExportFailure.make({
+              stage: "build",
+              message: configurationErrorMessage(rejection),
+            }),
           ),
-          request.pageCodeThemes,
         );
+        const options = withPageCodeTheme(exportOptions, request.pageCodeThemes);
         yield* ensureClient.pipe(
           Effect.mapError((error) =>
             ExportFailure.make({ stage: "build", message: error.message }),
@@ -486,7 +505,7 @@ const runEditor = (
           source: request.source,
           destination: request.destination ?? request.sourcePath,
           options,
-          render: (text) => renderer.render(text, renderOptions),
+          render: (text) => exportRenderer.render(text, renderOptions),
           clientDir,
           roots: {
             sourceRoot: request.sourcePath === "" ? null : pathService.dirname(request.sourcePath),
@@ -497,7 +516,11 @@ const runEditor = (
           userSheets: yield* userSheetsOf(request.configuration),
         });
 
-        return { bytes: built.bytes, fetchedRemote: built.fetchedRemote };
+        return {
+          bytes: built.bytes,
+          fetchedRemote: built.fetchedRemote,
+          mentions: built.mentions,
+        };
       });
 
     const exportState = yield* Ref.make<RunningExport | null>(null);
@@ -506,7 +529,7 @@ const runEditor = (
       input: stdinChunks,
       write: writeStdout,
       startPage,
-      render: (text, options) => renderer.render(text, options),
+      render: (text, options, mentionMode) => renderer.render(text, options, mentionMode),
       ensureClient,
       stylesheet: (slot, file) =>
         stylesheet(slot, file).pipe(Effect.provideContext(platformContext)),
@@ -517,7 +540,7 @@ const runEditor = (
             build: (buildInput, stage) =>
               Effect.gen(function* () {
                 yield* stage("build");
-                return yield* runExport(buildInput.request);
+                return yield* runExport(buildInput.request).pipe(Effect.provide(printing));
               }),
             write: (writeInput) => writeOutput(writeInput),
             teardown: Effect.void,
@@ -556,11 +579,27 @@ if (editorCommand !== null) {
   }
 }
 
-const baseLayer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, platformLayer))),
+const interactiveRenderer = Renderer.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      CodeHighlighting.layer,
+      MentionResolver.layerOf({ transport: httpMentionTransport(fetch) }),
+      platformLayer,
+    ),
+  ),
+);
+
+const printingRenderer = Renderer.layer.pipe(
+  Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, platformLayer)),
+);
+
+const interactiveBaseLayer = Layer.mergeAll(
+  interactiveRenderer,
   DocumentSession.layer,
   platformLayer,
 );
+
+const printingBaseLayer = Layer.mergeAll(printingRenderer, DocumentSession.layer, platformLayer);
 
 const httpLayer = BunHttpServer.layer({
   hostname: editorCommand === null ? "127.0.0.1" : editorCommand.host,
@@ -655,51 +694,68 @@ const run = async (): Promise<string | null> => {
   if (command instanceof UsageError) {
     // failureMessage is async, so it has no pipeable overload.
     // oxlint-disable-next-line effecttsgo/missed-pipeable-opportunity
-    return failureMessage(Effect.fail(command).pipe(Effect.provide(baseLayer)));
+    return failureMessage(Effect.fail(command).pipe(Effect.provide(interactiveBaseLayer)));
   }
-  if (command._tag === "version") {
-    const text = formatVersion(currentVersion(appPackage.version, Bun.version));
-    if (text === null) return VERSION_FAILURE;
-    console.log(text);
-    return null;
-  }
-  if (command._tag === "render") {
-    return failureMessage(
-      runRender({ file: command.file, write: (line) => console.log(line) }).pipe(
-        Effect.provide(baseLayer),
+
+  return await Match.value(command).pipe(
+    Match.tag("version", () => {
+      const text = formatVersion(currentVersion(appPackage.version, Bun.version));
+      if (text === null) return VERSION_FAILURE;
+      console.log(text);
+      return null;
+    }),
+    Match.tag("render", (selected) =>
+      failureMessage(
+        runRender({
+          file: selected.file,
+          write: (line) => console.log(line),
+          writeError: (line) => console.error(line),
+        }).pipe(Effect.provide(printingBaseLayer)),
       ),
-    );
-  }
-  if (command._tag === "export") {
-    return failureMessage(
-      runExportCommand(command.file, command.destination).pipe(
-        Effect.provide(Layer.merge(baseLayer, httpLayer)),
-      ),
-    );
-  }
-  if (command._tag === "editor") {
-    const exit = await Effect.runPromiseExit(
-      runEditor(command.logFile).pipe(Effect.provide(Layer.merge(baseLayer, httpLayer))),
-    );
-    if (Exit.isFailure(exit)) {
-      const error = Cause.squash(exit.cause);
-      const message =
-        typeof error === "object" && error !== null && "message" in error
-          ? String(error.message)
-          : String(error);
-      const port = command.port;
-      if (port > 0 && /listen|EADDRINUSE|address/i.test(message)) {
-        return `${message} The configured port ${port} is in use; set server.port or stop the other process.`;
-      }
-      return message;
-    }
-    // The page server holds an open listener; end-of-input ends the process.
-    process.exit(exit.value);
-  }
-  return failureMessage(
-    runServer(command.file, command._tag === "preview").pipe(
-      Effect.provide(Layer.merge(baseLayer, httpLayer)),
     ),
+    Match.tag("export", (selected) =>
+      failureMessage(
+        runExportCommand(selected.file, selected.destination).pipe(
+          Effect.provide(Layer.merge(printingBaseLayer, httpLayer)),
+        ),
+      ),
+    ),
+    Match.tag("editor", async (selected) => {
+      const exit = await Effect.runPromiseExit(
+        runEditor(selected.logFile, printingRenderer).pipe(
+          Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
+        ),
+      );
+      if (Exit.isFailure(exit)) {
+        const error = Cause.squash(exit.cause);
+        const message =
+          typeof error === "object" && error !== null && "message" in error
+            ? String(error.message)
+            : String(error);
+        const port = selected.port;
+        if (port > 0 && /listen|EADDRINUSE|address/i.test(message)) {
+          return `${message} The configured port ${port} is in use; set server.port or stop the other process.`;
+        }
+        return message;
+      }
+      // The page server holds an open listener; end-of-input ends the process.
+      return process.exit(exit.value);
+    }),
+    Match.tag("preview", (selected) =>
+      failureMessage(
+        runServer(selected.file, true).pipe(
+          Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
+        ),
+      ),
+    ),
+    Match.tag("dev", (selected) =>
+      failureMessage(
+        runServer(selected.file, false).pipe(
+          Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
+        ),
+      ),
+    ),
+    Match.exhaustive,
   );
 };
 

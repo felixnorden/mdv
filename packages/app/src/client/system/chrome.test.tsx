@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Banner, Inspector, SkipLink, Toolbar } from "./chrome";
+import { Banner, IssuesCard, Inspector, ReasonTooltip, SkipLink, Toolbar } from "./chrome";
 
 const noop = () => {};
 
@@ -64,6 +64,53 @@ describe("Inspector", () => {
     // Non-modal: the page behind keeps its tab order and no scrim covers it.
     expect(markup).not.toContain('aria-modal="true"');
     expect(markup).not.toContain("mdv-scrim");
+  });
+});
+
+describe("IssuesCard", () => {
+  const view = {
+    total: 2,
+    lines: [{ reason: "lookup_failed" as const, count: 2 }],
+    identityLines: [],
+    documentLines: [{ reason: "unknown_provider" as const, known: ["discord"] }],
+  };
+
+  it("mounts hidden under its own id while closed", () => {
+    const markup = renderToStaticMarkup(<IssuesCard open={false} view={view} onDismiss={noop} />);
+
+    expect(markup).toContain('<div id="preview-issues"');
+    expect(markup).toContain('data-state="closed"');
+    expect(markup).toContain("hidden");
+    expect(markup).toContain(">Issues</h2>");
+    expect(markup).not.toContain("mdv-scrim");
+  });
+
+  it("lists the cause first and one line per reason at summary", () => {
+    const markup = renderToStaticMarkup(<IssuesCard open view={view} onDismiss={noop} />);
+
+    expect(markup).toContain("the mention profile names an unknown provider (known: discord).");
+    expect(markup).toContain("the provider did not answer (2)");
+    expect(markup.indexOf("unknown provider")).toBeLessThan(markup.indexOf("did not answer"));
+  });
+});
+
+describe("ReasonTooltip", () => {
+  it("is one decorative flat card carrying the reason clause", () => {
+    const markup = renderToStaticMarkup(
+      <ReasonTooltip reason="lookup_failed">
+        <span>token</span>
+      </ReasonTooltip>,
+    );
+
+    expect(markup).toContain('class="mdv-tooltip-anchor"');
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain('class="mdv-tooltip"');
+    expect(markup).toContain("Not expanded: the provider did not answer.");
+    expect(markup).not.toContain("role=");
+    expect(markup).not.toContain("id=");
+    expect(markup).not.toContain("tabindex");
+    expect(markup).not.toContain("title=");
+    expect(markup).not.toContain("data-shown");
   });
 });
 

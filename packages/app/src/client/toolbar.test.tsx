@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { Toolbar } from "./system/chrome";
+import { DocumentToolbar } from "./toolbar.tsx";
 
 const noop = () => {};
 
@@ -40,6 +41,41 @@ describe("Toolbar's primary", () => {
     expect(markup).toContain('data-export-toggle="true"');
     expect(markup).toContain(">Export<");
     expect(markup.indexOf("Settings")).toBeLessThan(markup.indexOf("Export"));
+  });
+});
+
+describe("DocumentToolbar's issues action", () => {
+  const base = {
+    heading: null,
+    fileName: null,
+    mode: "light" as const,
+    lineNumbers: false,
+    inspectorOpen: false,
+    onToggleMode: noop,
+    onToggleLineNumbers: noop,
+    onToggleInspector: noop,
+  };
+
+  it("shows no issues action when the count is zero", () => {
+    const markup = renderToStaticMarkup(
+      <DocumentToolbar {...base} issues={{ count: 0, open: false, onToggle: noop }} />,
+    );
+
+    expect(markup).not.toContain("data-issues-toggle");
+    expect(markup.match(/mdv-button--icon/gu)).toHaveLength(3);
+  });
+
+  it("carries the count in its name, a decorative badge, and the disclosure state", () => {
+    const markup = renderToStaticMarkup(
+      <DocumentToolbar {...base} issues={{ count: 3, open: true, onToggle: noop }} />,
+    );
+
+    expect(markup).toContain('aria-label="Issues, 3"');
+    expect(markup).toContain('aria-expanded="true"');
+    expect(markup).toContain('aria-controls="preview-issues"');
+    expect(markup).toContain('data-issues-toggle="true"');
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain(">3<");
   });
 });
 

@@ -4,10 +4,13 @@ import { gzipSync } from "node:zlib";
  * PF-7's initial-chunk guard, as a pure report. The script builds; this module
  * decides. The renderer's weight lives only in chunks fetched after paint.
  *
- * 108.8 KB is the measured initial closure once the page stops importing the
- * core barrel; the previous 103.0 KB predates the editor and design surfaces.
+ * 114.5 KB is the measured initial closure after the mention diagnostics
+ * surfaces: the issues card, its count badge, and the hover tooltip. The
+ * 111.4 KB figure predates them; before that, 108.8 KB was measured after the
+ * page stopped importing the core barrel, and 103.0 KB predated the editor and
+ * design surfaces.
  */
-export const INITIAL_JS_KB = 111.4;
+export const INITIAL_JS_KB = 114.5;
 export const TOLERANCE_KB = 2;
 
 /** A module that belongs to the renderer, its parser, or the diagram sanitiser. */

@@ -189,18 +189,19 @@ One declaration feeds two carriers: the `setup{}` table in Neovim and the
 `g:markdown_viewer_*` variables in both editors. The setup path is the dotted key
 spelled as a nested table, so `theme.page_dark` is `theme = { page_dark = … }`.
 
-| Setup path          | Variable                              | Values                                                                                                                                         | Default          |
-| ------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `theme.mode`        | `g:markdown_viewer_theme`             | `system`, `light`, `dark`                                                                                                                      | `system`         |
-| `theme.page_light`  | `g:markdown_viewer_theme_page_light`  | `mdv-light`, `catppuccin-latte`, `corporate`, `garden`                                                                                         | shipped light    |
-| `theme.page_dark`   | `g:markdown_viewer_theme_page_dark`   | `mdv-dark`, `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dim`, `dracula`                                                  | shipped dark     |
-| `theme.code_light`  | `g:markdown_viewer_theme_code_light`  | `github-light`, `github-light-default`, `github-light-high-contrast`, `light-plus`                                                             | shipped light    |
-| `theme.code_dark`   | `g:markdown_viewer_theme_code_dark`   | `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark-plus`, `github-dark-default`, `github-dark-high-contrast`, `slack-dark` | shipped dark     |
-| `theme.print`       | `g:markdown_viewer_theme_print`       | `light`, `dark`                                                                                                                                | `light`          |
-| `preview.width`     | `g:markdown_viewer_preview_width`     | a CSS length                                                                                                                                   | `1024px`         |
-| `preview.font_size` | `g:markdown_viewer_preview_font_size` | a CSS length                                                                                                                                   | `16px`           |
-| `preview.filetypes` | `g:markdown_viewer_filetypes`         | a list of filetypes                                                                                                                            | `{ "markdown" }` |
-| `export.format`     | `g:markdown_viewer_export_format`     | `pdf`, `html`                                                                                                                                  | `pdf`            |
+| Setup path            | Variable                                | Values                                                                                                                                         | Default          |
+| --------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `theme.mode`          | `g:markdown_viewer_theme`               | `system`, `light`, `dark`                                                                                                                      | `system`         |
+| `theme.page_light`    | `g:markdown_viewer_theme_page_light`    | `mdv-light`, `catppuccin-latte`, `corporate`, `garden`                                                                                         | shipped light    |
+| `theme.page_dark`     | `g:markdown_viewer_theme_page_dark`     | `mdv-dark`, `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dim`, `dracula`                                                  | shipped dark     |
+| `theme.code_light`    | `g:markdown_viewer_theme_code_light`    | `github-light`, `github-light-default`, `github-light-high-contrast`, `light-plus`                                                             | shipped light    |
+| `theme.code_dark`     | `g:markdown_viewer_theme_code_dark`     | `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark-plus`, `github-dark-default`, `github-dark-high-contrast`, `slack-dark` | shipped dark     |
+| `theme.print`         | `g:markdown_viewer_theme_print`         | `light`, `dark`                                                                                                                                | `light`          |
+| `preview.width`       | `g:markdown_viewer_preview_width`       | a CSS length                                                                                                                                   | `1024px`         |
+| `preview.font_size`   | `g:markdown_viewer_preview_font_size`   | a CSS length                                                                                                                                   | `16px`           |
+| `preview.diagnostics` | `g:markdown_viewer_preview_diagnostics` | `off`, `summary`, `full`                                                                                                                       | `summary`        |
+| `preview.filetypes`   | `g:markdown_viewer_filetypes`           | a list of filetypes                                                                                                                            | `{ "markdown" }` |
+| `export.format`       | `g:markdown_viewer_export_format`       | `pdf`, `html`                                                                                                                                  | `pdf`            |
 
 Four details decide most surprises:
 

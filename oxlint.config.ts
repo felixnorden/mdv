@@ -52,6 +52,12 @@ export default defineConfig({
         "typescript/no-unsafe-type-assertion": "off",
         "eslint/no-await-in-loop": "off",
         "unicorn/consistent-function-scoping": "off",
+        // Tests drive one step at a time, provide layers directly, and name
+        // unstable test helpers. The same three rules are off for test globs in
+        // the root `tsconfig.json` plugin options.
+        "effecttsgo/async-function": "off",
+        "effecttsgo/unstable-api-usage": "off",
+        "effecttsgo/strict-effect-provide": "off",
       },
     },
     {

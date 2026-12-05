@@ -240,4 +240,15 @@ describe("the generated style filter", () => {
     expect(style).not.toContain("position");
     expect(style).not.toContain("color");
   });
+
+  it("lets generated markup carry a mention diagnostic and the raw origin not", () => {
+    const fragment = '<span data-mdv-mention-reason="lookup_failed">x</span>';
+
+    expect(
+      first(sanitizeFragment(fragment), "span")?.properties.dataMdvMentionReason,
+    ).toBeUndefined();
+    expect(
+      first(sanitizeFragment(fragment, "generated"), "span")?.properties.dataMdvMentionReason,
+    ).toBe("lookup_failed");
+  });
 });

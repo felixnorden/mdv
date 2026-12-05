@@ -184,6 +184,16 @@ const exportCancelMessage: EditorMessage = {
   editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
 };
 
+const diagnosticsMessage: EditorMessage = {
+  _tag: "diagnostics",
+  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+  lines: [
+    "2 mentions not expanded: 1 user did not resolve, 1 server did not answer.",
+    "<@123456789012345678> (user): the provider did not answer.",
+    "<@&234567890123456789> (role): the provider refused the credentials.",
+  ],
+};
+
 type Case = {
   readonly name: string;
   readonly file: string;
@@ -226,6 +236,12 @@ const cases: readonly Case[] = [
     file: "export-cancel.frame",
     tag: "exportCancel",
     message: exportCancelMessage,
+  },
+  {
+    name: "diagnostics",
+    file: "diagnostics.frame",
+    tag: "diagnostics",
+    message: diagnosticsMessage,
   },
   {
     name: "error-version-mismatch",

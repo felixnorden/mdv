@@ -14,9 +14,10 @@ import {
 } from "./controls.ts";
 import { readDisplay, toggleLineNumbers, withTheme } from "./display.ts";
 import {
-  readInspectorState,
-  toggleInspectorState,
-  type InspectorState,
+  closeChromeState,
+  readChromeState,
+  toggleChromeState,
+  type ChromeState,
 } from "./inspector-state.ts";
 import {
   pageThemeOf,
@@ -88,10 +89,10 @@ const Live = () => {
   const displayRef = useRef(display);
   const [slots, setSlots] = useState(() => booted.slots);
   const [view, setView] = useState<View>(() => booted.view);
-  // The document is the task, so the inspector starts closed. The toolbar
-  // button is always visible, which keeps it discoverable.
-  const [inspector, setInspector] = useState<InspectorState>(() =>
-    readInspectorState({ storage: storage(), defaultState: "closed" }),
+  // The document is the task, so no card starts open. The toolbar buttons are
+  // always visible, which keeps both cards discoverable.
+  const [chrome, setChrome] = useState<ChromeState>(() =>
+    readChromeState({ storage: storage(), defaultState: "nothing" }),
   );
   // One counter for the banner, counted on the close and reset by the same event
   // that resets the socket's delay: the first decoded message.
@@ -113,8 +114,16 @@ const Live = () => {
     document.title = headingOf(state.session, state.title, state.fileName) ?? "Preview";
   }, [state.fileName, state.session, state.title]);
 
-  const toggleInspector = (): void => {
-    setInspector((current) => toggleInspectorState(current, { storage: storage() }));
+  const toggleSettings = (): void => {
+    setChrome((current) => toggleChromeState(current, "settings", { storage: storage() }));
+  };
+
+  const toggleIssues = (): void => {
+    setChrome((current) => toggleChromeState(current, "issues", { storage: storage() }));
+  };
+
+  const closeChrome = (): void => {
+    setChrome(closeChromeState({ storage: storage() }));
   };
 
   // A ref updated in an effect keeps the socket's export send current without
@@ -254,10 +263,12 @@ const Live = () => {
     <App
       state={state}
       display={display}
-      inspector={inspector}
-      onToggleInspector={toggleInspector}
+      chrome={chrome}
+      onToggleSettings={toggleSettings}
+      onToggleIssues={toggleIssues}
+      onCloseChrome={closeChrome}
       onExportOpen={() => {
-        if (inspector === "open") toggleInspector();
+        if (chrome !== "nothing") closeChrome();
         setState((current) => openExport(current, current.session?.exportFormat ?? "pdf"));
       }}
       onExportFormatChange={(format) => setState((current) => openExport(current, format))}

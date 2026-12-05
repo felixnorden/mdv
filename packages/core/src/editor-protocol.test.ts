@@ -108,6 +108,14 @@ const fixtures: Readonly<Record<string, EditorMessage>> = {
     _tag: "exportCancel",
     editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
   },
+  diagnostics: {
+    _tag: "diagnostics",
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+    lines: [
+      "1 mention not expanded: 1 user did not resolve.",
+      "<@123456789012345678> (user): the provider did not answer.",
+    ],
+  },
 };
 
 /** The pinned baseline: a rename, a retype, a reorder, or a removal fails. */
@@ -137,6 +145,7 @@ const ADDITIVE = {
     "exportProgress",
     "exportResult",
     "exportCancel",
+    "diagnostics",
   ],
   fields: {
     configuration: ["_tag", "editorProtocolVersion", "values"],
@@ -155,6 +164,7 @@ const ADDITIVE = {
     exportProgress: ["_tag", "editorProtocolVersion", "stage", "fraction"],
     exportResult: ["_tag", "editorProtocolVersion", "outcome", "path", "format"],
     exportCancel: ["_tag", "editorProtocolVersion"],
+    diagnostics: ["_tag", "editorProtocolVersion", "lines"],
   },
   optionalFields: {
     configuration: [],
@@ -164,6 +174,7 @@ const ADDITIVE = {
     exportProgress: [],
     exportResult: [],
     exportCancel: [],
+    diagnostics: [],
   },
   stages: ["config", "export"],
 } as const;
@@ -227,8 +238,8 @@ describe("editor protocol", () => {
 
     const document = decode(encodeEditorMessage(documentFixture));
     expect(document._tag === "document" ? document.path : null).toBe("");
-    expect(Object.keys(fixtures)).toHaveLength(10);
-    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(10);
+    expect(Object.keys(fixtures)).toHaveLength(11);
+    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(11);
   });
 
   it("carries a path on open and no placement instruction", () => {

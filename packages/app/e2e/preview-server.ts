@@ -48,10 +48,14 @@ export const copyFixture = (
 /** Spawn the app on its fixed dev-only port and read the printed URL. */
 export const startPreview = async (
   file: string,
+  options: { readonly env?: Record<string, string> } = {},
 ): Promise<{ url: string; stop: () => Promise<void> }> => {
   const child: ChildProcess = spawn("bun", [resolve(here, "../src/main.ts"), "dev", file], {
     cwd: repo,
     stdio: ["ignore", "pipe", "pipe"],
+    // A spec that must be deterministic pins the variables it cares about; an
+    // empty value reads as missing, so a developer's token cannot leak in.
+    env: { ...process.env, ...options.env },
   });
   spawnedServers.add(child);
   child.once("exit", () => spawnedServers.delete(child));

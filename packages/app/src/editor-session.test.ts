@@ -15,10 +15,16 @@ import { MAX_FRAME_BYTES, encodeFrame } from "@mdv/core/editor-frame";
 import {
   EDITOR_PROTOCOL_VERSION,
   type ConfigurationMessage,
+  type DiagnosticsMessage,
   type DocumentMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
-import type { CursorMessage, ServerMessage, SessionMessage } from "@mdv/core/protocol";
+import type {
+  CursorMessage,
+  MentionDiagnostics,
+  ServerMessage,
+  SessionMessage,
+} from "@mdv/core/protocol";
 import { EXPORT_OPTION_KEYS } from "@mdv/core/export";
 import {
   Cause,
@@ -70,6 +76,17 @@ const configurationOf = (
   values,
 });
 
+const mentionsOf = (count: number): MentionDiagnostics => ({
+  counts: { lookup_failed: count },
+  identities: [{ raw: "<@123456789012345678>", kind: "user", reason: "lookup_failed" }],
+  documentLevel: [],
+});
+
+const diagnosticsFrames = (
+  written: readonly ServerToEditorMessage[],
+): readonly DiagnosticsMessage[] =>
+  written.filter((message): message is DiagnosticsMessage => message._tag === "diagnostics");
+
 const modelOf = (): DocumentModel => ({
   title: null,
   optionsHash: "options",
@@ -77,9 +94,15 @@ const modelOf = (): DocumentModel => ({
   blocks: [],
 });
 
+const renderWithMentions =
+  (mentionsFor: (text: string) => MentionDiagnostics | undefined) => (text: string) =>
+    Effect.succeed({ ...modelOf(), mentions: mentionsFor(text) });
+
 /** The last handler set the session published; a later `null` clears it. */
 const lastPublished = (published: readonly (PageExportHandlers | null)[]): PageExportHandlers => {
-  const handlers = published.filter((candidate) => candidate !== null).at(-1);
+  const handlers = published.findLast(
+    (candidate): candidate is PageExportHandlers => candidate !== null,
+  );
   if (handlers === undefined) throw new Error("the session published no page export handlers");
   return handlers;
 };
@@ -450,6 +473,31 @@ describe("runEditorSession", () => {
       expect(run.written).toHaveLength(2);
       expect(run.written[0]).toMatchObject({ _tag: "error", stage: "protocol" });
       expect(run.written[1]).toMatchObject({ _tag: "ready" });
+    }),
+  );
+
+  it.effect("answers a server-owned message as a protocol error", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [
+          [
+            encodeFrame({
+              _tag: "ready",
+              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+              sessionId: "session",
+              url: "http://127.0.0.1:4321/",
+            }),
+          ],
+        ],
+      });
+
+      expect(run.written).toEqual([
+        expect.objectContaining({
+          _tag: "error",
+          stage: "protocol",
+          message: "unexpected editor message: ready",
+        }),
+      ]);
     }),
   );
 
@@ -843,8 +891,8 @@ describe("runEditorSession", () => {
       });
 
       expect(attempts).toEqual([{ cancelled: true }, { cancelled: false }]);
-      expect(run.written.map((message) => message._tag).sort()).toEqual(
-        ["error", "exportProgress", "exportResult", "ready"].sort(),
+      expect(run.written.map((message) => message._tag).toSorted()).toEqual(
+        ["error", "exportProgress", "exportResult", "ready"].toSorted(),
       );
       expect(
         run.written
@@ -1136,6 +1184,7 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const source = yield* createFrameSource({
         render: () => Effect.succeed(modelOf()),
+        refine: () => Effect.succeed(modelOf()),
       }).pipe(Effect.provide(testPlatform));
       yield* runSession({
         chunks: [
@@ -1225,9 +1274,13 @@ describe("runEditorSession", () => {
           fileName: string;
           path: string;
           render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
+          refine: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
         }) =>
           Effect.gen(function* () {
-            const source = yield* createFrameSource({ render: options.render });
+            const source = yield* createFrameSource({
+              render: options.render,
+              refine: options.refine,
+            });
             const pageScope = yield* Scope.make();
             const pageContext = yield* Layer.build(
               PreviewSession.layer(source.deps).pipe(Layer.provide(DocumentSession.layer)),
@@ -1352,6 +1405,182 @@ describe("runEditorSession", () => {
       expect(run.renderOptions[0]?.breaks).toBe(true);
       expect(run.written[0]?._tag).toBe("ready");
       expect(run.sessions).toHaveLength(1);
+    }),
+  );
+
+  it.effect("carries the configured diagnostics level on the session member", () =>
+    Effect.gen(function* () {
+      const run = yield* runSession({
+        chunks: [
+          [
+            encodeFrame(
+              configurationOf([
+                {
+                  key: "preview.diagnostics",
+                  value: "full",
+                  source: "setup:preview.diagnostics",
+                },
+              ]),
+            ),
+            encodeFrame(documentOf("# hello\n")),
+          ],
+        ],
+      });
+
+      expect(run.sessions[0]?.diagnostics).toBe("full");
+    }),
+  );
+
+  it.effect("renders a pending model first and emits diagnostics after the refine", () =>
+    Effect.gen(function* () {
+      let calls = 0;
+      const run = yield* runOpenSession({
+        render: () =>
+          Effect.sync(() => {
+            calls += 1;
+            return calls === 1
+              ? { ...modelOf(), mentionsPending: true }
+              : { ...modelOf(), mentions: mentionsOf(1) };
+          }),
+        chunks: [[encodeFrame(documentOf("# one\n"))]],
+      });
+
+      yield* until(() => diagnosticsFrames(run.written).length === 1);
+      expect(run.renders).toHaveLength(2);
+      expect(diagnosticsFrames(run.written)[0]?.lines).toEqual([
+        "1 mention not expanded: the provider did not answer (1).",
+      ]);
+      yield* run.end;
+    }),
+  );
+
+  it.effect("sends a render error when the refine fails", () =>
+    Effect.gen(function* () {
+      let calls = 0;
+      const run = yield* runOpenSession({
+        render: () =>
+          Effect.suspend(() => {
+            calls += 1;
+            return calls === 1
+              ? Effect.succeed({ ...modelOf(), mentionsPending: true })
+              : Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "refine boom" }));
+          }),
+        chunks: [[encodeFrame(documentOf("# one\n"))]],
+      });
+
+      yield* until(() => run.written.some((message) => message._tag === "error"));
+      expect(run.written.find((message) => message._tag === "error")).toMatchObject({
+        _tag: "error",
+        stage: "render",
+        message: "refine boom",
+      });
+      yield* run.end;
+    }),
+  );
+
+  it.effect("drops a stale model refine after a newer document arrives", () =>
+    Effect.gen(function* () {
+      const firstStarted = yield* Deferred.make<void>();
+      const releaseFirst = yield* Deferred.make<void>();
+      const secondSeen = yield* Deferred.make<void>();
+      let calls = 0;
+      const pending = { ...modelOf(), mentionsPending: true };
+      const run = yield* runOpenSession({
+        render: () =>
+          Effect.gen(function* () {
+            calls += 1;
+            if (calls === 1) return pending;
+            if (calls === 2) {
+              yield* Deferred.succeed(firstStarted, undefined);
+              yield* Deferred.await(releaseFirst);
+              return { ...modelOf(), mentions: mentionsOf(1) };
+            }
+            if (calls === 3) {
+              yield* Deferred.succeed(secondSeen, undefined);
+              return pending;
+            }
+            return modelOf();
+          }),
+        chunks: [[encodeFrame(documentOf("# one\n"))]],
+      });
+
+      yield* Deferred.await(firstStarted);
+      yield* run.push([encodeFrame(documentOf("# two\n"))]);
+      yield* Deferred.await(secondSeen);
+      yield* Deferred.succeed(releaseFirst, undefined);
+      yield* until(() => run.renders.length === 4);
+
+      expect(diagnosticsFrames(run.written)).toHaveLength(0);
+      yield* run.end;
+    }),
+  );
+
+  it.effect(
+    "sends one diagnostics frame when the reason set changes and none when only a count moves",
+    () =>
+      Effect.gen(function* () {
+        const run = yield* runOpenSession({
+          render: renderWithMentions((text) =>
+            text === "# clean\n" ? undefined : mentionsOf(text === "# twice\n" ? 2 : 1),
+          ),
+          chunks: [[encodeFrame(documentOf("# one\n"))]],
+        });
+
+        yield* until(() => run.renders.length === 1);
+        expect(diagnosticsFrames(run.written)).toHaveLength(1);
+        expect(diagnosticsFrames(run.written)[0]?.lines).toEqual([
+          "1 mention not expanded: the provider did not answer (1).",
+        ]);
+
+        yield* run.push([encodeFrame(documentOf("# twice\n"))]);
+        yield* until(() => run.renders.length === 2);
+        expect(diagnosticsFrames(run.written)).toHaveLength(1);
+
+        yield* run.push([encodeFrame(documentOf("# clean\n"))]);
+        yield* until(() => run.renders.length === 3);
+        expect(diagnosticsFrames(run.written)).toHaveLength(1);
+
+        yield* run.push([
+          encodeFrame(
+            configurationOf([
+              { key: "preview.diagnostics", value: "off", source: "setup:preview.diagnostics" },
+            ]),
+          ),
+        ]);
+        yield* until(() => run.sessions.length === 2);
+        expect(diagnosticsFrames(run.written)).toHaveLength(1);
+
+        yield* run.end;
+      }),
+  );
+
+  it.effect("a level change re-emits the frame without a render", () =>
+    Effect.gen(function* () {
+      const run = yield* runOpenSession({
+        render: renderWithMentions(() => mentionsOf(1)),
+        chunks: [[encodeFrame(documentOf("# one\n"))]],
+      });
+
+      yield* until(() => diagnosticsFrames(run.written).length === 1);
+      const rendersBefore = run.renders.length;
+      expect(rendersBefore).toBe(1);
+
+      yield* run.push([
+        encodeFrame(
+          configurationOf([
+            { key: "preview.diagnostics", value: "full", source: "setup:preview.diagnostics" },
+          ]),
+        ),
+      ]);
+      yield* until(() => diagnosticsFrames(run.written).length === 2);
+
+      expect(run.renders).toHaveLength(rendersBefore);
+      expect(diagnosticsFrames(run.written)[1]?.lines).toEqual([
+        "1 mention not expanded: the provider did not answer (1).",
+        "<@123456789012345678> (user): the provider did not answer.",
+      ]);
+
+      yield* run.end;
     }),
   );
 

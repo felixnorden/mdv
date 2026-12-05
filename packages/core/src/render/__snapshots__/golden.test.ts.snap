@@ -1144,5 +1144,465 @@ exports[`renderer fidelity goldens > pins the block models together 1`] = `
     "optionsHash": "fed5aab39722d294",
     "title": null,
   },
+  {
+    "blocks": [
+      {
+        "hash": "7f63da9c879fbb8f",
+        "kind": "heading",
+        "range": {
+          "endLine": 1,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "7aa32cb6ec341a90",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 3,
+          "startLine": 3,
+        },
+      },
+      {
+        "hash": "14d84b640ae95a89",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 5,
+          "startLine": 5,
+        },
+      },
+      {
+        "hash": "1bf4960f5d3f948c",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 7,
+          "startLine": 7,
+        },
+      },
+      {
+        "hash": "8c00df7cc818a90d",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 9,
+          "startLine": 9,
+        },
+      },
+      {
+        "hash": "b1a123313d32d412",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 11,
+          "startLine": 11,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": null,
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "4ca922acf324436c",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "2b93ecd4e93e7529",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "f050f102e7b97a61",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+      {
+        "hash": "30128ab712d8303b",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 14,
+          "startLine": 14,
+        },
+      },
+      {
+        "hash": "2467217b46b06da1",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 16,
+          "startLine": 16,
+        },
+      },
+      {
+        "hash": "bab6e6cdba705a5e",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 18,
+          "startLine": 18,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Claimed mentions",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "817ebdfafff719b4",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "693a0bc41a16f9dc",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "1d636177f44af161",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+      {
+        "hash": "67a6e77c5b213f28",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 14,
+          "startLine": 14,
+        },
+      },
+      {
+        "hash": "d7913a9ee7ca4c15",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 16,
+          "startLine": 16,
+        },
+      },
+      {
+        "hash": "512067ecb5bcf7b8",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 18,
+          "startLine": 18,
+        },
+      },
+      {
+        "hash": "9c9c0c554065d0e9",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 20,
+          "startLine": 20,
+        },
+      },
+      {
+        "hash": "a6e1ae03205be720",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 22,
+          "startLine": 22,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Offline mentions",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "4363d6c5567a464e",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 5,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "3613e071f5eea093",
+        "kind": "heading",
+        "range": {
+          "endLine": 7,
+          "startLine": 7,
+        },
+      },
+      {
+        "hash": "fa09d023f72cd5f7",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 9,
+          "startLine": 9,
+        },
+      },
+      {
+        "hash": "044cc4b2d474eb0c",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 11,
+          "startLine": 11,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Malformed mention profile",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "ef654582492ce5f1",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "2025cd03c90ce6f8",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "327161e3d4f72f85",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "ecec1c8b5ec444c2",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Invalid mention profile",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "333d6e3d0966b0d7",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "05990f85b434e956",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "4dac8f15250258a8",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Lookup mentions",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "a0a77d7e18c6baa4",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "435b695ac76c640b",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "5637bc67c3c1f630",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Mentions without a credential",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "992cf162345a8782",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "c456d9b835f1897b",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "ed5117430e56d849",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Mention lookup failed",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "03b8c4ae6cce6f1a",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "4546da818e290710",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "31cb80699c980429",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Mention lookup rate",
+  },
+  {
+    "blocks": [
+      {
+        "hash": "06323e6b2ab88268",
+        "kind": "frontMatter",
+        "range": {
+          "endLine": 6,
+          "startLine": 1,
+        },
+      },
+      {
+        "hash": "14cc1dcc89537cfd",
+        "kind": "heading",
+        "range": {
+          "endLine": 8,
+          "startLine": 8,
+        },
+      },
+      {
+        "hash": "ce41264853a5b451",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 10,
+          "startLine": 10,
+        },
+      },
+      {
+        "hash": "c33a4941eff0d6f4",
+        "kind": "paragraph",
+        "range": {
+          "endLine": 12,
+          "startLine": 12,
+        },
+      },
+    ],
+    "optionsHash": "fed5aab39722d294",
+    "title": "Mention lookup rejected",
+  },
 ]
 `;

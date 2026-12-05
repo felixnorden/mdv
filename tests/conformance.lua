@@ -890,11 +890,13 @@ local function replay_session(case)
     end
   end
   if expect.notifications ~= nil then
-    local joined = table.concat(notifications, "\n")
-    for _, needle in ipairs(expect.notifications) do
-      if not string.find(joined, needle, 1, true) then
-        fail("session " .. case.name .. ": no notification names " .. needle)
-      end
+    if not equal(notifications, expect.notifications) then
+      fail(
+        "session "
+          .. case.name
+          .. ": notifications differ: "
+          .. table.concat(notifications, " | ")
+      )
     end
   end
   if expect.edits ~= nil and not equal(edits, expect.edits) then

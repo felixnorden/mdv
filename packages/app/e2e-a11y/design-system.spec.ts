@@ -980,7 +980,7 @@ test("a panel that loads open takes focus on Close and leaves the page interacti
     // The stored choice is what the toolbar writes; a reload must honour it.
     await page.addInitScript(() => {
       try {
-        sessionStorage.setItem("preview-inspector", "open");
+        sessionStorage.setItem("preview-chrome", "settings");
       } catch {
         // No origin yet: the next document runs this script again.
       }

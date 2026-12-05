@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { DocumentSession, RenderError, type DocumentModel } from "@mdv/core";
-import { Effect, Fiber, Layer, Queue, Stream } from "effect";
+import { Deferred, Effect, Fiber, Layer, Queue, Stream } from "effect";
 import { describe, expect } from "vitest";
 
 import type { CoalesceEvent } from "./coalesce.ts";
@@ -12,11 +12,12 @@ import { WatchError } from "./watch.ts";
 
 const documentOf = (
   hashes: readonly string[],
-  options: { readonly title?: string | null } = {},
+  options: { readonly title?: string | null; readonly mentionsPending?: boolean } = {},
 ): DocumentModel => ({
   title: options.title ?? null,
   optionsHash: "options",
   headings: [],
+  ...(options.mentionsPending === true ? { mentionsPending: true } : {}),
   blocks: hashes.map((hash, index) => ({
     kind: "paragraph",
     range: { startLine: index + 1, endLine: index + 1 },
@@ -38,13 +39,14 @@ const render = (documents: Readonly<Record<string, DocumentModel>>) => (source: 
 const layerOf = (
   events: Stream.Stream<CoalesceEvent, WatchError>,
   documents: Readonly<Record<string, DocumentModel>>,
+  refine?: (source: string) => Effect.Effect<DocumentModel, RenderError>,
 ) =>
   PreviewSession.layer({
     events,
     read: () => Effect.succeed({ source: "restart", contentHash: "initial" }),
-    initialContentHash: "initial",
-    initialDocument: null,
+    initial: null,
     render: render(documents),
+    refine: refine ?? render(documents),
   }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
 
 const collectUpdates = (count: number) =>
@@ -62,6 +64,112 @@ describe("PreviewSession", () => {
         expect(updates[0]).toMatchObject({ _tag: "snapshot", seq: 1, title: "Title" });
       }),
       Effect.provide(layerOf(Stream.make(sourceEvent("a", "h1")), documents)),
+    );
+  });
+
+  it.effect("emits the refined document after a pending first pass", () => {
+    const pending = documentOf(["pending"], { mentionsPending: true });
+    const refined = documentOf(["resolved"]);
+
+    return collectUpdates(2).pipe(
+      Effect.map((updates) => {
+        expect(updates[0]?._tag).toBe("snapshot");
+        expect(updates[1]?._tag).toBe("patch");
+        if (updates[1]?._tag !== "patch") throw new Error("expected a patch");
+        expect(updates[1].upserts).toHaveLength(1);
+      }),
+      Effect.provide(
+        layerOf(Stream.make(sourceEvent("a", "h1")), { a: pending }, () => Effect.succeed(refined)),
+      ),
+    );
+  });
+
+  it.effect("refines an initial pending document", () => {
+    const pending = documentOf(["pending"], { mentionsPending: true });
+    const refined = documentOf(["resolved"]);
+
+    return collectUpdates(2).pipe(
+      Effect.map((updates) => {
+        expect(updates[0]?._tag).toBe("snapshot");
+        expect(updates[1]?._tag).toBe("patch");
+      }),
+      Effect.provide(
+        PreviewSession.layer({
+          events: Stream.empty,
+          read: () => Effect.succeed({ source: "restart", contentHash: "initial" }),
+          initial: { document: pending, source: "a", contentHash: "h1" },
+          render: render({ a: pending }),
+          refine: () => Effect.succeed(refined),
+        }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform))),
+      ),
+    );
+  });
+
+  it.effect("drops a stale refine and applies the newest source", () =>
+    Effect.gen(function* () {
+      const pendingA = documentOf(["pending-a"], { mentionsPending: true });
+      const pendingB = documentOf(["pending-b"], { mentionsPending: true });
+      const refinedB = documentOf(["resolved-b"]);
+      const firstStarted = yield* Deferred.make<void>();
+      const releaseFirst = yield* Deferred.make<void>();
+      const secondRendered = yield* Deferred.make<void>();
+      const events = yield* Queue.unbounded<CoalesceEvent>();
+
+      const layer = PreviewSession.layer({
+        events: Stream.fromQueue(events),
+        read: () => Effect.succeed({ source: "restart", contentHash: "initial" }),
+        initial: null,
+        render: (source) =>
+          Effect.gen(function* () {
+            if (source === "b") yield* Deferred.succeed(secondRendered, undefined);
+            return source === "b" ? pendingB : pendingA;
+          }),
+        refine: (source) =>
+          source === "a"
+            ? Effect.gen(function* () {
+                yield* Deferred.succeed(firstStarted, undefined);
+                yield* Deferred.await(releaseFirst);
+                return pendingA;
+              })
+            : Effect.succeed(refinedB),
+      }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
+
+      const fiber = yield* collectUpdates(3).pipe(Effect.provide(layer), Effect.forkChild);
+      yield* Queue.offer(events, sourceEvent("a", "h-a"));
+      yield* Deferred.await(firstStarted);
+      yield* Queue.offer(events, sourceEvent("b", "h-b"));
+      yield* Deferred.await(secondRendered);
+      yield* Deferred.succeed(releaseFirst, undefined);
+
+      const updates = yield* Fiber.join(fiber);
+      expect(updates.map((update) => update._tag)).toEqual(["snapshot", "patch", "patch"]);
+      const newest = updates[1];
+      const refined = updates[2];
+      if (newest?._tag !== "patch" || refined?._tag !== "patch") {
+        throw new Error("expected the newest fast patch and its refinement");
+      }
+      expect(newest.upserts[0]?.hash).toBe("pending-b");
+      expect(refined.upserts[0]?.hash).toBe("resolved-b");
+    }),
+  );
+
+  it.effect("emits a render error when the refine fails", () => {
+    const pending = documentOf(["pending"], { mentionsPending: true });
+
+    return collectUpdates(2).pipe(
+      Effect.map((updates) => {
+        expect(updates[0]?._tag).toBe("snapshot");
+        expect(updates[1]).toMatchObject({
+          _tag: "error",
+          stage: "render",
+          message: "refine boom",
+        });
+      }),
+      Effect.provide(
+        layerOf(Stream.make(sourceEvent("a", "h1")), { a: pending }, () =>
+          Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "refine boom" })),
+        ),
+      ),
     );
   });
 

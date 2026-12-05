@@ -33,6 +33,11 @@ function M.dead_server(log, code)
   )
 end
 
+--- One notification for one reason set; the lines are already ordered.
+function M.diagnostics(lines)
+  return table.concat(lines, "\n")
+end
+
 M.export_unnamed = "Markdown Viewer: this buffer has no name. Save it, then export."
 M.export_running = "Markdown Viewer: an export is already running."
 

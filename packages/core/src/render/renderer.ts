@@ -1,10 +1,10 @@
 // @effect-diagnostics schemaNumber:off
 // @effect-diagnostics unstableApiUsage:off
-import { Context, Effect, Layer, Path, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Path, Schema } from "effect";
 import { Digest } from "effect/crypto";
-import type { ElementContent } from "hast";
+import type { ElementContent, Properties } from "hast";
 
-import { collectDocument, createMarkdownIt } from "./blocks.ts";
+import { collectDocument, createMarkdownIt, parseBody, type Token } from "./blocks.ts";
 import type { Block, DocumentModel } from "./document.ts";
 import { resolveImageSources } from "./assets.ts";
 import { fallbackBody, reservationBody } from "./diagram-body.ts";
@@ -14,6 +14,19 @@ import { CodeHighlighting } from "./highlight.ts";
 import { optionsHash, type RenderOptions } from "./options.ts";
 import { sanitizeFragment } from "./raw-html.ts";
 import { reservationPx } from "../diagram/reservation.ts";
+import { collectMentions } from "../mention/collect.ts";
+import { buildMentionDiagnostics, isMentionDiagnosticsEmpty } from "../mention/diagnostics.ts";
+import { readMentionProfile } from "../mention/profile.ts";
+import type { MentionProfileProblem } from "../mention/profile.ts";
+import { MENTION_ATTR_KNOWN, MENTION_ATTR_REASON } from "../mention/reasons.ts";
+import {
+  MentionResolver,
+  deferredOutcome,
+  isOfflineKind,
+  mentionKeySignature,
+  unresolved,
+  type MentionOutcome,
+} from "../mention/resolver.ts";
 
 export const RenderStageSchema = Schema.Literals([
   "frontMatter",
@@ -48,30 +61,67 @@ export class Renderer extends Context.Service<
     readonly render: (
       source: string,
       options: RenderOptions,
+      mentionMode?: "await" | "defer",
     ) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
   }
 >()("@mdv/core/render/renderer") {
   static readonly layer: Layer.Layer<
     Renderer,
     never,
-    CodeHighlighting | Digest.Digest | Path.Path
+    CodeHighlighting | Digest.Digest | Path.Path | MentionResolver
   > = Layer.effect(
     Renderer,
     Effect.gen(function* () {
       const highlighting = yield* CodeHighlighting;
       const paths = yield* Path.Path;
+      // Captured here, never required by `render`, so its environment stays `Digest`.
+      const mentions = yield* MentionResolver;
 
       const render = Effect.fn("Renderer.render")(function* (
         source: string,
         options: RenderOptions,
+        mentionMode: "await" | "defer" = "await",
       ) {
         const salt = yield* optionsHash(options);
-        const markdownIt = createMarkdownIt(options);
         const frontMatter = readFrontMatter(source);
+        const { profile, problem } = readMentionProfile(frontMatter?.root ?? null);
+        const markdownIt = createMarkdownIt(options, profile);
         const body = frontMatter?.body ?? source;
 
+        const tokens = parseBody(markdownIt, body);
+        const { batch, byInlineToken } = collectMentions(tokens, profile);
+        let outcomes: readonly MentionOutcome[] = [];
+        if (batch.length > 0) {
+          if (mentionMode === "defer") {
+            const nowMillis = yield* Clock.currentTimeMillis;
+            outcomes = batch.map((entry) => deferredOutcome(entry.key, nowMillis));
+          } else {
+            outcomes = yield* mentions.resolve(batch.map((entry) => entry.key));
+          }
+        }
+        const mentionsPending =
+          mentionMode === "defer" && batch.some((entry) => !isOfflineKind(entry.key.kind));
+        const outcomeByKey = new Map<string, MentionOutcome>();
+        for (const [index, entry] of batch.entries()) {
+          outcomeByKey.set(
+            mentionKeySignature(entry.key),
+            outcomes[index] ?? unresolved("lookup_failed"),
+          );
+        }
+        const outcomeOfToken = new Map<Token, MentionOutcome>();
+        for (const [token, key] of byInlineToken) {
+          const outcome = outcomeByKey.get(mentionKeySignature(key));
+          if (outcome !== undefined) outcomeOfToken.set(token, outcome);
+        }
+        const mentionProblems = problem === null ? [] : [problem];
+        const mentionRecord = buildMentionDiagnostics({
+          batch,
+          outcomes,
+          problems: mentionProblems,
+        });
+
         const collected = yield* Effect.try({
-          try: () => collectDocument(markdownIt, body, options),
+          try: () => collectDocument(markdownIt, body, options, tokens, outcomeOfToken),
           catch: (cause) =>
             RenderError.make({
               stage: "parse",
@@ -95,7 +145,7 @@ export class Renderer extends Context.Service<
         }
 
         if (frontMatter !== null) {
-          const frontMatterHast = yield* frontMatterBlock(frontMatter.range, salt);
+          const frontMatterHast = yield* frontMatterBlock(frontMatter.range, salt, mentionProblems);
           blocks.push(frontMatterHast);
         }
 
@@ -221,6 +271,8 @@ export class Renderer extends Context.Service<
           optionsHash: salt,
           blocks,
           headings: collected.headings,
+          ...(isMentionDiagnosticsEmpty(mentionRecord) ? {} : { mentions: mentionRecord }),
+          ...(mentionsPending ? { mentionsPending: true } : {}),
         };
       });
 
@@ -229,12 +281,27 @@ export class Renderer extends Context.Service<
   );
 }
 
+const elementNode = (
+  tagName: string,
+  properties: Properties,
+  children: ElementContent[] = [],
+): ElementContent => ({ type: "element", tagName, properties, children });
+
 const frontMatterBlock = (
   range: Block["range"],
   salt: string,
+  problems: readonly MentionProfileProblem[],
 ): Effect.Effect<Block, never, Digest.Digest> =>
   Effect.gen(function* () {
-    const hast: ElementContent[] = [];
+    // One empty element per document-level cause; a well-formed profile keeps
+    // the block's hast empty and its hash unchanged.
+    const hast: ElementContent[] = problems.map((problem) =>
+      elementNode("span", {
+        [MENTION_ATTR_REASON]: problem.reason,
+        // Only the cause with a list carries it, so `invalid_profile` emits one.
+        ...(problem.known.length === 0 ? {} : { [MENTION_ATTR_KNOWN]: problem.known.join(",") }),
+      }),
+    );
     return { kind: "frontMatter", range, hash: yield* hashBlock(hast, salt), hast };
   });
 

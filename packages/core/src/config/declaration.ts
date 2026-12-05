@@ -149,6 +149,11 @@ const DECLARED: readonly ConfigKey[] = [
     aliasScope: "preview_options",
     class: "process",
   }),
+  entry("preview.diagnostics", "string", {
+    default: "summary",
+    values: ["off", "summary", "full"],
+    class: "page-display",
+  }),
   entry("preview.filetypes", "string-list", {
     default: ["markdown"],
     alias: "filetypes",

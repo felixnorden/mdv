@@ -33,6 +33,7 @@
           "markdown_viewer_combine_preview_auto_refresh": false,
           "markdown_viewer_command_for_global": true,
           "markdown_viewer_content_editable": true,
+          "markdown_viewer_preview_diagnostics": "full",
           "markdown_viewer_filetypes": ["markdown", "md"],
           "markdown_viewer_preview_font_size": "18px",
           "markdown_viewer_page_title": "\u300c${name}\u300d!",
@@ -101,6 +102,7 @@
           "preview.combine_auto_refresh": false,
           "preview.command_for_global": true,
           "preview.content_editable": true,
+          "preview.diagnostics": "full",
           "preview.filetypes": ["markdown", "md"],
           "preview.font_size": "18px",
           "preview.page_title": "\u300c${name}\u300d!",
@@ -165,6 +167,7 @@
           "preview.combine_auto_refresh": "g:markdown_viewer_combine_preview_auto_refresh",
           "preview.command_for_global": "g:markdown_viewer_command_for_global",
           "preview.content_editable": "g:markdown_viewer_content_editable",
+          "preview.diagnostics": "g:markdown_viewer_preview_diagnostics",
           "preview.filetypes": "g:markdown_viewer_filetypes",
           "preview.font_size": "g:markdown_viewer_preview_font_size",
           "preview.page_title": "g:markdown_viewer_page_title",
@@ -347,6 +350,30 @@
           "middle|top|relative",
           "diagonal",
           "g:mkdp_preview_options.sync_scroll_type"
+        ]
+      }
+    },
+    {
+      "name": "an invalid diagnostics level reports all four fields",
+      "settings": {
+        "g": {
+          "markdown_viewer_preview_diagnostics": "verbose"
+        }
+      },
+      "expect": {
+        "values": {
+          "preview.diagnostics": "summary"
+        },
+        "sources": {
+          "preview.diagnostics": "default"
+        },
+        "warnings": 1,
+        "message": "invalid configuration: key preview.diagnostics, expected off|summary|full, received verbose, source g:markdown_viewer_preview_diagnostics",
+        "messageContains": [
+          "preview.diagnostics",
+          "off|summary|full",
+          "verbose",
+          "g:markdown_viewer_preview_diagnostics"
         ]
       }
     },

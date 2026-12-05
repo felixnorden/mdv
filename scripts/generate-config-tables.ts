@@ -15,10 +15,20 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const packageRoot = path.join(root, "packages/editor");
 const rendered = renderConfig();
 
-for (const table of [rendered.nvim, rendered.vim]) {
-  const target = path.join(packageRoot, table.file);
-  mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(target, table.source);
+// The repository root is the installable Neovim plugin, and the package mirror
+// stays beside the render's own test. Both copies are generated, never edited.
+const targets = [
+  { file: path.join(packageRoot, rendered.nvim.file), source: rendered.nvim.source },
+  {
+    file: path.join(root, "lua/markdown_viewer/generated/config.lua"),
+    source: rendered.nvim.source,
+  },
+  { file: path.join(packageRoot, rendered.vim.file), source: rendered.vim.source },
+];
+
+for (const target of targets) {
+  mkdirSync(path.dirname(target.file), { recursive: true });
+  writeFileSync(target.file, target.source);
 }
 
 console.log(`wrote ${rendered.rows.length} configuration keys for both languages`);

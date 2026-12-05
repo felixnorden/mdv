@@ -5,6 +5,7 @@ import {
   diffBlocks,
   DocumentSession,
   encodeServerMessage,
+  MentionResolver,
   Renderer,
   type DocumentModel,
   type PatchMessage,
@@ -29,7 +30,9 @@ const FIXTURES = [
 const RUNS = 5;
 
 const layer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, platformLayer))),
+  Renderer.layer.pipe(
+    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, platformLayer)),
+  ),
   DocumentSession.layer,
   platformLayer,
 );

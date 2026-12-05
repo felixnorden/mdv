@@ -77,17 +77,34 @@ const longLayer = Layer.merge(
   platform,
 );
 
+const mentionDocument: DocumentModel = {
+  ...document,
+  mentions: {
+    counts: { lookup_failed: 2, credentials_missing: 1 },
+    identities: [],
+    documentLevel: [],
+  },
+};
+
+const mentionLayer = Layer.merge(
+  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(mentionDocument) })),
+  platform,
+);
+
 layer(okLayer)("runRender", (tests) => {
   tests.effect("prints title, options hash, block rows, then HTML", () =>
     Effect.gen(function* () {
       const lines: string[] = [];
+      const errors: string[] = [];
 
       yield* runRender({
         file: "a.md",
         write: (line) => lines.push(line),
+        writeError: (line) => errors.push(line),
         readFile: () => Effect.succeed("source"),
       });
 
+      expect(errors).toEqual([]);
       expect(lines[0]).toBe("title: Kitchen Sink");
       expect(lines[1]).toBe("optionsHash: 0123456789abcdef");
       expect(lines[2]).toBe("blocks: 2");
@@ -103,6 +120,28 @@ layer(okLayer)("runRender", (tests) => {
   );
 });
 
+layer(mentionLayer)("runRender with a diagnostics record", (tests) => {
+  tests.effect("writes the summary line to stderr after the document output", () =>
+    Effect.gen(function* () {
+      const lines: string[] = [];
+      const errors: string[] = [];
+
+      const returned = yield* runRender({
+        file: "a.md",
+        write: (line) => lines.push(line),
+        writeError: (line) => errors.push(line),
+        readFile: () => Effect.succeed("source"),
+      });
+
+      expect(errors).toEqual([
+        "3 mentions not expanded: the provider did not answer (2), DISCORD_TOKEN is not set (1).",
+      ]);
+      expect(lines.at(-1)).toContain('<h1 id="kitchen-sink">');
+      expect(returned).toBe(mentionDocument);
+    }),
+  );
+});
+
 layer(failingLayer)("runRender with a failing renderer", (tests) => {
   tests.effect("fails with the render error and writes nothing", () =>
     Effect.gen(function* () {
@@ -112,6 +151,7 @@ layer(failingLayer)("runRender with a failing renderer", (tests) => {
         runRender({
           file: "a.md",
           write: (line) => lines.push(line),
+          writeError: () => {},
           readFile: () => Effect.succeed("source"),
         }),
       );
@@ -130,6 +170,7 @@ layer(okLayer)("runRender with a real file", (tests) => {
       yield* runRender({
         file: fileURLToPath(new URL("../../../fixtures/kitchen-sink.md", import.meta.url)),
         write: (line) => lines.push(line),
+        writeError: () => {},
       });
 
       expect(lines[0]).toBe("title: Kitchen Sink");
@@ -146,6 +187,7 @@ layer(okLayer)("runRender with a missing file", (tests) => {
         runRender({
           file: "/mdv-missing-file.md",
           write: (line) => lines.push(line),
+          writeError: () => {},
         }),
       );
 
@@ -165,6 +207,7 @@ layer(longLayer)("runRender with long block HTML", (tests) => {
       yield* runRender({
         file: "a.md",
         write: (line) => lines.push(line),
+        writeError: () => {},
         readFile: () => Effect.succeed("source"),
       });
 
@@ -185,6 +228,7 @@ layer(okLayer)("runRender with a real file", (tests) => {
       yield* runRender({
         file: fileURLToPath(new URL("../../../fixtures/kitchen-sink.md", import.meta.url)),
         write: (line) => lines.push(line),
+        writeError: () => {},
       });
 
       expect(lines[0]).toBe("title: Kitchen Sink");
@@ -201,6 +245,7 @@ layer(okLayer)("runRender with a real file", (tests) => {
       yield* runRender({
         file: "/nope/a.md",
         write: (line) => lines.push(line),
+        writeError: () => {},
       });
 
       expect(lines[0]).toBe("title: Kitchen Sink");

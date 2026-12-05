@@ -9,6 +9,7 @@ import {
   decodeClientMessage,
   decodeServerMessage,
   encodeClientMessage,
+  ErrorMessageSchema,
   encodeServerMessage,
   type ClientMessage,
   type ServerMessage,
@@ -131,6 +132,22 @@ describe("protocol", () => {
       expect(decodeServer(encodeServerMessage(message))).toEqual(message);
     });
   }
+
+  it("builds the error message from its tagged schema", () => {
+    const message = ErrorMessageSchema.make({
+      stage: "render",
+      message: "boom",
+      failureStage: "write",
+    });
+
+    expect(message).toEqual({
+      _tag: "error",
+      stage: "render",
+      message: "boom",
+      failureStage: "write",
+    });
+    expect(decodeServer(encodeServerMessage(message))).toEqual(message);
+  });
 
   for (const [name, message] of Object.entries(clientFixtures)) {
     it(`round-trips ${name}`, () => {
@@ -436,6 +453,7 @@ const PAGE_ADDITIVE = {
       "pageThemeDark",
       "codeThemeLight",
       "codeThemeDark",
+      "diagnostics",
     ],
     cursor: ["_tag", "blockId", "line", "fraction", "seq"],
     exportProgress: ["_tag", "stage", "fraction"],
@@ -449,6 +467,7 @@ const PAGE_ADDITIVE = {
       "pageThemeDark",
       "codeThemeLight",
       "codeThemeDark",
+      "diagnostics",
     ],
     cursor: [],
     exportProgress: [],

@@ -585,7 +585,7 @@ test("the panel floats and the prose measure never narrows", async ({ page }) =>
     expect(box.width).toBeCloseTo(320, 0);
     expect(box.right).toBeLessThan(box.viewport);
 
-    expect(await page.evaluate(() => sessionStorage.getItem("preview-inspector"))).toBe("open");
+    expect(await page.evaluate(() => sessionStorage.getItem("preview-chrome"))).toBe("settings");
   });
 });
 

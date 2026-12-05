@@ -225,7 +225,7 @@ describe("the design system's source rules", () => {
     // design.md: the sheet is the one elevated surface, because it covers the
     // page. The inspector, the rail, and the open dropdown sit beside or over
     // part of it, so each carries a hairline and no shadow; a glow is drift.
-    const card = /^\.mdv-(?:inspector|toc|dropdown__popup)$/u;
+    const card = /^\.mdv-(?:inspector|toc|dropdown__popup|tooltip)$/u;
     const lifted = all.filter(
       (declaration) => declaration.property === "box-shadow" && card.test(declaration.selector),
     );

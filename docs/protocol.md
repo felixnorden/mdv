@@ -124,6 +124,10 @@ allowed shape at version 1. It moves with the rule's additive clause and with
 nothing else: a member added to a baseline tag is listed there in the same
 commit, and its golden frame stays byte-identical because the member is optional.
 
+The editor wire keeps `EDITOR_PROTOCOL_VERSION` at `1` on the same rule. Its one
+additive tag so far is `diagnostics`; `editor-protocol.test.ts` lists it beside
+the pinned baseline.
+
 ## Version and handshake
 
 The page sends `hello` with `PROTOCOL_VERSION` when the socket opens. The server

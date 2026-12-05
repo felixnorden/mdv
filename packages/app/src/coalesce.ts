@@ -1,4 +1,4 @@
-import { Effect, Queue, Ref, Stream } from "effect";
+import { Effect, Queue, Ref, Result, Stream } from "effect";
 
 import type { SaveEvent, WatchError } from "./watch.ts";
 
@@ -63,25 +63,22 @@ export const coalesce = <R>(
             yield* Ref.set(pending, 0);
             const lastWindow = yield* Ref.get(done);
 
-            const result = yield* Effect.match(read(), {
-              onFailure: (error) => ({ _tag: "error" as const, error }),
-              onSuccess: (snapshot) => ({ _tag: "source" as const, snapshot }),
-            });
+            const result = yield* Effect.result(read());
 
-            if (result._tag === "error") {
-              if (result.error.reason !== "missing") {
+            if (Result.isFailure(result)) {
+              if (result.failure.reason !== "missing") {
                 yield* Queue.offer(output, {
                   _tag: "readError",
-                  error: result.error,
+                  error: result.failure,
                 });
               }
             } else {
               const previous = yield* Ref.get(lastHash);
-              if (previous !== result.snapshot.contentHash) {
-                yield* Ref.set(lastHash, result.snapshot.contentHash);
+              if (previous !== result.success.contentHash) {
+                yield* Ref.set(lastHash, result.success.contentHash);
                 yield* Queue.offer(output, {
                   _tag: "source",
-                  snapshot: result.snapshot,
+                  snapshot: result.success,
                 });
               }
             }

@@ -1,13 +1,16 @@
 import { it } from "@effect/vitest";
-import { Data, Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { describe, expect } from "vitest";
 
 import { createLogSink, logFilePath } from "./log-sink.ts";
 
 /** The failure the sink must swallow; tagged here only to keep the channel typed. */
-class AppendFailure extends Data.TaggedError("AppendFailure")<{ readonly message: string }> {}
+class AppendFailure extends Schema.TaggedError<AppendFailure, { readonly brand: unique symbol }>()(
+  "AppendFailure",
+  { message: Schema.String },
+) {}
 
-const TEST_APPEND_FAILURE = new AppendFailure({ message: "disk full" });
+const TEST_APPEND_FAILURE = AppendFailure.make({ message: "disk full" });
 
 const recorder = () => {
   const calls: { readonly path: string; readonly text: string }[] = [];

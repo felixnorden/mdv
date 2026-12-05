@@ -1,9 +1,9 @@
 import type { RefObject } from "react";
 
 import type { PageThemeScheme } from "./page-theme.ts";
-import { IconButton } from "./system/controls";
+import { CountBadge, IconButton } from "./system/controls";
 import { Toolbar } from "./system/chrome";
-import { HashIcon, MoonIcon, PanelIcon, SunIcon } from "./system/icons";
+import { AlertIcon, HashIcon, MoonIcon, PanelIcon, SunIcon } from "./system/icons";
 
 export type DocumentToolbarProps = {
   readonly heading: string | null;
@@ -12,6 +12,12 @@ export type DocumentToolbarProps = {
   readonly mode: PageThemeScheme;
   readonly lineNumbers: boolean;
   readonly inspectorOpen: boolean;
+  /** The issues action appears only while something did not expand. */
+  readonly issues: {
+    readonly count: number;
+    readonly open: boolean;
+    readonly onToggle: () => void;
+  };
   /** True while the export sheet is open: the bar is behind a modal. */
   readonly inactive?: boolean;
   /** The toolbar's one primary; absent unless the session reports `canExport`. */
@@ -32,6 +38,7 @@ export const DocumentToolbar = ({
   mode,
   lineNumbers,
   inspectorOpen,
+  issues,
   inactive,
   exportAction,
   onToggleMode,
@@ -66,6 +73,19 @@ export const DocumentToolbar = ({
         >
           <HashIcon />
         </IconButton>
+        {issues.count === 0 ? null : (
+          <IconButton
+            label={`Issues, ${String(issues.count)}`}
+            title="Issues"
+            aria-controls="preview-issues"
+            aria-expanded={issues.open}
+            data-issues-toggle="true"
+            onClick={issues.onToggle}
+          >
+            <AlertIcon />
+            <CountBadge count={issues.count} />
+          </IconButton>
+        )}
         <IconButton
           label="Settings"
           title="Settings"

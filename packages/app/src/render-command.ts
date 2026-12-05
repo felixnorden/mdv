@@ -2,7 +2,9 @@
 import {
   blockToHtml,
   defaultRenderOptions,
+  diagnosticLines,
   documentToHtml,
+  EMPTY_MENTION_DIAGNOSTICS,
   type DocumentModel,
   Renderer,
   type RenderError,
@@ -22,6 +24,8 @@ export class ReadError extends Schema.TaggedError<ReadError, { readonly brand: u
 export type RenderCommandDeps = {
   readonly file: string;
   readonly write: (line: string) => void;
+  /** Diagnostics are a trace, so they never share standard output with the document. */
+  readonly writeError: (line: string) => void;
   /** Injected by tests so the command never touches the file system. */
   readonly readFile?: (path: string) => Effect.Effect<string, ReadError>;
 };
@@ -67,6 +71,10 @@ export const runRender = (
     const document = yield* renderer.render(source, defaultRenderOptions);
 
     for (const line of formatDocument(document)) deps.write(line);
+    // The CLI has no configuration source, so both printing commands reduce at the default.
+    for (const line of diagnosticLines(document.mentions ?? EMPTY_MENTION_DIAGNOSTICS, "summary")) {
+      deps.writeError(line);
+    }
     return document;
   });
 

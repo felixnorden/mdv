@@ -26,8 +26,7 @@ const ReadySchema = Schema.Struct({
   url: Schema.String,
 });
 
-const ErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("error"),
+export const EditorErrorMessageSchema = Schema.TaggedStruct("error", {
   editorProtocolVersion: Schema.Number,
   // Closed set. `client` reports a failed client build through the same path.
   stage: Schema.Literals(["bind", "protocol", "render", "client", "config", "export"]),
@@ -116,11 +115,19 @@ const ExportCancelSchema = Schema.Struct({
   editorProtocolVersion: Schema.Number,
 });
 
-/** The whole editor message set: ten tags, and no `end`. */
+const DiagnosticsSchema = Schema.Struct({
+  _tag: Schema.Literal("diagnostics"),
+  editorProtocolVersion: Schema.Number,
+  // The lines the server already reduced and ordered. One envelope member:
+  // the codec recognises four field kinds and this needs no fifth.
+  lines: Schema.Unknown,
+});
+
+/** The whole editor message set: eleven tags, and no `end`. */
 export const EditorMessageSchema = Schema.Union([
   DocumentSchema,
   ReadySchema,
-  ErrorSchema,
+  EditorErrorMessageSchema,
   ConfigurationSchema,
   CursorSchema,
   OpenSchema,
@@ -128,12 +135,13 @@ export const EditorMessageSchema = Schema.Union([
   ExportProgressSchema,
   ExportResultSchema,
   ExportCancelSchema,
+  DiagnosticsSchema,
 ]);
 
 export type EditorMessage = typeof EditorMessageSchema.Type;
 export type DocumentMessage = typeof DocumentSchema.Type;
 export type ReadyMessage = typeof ReadySchema.Type;
-export type ErrorMessage = typeof ErrorSchema.Type;
+export type ErrorMessage = typeof EditorErrorMessageSchema.Type;
 export type ConfigurationMessage = typeof ConfigurationSchema.Type;
 export type CursorMessage = typeof CursorSchema.Type;
 export type OpenMessage = typeof OpenSchema.Type;
@@ -141,11 +149,13 @@ export type ExportMessage = typeof ExportSchema.Type;
 export type ExportProgressMessage = typeof ExportProgressSchema.Type;
 export type ExportResultMessage = typeof ExportResultSchema.Type;
 export type ExportCancelMessage = typeof ExportCancelSchema.Type;
-/** The server's direction: ready, error, open, and the job's two reports. */
+export type DiagnosticsMessage = typeof DiagnosticsSchema.Type;
+/** The server's direction: ready, error, open, diagnostics, and the job's two reports. */
 export type ServerToEditorMessage =
   | ReadyMessage
   | ErrorMessage
   | OpenMessage
+  | DiagnosticsMessage
   | ExportProgressMessage
   | ExportResultMessage;
 

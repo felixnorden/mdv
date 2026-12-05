@@ -12,6 +12,7 @@ describe("readFrontMatter", () => {
     expect(frontMatter).not.toBeNull();
     expect(frontMatter?.range).toEqual({ startLine: 1, endLine: 4 });
     expect(frontMatter?.title).toBe("Kitchen Sink");
+    expect(frontMatter?.root).toMatchObject({ title: "Kitchen Sink" });
 
     const tokens = new MarkdownIt().parse(frontMatter?.body ?? "", {});
     expect(tokens[0]?.map).toEqual([4, 5]);
@@ -25,8 +26,22 @@ describe("readFrontMatter", () => {
     const frontMatter = readFrontMatter("---\ntitle: [unclosed\n---\nbody");
 
     expect(frontMatter?.title).toBeNull();
+    expect(frontMatter?.root).toBeNull();
     expect(frontMatter?.range).toEqual({ startLine: 1, endLine: 3 });
     expect(frontMatter?.body).toBe("\n\n\nbody");
+  });
+
+  it("exposes the parsed YAML root beside the title", () => {
+    const source =
+      '---\ntitle: Hoard\nmention:\n  provider: discord\n  scope: "123456789012345678"\n---\nbody';
+
+    const frontMatter = readFrontMatter(source);
+
+    expect(frontMatter?.title).toBe("Hoard");
+    expect(frontMatter?.root).toMatchObject({
+      mention: { provider: "discord", scope: "123456789012345678" },
+    });
+    expect(frontMatter?.body).toBe("\n\n\n\n\n\nbody");
   });
 
   it("returns a null title when title is not a string", () => {

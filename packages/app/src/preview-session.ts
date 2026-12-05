@@ -1,6 +1,7 @@
 import { DocumentSession, type DocumentModel, type ServerMessage } from "@mdv/core";
+import { ErrorMessageSchema } from "@mdv/core/protocol";
 // @effect-diagnostics unstableApiUsage:off
-import { Context, Effect, Layer, Queue, Ref, Stream } from "effect";
+import { Context, Effect, Layer, Match, Queue, Ref, Result, Stream } from "effect";
 
 import type { CoalesceEvent, SourceSnapshot } from "./coalesce.ts";
 import { Digest } from "effect/crypto";
@@ -18,11 +19,21 @@ export type PreviewSessionDeps = {
     WatchError,
     import("effect/FileSystem").FileSystem | import("effect/crypto").Digest.Digest
   >;
-  /** The content hash of the source the startup render used. */
-  readonly initialContentHash: string;
-  /** The document the startup render produced; yields the first snapshot. */
-  readonly initialDocument: DocumentModel | null;
+  /** The startup render, when one is already available. Source and hash travel with it. */
+  readonly initial: {
+    readonly document: DocumentModel;
+    readonly source: string;
+    readonly contentHash: string;
+  } | null;
   readonly render: (
+    source: string,
+  ) => Effect.Effect<
+    DocumentModel,
+    import("@mdv/core").RenderError,
+    import("effect/crypto").Digest.Digest
+  >;
+  /** The blocking pass: resolves mentions after the first document is on screen. */
+  readonly refine: (
     source: string,
   ) => Effect.Effect<
     DocumentModel,
@@ -66,19 +77,22 @@ export class PreviewSession extends Context.Service<
           deps.render(source).pipe(Effect.provideContext(platform));
         const stateRef = yield* Ref.make<import("@mdv/core").SessionState | null>(null);
         const documentRef = yield* Ref.make<DocumentModel | null>(null);
-        const contentHash = yield* Ref.make(deps.initialContentHash);
+        const contentHash = yield* Ref.make(deps.initial?.contentHash ?? "");
         const output = yield* Queue.unbounded<ServerMessage>();
+        const refineQueue = yield* Queue.sliding<{
+          readonly source: string;
+          readonly version: string;
+        }>(1);
 
         const applyDocument = Effect.fnUntraced(function* (document: DocumentModel) {
           const previous = yield* Ref.get(stateRef);
           const result = yield* session.apply(previous, document).pipe(
             Effect.catch((error) =>
               Effect.gen(function* () {
-                yield* Queue.offer(output, {
-                  _tag: "error" as const,
-                  stage: "session",
-                  message: error.message,
-                });
+                yield* Queue.offer(
+                  output,
+                  ErrorMessageSchema.make({ stage: "session", message: error.message }),
+                );
                 return null;
               }),
             ),
@@ -90,44 +104,77 @@ export class PreviewSession extends Context.Service<
           yield* Queue.offer(output, result.update);
         });
 
+        /** The second pass: only the source still current when it finishes is applied. */
+        const refine = (source: string, version: string): Effect.Effect<void> =>
+          Effect.gen(function* () {
+            const before = yield* Ref.get(contentHash);
+            if (before !== version) return;
+
+            const refined = yield* Effect.result(
+              deps.refine(source).pipe(Effect.provideContext(platform)),
+            );
+            const current = yield* Ref.get(contentHash);
+            if (current !== version) return;
+            if (Result.isFailure(refined)) {
+              yield* Queue.offer(
+                output,
+                ErrorMessageSchema.make({ stage: "render", message: refined.failure.message }),
+              );
+              return;
+            }
+            yield* applyDocument(refined.success);
+          });
+
         const handleSnapshot = Effect.fnUntraced(function* (snapshot: SourceSnapshot) {
           const previous = yield* Ref.get(contentHash);
           if (snapshot.contentHash === previous) return;
           yield* Ref.set(contentHash, snapshot.contentHash);
 
-          const rendered = yield* Effect.match(render(snapshot.source), {
-            onFailure: (error) => ({ _tag: "error" as const, error }),
-            onSuccess: (document) => ({ _tag: "document" as const, document }),
-          });
+          const rendered = yield* Effect.result(render(snapshot.source));
 
-          if (rendered._tag === "error") {
-            yield* Queue.offer(output, {
-              _tag: "error",
-              stage: "render",
-              message: rendered.error.message,
-            });
+          if (Result.isFailure(rendered)) {
+            yield* Queue.offer(
+              output,
+              ErrorMessageSchema.make({ stage: "render", message: rendered.failure.message }),
+            );
             return;
           }
 
-          yield* applyDocument(rendered.document);
+          yield* applyDocument(rendered.success);
+          if (rendered.success.mentionsPending === true) {
+            yield* Queue.offer(refineQueue, {
+              source: snapshot.source,
+              version: snapshot.contentHash,
+            });
+          }
         });
+
+        // One worker: the live pass never overlaps itself, and the version guard
+        // drops a result the next save already replaced.
+        yield* Effect.forkScoped(
+          Stream.runForEach(Stream.fromQueue(refineQueue), (job) =>
+            refine(job.source, job.version),
+          ),
+        );
 
         yield* Effect.forkScoped(
           Stream.runForEach(deps.events, (event) =>
-            event._tag === "readError"
-              ? Queue.offer(output, {
-                  _tag: "error",
-                  stage: "watch",
-                  message: event.error.message,
-                })
-              : handleSnapshot(event.snapshot),
+            Match.value(event).pipe(
+              Match.tag("readError", (failure) =>
+                Queue.offer(
+                  output,
+                  ErrorMessageSchema.make({ stage: "watch", message: failure.error.message }),
+                ),
+              ),
+              Match.tag("source", (snapshot) => handleSnapshot(snapshot.snapshot)),
+              Match.exhaustive,
+            ),
           ).pipe(
             Effect.catch((error) =>
-              Queue.offer(output, {
-                _tag: "error",
-                stage: "watch",
-                message: error.message,
-              }),
+              Queue.offer(
+                output,
+                ErrorMessageSchema.make({ stage: "watch", message: error.message }),
+              ),
             ),
           ),
         );
@@ -147,27 +194,29 @@ export class PreviewSession extends Context.Service<
         });
 
         const readOnce = Effect.gen(function* () {
-          const readResult = yield* Effect.match(deps.read(), {
-            onFailure: (error) => ({ _tag: "error" as const, error }),
-            onSuccess: (snapshot) => ({ _tag: "source" as const, snapshot }),
-          });
+          const readResult = yield* Effect.result(deps.read());
 
-          if (readResult._tag === "error") {
-            if (readResult.error.reason !== "missing") {
-              yield* Queue.offer(output, {
-                _tag: "error",
-                stage: "watch",
-                message: readResult.error.message,
-              });
+          if (Result.isFailure(readResult)) {
+            if (readResult.failure.reason !== "missing") {
+              yield* Queue.offer(
+                output,
+                ErrorMessageSchema.make({ stage: "watch", message: readResult.failure.message }),
+              );
             }
             return;
           }
 
-          yield* handleSnapshot(readResult.snapshot);
+          yield* handleSnapshot(readResult.success);
         });
 
-        if (deps.initialDocument !== null) {
-          yield* applyDocument(deps.initialDocument);
+        if (deps.initial !== null) {
+          yield* applyDocument(deps.initial.document);
+          if (deps.initial.document.mentionsPending === true) {
+            yield* Queue.offer(refineQueue, {
+              source: deps.initial.source,
+              version: deps.initial.contentHash,
+            });
+          }
         }
 
         return PreviewSession.of({

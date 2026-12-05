@@ -116,7 +116,9 @@
         "opened": 0,
         "closed": 0,
         "jobs": 0,
-        "notifications": ["PT-5", "0.0.0.0"]
+        "notifications": [
+          "Markdown Viewer: refusing non-loopback host 0.0.0.0. PT-5 keeps the endpoint on loopback."
+        ]
       }
     },
     {
@@ -185,7 +187,9 @@
         "ports": {
           "1": "3000"
         },
-        "notifications": ["exited", "Log:"]
+        "notifications": [
+          "Markdown Viewer: the server exited (1). Log: /tmp/markdown-viewer.log. Run :MarkdownPreview to start it again."
+        ]
       },
       "ready": false
     }

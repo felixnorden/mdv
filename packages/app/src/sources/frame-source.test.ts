@@ -34,7 +34,10 @@ const modelOf = (source: string): DocumentModel => ({
 layer(testPlatform)("createFrameSource", (tests) => {
   tests.effect("emits one snapshot per pushed document and reads nothing", () =>
     Effect.gen(function* () {
-      const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
+      const source = yield* createFrameSource({
+        render: (text) => Effect.succeed(modelOf(text)),
+        refine: (text) => Effect.succeed(modelOf(text)),
+      });
 
       yield* source.push(documentOf("# one\n"));
       yield* source.push(documentOf("# two\n"));
@@ -49,7 +52,10 @@ layer(testPlatform)("createFrameSource", (tests) => {
 
   tests.effect("drops a push whose text is unchanged", () =>
     Effect.gen(function* () {
-      const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
+      const source = yield* createFrameSource({
+        render: (text) => Effect.succeed(modelOf(text)),
+        refine: (text) => Effect.succeed(modelOf(text)),
+      });
       const seen = yield* Ref.make(0);
       const fiber = yield* source.deps.events.pipe(
         Stream.runForEach(() => Ref.update(seen, (count) => count + 1)),
@@ -78,6 +84,7 @@ layer(testPlatform)("createFrameSource", (tests) => {
           renders.push(text);
           return Effect.succeed(modelOf(text));
         },
+        refine: (text) => Effect.succeed(modelOf(text)),
       });
 
       const previewLayer = PreviewSession.layer({
@@ -108,7 +115,10 @@ layer(testPlatform)("createFrameSource", (tests) => {
 
   tests.effect("tolerates an empty path and binds no local root", () =>
     Effect.gen(function* () {
-      const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
+      const source = yield* createFrameSource({
+        render: (text) => Effect.succeed(modelOf(text)),
+        refine: (text) => Effect.succeed(modelOf(text)),
+      });
 
       yield* source.push(documentOf("# unnamed\n", ""));
 
@@ -121,7 +131,10 @@ layer(testPlatform)("createFrameSource", (tests) => {
 
   tests.effect("a rebound document moves the local root", () =>
     Effect.gen(function* () {
-      const source = yield* createFrameSource({ render: (text) => Effect.succeed(modelOf(text)) });
+      const source = yield* createFrameSource({
+        render: (text) => Effect.succeed(modelOf(text)),
+        refine: (text) => Effect.succeed(modelOf(text)),
+      });
 
       yield* source.push(documentOf("# one\n", "/docs/a.md"));
       yield* source.push(documentOf("# two\n", "/other/b.md"));

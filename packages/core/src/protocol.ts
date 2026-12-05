@@ -69,8 +69,7 @@ const PatchSchema = Schema.Struct({
   removed: Schema.Array(BlockIdSchema),
 });
 
-const ErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("error"),
+export const ErrorMessageSchema = Schema.TaggedStruct("error", {
   stage: Schema.String,
   message: Schema.String,
   // The exporter's own stage, on a page export failure only; absent elsewhere.
@@ -97,12 +96,15 @@ const SessionSchema = Schema.Struct({
   canExport: Schema.optionalKey(Schema.Boolean),
   // The configured per-scheme page defaults; absent and null both mean "use the
   // shipped default". Additive at version 1, listed in protocol.test.ts.
-  pageThemeLight: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  pageThemeDark: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  pageThemeLight: Schema.NullOr(Schema.String).pipe(Schema.optionalKey),
+  pageThemeDark: Schema.NullOr(Schema.String).pipe(Schema.optionalKey),
   // The configured per-scheme code defaults; absent and null both mean "use the
   // shipped sheet". Additive at version 1, listed in protocol.test.ts.
-  codeThemeLight: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  codeThemeDark: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  codeThemeLight: Schema.NullOr(Schema.String).pipe(Schema.optionalKey),
+  codeThemeDark: Schema.NullOr(Schema.String).pipe(Schema.optionalKey),
+  // The configured diagnostics verbosity; absent means the declared default.
+  // Additive at version 1, listed in protocol.test.ts.
+  diagnostics: Schema.optionalKey(Schema.Literals(["off", "summary", "full"])),
 });
 
 /** Server-to-page only. `seq` is the document seq the cursor resolved against. */
@@ -138,8 +140,8 @@ const ExportSchema = Schema.Struct({
   // The page's resolved code slots; absent from an older page, which keeps the
   // envelope's value. Additive at version 1, listed in protocol.test.ts's
   // CLIENT_ADDITIVE.
-  codeThemeLight: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  codeThemeDark: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  codeThemeLight: Schema.NullOr(Schema.String).pipe(Schema.optionalKey),
+  codeThemeDark: Schema.NullOr(Schema.String).pipe(Schema.optionalKey),
 });
 
 const ExportCancelSchema = Schema.Struct({ _tag: Schema.Literal("exportCancel") });
@@ -162,7 +164,7 @@ export const ServerMessageSchema = Schema.Union([
   ReadySchema,
   SnapshotSchema,
   PatchSchema,
-  ErrorSchema,
+  ErrorMessageSchema,
   SessionSchema,
   CursorSchema,
   ExportProgressSchema,
@@ -183,7 +185,7 @@ export type ClientMessage = typeof ClientMessageSchema.Type;
 export type ReadyMessage = typeof ReadySchema.Type;
 export type SnapshotMessage = typeof SnapshotSchema.Type;
 export type PatchMessage = typeof PatchSchema.Type;
-export type ErrorMessage = typeof ErrorSchema.Type;
+export type ErrorMessage = typeof ErrorMessageSchema.Type;
 export type SessionMessage = typeof SessionSchema.Type;
 export type CursorMessage = typeof CursorSchema.Type;
 export type LinkMessage = typeof LinkSchema.Type;
@@ -198,6 +200,21 @@ export { DIAGRAM_FAILURES, sentenceFor } from "./diagram/failures.ts";
 export type { DiagramFailure } from "./diagram/failures.ts";
 export { FAMILY_TABLE } from "./diagram/families.ts";
 export type { Coverage, Family } from "./diagram/families.ts";
+
+// The same wording for mention diagnostics, so every surface prints one sentence.
+export {
+  DIAGNOSTIC_REASONS,
+  MENTION_ATTR_KIND,
+  MENTION_ATTR_KNOWN,
+  MENTION_ATTR_REASON,
+  MENTION_ATTR_SOURCE,
+  diagnosticLines,
+  reasonPhrase,
+  reasonScope,
+} from "./mention/reasons.ts";
+export type { DiagnosticReason, DiagnosticsLevel, ReasonScope } from "./mention/reasons.ts";
+export { EMPTY_MENTION_DIAGNOSTICS } from "./mention/diagnostics.ts";
+export type { MentionDiagnostics } from "./mention/diagnostics.ts";
 
 const serverMessageJson = Schema.fromJsonString(ServerMessageSchema);
 const clientMessageJson = Schema.fromJsonString(ClientMessageSchema);

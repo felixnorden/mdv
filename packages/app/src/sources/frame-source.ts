@@ -30,6 +30,9 @@ export const createFrameSource = (options: {
   readonly render: (
     source: string,
   ) => Effect.Effect<DocumentModel, RenderError, import("effect/crypto").Digest.Digest>;
+  readonly refine: (
+    source: string,
+  ) => Effect.Effect<DocumentModel, RenderError, import("effect/crypto").Digest.Digest>;
 }): Effect.Effect<FrameSource, never, Path.Path | Digest.Digest> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -48,9 +51,9 @@ export const createFrameSource = (options: {
           return held ?? { source: "", contentHash: "" };
         }),
       // The first push is always a change.
-      initialContentHash: "",
-      initialDocument: null,
+      initial: null,
       render: options.render,
+      refine: options.refine,
     };
 
     const push = (document: DocumentMessage, force = false): Effect.Effect<void> =>

@@ -1,6 +1,6 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
-import { CodeHighlighting, defaultRenderOptions, Renderer } from "@mdv/core";
+import { CodeHighlighting, defaultRenderOptions, MentionResolver, Renderer } from "@mdv/core";
 import { Effect, Layer } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -346,7 +346,11 @@ describe("handleContentClick", () => {
         return yield* renderer.render(source, defaultRenderOptions);
       }).pipe(
         Effect.provide([
-          Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, testPlatform))),
+          Renderer.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, testPlatform),
+            ),
+          ),
           testPlatform,
         ]),
       ),

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { INSPECTOR_KEY, readInspectorState, toggleInspectorState } from "./inspector-state.ts";
+import {
+  CHROME_KEY,
+  LEGACY_INSPECTOR_KEY,
+  closeChromeState,
+  readChromeState,
+  toggleChromeState,
+} from "./inspector-state.ts";
 
 const fakeStorage = (values: Record<string, string> = {}) => {
   const data = new Map(Object.entries(values));
@@ -25,40 +31,69 @@ const fakeStorage = (values: Record<string, string> = {}) => {
   return { storage, writes };
 };
 
-describe("readInspectorState", () => {
+describe("readChromeState", () => {
   it("takes the caller's default on a first visit", () => {
-    expect(readInspectorState({ storage: fakeStorage().storage })).toBe("closed");
-    expect(readInspectorState({ storage: fakeStorage().storage, defaultState: "open" })).toBe(
-      "open",
+    expect(readChromeState({ storage: fakeStorage().storage })).toBe("nothing");
+    expect(readChromeState({ storage: fakeStorage().storage, defaultState: "settings" })).toBe(
+      "settings",
     );
   });
 
-  it("reads a stored choice and ignores the old rail name", () => {
-    expect(readInspectorState({ storage: fakeStorage({ [INSPECTOR_KEY]: "open" }).storage })).toBe(
-      "open",
+  it("reads the widened value and every card", () => {
+    for (const value of ["nothing", "settings", "issues"] as const) {
+      expect(readChromeState({ storage: fakeStorage({ [CHROME_KEY]: value }).storage })).toBe(
+        value,
+      );
+    }
+  });
+
+  it("reads an old inspector value so a preference survives the rename", () => {
+    expect(
+      readChromeState({ storage: fakeStorage({ [LEGACY_INSPECTOR_KEY]: "open" }).storage }),
+    ).toBe("settings");
+    expect(
+      readChromeState({ storage: fakeStorage({ [LEGACY_INSPECTOR_KEY]: "closed" }).storage }),
+    ).toBe("nothing");
+  });
+
+  it("treats an unknown value as nothing open", () => {
+    expect(readChromeState({ storage: fakeStorage({ [CHROME_KEY]: "garbage" }).storage })).toBe(
+      "nothing",
     );
     expect(
-      readInspectorState({ storage: fakeStorage({ [INSPECTOR_KEY]: "closed" }).storage }),
-    ).toBe("closed");
-    expect(
-      readInspectorState({
-        storage: fakeStorage({ [INSPECTOR_KEY]: "rail" }).storage,
-        defaultState: "closed",
+      readChromeState({
+        storage: fakeStorage({ [CHROME_KEY]: "garbage" }).storage,
+        defaultState: "issues",
       }),
-    ).toBe("closed");
+    ).toBe("issues");
   });
 });
 
-describe("toggleInspectorState", () => {
-  it("flips the state and writes exactly that key", () => {
+describe("toggleChromeState", () => {
+  it("opens one card and closes the other", () => {
     const { storage, writes } = fakeStorage();
-    const first = toggleInspectorState("closed", { storage });
-    const second = toggleInspectorState(first, { storage });
+    const settings = toggleChromeState("nothing", "settings", { storage });
+    const issues = toggleChromeState(settings, "issues", { storage });
 
-    expect([first, second]).toEqual(["open", "closed"]);
+    expect([settings, issues]).toEqual(["settings", "issues"]);
     expect(writes).toEqual([
-      [INSPECTOR_KEY, "open"],
-      [INSPECTOR_KEY, "closed"],
+      [CHROME_KEY, "settings"],
+      [CHROME_KEY, "issues"],
     ]);
+  });
+
+  it("closes the card its own button owns", () => {
+    expect(toggleChromeState("issues", "issues", { storage: fakeStorage().storage })).toBe(
+      "nothing",
+    );
+  });
+});
+
+describe("closeChromeState", () => {
+  it("writes nothing open", () => {
+    const { storage, writes } = fakeStorage({ [CHROME_KEY]: "issues" });
+
+    expect(closeChromeState({ storage })).toBe("nothing");
+    expect(writes).toEqual([[CHROME_KEY, "nothing"]]);
   });
 });

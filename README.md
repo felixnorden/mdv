@@ -28,6 +28,7 @@ are Lua and Vimscript. Effect and Bun build the app.
   export.
 - `:MarkdownExport` writes a PDF or one self-contained HTML file, with page
   size, margins, TOC, header, and footer.
+- Optional Discord mention expansion. See [Discord mentions](docs/mentions/discord.md) for setup, scopes, and permissions.
 
 The familiar `g:mkdp_*` keys and `<Plug>` maps still resolve, so a move from
 markdown-preview.nvim takes one `Plug` line.

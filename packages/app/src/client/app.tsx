@@ -1,19 +1,21 @@
 import type { CSSProperties, RefObject } from "react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import type { Display, ThemeSlot } from "./display.ts";
-import type { InspectorState } from "./inspector-state.ts";
+import type { ChromeState } from "./inspector-state.ts";
 import type { PageThemeScheme } from "./page-theme.ts";
 import { fileNameLineOf, headingOf, layoutStyleOf } from "./session.ts";
 import type { PreviewState, ExportFormat } from "./store.ts";
 import type { PresetAxis, Presets } from "./view-presets.ts";
 
 import { BlockList } from "./blocks.tsx";
+import { diagnosticsView } from "./diagnostics.ts";
+import { levelOf } from "./diagnostics-level.ts";
 import { bannerSentence } from "./export-copy.ts";
 import { ExportSheet } from "./export-sheet.tsx";
 import { InspectorPanel } from "./inspector.tsx";
 import { outlineOf, scrollToHeading, useOutlineActive } from "./outline.ts";
-import { Banner, Inspector } from "./system/chrome";
+import { Banner, IssuesCard, Inspector, focusReadingSurface } from "./system/chrome";
 import { TableOfContents } from "./system/toc";
 import { DocumentToolbar } from "./toolbar.tsx";
 
@@ -23,8 +25,10 @@ export type AppProps = {
   readonly mode: PageThemeScheme;
   readonly pageTheme: string;
   readonly presets: Presets;
-  readonly inspector: InspectorState;
-  readonly onToggleInspector: () => void;
+  readonly chrome: ChromeState;
+  readonly onToggleSettings: () => void;
+  readonly onToggleIssues: () => void;
+  readonly onCloseChrome: () => void;
   readonly onToggleMode: () => void;
   readonly onPageThemeChange: (name: string) => void;
   readonly onThemeChange: (slot: ThemeSlot, id: string) => void;
@@ -50,8 +54,10 @@ export const App = ({
   mode,
   pageTheme,
   presets,
-  inspector,
-  onToggleInspector,
+  chrome,
+  onToggleSettings,
+  onToggleIssues,
+  onCloseChrome,
   onToggleMode,
   onPageThemeChange,
   onThemeChange,
@@ -68,12 +74,26 @@ export const App = ({
   // The session names the page; the document's own title is the fallback.
   const heading = headingOf(state.session, state.title, state.fileName);
   const fileLine = fileNameLineOf(state.session, state.title, state.fileName);
-  const open = inspector === "open";
-  // The export sheet is the one modal task: the inspector yields to it, and the
+  // The export sheet is the one modal task: the cards yield to it, and the
   // toolbar and the document are inert while it owns the page.
   const exporting = state.export.sheet;
-  const inspectorOpen = open && !exporting;
+  const settingsOpen = chrome === "settings" && !exporting;
+  const issuesOpen = chrome === "issues" && !exporting;
   const modalOwned = exporting;
+  const level = levelOf(state.session);
+  const issues = useMemo(
+    () => diagnosticsView({ order: state.order, blocks: state.blocks, level }),
+    [state.order, state.blocks, level],
+  );
+
+  // When the last reason clears, the action disappears and the card cannot stay.
+  useEffect(() => {
+    if (chrome === "issues" && issues.total === 0) {
+      onCloseChrome();
+      // The trigger is gone, so focus falls to the reading surface instead.
+      focusReadingSurface();
+    }
+  }, [chrome, issues.total, onCloseChrome]);
   const outline = useMemo(() => outlineOf(state.order, state.blocks), [state.order, state.blocks]);
   const activeId = useOutlineActive(outline);
   // A rail click honours the session's scroll preference and reduced motion.
@@ -85,7 +105,7 @@ export const App = ({
       // React's CSSProperties omits the custom properties this shell sets.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       style={layoutStyleOf(state.session) as CSSProperties | undefined}
-      data-inspector={inspectorOpen ? "open" : "closed"}
+      data-inspector={settingsOpen ? "open" : "closed"}
       data-export={exporting ? "open" : undefined}
       // The rail's gutter is reserved only when the rail itself renders.
       data-outline={outline.length >= 2 ? "on" : undefined}
@@ -96,7 +116,8 @@ export const App = ({
         statusRef={statusRef}
         mode={mode}
         lineNumbers={display.lineNumbers}
-        inspectorOpen={open}
+        inspectorOpen={settingsOpen}
+        issues={{ count: issues.total, open: issuesOpen, onToggle: onToggleIssues }}
         inactive={modalOwned}
         exportAction={
           state.session?.canExport === true
@@ -105,10 +126,10 @@ export const App = ({
         }
         onToggleMode={onToggleMode}
         onToggleLineNumbers={onToggleLineNumbers}
-        onToggleInspector={onToggleInspector}
+        onToggleInspector={onToggleSettings}
       />
 
-      <Inspector open={inspectorOpen} onClose={onToggleInspector}>
+      <Inspector open={settingsOpen} onClose={onCloseChrome}>
         <InspectorPanel
           mode={mode}
           pageTheme={pageTheme}
@@ -119,6 +140,8 @@ export const App = ({
           onPresetChange={onPresetChange}
         />
       </Inspector>
+
+      <IssuesCard open={issuesOpen} onDismiss={onCloseChrome} view={issues} />
 
       {/* Chrome, not content: the rail sits beside main, so the exported
           document and the reading surface compare equal. */}
@@ -156,7 +179,7 @@ export const App = ({
             tabIndex={-1}
             data-line-numbers={display.lineNumbers ? "on" : undefined}
           >
-            <BlockList order={state.order} blocks={state.blocks} />
+            <BlockList order={state.order} blocks={state.blocks} level={level} />
           </article>
         </div>
       </main>

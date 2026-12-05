@@ -5,7 +5,7 @@ M.editor_protocol_version = 1
 M.max_frame_bytes = 67108864
 M.frame_terminator = 10
 
-M.tags = { "document", "ready", "error", "configuration", "cursor", "open", "export", "exportProgress", "exportResult", "exportCancel" }
+M.tags = { "document", "ready", "error", "configuration", "cursor", "open", "export", "exportProgress", "exportResult", "exportCancel", "diagnostics" }
 M.stages = { "bind", "protocol", "render", "client", "config", "export" }
 
 M.messages = {
@@ -47,6 +47,10 @@ M.messages = {
   },
   exportCancel = {
     required = { "_tag", "editorProtocolVersion" },
+    optional = {},
+  },
+  diagnostics = {
+    required = { "_tag", "editorProtocolVersion", "lines" },
     optional = {},
   },
 }
@@ -114,6 +118,11 @@ M.field_types = {
   exportCancel = {
     _tag = "string",
     editorProtocolVersion = "number",
+  },
+  diagnostics = {
+    _tag = "string",
+    editorProtocolVersion = "number",
+    lines = "json",
   },
 }
 

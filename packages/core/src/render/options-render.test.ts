@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DocumentModel } from "./document.ts";
 import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
+import { MentionResolver } from "../mention/resolver.ts";
 import { defaultRenderOptions, optionsHash, type RenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
 import { rendererTestLayer } from "./test-layer.ts";
@@ -39,7 +40,9 @@ const stubPort: HighlighterPort = {
 
 const layer = Layer.mergeAll(
   Renderer.layer.pipe(
-    Layer.provide(Layer.mergeAll(CodeHighlighting.layerOf(stubPort), rendererTestLayer)),
+    Layer.provide(
+      Layer.mergeAll(CodeHighlighting.layerOf(stubPort), MentionResolver.layer, rendererTestLayer),
+    ),
   ),
   rendererTestLayer,
 );

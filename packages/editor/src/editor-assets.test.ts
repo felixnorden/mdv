@@ -195,6 +195,7 @@ describe("editor assets", () => {
         "exportProgress",
         "exportResult",
         "exportCancel",
+        "diagnostics",
       ]),
     );
     expect(new Set(vimTags)).toEqual(new Set(luaTags));

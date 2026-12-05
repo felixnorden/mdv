@@ -1,6 +1,7 @@
 import type { ElementContent } from "hast";
 
 import type { BlockKind, LineRange } from "../model.ts";
+import type { MentionDiagnostics } from "../mention/diagnostics.ts";
 import type { DiagramPayload } from "../protocol.ts";
 import type { HeadingEntry } from "./toc.ts";
 
@@ -20,4 +21,8 @@ export type DocumentModel = {
   readonly blocks: readonly Block[];
   /** The renderer's heading entries, in document order, with the rendered ids. */
   readonly headings: readonly HeadingEntry[];
+  /** Level-neutral: counts, identity entries, document-level causes. Never on the wire. */
+  readonly mentions?: MentionDiagnostics;
+  /** True while the first pass left lookup-backed mentions unresolved. */
+  readonly mentionsPending?: boolean;
 };

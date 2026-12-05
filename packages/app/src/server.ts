@@ -2,6 +2,7 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics runEffectInsideEffect:off
 import {
+  ErrorMessageSchema,
   decodeClientMessage,
   PROTOCOL_VERSION,
   encodeServerMessage,
@@ -54,12 +55,12 @@ export type ClientFrameDeps = {
 };
 
 /** The page wire's one error shape; the editor's `errorFrame` is not reused. */
-const pageError = (message: string, failureStage?: string): ServerMessage => ({
-  _tag: "error",
-  stage: "export",
-  message,
-  ...(failureStage === undefined ? {} : { failureStage }),
-});
+const pageError = (message: string, failureStage?: string): ServerMessage =>
+  ErrorMessageSchema.make({
+    stage: "export",
+    message,
+    ...(failureStage === undefined ? {} : { failureStage }),
+  });
 
 const notAttached =
   "Markdown Viewer: this page is not attached to a document, so there is nothing to export.";
@@ -79,11 +80,9 @@ export const handleClientFrame = (
 
     if (Result.isFailure(decoded)) {
       deps.client.send(
-        encodeServerMessage({
-          _tag: "error",
-          stage: "protocol",
-          message: "invalid frame",
-        }),
+        encodeServerMessage(
+          ErrorMessageSchema.make({ stage: "protocol", message: "invalid frame" }),
+        ),
       );
       return;
     }
@@ -95,11 +94,12 @@ export const handleClientFrame = (
       deps.client.lastSnapshotSeq = undefined;
       if (message.protocolVersion !== PROTOCOL_VERSION) {
         deps.client.send(
-          encodeServerMessage({
-            _tag: "error",
-            stage: "protocol",
-            message: `protocol version mismatch: client ${message.protocolVersion}, server ${PROTOCOL_VERSION}`,
-          }),
+          encodeServerMessage(
+            ErrorMessageSchema.make({
+              stage: "protocol",
+              message: `protocol version mismatch: client ${message.protocolVersion}, server ${PROTOCOL_VERSION}`,
+            }),
+          ),
         );
         deps.client.close();
         return;

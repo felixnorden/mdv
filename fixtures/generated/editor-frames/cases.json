@@ -33,6 +33,20 @@
       "tag": "cursor"
     },
     {
+      "file": "diagnostics.frame",
+      "message": {
+        "_tag": "diagnostics",
+        "editorProtocolVersion": 1,
+        "lines": [
+          "2 mentions not expanded: 1 user did not resolve, 1 server did not answer.",
+          "<@123456789012345678> (user): the provider did not answer.",
+          "<@&234567890123456789> (role): the provider refused the credentials."
+        ]
+      },
+      "name": "diagnostics",
+      "tag": "diagnostics"
+    },
+    {
       "file": "document.frame",
       "message": {
         "_tag": "document",
@@ -166,6 +180,11 @@
       "line",
       "fraction"
     ],
+    "diagnostics": [
+      "_tag",
+      "editorProtocolVersion",
+      "lines"
+    ],
     "document": [
       "_tag",
       "editorProtocolVersion",
@@ -224,6 +243,7 @@
   "optionalFields": {
     "configuration": [],
     "cursor": [],
+    "diagnostics": [],
     "document": [],
     "error": [
       "clientVersion",
@@ -256,7 +276,8 @@
     "export",
     "exportProgress",
     "exportResult",
-    "exportCancel"
+    "exportCancel",
+    "diagnostics"
   ],
   "versionMismatch": {
     "clientVersion": 2,

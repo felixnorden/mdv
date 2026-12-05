@@ -289,6 +289,14 @@ function M.new(effects)
       open_url(row)
       return
     end
+    if message._tag == "diagnostics" then
+      local text = messages.diagnostics(message.lines)
+      if row.last_diagnostics ~= text then
+        row.last_diagnostics = text
+        effects.notify(text)
+      end
+      return
+    end
     if message._tag == "error" then
       on_error_frame(
         row,

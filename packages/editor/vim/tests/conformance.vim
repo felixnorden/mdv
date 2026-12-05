@@ -811,12 +811,9 @@ function! s:ReplaySession(case) abort
     endfor
   endif
   if has_key(l:expect, 'notifications')
-    let l:joined = join(l:notifications, "\n")
-    for l:needle in l:expect.notifications
-      if stridx(l:joined, l:needle) < 0
-        call s:Fail('session ' . a:case.name . ': no notification names ' . l:needle)
-      endif
-    endfor
+    if !s:Equal(l:notifications, l:expect.notifications)
+      call s:Fail('session ' . a:case.name . ': notifications differ: ' . join(l:notifications, ' | '))
+    endif
   endif
   if has_key(l:expect, 'edits') && !s:Equal(l:state.edits, l:expect.edits)
     call s:Fail('session ' . a:case.name . ': edits differ')

@@ -121,6 +121,28 @@ const linkParagraphOf = (): WireBlock =>
     },
   ]);
 
+const mentionOf = (): WireBlock =>
+  block("mention", "paragraph", [
+    {
+      type: "element",
+      tagName: "p",
+      properties: {},
+      children: [
+        { type: "text", value: "See " },
+        {
+          type: "element",
+          tagName: "span",
+          properties: {
+            dataMdvMentionReason: "lookup_failed",
+            dataMdvMentionKind: "user",
+            dataMdvMentionSource: "<@123456789012345678>",
+          },
+          children: [{ type: "text", value: "<@123456789012345678>" }],
+        },
+      ],
+    },
+  ]);
+
 const controlOf = (markup: string, attribute: string): string =>
   new RegExp(`<button[^>]*${attribute}[^>]*>[\\s\\S]*?<\\/button>`, "u").exec(markup)?.[0] ?? "";
 
@@ -131,6 +153,7 @@ const fixtures = [
   codeOf(),
   tableOf(),
   linkParagraphOf(),
+  mentionOf(),
 ];
 
 const diagramOf = (
@@ -147,11 +170,15 @@ const diagramOf = (
   },
 });
 
-const markupOf = (blocks: readonly WireBlock[]): string =>
+const markupOf = (
+  blocks: readonly WireBlock[],
+  level: "off" | "summary" | "full" = "summary",
+): string =>
   renderToStaticMarkup(
     <BlockList
       order={blocks.map((entry) => entry.id)}
       blocks={new Map(blocks.map((entry) => [entry.id, entry] as const))}
+      level={level}
     />,
   );
 
@@ -466,6 +493,36 @@ describe("BlockList", () => {
     ];
 
     expect(readTree(tree)).toBe(tree);
+  });
+
+  it("wraps an unresolved occurrence in a hidden tooltip trigger", () => {
+    const markup = markupOf([mentionOf()]);
+
+    expect(markup).toContain('class="mdv-tooltip-anchor"');
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain('class="mdv-tooltip"');
+    expect(markup).toContain("Not expanded: the provider did not answer.");
+    expect(markup).toContain("&lt;@123456789012345678&gt;");
+  });
+
+  it("adds no tab stop and no native title for the reason", () => {
+    const markup = markupOf([mentionOf()]);
+
+    expect(markup).not.toContain("tabindex");
+    expect(markup).not.toContain("title=");
+    expect(markup).not.toContain('role="tooltip"');
+    expect(markup).not.toContain("aria-describedby");
+  });
+
+  it("renders no tooltip at off", () => {
+    const markup = markupOf([mentionOf()], "off");
+
+    expect(markup).not.toContain("mdv-tooltip");
+    expect(markup).toContain("&lt;@123456789012345678&gt;");
+  });
+
+  it("carries the same clause at summary and full", () => {
+    expect(markupOf([mentionOf()], "full")).toBe(markupOf([mentionOf()], "summary"));
   });
 
   it("pins the markup of the fixture set", async () => {

@@ -14,19 +14,35 @@ import { createFrameDecoder, type FrameRead } from "@mdv/core/editor-frame";
 import { exportOptionEntries } from "@mdv/core/export";
 import {
   EDITOR_PROTOCOL_VERSION,
+  EditorErrorMessageSchema,
   type ConfigurationMessage,
   type CursorMessage as EditorCursorMessage,
   type DocumentMessage,
+  type EditorMessage,
   type ErrorMessage,
   type ExportMessage,
   type ServerToEditorMessage,
 } from "@mdv/core/editor-protocol";
 import type {
   CursorMessage as PageCursorMessage,
+  DiagnosticsLevel,
   ServerMessage,
   SessionMessage,
 } from "@mdv/core/protocol";
-import { Deferred, Effect, Equal, Fiber, FileSystem, Path, Result, Schema, Stream } from "effect";
+import { EMPTY_MENTION_DIAGNOSTICS, ErrorMessageSchema, diagnosticLines } from "@mdv/core/protocol";
+import {
+  Deferred,
+  Effect,
+  Equal,
+  Fiber,
+  FileSystem,
+  Match,
+  Path,
+  Queue,
+  Result,
+  Schema,
+  Stream,
+} from "effect";
 import { Digest } from "effect/crypto";
 
 import type { ExportFailure } from "./export/build.ts";
@@ -83,12 +99,15 @@ export type EditorSessionDeps = {
     readonly fileName: string;
     readonly path: string;
     readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
+    /** The blocking pass behind the page's first fast render. */
+    readonly refine: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
     /** SS-7: the resolved path, handed back to the entrypoint's sink. */
     readonly open: (path: string) => Effect.Effect<void>;
   }) => Effect.Effect<PageHandle, PageError, Digest.Digest | FileSystem.FileSystem | Path.Path>;
   readonly render: (
     text: string,
     options: RenderOptions,
+    mentionMode?: "await" | "defer",
   ) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
   readonly ensureClient: Effect.Effect<void, BuildError>;
   readonly stylesheet: (slot: "markdown" | "code", path: string) => Effect.Effect<string | null>;
@@ -115,58 +134,77 @@ const errorFrame = (
   stage: ErrorMessage["stage"],
   message: string,
   versions?: { readonly clientVersion: number; readonly serverVersion: number },
-): ServerToEditorMessage => ({
-  _tag: "error",
-  editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-  stage,
-  message,
-  ...versions,
-});
+): ServerToEditorMessage =>
+  EditorErrorMessageSchema.make({
+    editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+    stage,
+    message,
+    ...versions,
+  });
 
 /** The slot's neutral observations, carried back as the editor wire's frames. */
 const observationFrame = (
   observation: ExportObservation,
   destination: string,
 ): ServerToEditorMessage =>
-  observation._tag === "progress"
-    ? {
-        _tag: "exportProgress",
-        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-        stage: observation.stage,
-        fraction: observation.fraction,
-      }
-    : {
-        _tag: "exportResult",
-        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-        outcome: observation.outcome,
-        // The editor's copy names the written path; the page's never learns one.
-        path: destination,
-        format: observation.format,
-      };
+  Match.value(observation).pipe(
+    Match.tag("progress", (progress) => ({
+      _tag: "exportProgress" as const,
+      editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+      stage: progress.stage,
+      fraction: progress.fraction,
+    })),
+    Match.tag("result", (result) => ({
+      _tag: "exportResult" as const,
+      editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+      outcome: result.outcome,
+      // The editor's copy names the written path; the page's never learns one.
+      path: destination,
+      format: result.format,
+    })),
+    Match.exhaustive,
+  );
 
 /** The slot's neutral observations, carried back as the page wire's frames. */
 const pageObservationFrame = (observation: ExportObservation): ServerMessage =>
-  observation._tag === "progress"
-    ? { _tag: "exportProgress", stage: observation.stage, fraction: observation.fraction }
-    : {
-        _tag: "exportResult",
-        outcome: observation.outcome,
-        // The page never learns a path: the destination's base name is all it gets.
-        fileName: observation.fileName,
-        format: observation.format,
-      };
+  Match.value(observation).pipe(
+    Match.tag("progress", (progress) => ({
+      _tag: "exportProgress" as const,
+      stage: progress.stage,
+      fraction: progress.fraction,
+    })),
+    Match.tag("result", (result) => ({
+      _tag: "exportResult" as const,
+      outcome: result.outcome,
+      // The page never learns a path: the destination's base name is all it gets.
+      fileName: result.fileName,
+      format: result.format,
+    })),
+    Match.exhaustive,
+  );
 
 /** The page wire's one error shape; the editor's `errorFrame` carries its own version. */
-const pageErrorFrame = (message: string, failureStage?: string): ServerMessage => ({
-  _tag: "error",
-  stage: "export",
-  message,
-  ...(failureStage === undefined ? {} : { failureStage }),
-});
+const pageErrorFrame = (message: string, failureStage?: string): ServerMessage =>
+  ErrorMessageSchema.make({
+    stage: "export",
+    message,
+    ...(failureStage === undefined ? {} : { failureStage }),
+  });
 
 /** Clears the published handlers; a session that never bound a page has none. */
 const clearPageExport = (handle: PageHandle | null): Effect.Effect<void> =>
   handle === null ? Effect.void : handle.publishPageExport(null);
+
+/**
+ * Signals one carrier's live exports. Each job's own result frame answers
+ * its requester, so a cancel sends nothing itself; each job removes its
+ * entry when it finishes, which makes a repeated signal harmless.
+ */
+const cancelAll = (cancels: ReadonlySet<Deferred.Deferred<void>>): Effect.Effect<void> =>
+  Effect.forEach([...cancels], (cancel) => Deferred.succeed(cancel, undefined), {
+    discard: true,
+    concurrency: 1,
+  });
 
 const defaults = (): NormalizedConfiguration => {
   const validated = validateConfiguration([]);
@@ -210,6 +248,10 @@ const themeModeOf = (config: NormalizedConfiguration): "system" | "light" | "dar
   return value === "light" || value === "dark" ? value : "system";
 };
 
+const diagnosticsLevelOf = (config: NormalizedConfiguration): DiagnosticsLevel => {
+  const value = stringOf(config, "preview.diagnostics");
+  return value === "off" || value === "full" ? value : "summary";
+};
 const missingStylesheet = (key: string, path: string): string =>
   `Markdown Viewer: ${key} names ${path}, which cannot be read. Fix the path or unset the key.`;
 
@@ -253,6 +295,14 @@ export const runEditorSession = (
     let retainedText: string | null = null;
     let lastModel: DocumentModel | null = null;
     let lastDocument: DocumentMessage | null = null;
+    /**
+     * The last reason set the editor was told about. The counts are left out on
+     * purpose: a sixth mention of an already-failing id changes the card, not
+     * the notification. The level is part of it, so a level change always sends.
+     */
+    let lastDiagnostics: string | null = null;
+    /** Increments on every fast render; a stale refine result is dropped. */
+    let renderGeneration = 0;
     let lastFileName = "";
     /**
      * The cancels each carrier raised and has not yet seen finish. A set, not a
@@ -265,24 +315,22 @@ export const runEditorSession = (
     const editorCancels = new Set<Deferred.Deferred<void>>();
     const pageCancels = new Set<Deferred.Deferred<void>>();
 
-    /**
-     * Signals one carrier's live exports. Each job's own result frame answers
-     * its requester, so a cancel sends nothing itself; each job removes its
-     * entry when it finishes, which makes a repeated signal harmless.
-     */
-    const cancelAll = (cancels: ReadonlySet<Deferred.Deferred<void>>): Effect.Effect<void> =>
-      Effect.forEach([...cancels], (cancel) => Deferred.succeed(cancel, undefined), {
-        discard: true,
-      });
-
     /** The page's last request, kept so a cancel that finds nothing running can answer. */
     let pageRequest: { readonly format: "pdf" | "html"; readonly fileName: string } | null = null;
     const exportContext = yield* Effect.context<ExportServices>();
     const exportFibers: Fiber.Fiber<unknown>[] = [];
+    const refineQueue = yield* Queue.sliding<{
+      readonly text: string;
+      readonly options: RenderOptions;
+      readonly generation: number;
+    }>(1);
     const reported = new Map<string, string>();
 
     /** The one write call site: one frame, one destination. */
     const send = (message: ServerToEditorMessage): Effect.Effect<void> => deps.write(message);
+
+    const unexpected = (tag: EditorMessage["_tag"]) =>
+      send(errorFrame("protocol", `unexpected editor message: ${tag}`));
 
     // A resolved link is one `open` through the same writer — never a second channel.
     const open = (path: string): Effect.Effect<void> =>
@@ -364,6 +412,7 @@ export const runEditorSession = (
           pageThemeDark: stringOf(configuration, "theme.page_dark"),
           codeThemeLight: stringOf(configuration, "theme.code_light"),
           codeThemeDark: stringOf(configuration, "theme.code_dark"),
+          diagnostics: diagnosticsLevelOf(configuration),
         };
 
         yield* page.pushSession(member);
@@ -406,9 +455,9 @@ export const runEditorSession = (
         const displayChanged = classChanged(previous, configuration, "page-display");
 
         if (renderChanged && retainedText !== null && lastDocument !== null) {
-          const rendered = yield* Effect.result(
-            deps.render(retainedText, projectRenderOptions(configuration)),
-          );
+          const options = projectRenderOptions(configuration);
+          const generation = ++renderGeneration;
+          const rendered = yield* Effect.result(deps.render(retainedText, options, "defer"));
           if (Result.isFailure(rendered)) {
             yield* send(errorFrame("render", rendered.failure.message));
             return;
@@ -417,21 +466,79 @@ export const runEditorSession = (
           if (page !== null) {
             yield* page.push({ ...lastDocument, text: retainedText }, true);
           }
+          yield* pushDiagnostics();
+          if (rendered.success.mentionsPending === true) {
+            yield* Queue.offer(refineQueue, { text: retainedText, options, generation });
+          }
         }
 
-        if (displayChanged) yield* pushSession();
+        if (displayChanged) {
+          yield* pushSession();
+          yield* pushDiagnostics();
+        }
       });
+
+    const pushDiagnostics = (): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const record = lastModel?.mentions ?? EMPTY_MENTION_DIAGNOSTICS;
+        const level = diagnosticsLevelOf(configuration);
+        const lines = diagnosticLines(record, level);
+        const signature = [
+          level,
+          ...Object.keys(record.counts).toSorted(),
+          ...record.documentLevel.map((cause) => cause.reason),
+        ].join("|");
+
+        if (lines.length === 0) {
+          lastDiagnostics = null;
+          return;
+        }
+        if (signature === lastDiagnostics) return;
+
+        lastDiagnostics = signature;
+        yield* send({
+          _tag: "diagnostics",
+          editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+          lines,
+        });
+      });
+
+    /** The blocking pass behind a fast render; the page refines itself too. */
+    const refineModel = (
+      text: string,
+      options: RenderOptions,
+      generation: number,
+    ): Effect.Effect<void, never, Digest.Digest> =>
+      Effect.gen(function* () {
+        if (generation !== renderGeneration) return;
+        const refined = yield* Effect.result(deps.render(text, options));
+        if (generation !== renderGeneration) return;
+        if (Result.isFailure(refined)) {
+          yield* send(errorFrame("render", refined.failure.message));
+          return;
+        }
+        lastModel = refined.success;
+        yield* pushDiagnostics();
+      });
+
+    yield* Effect.forkChild(
+      Stream.runForEach(Stream.fromQueue(refineQueue), (job) =>
+        refineModel(job.text, job.options, job.generation),
+      ),
+    );
 
     const onDocument = (
       message: DocumentMessage,
     ): Effect.Effect<void, never, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
         if (phase === "starting") {
+          const options = projectRenderOptions(configuration);
           const bound = yield* Effect.result(
             deps.startPage({
               fileName: paths.basename(message.path),
               path: message.path,
-              render: (text) => deps.render(text, projectRenderOptions(configuration)),
+              render: (text) => deps.render(text, options, "defer"),
+              refine: (text) => deps.render(text, options),
               open,
             }),
           );
@@ -453,7 +560,7 @@ export const runEditorSession = (
           }
 
           const rendered = yield* Effect.result(
-            deps.render(message.text, projectRenderOptions(configuration)),
+            deps.render(message.text, projectRenderOptions(configuration), "defer"),
           );
           if (Result.isFailure(rendered)) {
             yield* send(errorFrame("render", rendered.failure.message));
@@ -474,13 +581,22 @@ export const runEditorSession = (
             url: handle.url,
           });
           yield* pushSession();
+          yield* pushDiagnostics();
           yield* handle.publishPageExport(pageExportHandlers());
           phase = "open";
+          if (rendered.success.mentionsPending === true) {
+            yield* Queue.offer(refineQueue, {
+              text: message.text,
+              options: projectRenderOptions(configuration),
+              generation: ++renderGeneration,
+            });
+          }
           return;
         }
 
+        const generation = ++renderGeneration;
         const rendered = yield* Effect.result(
-          deps.render(message.text, projectRenderOptions(configuration)),
+          deps.render(message.text, projectRenderOptions(configuration), "defer"),
         );
         if (Result.isFailure(rendered)) {
           yield* send(errorFrame("render", rendered.failure.message));
@@ -496,6 +612,14 @@ export const runEditorSession = (
         lastFileName = nextName;
         if (nextName !== previousName || (rendered.success.title ?? null) !== previousTitle) {
           yield* pushSession();
+        }
+        yield* pushDiagnostics();
+        if (rendered.success.mentionsPending === true) {
+          yield* Queue.offer(refineQueue, {
+            text: message.text,
+            options: projectRenderOptions(configuration),
+            generation,
+          });
         }
       });
 
@@ -681,33 +805,45 @@ export const runEditorSession = (
         }).pipe(Effect.provideContext(exportContext)),
     });
 
-    const onRead = (read: FrameRead): Effect.Effect<void, never, ExportServices> => {
-      if (read._tag === "message") {
-        const value = read.value;
-        if (value._tag === "document") return onDocument(value);
-        if (value._tag === "configuration") return applyConfiguration(value);
-        if (value._tag === "cursor") return onCursor(value);
-        if (value._tag === "export") return onExport(value);
-        if (value._tag === "exportCancel") return onExportCancel();
-        return send(errorFrame("protocol", `unexpected editor message: ${value._tag}`));
-      }
-
-      if (read._tag === "fatal") {
-        return Effect.gen(function* () {
-          yield* send(errorFrame("protocol", read.detail));
-          yield* end("fatal");
-        });
-      }
-
-      return Effect.gen(function* () {
-        const versions =
-          read.clientVersion === undefined || read.serverVersion === undefined
-            ? undefined
-            : { clientVersion: read.clientVersion, serverVersion: read.serverVersion };
-        yield* send(errorFrame("protocol", read.detail, versions));
-        if (read.fault === "version") yield* end("mismatch");
-      });
-    };
+    const onRead = (read: FrameRead): Effect.Effect<void, never, ExportServices> =>
+      Match.value(read).pipe(
+        Match.tag("message", (frame) =>
+          Match.value(frame.value).pipe(
+            Match.tag("document", (message) => onDocument(message)),
+            Match.tag("configuration", (message) => applyConfiguration(message)),
+            Match.tag("cursor", (message) => onCursor(message)),
+            Match.tag("export", (message) => onExport(message)),
+            Match.tag("exportCancel", () => onExportCancel()),
+            Match.tag("ready", () => unexpected("ready")),
+            Match.tag("error", () => unexpected("error")),
+            Match.tag("open", () => unexpected("open")),
+            Match.tag("diagnostics", () => unexpected("diagnostics")),
+            Match.tag("exportProgress", () => unexpected("exportProgress")),
+            Match.tag("exportResult", () => unexpected("exportResult")),
+            Match.exhaustive,
+          ),
+        ),
+        Match.tag("fatal", (fatal) =>
+          Effect.gen(function* () {
+            yield* send(errorFrame("protocol", fatal.detail));
+            yield* end("fatal");
+          }),
+        ),
+        Match.tag("invalid", (invalid) =>
+          Effect.gen(function* () {
+            const versions =
+              invalid.clientVersion === undefined || invalid.serverVersion === undefined
+                ? undefined
+                : {
+                    clientVersion: invalid.clientVersion,
+                    serverVersion: invalid.serverVersion,
+                  };
+            yield* send(errorFrame("protocol", invalid.detail, versions));
+            if (invalid.fault === "version") yield* end("mismatch");
+          }),
+        ),
+        Match.exhaustive,
+      );
 
     yield* Stream.runForEachWhile(deps.input, (chunk) =>
       Effect.gen(function* () {

@@ -9,6 +9,8 @@ export type FrontMatter = {
   readonly range: LineRange;
   /** The source with the block replaced by blank lines, so token maps stay aligned. */
   readonly body: string;
+  /** The parsed root value, so one parse serves the title and the profile. */
+  readonly root: unknown;
 };
 
 /**
@@ -24,20 +26,26 @@ export const readFrontMatter = (source: string): FrontMatter | null => {
   if (closeIndex === -1) return null;
 
   const range: LineRange = { startLine: 1, endLine: closeIndex + 1 };
+  const root = readRoot(lines.slice(1, closeIndex).join("\n"));
   return {
-    title: readTitle(lines.slice(1, closeIndex).join("\n")),
+    title: readTitle(root),
     range,
     body: "\n".repeat(range.endLine) + lines.slice(range.endLine).join("\n"),
+    root,
   };
 };
 
-/** A malformed document or a non-string title reads as "no title", never a throw. */
-const readTitle = (yaml: string): string | null => {
+/** A malformed document reads as `null`, never a throw. */
+const readRoot = (yaml: string): unknown => {
   try {
-    const value: unknown = parse(yaml);
-    if (value === null || typeof value !== "object" || !("title" in value)) return null;
-    return typeof value.title === "string" ? value.title : null;
+    return parse(yaml);
   } catch {
     return null;
   }
+};
+
+/** A malformed document or a non-string title reads as "no title", never a throw. */
+const readTitle = (root: unknown): string | null => {
+  if (root === null || typeof root !== "object" || !("title" in root)) return null;
+  return typeof root.title === "string" ? root.title : null;
 };

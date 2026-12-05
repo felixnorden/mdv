@@ -388,3 +388,11 @@ export const Switch = ({
     </div>
   );
 };
+
+/** A decorative count beside an action's accessible name. The raw total, no cap. */
+export const CountBadge = ({ count }: { readonly count: number }) =>
+  count === 0 ? null : (
+    <span className="mdv-badge" aria-hidden="true">
+      {count}
+    </span>
+  );

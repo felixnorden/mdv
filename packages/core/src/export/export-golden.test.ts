@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DocumentModel } from "../render/document.ts";
 import { CodeHighlighting } from "../render/highlight.ts";
+import { MentionResolver } from "../mention/resolver.ts";
 import { defaultRenderOptions } from "../render/options.ts";
 import { Renderer } from "../render/renderer.ts";
 import { rendererTestLayer } from "../render/test-layer.ts";
@@ -39,7 +40,9 @@ const fixtureOf = (name: string): string =>
   readFileSync(new URL(`../../../../fixtures/export/${name}.md`, import.meta.url), "utf8");
 
 const layer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  Renderer.layer.pipe(
+    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer)),
+  ),
   rendererTestLayer,
 );
 

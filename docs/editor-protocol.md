@@ -36,10 +36,18 @@ and sends `ready`. A cursor sent before `ready` waits for the first document.
 | server→editor | `exportProgress` | `stage`, `fraction`                                                                   |
 | server→editor | `exportResult`   | `outcome` (`written`/`cancelled`), `path`, `format`                                   |
 | editor→server | `exportCancel`   | none; answers one `exportResult`, or `error` when no editor job runs                  |
+| server→editor | `diagnostics`    | `lines`: the reason lines, already reduced and ordered                                |
 
 Every message carries `editorProtocolVersion` as its second field. The version
 is read before the message union is applied, so a mismatch reports both versions
 as a value rather than as a decode failure.
+
+The `diagnostics` frame arrives after a render whose reason set changed, and
+after a level change. Its lines are the clauses the printing surfaces print:
+the summary alone at `summary`; the summary, one line per document-level cause,
+and the identity lines at `full`. A clean document and `off` send nothing. It is
+never an `error` and never ends a session, and both adapters suppress an
+identical consecutive set.
 
 ## Stages
 

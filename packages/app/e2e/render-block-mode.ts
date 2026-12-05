@@ -4,7 +4,13 @@
  * Renders one fixture with the remote policy off and prints the document HTML.
  * Block mode has no lever on the running page, so the spec spawns this helper.
  */
-import { CodeHighlighting, defaultRenderOptions, documentToHtml, Renderer } from "@mdv/core";
+import {
+  CodeHighlighting,
+  defaultRenderOptions,
+  documentToHtml,
+  MentionResolver,
+  Renderer,
+} from "@mdv/core";
 import { Effect, Layer } from "effect";
 import { readFileSync } from "node:fs";
 
@@ -20,7 +26,9 @@ const document = await Effect.runPromise(
     return yield* renderer.render(source, { ...defaultRenderOptions, allowRemote: false });
   }).pipe(
     Effect.provide([
-      Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, platformLayer))),
+      Renderer.layer.pipe(
+        Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, platformLayer)),
+      ),
       platformLayer,
     ]),
   ),

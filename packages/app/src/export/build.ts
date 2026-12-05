@@ -1,6 +1,12 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import type { DocumentModel, RenderError, TocListType } from "@mdv/core";
+import {
+  EMPTY_MENTION_DIAGNOSTICS,
+  type DocumentModel,
+  type MentionDiagnostics,
+  type RenderError,
+  type TocListType,
+} from "@mdv/core";
 import {
   buildExportDocument,
   drawScript,
@@ -62,6 +68,8 @@ export type BuildResult = {
   readonly html: string;
   readonly bytes: Uint8Array;
   readonly fetchedRemote: boolean;
+  /** The record the printing edge prints; the model itself never leaves the render. */
+  readonly mentions: MentionDiagnostics;
 };
 
 /**
@@ -136,5 +144,6 @@ export const buildHtmlExport = (
       html: document.html,
       bytes: new TextEncoder().encode(document.html),
       fetchedRemote: resolved.fetchedRemote,
+      mentions: model.mentions ?? EMPTY_MENTION_DIAGNOSTICS,
     };
   });

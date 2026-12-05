@@ -24,6 +24,11 @@ function! markdown_viewer#messages#floor() abort
   return 'Markdown Viewer: Vim 8.2.1978 or newer is required for <Cmd>. Upgrade Vim, or use <C-o>:MarkdownPreview<CR> in insert mode.'
 endfunction
 
+" One notification for one reason set; the lines are already ordered.
+function! markdown_viewer#messages#diagnostics(lines) abort
+  return join(a:lines, "\n")
+endfunction
+
 function! markdown_viewer#messages#export_unnamed() abort
   return 'Markdown Viewer: this buffer has no name. Save it, then export.'
 endfunction

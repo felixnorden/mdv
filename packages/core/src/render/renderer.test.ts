@@ -12,6 +12,7 @@ import { collectBlocks, createMarkdownIt } from "./blocks.ts";
 import { documentToHtml } from "./to-html.ts";
 import { readFrontMatter } from "./front-matter.ts";
 import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
+import { MentionResolver } from "../mention/resolver.ts";
 import { defaultRenderOptions, optionsHash } from "./options.ts";
 import { Renderer, RenderError } from "./renderer.ts";
 import { rendererTestLayer } from "./test-layer.ts";
@@ -46,7 +47,9 @@ const stubPort = (overrides: Partial<HighlighterPort> = {}): HighlighterPort => 
 const stubLayer = (port: HighlighterPort = stubPort()) =>
   Layer.mergeAll(
     Renderer.layer.pipe(
-      Layer.provide(Layer.mergeAll(CodeHighlighting.layerOf(port), rendererTestLayer)),
+      Layer.provide(
+        Layer.mergeAll(CodeHighlighting.layerOf(port), MentionResolver.layer, rendererTestLayer),
+      ),
     ),
     rendererTestLayer,
   );
@@ -61,7 +64,9 @@ const preloadPort = stubPort({
 });
 
 const realLayer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  Renderer.layer.pipe(
+    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer)),
+  ),
   rendererTestLayer,
 );
 

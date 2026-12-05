@@ -2,6 +2,13 @@ import type { ElementContent } from "hast";
 import { fromHtml } from "hast-util-from-html";
 import { defaultSchema, sanitize, type Schema } from "hast-util-sanitize";
 
+import {
+  MENTION_ATTR_KIND,
+  MENTION_ATTR_KNOWN,
+  MENTION_ATTR_REASON,
+  MENTION_ATTR_SOURCE,
+} from "../mention/reasons.ts";
+
 /**
  * The shipped policy. `protocols.src` gains `data` so a `data:image/*` URL
  * survives, and the `img` attributes admit every source except `data:` values
@@ -76,6 +83,14 @@ const ARIA_PROPERTY_NAMES = [
   "role",
 ];
 
+/** The four names a mention diagnostic needs; the raw origin admits none. */
+const MENTION_DIAGNOSTIC_ATTRIBUTES = [
+  MENTION_ATTR_REASON,
+  MENTION_ATTR_KIND,
+  MENTION_ATTR_SOURCE,
+  MENTION_ATTR_KNOWN,
+];
+
 /**
  * Generated markup — KaTeX HTML, MathML, and SVG, plus the footnote anchors.
  * Differs from the raw policy only in element names, unrestricted
@@ -88,7 +103,11 @@ export const generatedMarkupSanitizeSchema: Schema = {
   tagNames: [...(defaultSchema.tagNames ?? []), ...MATHML_TAG_NAMES, "svg", "path"],
   attributes: {
     ...defaultSchema.attributes,
-    "*": [...(defaultSchema.attributes?.["*"] ?? []), ...ARIA_PROPERTY_NAMES],
+    "*": [
+      ...(defaultSchema.attributes?.["*"] ?? []),
+      ...ARIA_PROPERTY_NAMES,
+      ...MENTION_DIAGNOSTIC_ATTRIBUTES,
+    ],
     span: [...(defaultSchema.attributes?.span ?? []), "className", "style"],
     div: [...(defaultSchema.attributes?.div ?? []), "className", "style"],
     sup: [...(defaultSchema.attributes?.sup ?? []), "className"],

@@ -429,6 +429,23 @@ a {
   line-height: var(--leading-footnote);
 }
 
+/* The issues card lists the same clauses the printing edges print. */
+.mdv-issues__line {
+  margin-block: var(--space-1);
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+}
+
+/* A decorative count beside an action's accessible name. */
+.mdv-badge {
+  margin-inline-start: var(--space-1);
+  padding-inline: var(--space-1);
+  color: var(--color-accent);
+  font-size: var(--text-footnote);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* ---------- Outline ---------- */
 
 /* The rail is chrome, so it never takes reading space: it floats expanded in
@@ -1026,6 +1043,48 @@ a {
   font-size: 0.9em;
   background: var(--color-surface);
   border-radius: var(--radius-sm);
+}
+
+/* A resolved mention is tinted text; the emoji span is only an origin marker. */
+.mdv-mention-chip {
+  color: var(--color-accent);
+}
+
+.mdv-mention-emoji {
+  color: inherit;
+}
+
+/* A hover explanation for an unresolved mention. Decorative: no role, no id, no
+   tab stop. The issues card is the accessible surface. */
+.mdv-tooltip-anchor {
+  position: relative;
+}
+
+.mdv-tooltip {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: var(--layer-inspector);
+  max-width: calc(var(--space-8) * 4);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mdv-tooltip[data-shown] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mdv-tooltip {
+    transition: opacity var(--dur-short);
+  }
 }
 
 .preview-body th {

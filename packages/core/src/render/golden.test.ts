@@ -1,11 +1,13 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
-import { Effect, Layer } from "effect";
+import { ConfigProvider, Effect, Layer } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { DocumentModel } from "./document.ts";
 import { CodeHighlighting } from "./highlight.ts";
+import { MentionResolver } from "../mention/resolver.ts";
+import type { MentionTransport } from "../mention/transport.ts";
 import { defaultRenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
 import { rendererTestLayer } from "./test-layer.ts";
@@ -29,22 +31,76 @@ const FIXTURE_NAMES = [
   "diagrams-first-line",
   "diagrams-translations",
   "diagrams-uncovered",
+  "mentions-unprofiled",
+  "mentions-claimed",
+  "mentions-offline",
+  "mentions-malformed",
+  "mentions-invalid-profile",
+  "mentions-lookup",
+  "mentions-unresolved-credentials",
+  "mentions-unresolved-failed",
+  "mentions-unresolved-rate",
+  "mentions-unresolved-rejected",
 ] as const;
 
 const fixtureOf = (name: string): string =>
   readFileSync(new URL(`../../../../fixtures/render-fidelity/${name}.md`, import.meta.url), "utf8");
 
+const GUILD_ROLES = [{ id: "111222333444555666", name: "mods" }];
+
+/** The golden table: known ids answer, the three unresolved ids refuse by kind. */
+const mentionTransport: MentionTransport = {
+  lookup: (request) =>
+    Effect.succeed(
+      request.url.endsWith("/users/123456789012345678")
+        ? { _tag: "answer", payload: { global_name: "Ada", username: "ada_old" } }
+        : request.url.endsWith("/channels/987654321098765432")
+          ? { _tag: "answer", payload: { name: "general" } }
+          : request.url.endsWith("/users/323456789012345678")
+            ? { _tag: "failed" }
+            : request.url.endsWith("/users/423456789012345678")
+              ? { _tag: "rateLimited" }
+              : request.url.endsWith("/users/523456789012345678")
+                ? { _tag: "rejected" }
+                : { _tag: "failed" },
+    ),
+  roles: () => Effect.succeed({ _tag: "answer", payload: GUILD_ROLES }),
+};
+
+const TOKEN = ConfigProvider.layer(ConfigProvider.fromUnknown({ DISCORD_TOKEN: "token" }));
+const NO_TOKEN = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
+
+/**
+ * The fixtures that prove the missing-credential outcome, and the offline-tier
+ * fixture whose identity tokens must stay literal on that surface.
+ */
+const NO_CREDENTIAL = new Set<string>(["mentions-offline", "mentions-unresolved-credentials"]);
+
 const layer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  Renderer.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        CodeHighlighting.layer,
+        // A fixed clock makes every relative phrase deterministic; the stub
+        // transport keeps every fixture off the network.
+        MentionResolver.layerOf({
+          transport: mentionTransport,
+          now: () => 1_712_345_678_000 + 7_200_000,
+          budgetMillis: 5,
+        }),
+        rendererTestLayer,
+      ),
+    ),
+  ),
   rendererTestLayer,
 );
 
-const render = (source: string) =>
+const render = (source: string, credential: boolean) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const renderer = yield* Renderer;
       return yield* renderer.render(source, defaultRenderOptions);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(Layer.merge(layer, credential ? TOKEN : NO_TOKEN))),
   );
 
 /** Kinds, ranges, and hashes together, without duplicating the HAST goldens. */
@@ -61,7 +117,7 @@ const modelOf = (document: DocumentModel) => ({
 describe("renderer fidelity goldens", () => {
   for (const name of FIXTURE_NAMES) {
     it(`pins the ${name} fixture`, async () => {
-      const document = await render(fixtureOf(name));
+      const document = await render(fixtureOf(name), !NO_CREDENTIAL.has(name));
 
       await expect(documentToHtml(document)).toMatchFileSnapshot(
         `__snapshots__/render-fidelity-${name.replaceAll("/", "-")}.html`,
@@ -70,7 +126,9 @@ describe("renderer fidelity goldens", () => {
   }
 
   it("pins the block models together", async () => {
-    const documents = await Promise.all(FIXTURE_NAMES.map((name) => render(fixtureOf(name))));
+    const documents = await Promise.all(
+      FIXTURE_NAMES.map((name) => render(fixtureOf(name), !NO_CREDENTIAL.has(name))),
+    );
 
     expect(documents.map(modelOf)).toMatchSnapshot();
   });

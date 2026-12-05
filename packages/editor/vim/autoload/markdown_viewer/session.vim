@@ -500,6 +500,14 @@ function! s:OnMessage(row, message) abort
     call call(a:row.effects.open_file, [a:message.path])
     return
   endif
+  if a:message._tag ==# 'diagnostics'
+    let l:text = markdown_viewer#messages#diagnostics(a:message.lines)
+    if get(a:row, 'last_diagnostics', '') !=# l:text
+      let a:row.last_diagnostics = l:text
+      call call(a:row.effects.notify, [l:text])
+    endif
+    return
+  endif
   if a:message._tag ==# 'error'
     call call(a:row.on_error, [
           \ a:message.message,

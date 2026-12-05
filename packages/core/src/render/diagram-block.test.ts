@@ -7,12 +7,15 @@ import { describe, expect, it } from "vitest";
 import { sentenceFor } from "../diagram/failures.ts";
 import type { Block } from "./document.ts";
 import { CodeHighlighting } from "./highlight.ts";
+import { MentionResolver } from "../mention/resolver.ts";
 import { defaultRenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
 import { rendererTestLayer } from "./test-layer.ts";
 
 const layer = Layer.mergeAll(
-  Renderer.layer.pipe(Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer))),
+  Renderer.layer.pipe(
+    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer)),
+  ),
   rendererTestLayer,
 );
 

@@ -20,8 +20,10 @@ const DEFAULTS: Omit<AppProps, "state"> = {
   mode: "light",
   pageTheme: "mdv-light",
   presets,
-  inspector: "closed",
-  onToggleInspector: noop,
+  chrome: "nothing",
+  onToggleSettings: noop,
+  onToggleIssues: noop,
+  onCloseChrome: noop,
   onToggleMode: noop,
   onPageThemeChange: noop,
   onPresetChange: noop,
@@ -48,9 +50,12 @@ const controlNames = (markup: string): readonly string[] =>
 const panelOf = (markup: string): string => {
   const start = markup.indexOf('id="preview-panel"');
   if (start === -1) return "";
-  // The panel is the element between the toolbar and the document landmark.
-  const end = markup.indexOf("<main", start);
-  return markup.slice(start, end === -1 ? markup.length : end);
+  // The panel runs from its id to whichever neighbour comes first: the issues
+  // card or the document landmark.
+  const end = [markup.indexOf('id="preview-issues"'), markup.indexOf("<main", start)]
+    .filter((index) => index !== -1)
+    .reduce((first, index) => Math.min(first, index), markup.length);
+  return markup.slice(start, end);
 };
 
 const blockOf = (id: string, text: string): WireBlock => ({
@@ -64,6 +69,32 @@ const blockOf = (id: string, text: string): WireBlock => ({
       tagName: "p",
       properties: {},
       children: [{ type: "text", value: text }],
+    },
+  ],
+});
+
+const unresolvedBlock = (): WireBlock => ({
+  id: "m" as BlockId,
+  hash: "m",
+  kind: "paragraph",
+  range: { startLine: 1, endLine: 1 },
+  hast: [
+    {
+      type: "element",
+      tagName: "p",
+      properties: {},
+      children: [
+        {
+          type: "element",
+          tagName: "span",
+          properties: {
+            dataMdvMentionReason: "lookup_failed",
+            dataMdvMentionKind: "user",
+            dataMdvMentionSource: "<@123456789012345678>",
+          },
+          children: [{ type: "text", value: "<@123456789012345678>" }],
+        },
+      ],
     },
   ],
 });
@@ -183,7 +214,7 @@ describe("App", () => {
 
   it("wires the Settings button to the panel's state", () => {
     const closed = render({ state: emptyPreviewState });
-    const open = render({ state: emptyPreviewState, inspector: "open" });
+    const open = render({ state: emptyPreviewState, chrome: "settings" });
     const toggleOf = (markup: string): string =>
       /<button[^>]*aria-label="Settings"[^>]*>/u.exec(markup)?.[0] ?? "";
 
@@ -210,8 +241,28 @@ describe("App", () => {
     expect(main).not.toContain('id="preview-panel"');
   });
 
+  it("shows the issues action only while a reason exists", () => {
+    const block = unresolvedBlock();
+    const state = stateOf({ order: [block.id], blocks: new Map([[block.id, block]]) });
+
+    const markup = render({ state });
+    expect(markup).toContain('data-issues-toggle="true"');
+    expect(markup).toContain("Issues, 1");
+    expect(render({ state: emptyPreviewState })).not.toContain("data-issues-toggle");
+  });
+
+  it("opens the issues card with one line per reason", () => {
+    const block = unresolvedBlock();
+    const state = stateOf({ order: [block.id], blocks: new Map([[block.id, block]]) });
+
+    const markup = render({ state, chrome: "issues" });
+    const card = markup.slice(markup.indexOf('id="preview-issues"'));
+    expect(card).toContain('data-state="open"');
+    expect(card).toContain("the provider did not answer (1)");
+  });
+
   it("shows two titled groups in the open inspector, in order", () => {
-    const markup = render({ state: emptyPreviewState, inspector: "open" });
+    const markup = render({ state: emptyPreviewState, chrome: "settings" });
     const panel = panelOf(markup);
     const groups = [
       ...panel.matchAll(/<section class="mdv-inspector__group"[^>]*>([\s\S]*?)<\/section>/gu),
@@ -250,7 +301,7 @@ describe("App", () => {
   });
 
   it("floats the panel as a non-modal dialog and leaves the document interactive", () => {
-    const markup = render({ state: emptyPreviewState, inspector: "open" });
+    const markup = render({ state: emptyPreviewState, chrome: "settings" });
     const panel = panelOf(markup);
 
     expect(markup).toContain("<div");
@@ -263,7 +314,7 @@ describe("App", () => {
   });
 
   it("keeps the closed panel mounted but hidden, so aria-controls never dangles", () => {
-    const markup = render({ state: emptyPreviewState, inspector: "closed" });
+    const markup = render({ state: emptyPreviewState, chrome: "nothing" });
 
     expect(markup).toContain('id="preview-panel"');
     expect(markup).toContain('role="dialog"');
@@ -563,7 +614,7 @@ describe("the export surface", () => {
   });
 
   it("makes the toolbar and the document inert while the sheet is open", () => {
-    const markup = render({ state: sheetOpenState(), inspector: "open" });
+    const markup = render({ state: sheetOpenState(), chrome: "settings" });
     const toolbar = headerOf(markup);
 
     expect(markup).toContain('data-export="open"');
@@ -573,7 +624,7 @@ describe("the export surface", () => {
   });
 
   it("closes the floating inspector when the export sheet opens", () => {
-    const markup = render({ state: sheetOpenState(), inspector: "open" });
+    const markup = render({ state: sheetOpenState(), chrome: "settings" });
 
     expect(markup).toContain('data-inspector="closed"');
     expect(panelOf(markup)).toContain('data-state="closed"');

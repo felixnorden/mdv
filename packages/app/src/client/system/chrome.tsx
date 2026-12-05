@@ -1,6 +1,9 @@
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
+import { reasonPhrase, type DiagnosticReason } from "@mdv/core/protocol";
+
+import type { DiagnosticsView } from "../diagnostics.ts";
 import { cx } from "./cx";
 import { CloseIcon } from "./icons";
 import { Button, IconButton } from "./controls";
@@ -59,10 +62,15 @@ export const Toolbar = ({
 );
 
 export type InspectorProps = {
+  readonly id?: string;
   readonly open: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly title?: string;
+  /** The trigger focus returns to when the card closes with focus inside it. */
+  readonly returnFocusTo?: string;
+  /** The trigger an outside press or a focus-out treats as part of the card. */
+  readonly toggleSelector?: string;
 };
 
 /** The trigger a dismissed panel returns focus to. */
@@ -211,7 +219,15 @@ export const Sheet = ({
  * returns to the toggle it came from. The node stays mounted while closed, so
  * the toolbar's `aria-controls` always resolves.
  */
-export const Inspector = ({ open, onClose, children, title = "Settings" }: InspectorProps) => {
+export const Inspector = ({
+  id = "preview-panel",
+  open,
+  onClose,
+  children,
+  title = "Settings",
+  returnFocusTo = INSPECTOR_TOGGLE,
+  toggleSelector = INSPECTOR_TOGGLE,
+}: InspectorProps) => {
   const headingId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
@@ -221,12 +237,12 @@ export const Inspector = ({ open, onClose, children, title = "Settings" }: Inspe
   // put focus where the user wanted it.
   useEffect(() => {
     if (open) {
-      document.querySelector<HTMLElement>("#preview-panel [data-inspector-close]")?.focus();
+      document.querySelector<HTMLElement>(`#${id} [data-inspector-close]`)?.focus();
     } else if (wasOpen.current && panel.current?.contains(document.activeElement) === true) {
-      document.querySelector<HTMLElement>(INSPECTOR_TOGGLE)?.focus();
+      document.querySelector<HTMLElement>(returnFocusTo)?.focus();
     }
     wasOpen.current = open;
-  }, [open]);
+  }, [open, id, returnFocusTo]);
 
   // Escape closes; a key inside a field keeps its own meaning.
   useEffect(() => {
@@ -251,14 +267,14 @@ export const Inspector = ({ open, onClose, children, title = "Settings" }: Inspe
     const onPointerDown = (event: globalThis.PointerEvent): void => {
       const target = event.target;
       if (!(target instanceof Node) || node?.contains(target) === true) return;
-      if (target instanceof Element && target.closest(INSPECTOR_TOGGLE) !== null) return;
+      if (target instanceof Element && target.closest(toggleSelector) !== null) return;
       onClose();
     };
     const onFocusOut = (event: globalThis.FocusEvent): void => {
       const next = event.relatedTarget;
       if (next === null) return;
       if (next instanceof Node && node?.contains(next) === true) return;
-      if (next instanceof Element && next.closest(INSPECTOR_TOGGLE) !== null) return;
+      if (next instanceof Element && next.closest(toggleSelector) !== null) return;
       onClose();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
@@ -267,11 +283,11 @@ export const Inspector = ({ open, onClose, children, title = "Settings" }: Inspe
       document.removeEventListener("pointerdown", onPointerDown, true);
       node?.removeEventListener("focusout", onFocusOut);
     };
-  }, [open, onClose]);
+  }, [open, onClose, toggleSelector]);
 
   return (
     <div
-      id="preview-panel"
+      id={id}
       ref={panel}
       className="mdv-inspector"
       role="dialog"
@@ -294,6 +310,93 @@ export const Inspector = ({ open, onClose, children, title = "Settings" }: Inspe
       </div>
       {children}
     </div>
+  );
+};
+
+/** The reading surface takes focus when the trigger that vanished cannot. */
+export const focusReadingSurface = (): void => {
+  document.querySelector<HTMLElement>(".preview-body")?.focus();
+};
+
+export type IssuesCardProps = {
+  readonly open: boolean;
+  readonly onDismiss: () => void;
+  readonly view: DiagnosticsView;
+};
+
+/**
+ * A second non-modal Inspector under its own title. The causes come first, then
+ * one line per reason with its count, then the `full` detail lines.
+ */
+export const IssuesCard = ({ open, onDismiss, view }: IssuesCardProps) => (
+  <Inspector
+    id="preview-issues"
+    title="Issues"
+    open={open}
+    onClose={onDismiss}
+    returnFocusTo="[data-issues-toggle]"
+    toggleSelector="[data-issues-toggle]"
+  >
+    {view.documentLines.map((line) => (
+      <p key={`document:${line.reason}`} className="mdv-issues__line">
+        {reasonPhrase(line.reason, line.known)}.
+      </p>
+    ))}
+    {view.lines.map((line) => (
+      <p key={`reason:${line.reason}`} className="mdv-issues__line">
+        {reasonPhrase(line.reason)} ({line.count})
+      </p>
+    ))}
+    {view.identityLines.map((line) => (
+      <p key={`identity:${line.raw}:${line.kind}:${line.reason}`} className="mdv-issues__line">
+        {line.raw} ({line.kind}): {reasonPhrase(line.reason)}.
+      </p>
+    ))}
+  </Inspector>
+);
+
+/**
+ * One hover explanation for an unexpanded mention. The surface is decorative:
+ * `aria-hidden`, no role, no id, no tab stop. The issues card is the accessible
+ * path. Escape dismisses it and leaving the anchor clears the dismissal.
+ */
+export const ReasonTooltip = ({
+  reason,
+  children,
+}: {
+  readonly reason: DiagnosticReason;
+  readonly children: ReactNode;
+}) => {
+  const [shown, setShown] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!shown) return undefined;
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      setShown(false);
+      setDismissed(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shown]);
+
+  return (
+    <span
+      className="mdv-tooltip-anchor"
+      onPointerEnter={() => {
+        if (!dismissed) setShown(true);
+      }}
+      onPointerLeave={() => {
+        setShown(false);
+        setDismissed(false);
+      }}
+    >
+      {children}
+      <span aria-hidden="true" className="mdv-tooltip" data-shown={shown ? "true" : undefined}>
+        Not expanded: {reasonPhrase(reason)}.
+      </span>
+    </span>
   );
 };
 

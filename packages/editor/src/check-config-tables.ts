@@ -22,6 +22,10 @@ const targets = [
     expected: rendered.nvim.source,
   },
   {
+    file: path.join(repositoryRoot, "lua/markdown_viewer/generated/config.lua"),
+    expected: rendered.nvim.source,
+  },
+  {
     file: path.join(packageRoot, rendered.vim.file),
     expected: rendered.vim.source,
   },

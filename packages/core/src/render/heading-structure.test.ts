@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { collectBlocks, createMarkdownIt } from "./blocks.ts";
 import { readFrontMatter } from "./front-matter.ts";
 import { CodeHighlighting } from "./highlight.ts";
+import { MentionResolver } from "../mention/resolver.ts";
 import { defaultRenderOptions } from "./options.ts";
 import { Renderer } from "./renderer.ts";
 import { rendererTestLayer } from "./test-layer.ts";
@@ -57,7 +58,9 @@ describe("heading demotion on the fixture", () => {
       }).pipe(
         Effect.provide([
           Renderer.layer.pipe(
-            Layer.provide(Layer.mergeAll(CodeHighlighting.layer, rendererTestLayer)),
+            Layer.provide(
+              Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer),
+            ),
           ),
           rendererTestLayer,
         ]),

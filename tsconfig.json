@@ -29,6 +29,21 @@
         },
         // Suggestions are part of the gate: they name a better Effect shape,
         // and the work is not finished while one is ignored.
+        // Tests drive one step at a time, provide layers directly, and name
+        // unstable test helpers; the three rules that flag those shapes are off
+        // for them here and in `oxlint.config.ts`.
+        "overrides": [
+          {
+            "include": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "asyncFunction": "off",
+                "unstableApiUsage": "off",
+                "strictEffectProvide": "off"
+              }
+            }
+          }
+        ],
         "includeSuggestionsInTsc": true,
         "ignoreEffectSuggestionsInTscExitCode": false,
         "ignoreEffectErrorsInTscExitCode": false

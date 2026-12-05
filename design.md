@@ -98,7 +98,9 @@ panel    (floating card, top-trailing, above the document)
   under 40rem).
 - The polite live region is a 1×1 clipped node inside the bar. It announces copy results and
   failures to assistive tech, and it never paints: a confirmation cannot change the bar's height.
-- Trailing group: Dark mode, Line numbers, Settings. Icon buttons, 32px paint, 44px hit region.
+- Trailing group: Dark mode, Line numbers, Issues, Settings. Four icon buttons, 32px paint,
+  44px hit region. The Issues action appears only while something did not expand; its accessible
+  name carries the count and its badge is decorative.
 - The appearance toggle keeps both glyphs mounted in one 1rem grid. The outgoing glyph turns 90°
   and fades; the incoming one lands upright, at `--dur-short`. The paint box never changes, and
   under reduced motion the exchange is instant.
@@ -106,7 +108,9 @@ panel    (floating card, top-trailing, above the document)
   actions never wrap into a menu today.
 - Sticky at the top, page-coloured, one hairline border below. No shadow, no glass.
 - The Settings button carries `aria-expanded`, `aria-controls="preview-panel"`, and
-  `data-inspector-toggle`; it is the only disclosure in the chrome.
+  `data-inspector-toggle`; it is one of the chrome's disclosures. The Issues button carries
+  `aria-expanded`, `aria-controls="preview-issues"`, and `data-issues-toggle`, and reuses the alert
+  glyph.
 
 ### Inspector
 
@@ -127,6 +131,10 @@ panel    (floating card, top-trailing, above the document)
   resolves.
 - Group titles are `h3` under the panel's `h2`.
 - One sheet at a time. The modal export sheet closes the floating inspector when it opens, per HIG.
+- The issues card is a second non-modal `Inspector` under its own id (`preview-issues`), title
+  (“Issues”), and toggle. The two cards are mutually exclusive through one `preview-chrome` value,
+  so no rule two handlers remember can drift. It uses the same flat card recipe: no second sheet,
+  scrim, or layer-table row.
 
 ### Outline rail
 
@@ -216,9 +224,9 @@ Rules:
   without its pop, the appearance glyphs swap instantly, the sheet does not travel, the switch
   does not slide, the press does not translate, and the diagram skeleton does not fade.
 - Elevation belongs to one surface: the sheet, which covers the page wholesale. Everything else that
-  floats is a flat card with a hairline — the open dropdown, the inspector, and the outline rail — so
-  a surface is told apart by its edge and its fill, not by a glow. `bun run check:design` refuses a
-  `box-shadow` on any of the three.
+  floats is a flat card with a hairline — the open dropdown, the inspector, the outline rail, and the
+  hover tooltip — so a surface is told apart by its edge and its fill, not by a glow.
+  `bun run check:design` refuses a `box-shadow` on any of them.
 - Layers: `--layer-outline` 20, `--layer-toolbar` 30, `--layer-inspector` 32, `--layer-scrim` 35,
   `--layer-sheet` 40, `--layer-dropdown` 45, `--layer-skip` 50. A new fixed surface takes a name,
   never a bare number; the floating card sits above the bar and below the scrim, so a modal always
@@ -302,41 +310,47 @@ the error banner carries text, the focus ring is a ring.
 
 Every element the viewer renders today, and who owns it.
 
-| Element                       | Source                                                           | Notes                                                  |
-| ----------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
-| Shell grid                    | `app.tsx`, `styles.css` `.preview-shell`                         | One column at every width; the panel floats            |
-| Skip link                     | `system/chrome.tsx` `SkipLink`                                   | First tab stop                                         |
-| Toolbar                       | `system/chrome.tsx` `Toolbar`, `toolbar.tsx`                     | Banner landmark, two groups                            |
-| Toolbar title                 | `Toolbar`                                                        | The page's only `h1`, 17/22 semibold                   |
-| File name                     | `Toolbar`                                                        | 13/18 muted, hidden under 40rem                        |
-| Live region                   | `Toolbar`, written by `controls.ts`                              | Polite, off-screen, never paints; one per page         |
-| Icon button                   | `system/controls.tsx` `IconButton`                               | Dark mode, Line numbers, Settings, Close               |
-| Appearance toggle             | `toolbar.tsx`, `styles.css` `.mdv-mode-icon`                     | Sun/moon exchange, 160ms turn, instant under reduce    |
-| Inspector                     | `system/chrome.tsx` `Inspector`, `inspector.tsx`                 | Floating card, `#preview-panel`                        |
-| Group                         | `system/controls.tsx` `Group`                                    | Section + heading, `aria-labelledby`                   |
-| Dropdown                      | `system/controls.tsx` `Dropdown`                                 | Page theme, Code theme, specimen fields                |
-| Dropdown listbox              | `Dropdown`                                                       | Mounted-hidden; fixed to the trigger while open        |
-| Segmented control             | `system/controls.tsx` `Segmented`                                | Reading width, Font scale, export format               |
-| Switch                        | `system/controls.tsx` `Switch`                                   | Specimen; configuration contract                       |
-| Progress bar                  | `styles.css` `.mdv-progress`, specimen                           | Export contract                                        |
-| Scrim                         | `system/chrome.tsx` `Sheet`                                      | Export sheet only                                      |
-| Banner                        | `system/chrome.tsx` `Banner`                                     | Warning (reconnect), error (failure), success (export) |
-| Document frame                | `app.tsx` `.preview-document`                                    | Session width, centred                                 |
-| Document body                 | `styles.css` `.preview-body`                                     | Session size, 48rem column                             |
-| Rendered `h1`                 | `hast.tsx` `renderedTag`                                         | Demoted to `h2`                                        |
-| Prose `h2`–`h6`               | `styles.css`                                                     | Reading scale, 1.5em/0.5em rhythm                      |
-| Paragraphs, lists, task lists | `styles.css`                                                     | Markers, 0.25em item gap                               |
-| Blockquote                    | `styles.css`                                                     | 4px rule, muted, 1rem inset                            |
-| Table                         | `styles.css`, `blocks.tsx`                                       | Hairlines, surface head, copy control                  |
-| Code fence                    | `styles.css` `.shiki`, Shiki sheets                              | Theme tokens, optional line numbers                    |
-| Copy affordances              | `blocks.tsx` `ActionCluster`, `system/controls.tsx` `IconButton` | Secondary chip, stroke glyph, 44px target              |
-| Outline rail                  | `system/toc.tsx` `TableOfContents`, `outline.ts`                 | Leading gutter card, expanded at rest, hidden < 72rem  |
-| Outline row                   | `system/toc.tsx`                                                 | 44px, tick + label, accent-tinted active row           |
-| Diagram region                | `diagram/region.tsx`, `styles.css`                               | Pending skeleton, full drawing, forced-colours rules   |
-| Image placeholder             | `placeholder.ts`, `styles.css`                                   | Dashed box with the resolved path                      |
-| Math                          | KaTeX stylesheet                                                 | No custom chrome                                       |
-| Links                         | `hast.tsx`                                                       | External `rel`, editor intent attribute                |
-| Front matter                  | `blocks.tsx`                                                     | Hidden, never rendered                                 |
+| Element                       | Source                                                                     | Notes                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Shell grid                    | `app.tsx`, `styles.css` `.preview-shell`                                   | One column at every width; the panel floats                            |
+| Skip link                     | `system/chrome.tsx` `SkipLink`                                             | First tab stop                                                         |
+| Toolbar                       | `system/chrome.tsx` `Toolbar`, `toolbar.tsx`                               | Banner landmark, two groups                                            |
+| Toolbar title                 | `Toolbar`                                                                  | The page's only `h1`, 17/22 semibold                                   |
+| File name                     | `Toolbar`                                                                  | 13/18 muted, hidden under 40rem                                        |
+| Live region                   | `Toolbar`, written by `controls.ts`                                        | Polite, off-screen, never paints; one per page                         |
+| Icon button                   | `system/controls.tsx` `IconButton`                                         | Dark mode, Line numbers, Issues, Settings, Close                       |
+| Appearance toggle             | `toolbar.tsx`, `styles.css` `.mdv-mode-icon`                               | Sun/moon exchange, 160ms turn, instant under reduce                    |
+| Inspector                     | `system/chrome.tsx` `Inspector`, `inspector.tsx`                           | Floating card, `#preview-panel`; the issues card is a second instance  |
+| Count badge                   | `system/controls.tsx` `CountBadge`                                         | Decorative count beside an action's accessible name, no cap            |
+| Issues list line              | `system/chrome.tsx` `IssuesCard`, `styles.css` `.mdv-issues__line`         | One clause per reason, footnote type and space from tokens             |
+| Hover tooltip                 | `system/chrome.tsx` `ReasonTooltip`, `styles.css` `.mdv-tooltip`           | Flat card, `aria-hidden`, pointer-only, hoverable, Escape dismissible  |
+| Diagnostic mention            | `blocks.tsx` `withMentionReason`                                           | Unresolved occurrence keeps its characters and gains its reason        |
+| Group                         | `system/controls.tsx` `Group`                                              | Section + heading, `aria-labelledby`                                   |
+| Dropdown                      | `system/controls.tsx` `Dropdown`                                           | Page theme, Code theme, specimen fields                                |
+| Dropdown listbox              | `Dropdown`                                                                 | Mounted-hidden; fixed to the trigger while open                        |
+| Segmented control             | `system/controls.tsx` `Segmented`                                          | Reading width, Font scale, export format                               |
+| Switch                        | `system/controls.tsx` `Switch`                                             | Specimen; configuration contract                                       |
+| Progress bar                  | `styles.css` `.mdv-progress`, specimen                                     | Export contract                                                        |
+| Scrim                         | `system/chrome.tsx` `Sheet`                                                | Export sheet only                                                      |
+| Banner                        | `system/chrome.tsx` `Banner`                                               | Warning (reconnect), error (failure), success (export)                 |
+| Document frame                | `app.tsx` `.preview-document`                                              | Session width, centred                                                 |
+| Document body                 | `styles.css` `.preview-body`                                               | Session size, 48rem column                                             |
+| Rendered `h1`                 | `hast.tsx` `renderedTag`                                                   | Demoted to `h2`                                                        |
+| Prose `h2`–`h6`               | `styles.css`                                                               | Reading scale, 1.5em/0.5em rhythm                                      |
+| Paragraphs, lists, task lists | `styles.css`                                                               | Markers, 0.25em item gap                                               |
+| Blockquote                    | `styles.css`                                                               | 4px rule, muted, 1rem inset                                            |
+| Table                         | `styles.css`, `blocks.tsx`                                                 | Hairlines, surface head, copy control                                  |
+| Code fence                    | `styles.css` `.shiki`, Shiki sheets                                        | Theme tokens, optional line numbers                                    |
+| Copy affordances              | `blocks.tsx` `ActionCluster`, `system/controls.tsx` `IconButton`           | Secondary chip, stroke glyph, 44px target                              |
+| Outline rail                  | `system/toc.tsx` `TableOfContents`, `outline.ts`                           | Leading gutter card, expanded at rest, hidden < 72rem                  |
+| Outline row                   | `system/toc.tsx`                                                           | 44px, tick + label, accent-tinted active row                           |
+| Diagram region                | `diagram/region.tsx`, `styles.css`                                         | Pending skeleton, full drawing, forced-colours rules                   |
+| Image placeholder             | `placeholder.ts`, `styles.css`                                             | Dashed box with the resolved path                                      |
+| Math                          | KaTeX stylesheet                                                           | No custom chrome                                                       |
+| Mention chip                  | `packages/core/src/mention/assemble.ts`, `styles.css` `.mdv-mention-chip`  | Tinted text from `--color-accent`, no background, raw token as `title` |
+| Custom emoji span             | `packages/core/src/mention/assemble.ts`, `styles.css` `.mdv-mention-emoji` | Generated-origin marker around `:name:`; inherits the prose colour     |
+| Links                         | `hast.tsx`                                                                 | External `rel`, editor intent attribute                                |
+| Front matter                  | `blocks.tsx`                                                               | Hidden, never rendered                                                 |
 
 Removed by this system: the slim `header.tsx`, the floating `sidebar.tsx` card, the rail and its
 morph, and every daisyUI component class in the chrome (`btn`, `select`, `join`, `card`, `swap`).
@@ -684,7 +698,7 @@ Still owed, and a violation is a bug:
    `h1`, the reading scale starts below it, and core goldens stay byte-identical.
 3. **Inspector default closed.** The document is the task. The Settings button stays visible at all
    widths, so the panel is discoverable without covering text on first load. Storage key
-   `preview-inspector`; the old `preview-sidebar` values are ignored.
+   `preview-chrome`; the old `preview-inspector` value is read once so a preference survives.
 4. **No rail, no morph.** The inspector is one shape at every width: a floating card. One shape
    was the point; a dock that becomes a sheet was a second. The card closes when focus leaves it, so
    the keyboard walk needs no trap.
@@ -696,7 +710,8 @@ Still owed, and a violation is a bug:
    browser matrix proves all six. A preset that fails contrast must be fixed or removed.
 8. **Eleven inline glyphs.** Panel, sun, moon, hash, close, chevron, the outline's list glyph, the
    width glyph, copy, check, and alert. No icon dependency; one 24 viewBox at 1.5 stroke,
-   `aria-hidden`, `focusable="false"`, sized by CSS.
+   `aria-hidden`, `focusable="false"`, sized by CSS. The Issues action reuses the alert glyph, so
+   the toolbar now carries four icon actions and the glyph count stays eleven.
 9. **Configuration is a contract; export is built.** The specimen renders the configuration
    shapes so review can see them; nothing there is wired. Export shipped in
    `packages/core/src/export`, and the print surface hides this system's chrome by class.

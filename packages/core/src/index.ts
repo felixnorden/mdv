@@ -20,6 +20,9 @@ export {
   type LeadingLineRow,
 } from "./diagram/families.ts";
 export { reservationPx } from "./diagram/reservation.ts";
+export * from "./mention/adapters.ts";
+export * from "./mention/resolver.ts";
+export * from "./mention/transport.ts";
 export {
   FLOWCHART_TARGET,
   SEQUENCE_HEADER,
