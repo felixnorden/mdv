@@ -139,10 +139,21 @@ install_archive() {
   [ -d "$tmp/extract/client" ] || return 1
 
   mkdir -p "$install_dir"
-  cp "$tmp/extract/$name" "$install_dir/$name" || return 1
+  # Stage the binary and rename it. Overwriting an executable in place can leave
+  # macOS's code-signing cache pointing at the old contents, and the next launch
+  # is killed before it runs.
+  staged_server=$install_dir/$name.tmp.$$
+  cp "$tmp/extract/$name" "$staged_server" || {
+    rm -f "$staged_server"
+    return 1
+  }
+  chmod +x "$staged_server" 2>/dev/null || true
+  mv -f "$staged_server" "$install_dir/$name" || {
+    rm -f "$staged_server"
+    return 1
+  }
   rm -rf "$install_dir/client"
   cp -R "$tmp/extract/client" "$install_dir/client" || return 1
-  chmod +x "$install_dir/$name" 2>/dev/null || true
   printf '%s\n' "$expected" > "$stamp_file" || return 1
 
   printf 'server: %s\n' "$install_dir/$name"

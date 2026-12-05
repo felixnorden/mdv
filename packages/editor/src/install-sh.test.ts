@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -222,6 +223,33 @@ describe("install.sh", () => {
 
     expect(result.stdout).toContain(`downloading ${name}.tar.gz`);
     expect(readFileSync(path.join(target, name), "utf8")).toBe("newer");
+  });
+
+  it("replaces the server with a new inode", () => {
+    if (process.platform === "win32") return;
+    const first = release({ checksum: "correct" });
+    const second = release({ checksum: "correct", binary: "newer" });
+    const target = scratch("mdv-install-");
+    const root = checkout({ dependencies: false });
+    const name = hostName();
+    const env = { MDV_INSTALL_DIR: target };
+
+    expect(
+      run(path.join(root, "install.sh"), realPath(), {
+        ...env,
+        MDV_RELEASE_BASE_URL: `file://${first}`,
+      }).status,
+    ).toBe(0);
+    const before = statSync(path.join(target, name)).ino;
+
+    expect(
+      run(path.join(root, "install.sh"), realPath(), {
+        ...env,
+        MDV_RELEASE_BASE_URL: `file://${second}`,
+      }).status,
+    ).toBe(0);
+
+    expect(statSync(path.join(target, name)).ino).not.toBe(before);
   });
 
   it("replaces a corrupt cache entry", () => {

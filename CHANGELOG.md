@@ -11,6 +11,11 @@ All notable changes to mdv are recorded here. The format follows
 - Development and release builds use Node 26, and the release workflow uses
   Node 24-based artifact actions. The lint baseline is warning-free.
 
+### Fixed
+
+- The installer stages the server binary and renames it into place. Overwriting
+  it in place could leave macOS killing the updated binary on launch.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added
