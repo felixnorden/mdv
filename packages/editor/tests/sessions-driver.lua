@@ -40,6 +40,19 @@ end
 
 local viewer = require("markdown_viewer")
 viewer.setup({ preview = { auto_start = true, auto_close = true } })
+
+local codec = require("markdown_viewer.generated.codec")
+local frames = require("markdown_viewer.frames")
+local original_send = frames.send
+local document_sends = 0
+frames.send = function(job, data)
+  local message = codec.decode_frame(data)
+  if message ~= nil and message._tag == "document" then
+    document_sends = document_sends + 1
+  end
+  return original_send(job, data)
+end
+
 vim.cmd("runtime! plugin/markdown_viewer.lua")
 local session = require("markdown_viewer.session")
 
@@ -104,9 +117,57 @@ if row_count() ~= 1 then
 end
 out("REAL nvim stop one row")
 
--- Hiding the remaining buffer with auto-close ends its row.
+-- A buffer switch in one window keeps the hidden buffer's row, job and page.
 local second = vim.fn.bufnr(b)
-vim.cmd("bdelete " .. second)
+local held = session.rows()[second]
+if held == nil then
+  fail("the remaining buffer lost its row before the switch")
+end
+local held_job = held.job
+local held_url = held.url
+local other = dir .. "/other.md"
+vim.fn.writefile({ "# Other" }, other)
+local second_window = vim.fn.win_findbuf(second)[1]
+vim.api.nvim_set_current_win(second_window)
+vim.cmd("edit " .. vim.fn.fnameescape(other))
+vim.opt.eventignore:append("FileType")
+vim.bo.filetype = "markdown"
+vim.opt.eventignore:remove("FileType")
+vim.wait(500, function()
+  return false
+end, 50)
+local kept = session.rows()[second]
+if kept == nil or row_count() ~= 1 then
+  fail("switching away ended the row: " .. vim.inspect(session.rows()))
+end
+if kept.job ~= held_job or vim.fn.jobwait({ kept.job }, 0)[1] ~= -1 then
+  fail("switching away ended the server job")
+end
+if kept.url ~= held_url then
+  fail("switching away changed the page address")
+end
+vim.cmd("edit " .. vim.fn.fnameescape(b))
+vim.wait(500, function()
+  return false
+end, 50)
+local returned = session.rows()[second]
+if returned == nil or returned.job ~= held_job or returned.url ~= held_url or row_count() ~= 1 then
+  fail("switching back did not restore the same row")
+end
+local documents_before = document_sends
+vim.api.nvim_buf_set_lines(second, 0, 1, false, { "# B again" })
+session.on("BufWritePost", second)
+vim.wait(5000, function()
+  return document_sends > documents_before
+end, 50)
+if document_sends <= documents_before then
+  fail("switching back did not send an updated document")
+end
+out("REAL nvim switch refresh")
+out("REAL nvim switch keeps row")
+
+-- Deleting the remaining buffer with auto-close ends its row.
+vim.cmd("bdelete! " .. second)
 vim.wait(5000, function()
   return row_count() == 0
 end, 50)

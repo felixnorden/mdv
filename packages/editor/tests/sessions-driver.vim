@@ -16,6 +16,14 @@ function! s:Fail(message) abort
   cquit
 endfunction
 
+function! s:CountedSend(job, data) abort
+  let [l:ok, l:message] = markdown_viewer#generated#codec#decode_frame(a:data)
+  if l:ok && l:message._tag ==# 'document'
+    let s:document_sends += 1
+  endif
+  return call(s:effects_send, [a:job, a:data])
+endfunction
+
 function! s:RowCount(handle) abort
   return len(call(a:handle.rows, []))
 endfunction
@@ -60,6 +68,9 @@ let g:markdown_viewer_auto_close = v:true
 
 let s:opened = []
 let s:effects = markdown_viewer#session#default_effects()
+let s:document_sends = 0
+let s:effects_send = s:effects.send
+let s:effects.send = function('s:CountedSend')
 let s:effects.open = {url -> add(s:opened, url)}
 let s:handle = markdown_viewer#session#new(s:effects)
 
@@ -99,8 +110,50 @@ if !s:WaitRows(s:handle, 1)
 endif
 call s:Out('REAL vim stop one row')
 
+" A buffer switch in one window keeps the hidden buffer's row, job and page.
 let s:second = bufnr(s:b)
-execute 'bdelete ' . s:second
+let s:held = get(call(s:handle.rows, []), string(s:second), v:null)
+if s:held is v:null
+  call s:Fail('the remaining buffer lost its row before the switch')
+endif
+let s:held_job = s:held.job
+let s:held_url = s:held.url
+let s:other = s:dir . '/other.md'
+call writefile(['# Other'], s:other)
+execute 'edit ' . fnameescape(s:other)
+set filetype=markdown
+sleep 500m
+let s:kept = get(call(s:handle.rows, []), string(s:second), v:null)
+if s:kept is v:null || s:RowCount(s:handle) != 1
+  call s:Fail('switching away ended the row: ' . string(call(s:handle.rows, [])))
+endif
+if s:kept.job != s:held_job || job_status(s:kept.job) !=# 'run'
+  call s:Fail('switching away ended the server job')
+endif
+if s:kept.url !=# s:held_url
+  call s:Fail('switching away changed the page address')
+endif
+execute 'edit ' . fnameescape(s:b)
+sleep 500m
+let s:returned = get(call(s:handle.rows, []), string(s:second), v:null)
+if s:returned is v:null || s:returned.job != s:held_job || s:returned.url !=# s:held_url || s:RowCount(s:handle) != 1
+  call s:Fail('switching back did not restore the same row')
+endif
+let s:documents_before = s:document_sends
+call setline(1, '# B again')
+call call(s:handle.on, ['BufWritePost', s:second])
+let s:start = reltime()
+while reltimefloat(reltime(s:start)) < 5.0 && s:document_sends == s:documents_before
+  sleep 50m
+endwhile
+if s:document_sends <= s:documents_before
+  call s:Fail('switching back did not send an updated document')
+endif
+call s:Out('REAL vim switch refresh')
+call s:Out('REAL vim switch keeps row')
+
+" Deleting the remaining buffer with auto-close ends its row.
+execute 'bdelete! ' . s:second
 if !s:WaitRows(s:handle, 0)
   call s:Fail('deleting the buffer left ' . s:RowCount(s:handle) . ' rows')
 endif

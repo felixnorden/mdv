@@ -196,8 +196,8 @@ function! s:CallFunction(name, url) abort
   endif
 endfunction
 
-" A split keeps the source buffer displayed, so the row's own autocmds stay
-" live; `:edit` would unload or hide it and freeze or end the row.
+" A split keeps the source buffer displayed, so cursor events keep reaching
+" its row; `:edit` would hide the source.
 " The open effect runs this, so the adapter's own command is observable.
 function! markdown_viewer#session#open_file(path) abort
   execute 'split ' . fnameescape(a:path)
@@ -621,8 +621,36 @@ function! s:AutoClose(row) abort
   let l:normalized = call(a:row.effects.normalize, [])
   let l:setting = get(l:normalized.values, 'preview.auto_close', v:true)
   if l:setting isnot v:false
-    call call(a:row.teardown, [v:null])
+    call s:CloseRow(a:row)
   endif
+endfunction
+
+" A combine row ends when its last loaded member unloads. The check waits one
+" loop so a switch can bind the incoming buffer before the old one disappears.
+function! s:AutoCloseUnloaded(row, bufnr) abort
+  call call(a:row.effects.defer, [
+        \ {-> s:AutoCloseUnloadedNow(a:row, a:bufnr)},
+        \ 0])
+endfunction
+
+function! s:AutoCloseUnloadedNow(row, bufnr) abort
+  if !call(a:row.alive, [])
+    return
+  endif
+  if a:row.bufnr != a:bufnr
+    return
+  endif
+  if !s:IsCombine(a:row)
+    return
+  endif
+  call s:AutoClose(a:row)
+endfunction
+
+function! s:AutoCloseMember(row, bufnr) abort
+  if a:row.bufnr != a:bufnr
+    return
+  endif
+  call s:AutoClose(a:row)
 endfunction
 
 function! s:Start(session, bufnr) abort
@@ -776,17 +804,28 @@ function! s:OtherMember(session, exclude) abort
   return v:null
 endfunction
 
+" A hidden buffer keeps its page: switching buffers must not end another
+" buffer's session. The row ends when the buffer is deleted or wiped.
+" A combine row also ends when its last loaded member unloads.
 function! s:InstallRow(row) abort
   let l:group = call(a:row.effects.create_group, [
         \ 'markdown_viewer_row_' . a:row.bufnr])
-  let l:Close = {-> s:CloseRow(a:row)}
-  for l:event in ['BufDelete', 'BufWipeout', 'BufHidden']
+  let l:bufnr = a:row.bufnr
+  let l:Close = {-> s:AutoCloseMember(a:row, l:bufnr)}
+  for l:event in ['BufDelete', 'BufWipeout']
     call call(a:row.effects.create_autocmd, [l:event, {
           \ 'group': l:group,
           \ 'bufnr': a:row.bufnr,
           \ 'callback': l:Close,
           \ }])
   endfor
+  if s:IsCombine(a:row)
+    call call(a:row.effects.create_autocmd, ['BufUnload', {
+          \ 'group': l:group,
+          \ 'bufnr': l:bufnr,
+          \ 'callback': function('s:AutoCloseUnloaded', [a:row, l:bufnr]),
+          \ }])
+  endif
 endfunction
 
 function! s:RebindRow(row, bufnr) abort
@@ -794,7 +833,14 @@ function! s:RebindRow(row, bufnr) abort
   if l:read is v:null
     return 0
   endif
-  call remove(a:row.rows, string(a:row.bufnr))
+  let l:previous = a:row.bufnr
+  call remove(a:row.rows, string(l:previous))
+  " The old buffer keeps a row group until this rebind. Clear it so its
+  " delete and unload callbacks cannot act on the row's new buffer.
+  if l:previous != a:bufnr
+    call call(a:row.effects.clear_group, [
+          \ 'markdown_viewer_row_' . l:previous])
+  endif
   let a:row.bufnr = a:bufnr
   let a:row.rows[string(a:bufnr)] = a:row
   let a:row.refresh = s:MakeRefresh(a:row)

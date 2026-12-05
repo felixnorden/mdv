@@ -36,7 +36,7 @@
       }
     },
     {
-      "name": "hiding a buffer with auto-close ends only its row",
+      "name": "hiding a buffer keeps both rows",
       "events": [
         {
           "_tag": "start",
@@ -56,9 +56,111 @@
         }
       ],
       "expect": {
+        "rows": [1, 2],
+        "opened": 2,
+        "closed": 0
+      }
+    },
+    {
+      "name": "switching away and back keeps the row and sends the new text",
+      "events": [
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "load",
+          "buf": 2,
+          "path": "/tmp/b.md",
+          "text": "# B\n"
+        },
+        {
+          "_tag": "enter",
+          "buf": 2
+        },
+        {
+          "_tag": "hidden",
+          "buf": 1
+        },
+        {
+          "_tag": "enter",
+          "buf": 1
+        },
+        {
+          "_tag": "text",
+          "buf": 1,
+          "text": "# A again\n"
+        },
+        {
+          "_tag": "on",
+          "kind": "BufWritePost",
+          "buf": 1
+        }
+      ],
+      "expect": {
+        "rows": [1],
+        "opened": 1,
+        "closed": 0,
+        "sends": {
+          "1": ["configuration", "document", "document"]
+        }
+      }
+    },
+    {
+      "name": "deleting a buffer with auto-close ends only its row",
+      "events": [
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "start",
+          "buf": 2,
+          "path": "/tmp/b.md",
+          "text": "# B\n"
+        },
+        {
+          "_tag": "delete",
+          "buf": 1
+        }
+      ],
+      "expect": {
         "rows": [2],
         "opened": 2,
         "closed": 1
+      }
+    },
+    {
+      "name": "deleting a buffer keeps its row when auto-close is off",
+      "events": [
+        {
+          "_tag": "config",
+          "values": {
+            "preview.auto_close": {
+              "value": false,
+              "source": "setup:preview.auto_close"
+            }
+          }
+        },
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "delete",
+          "buf": 1
+        }
+      ],
+      "expect": {
+        "rows": [1],
+        "opened": 1,
+        "closed": 0
       }
     },
     {
@@ -313,6 +415,45 @@
       }
     },
     {
+      "name": "deleting the old member after a combine switch keeps the row",
+      "events": [
+        {
+          "_tag": "config",
+          "values": {
+            "preview.combine": {
+              "value": true,
+              "source": "setup:preview.combine"
+            }
+          }
+        },
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "load",
+          "buf": 2,
+          "path": "/tmp/b.md",
+          "text": "# B\n"
+        },
+        {
+          "_tag": "enter",
+          "buf": 2
+        },
+        {
+          "_tag": "delete",
+          "buf": 1
+        }
+      ],
+      "expect": {
+        "rows": [2],
+        "opened": 1,
+        "closed": 0
+      }
+    },
+    {
       "name": "combine auto-refresh off sends no text on a switch",
       "events": [
         {
@@ -355,6 +496,96 @@
       }
     },
     {
+      "name": "a combine row ends when every member unloads",
+      "events": [
+        {
+          "_tag": "config",
+          "values": {
+            "preview.combine": {
+              "value": true,
+              "source": "setup:preview.combine"
+            }
+          }
+        },
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "load",
+          "buf": 2,
+          "path": "/tmp/b.md",
+          "text": "# B\n"
+        },
+        {
+          "_tag": "enter",
+          "buf": 2
+        },
+        {
+          "_tag": "unload",
+          "buf": 1
+        },
+        {
+          "_tag": "unload",
+          "buf": 2
+        }
+      ],
+      "expect": {
+        "rows": [],
+        "opened": 1,
+        "closed": 1
+      }
+    },
+    {
+      "name": "a combine row stays when auto-close is off",
+      "events": [
+        {
+          "_tag": "config",
+          "values": {
+            "preview.combine": {
+              "value": true,
+              "source": "setup:preview.combine"
+            },
+            "preview.auto_close": {
+              "value": false,
+              "source": "setup:preview.auto_close"
+            }
+          }
+        },
+        {
+          "_tag": "start",
+          "buf": 1,
+          "path": "/tmp/a.md",
+          "text": "# A\n"
+        },
+        {
+          "_tag": "load",
+          "buf": 2,
+          "path": "/tmp/b.md",
+          "text": "# B\n"
+        },
+        {
+          "_tag": "enter",
+          "buf": 2
+        },
+        {
+          "_tag": "unload",
+          "buf": 1
+        },
+        {
+          "_tag": "unload",
+          "buf": 2
+        }
+      ],
+      "expect": {
+        "rows": [2],
+        "opened": 1,
+        "closed": 0
+      }
+    },
+    {
       "name": "a combine row ends when no member buffer remains",
       "events": [
         {
@@ -387,7 +618,7 @@
           "buf": 1
         },
         {
-          "_tag": "hidden",
+          "_tag": "delete",
           "buf": 2
         }
       ],

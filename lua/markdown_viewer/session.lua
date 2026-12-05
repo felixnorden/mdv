@@ -15,8 +15,8 @@ local ROW_GROUP = "markdown_viewer_rows"
 
 --- The adapter's own command for an `open`: a split, never a shell string.
 function M.open_file(path)
-  -- A split keeps the source buffer displayed, so the row's own autocmds stay
-  -- live; `:edit` would unload or hide it and freeze or end the row.
+  -- A split keeps the source buffer displayed, so cursor events keep reaching
+  -- its row; `:edit` would hide the source.
   vim.cmd("split " .. vim.fn.fnameescape(path))
 end
 
@@ -274,8 +274,8 @@ function M.new(effects)
       return
     end
     if message._tag == "open" then
-      -- A split keeps the source buffer displayed, so the row's own autocmds
-      -- stay live; `:edit` would unload or hide it and freeze or end the row.
+      -- A split keeps the source buffer displayed, so cursor events keep
+      -- reaching its row; `:edit` would hide the source.
       effects.open_file(message.path)
       return
     end
@@ -563,6 +563,11 @@ function M.new(effects)
     end
     local previous = row.bufnr
     rows[previous] = nil
+    -- The old buffer keeps a row group until this rebind. Clear it so its
+    -- delete and unload callbacks cannot act on the row's new buffer.
+    if previous ~= bufnr then
+      effects.create_group("markdown_viewer_row_" .. previous)
+    end
     row.bufnr = bufnr
     rows[bufnr] = row
     row.refresh = make_refresh(row)
@@ -588,30 +593,62 @@ function M.new(effects)
     teardown(row, nil)
   end
 
+  local function auto_close_enabled()
+    local normalized = effects.normalize()
+    local setting = normalized and normalized.values and normalized.values["preview.auto_close"]
+    return setting ~= false
+  end
+
+  --- A hidden buffer keeps its page: switching buffers must not end another
+  --- buffer's session. The row ends when the buffer is deleted or wiped.
+  --- A combine row also ends when its last loaded member unloads, but the
+  --- decision waits one loop so a switch can bind the incoming buffer first.
+  local function close_unloaded_member(row, bufnr)
+    effects.defer(function()
+      if rows[row.bufnr] ~= row then
+        return
+      end
+      if row.bufnr ~= bufnr then
+        return
+      end
+      if not is_combine(row) then
+        return
+      end
+      if not auto_close_enabled() then
+        return
+      end
+      close_row(row)
+    end, 0)
+  end
+
   install_row_autocmds = function(row)
-    local row_group = effects.create_group("markdown_viewer_row_" .. row.bufnr)
+    local installed = row.bufnr
+    local row_group = effects.create_group("markdown_viewer_row_" .. installed)
     effects.create_autocmd({ "BufDelete", "BufWipeout" }, {
       group = row_group,
-      buffer = row.bufnr,
+      buffer = installed,
       callback = function()
-        local normalized = effects.normalize()
-        local setting = normalized and normalized.values and normalized.values["preview.auto_close"]
-        if setting ~= false then
+        if row.bufnr ~= installed then
+          return
+        end
+        if auto_close_enabled() then
           close_row(row)
         end
       end,
     })
-    effects.create_autocmd("BufHidden", {
-      group = row_group,
-      buffer = row.bufnr,
-      callback = function()
-        local normalized = effects.normalize()
-        local setting = normalized and normalized.values and normalized.values["preview.auto_close"]
-        if setting ~= false then
-          close_row(row)
-        end
-      end,
-    })
+    if is_combine(row) then
+      effects.create_autocmd("BufUnload", {
+        group = row_group,
+        buffer = installed,
+        callback = function(args)
+          local unloaded = installed
+          if args ~= nil and args.buf ~= nil then
+            unloaded = args.buf
+          end
+          close_unloaded_member(row, unloaded)
+        end,
+      })
+    end
   end
 
   local function combine_row()

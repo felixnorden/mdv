@@ -745,6 +745,13 @@ function! s:ReplaySession(case) abort
       for l:opts in get(get(l:state.autocmds, 'BufHidden', {}), l:event.buf, [])
         call call(l:opts.callback, [])
       endfor
+    elseif l:event._tag ==# 'delete'
+      if has_key(l:buffers, l:event.buf)
+        call remove(l:buffers, l:event.buf)
+      endif
+      for l:opts in get(get(l:state.autocmds, 'BufDelete', {}), l:event.buf, [])
+        call call(l:opts.callback, [])
+      endfor
     elseif l:event._tag ==# 'exit'
       call call(l:state.jobs[l:event.job].opts.exit_cb, [l:event.job, l:event.code])
     elseif l:event._tag ==# 'auto'
@@ -756,6 +763,11 @@ function! s:ReplaySession(case) abort
       call call(l:handle.enter, [l:event.buf])
     elseif l:event._tag ==# 'unload'
       call remove(l:buffers, l:event.buf)
+      for l:opts in get(get(l:state.autocmds, 'BufUnload', {}), l:event.buf, [])
+        call call(l:opts.callback, [])
+      endfor
+    elseif l:event._tag ==# 'on'
+      call call(l:handle.on, [l:event.kind, l:event.buf])
     elseif l:event._tag ==# 'text'
       let l:buffers[l:event.buf].text = l:event.text
     elseif l:event._tag ==# 'preview'

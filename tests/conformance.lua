@@ -771,9 +771,14 @@ local function replay_session(case)
     create_group = function(name)
       return name
     end,
-    create_autocmd = function(event, opts)
-      autocmds[event] = autocmds[event] or {}
-      table.insert(autocmds[event], opts)
+    create_autocmd = function(events, opts)
+      if type(events) == "string" then
+        events = { events }
+      end
+      for _, event in ipairs(events) do
+        autocmds[event] = autocmds[event] or {}
+        table.insert(autocmds[event], opts)
+      end
     end,
     current_buf = function()
       return 1
@@ -822,6 +827,13 @@ local function replay_session(case)
           opts.callback()
         end
       end
+    elseif event._tag == "delete" then
+      buffers[event.buf] = nil
+      for _, opts in ipairs(autocmds.BufDelete or {}) do
+        if opts.buffer == event.buf then
+          opts.callback()
+        end
+      end
     elseif event._tag == "exit" then
       jobs[event.job].opts.on_exit(nil, event.code)
     elseif event._tag == "auto" then
@@ -833,6 +845,13 @@ local function replay_session(case)
       handle.enter(event.buf)
     elseif event._tag == "unload" then
       buffers[event.buf] = nil
+      for _, opts in ipairs(autocmds.BufUnload or {}) do
+        if opts.buffer == event.buf then
+          opts.callback({ buf = event.buf })
+        end
+      end
+    elseif event._tag == "on" then
+      handle.on(event.kind, event.buf)
     elseif event._tag == "text" then
       buffer(event.buf).text = event.text
     elseif event._tag == "preview" then
