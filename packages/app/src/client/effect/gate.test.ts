@@ -1,40 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { GATE_NOTICE, bootPorted, mountEmptyRegion, portedArmRequested } from "./gate.ts";
+import { GATE_NOTICE, bootPorted, portedArmRequested } from "./gate.ts";
 
-/** A container and the document it would create the region from, nothing more. */
-const fakeDom = () => {
-  const created: Array<{
-    readonly tagName: string;
-    readonly dataset: Record<string, string>;
-    readonly children: readonly unknown[];
-  }> = [];
-  const appended: unknown[] = [];
-  const container = {
-    ownerDocument: {
-      createElement: (tagName: string) => {
-        const element = {
-          tagName,
-          dataset: {} as Record<string, string>,
-          children: [] as unknown[],
-        };
-        created.push(element);
-        return element;
-      },
-    },
-    append: (element: unknown) => {
-      appended.push(element);
-    },
-    get childElementCount() {
-      return appended.length;
-    },
-  } as unknown as HTMLElement;
-  return { container, created, appended };
-};
+/** The gate never touches the DOM itself, so a counter is enough. */
+const fakeContainer = (): HTMLElement => ({ childElementCount: 0 }) as unknown as HTMLElement;
 
 describe("bootPorted", () => {
   it("mounts nothing without its condition", () => {
-    const { container } = fakeDom();
+    const container = fakeContainer();
     const mounts: HTMLElement[] = [];
     const notices: string[] = [];
 
@@ -56,25 +29,25 @@ describe("bootPorted", () => {
     expect(GATE_NOTICE).toContain("arm=effect");
   });
 
-  it("mounts an empty region with its condition", () => {
-    const { container, created, appended } = fakeDom();
+  it("mounts once with its condition", () => {
+    const container = fakeContainer();
+    const mounts: HTMLElement[] = [];
     const notices: string[] = [];
 
     const result = bootPorted({
       location: { search: "?arm=effect" },
       container,
-      mount: mountEmptyRegion,
+      mount: (target) => {
+        mounts.push(target);
+      },
       notice: (text) => {
         notices.push(text);
       },
     });
 
     expect(result).toBe("mounted");
+    expect(mounts).toEqual([container]);
     expect(notices).toHaveLength(0);
-    expect(created.map((element) => element.tagName)).toEqual(["main"]);
-    expect(created[0]?.dataset).toEqual({ effectRoot: "" });
-    expect(created[0]?.children).toEqual([]);
-    expect(appended).toEqual(created);
   });
 });
 

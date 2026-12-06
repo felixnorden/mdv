@@ -8,8 +8,9 @@
  * The rules read `styles.css` as the single source of chrome values. A rule
  * that cannot be proved from source belongs in the browser suite instead.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path, { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -188,13 +189,32 @@ const clientTsx = (): readonly string[] => {
   return walk(clientDir);
 };
 
+/**
+ * The ported arm's sources. Plain `.ts`, because its markup is a view builder
+ * rather than JSX, so the walks above would read none of it.
+ */
+const clientEffectSources = (): readonly string[] => {
+  const walk = (dir: string): readonly string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return walk(full);
+      return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [full] : [];
+    });
+  return walk(path.join(clientDir, "effect"));
+};
+
 /** daisyUI's component classes: the system owns these recipes now. */
 const DAISY_COMPONENT =
   /^(?:btn(?:-.+)?|card|toggle|select|input|menu|alert|badge|checkbox|radio|tabs?|modal|drawer|navbar|dropdown|avatar|join|indicator|progress|range|rating|skeleton|stat|steps|swap)$/u;
 
+/**
+ * Every class spelling a source carries: the two JSX forms, and the ported
+ * view's `attr("class", …)`, whose markup is built rather than written as JSX.
+ */
 const classStrings = (source: string): readonly string[] => [
   ...[...source.matchAll(/className="([^"]*)"/gu)].map((match) => match[1] ?? ""),
   ...[...source.matchAll(/className=\{`([^`]*)`\}/gu)].map((match) => match[1] ?? ""),
+  ...[...source.matchAll(/attr\(\s*"class"\s*,\s*"([^"]*)"\s*\)/gu)].map((match) => match[1] ?? ""),
 ];
 
 const daisyViolations = (files: readonly string[]): readonly string[] =>
@@ -206,6 +226,24 @@ const daisyViolations = (files: readonly string[]): readonly string[] =>
         .filter((token) => DAISY_COMPONENT.test(token))
         .map((token) => `${path.relative(repoRoot, file)}: className "${token}"`),
     );
+  });
+
+/**
+ * One grid and one weight: every svg declares the 24 box, and no glyph paints a
+ * fill. A box-less svg is drift even when it looks right. The rule is a walk, so
+ * the system's glyphs and the ported arm's are held to the same grid.
+ */
+const glyphViolations = (files: readonly string[]): readonly string[] =>
+  files.flatMap((file) => {
+    const source = readFileSync(file, "utf8");
+    const name = path.relative(repoRoot, file);
+    const boxes = [...source.matchAll(/<svg\b[^>]*>/gu)]
+      .filter((tag) => !tag[0].includes('viewBox="0 0 24 24"'))
+      .map(() => `${name}: <svg> without viewBox="0 0 24 24"`);
+    const fills = [...source.matchAll(/\bfill="([^"]*)"/gu)]
+      .filter((match) => match[1] !== "none")
+      .map((match) => `${name}: fill="${match[1] ?? ""}"`);
+    return [...boxes, ...fills];
   });
 
 describe("the design system's source rules", () => {
@@ -247,27 +285,63 @@ describe("the design system's source rules", () => {
 
   it("draws every system glyph on the one stroke grid", () => {
     const systemDir = path.join(clientDir, "system");
-    const sources = readdirSync(systemDir)
+    const files = readdirSync(systemDir)
       .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-      .map((name) => [name, readFileSync(path.join(systemDir, name), "utf8")] as const);
+      .map((name) => path.join(systemDir, name));
 
-    expect(sources.length).toBeGreaterThan(3);
-    for (const [name, source] of sources) {
-      // One grid and one weight: every svg declares the 24 box, and no glyph
-      // paints a fill. A box-less svg is drift even when it looks right.
-      for (const tag of source.matchAll(/<svg\b[^>]*>/gu)) {
-        expect(tag[0], name).toContain('viewBox="0 0 24 24"');
-      }
-      for (const match of source.matchAll(/\bfill="([^"]*)"/gu)) {
-        expect(match[1], name).toBe("none");
-      }
+    expect(files.length).toBeGreaterThan(3);
+    expect(glyphViolations(files)).toEqual([]);
+  });
+
+  it("holds the ported arm's glyphs to the same grid", () => {
+    const files = clientEffectSources();
+
+    // The port writes markup, so the rule has to walk it; an empty walk would
+    // pass this test without looking at anything.
+    expect(files.length).toBeGreaterThan(3);
+    expect(glyphViolations(files)).toEqual([]);
+  });
+
+  it("reports a glyph off the grid and passes one on it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mdv-glyph-"));
+    const boxed = join(dir, "boxed.ts");
+    const loose = join(dir, "loose.ts");
+    writeFileSync(boxed, '<svg viewBox="0 0 24 24" fill="none"><path d="M0 0" /></svg>');
+    writeFileSync(loose, '<svg fill="none"><path d="M0 0" /></svg>');
+
+    try {
+      expect(glyphViolations([boxed])).toEqual([]);
+      expect(glyphViolations([loose])).toHaveLength(1);
+      expect(glyphViolations([loose])[0]).toContain("loose.ts");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
   it("builds controls from the system primitives, not daisyUI components", () => {
     const files = clientTsx();
     expect(files.length).toBeGreaterThan(10);
-    expect(daisyViolations(files)).toEqual([]);
+    // The port writes its classes with `attr("class", …)`, so one walk covers
+    // both arms and nothing that passed before stops being checked.
+    expect(daisyViolations([...files, ...clientEffectSources()])).toEqual([]);
+  });
+
+  it("reads a class written with attr, not only a JSX className", () => {
+    // The port's markup is built, so its class spelling is an attribute call.
+    expect(classStrings('h.div.attr("class", "btn mdv-toolbar")')).toEqual(["btn mdv-toolbar"]);
+    expect(classStrings('<div className="btn" />')).toEqual(["btn"]);
+
+    const dir = mkdtempSync(join(tmpdir(), "mdv-class-"));
+    const ported = join(dir, "ported.ts");
+    writeFileSync(ported, 'h.div.attr("class", "btn mdv-toolbar")');
+
+    try {
+      expect(daisyViolations([ported])).toEqual([
+        `${path.relative(repoRoot, ported)}: className "btn"`,
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("paints one focus ring from the focus token", () => {

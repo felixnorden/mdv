@@ -76,15 +76,26 @@ import { httpMentionTransport } from "./mention-transport.ts";
 import { fileSource, hashSource } from "./sources/file-source.ts";
 import { createFrameSource } from "./sources/frame-source.ts";
 
-/** The one place the client directory and the Vite config resolve per command. */
+/** The one place the client directory and the Vite configs resolve per command. */
 const clientPaths = Effect.gen(function* () {
   const path = yield* Path.Path;
   const clientDir = yield* defaultClientDir;
-  const viteConfig = yield* path
-    .fromFileUrl(new URL("../vite.config.ts", import.meta.url))
-    .pipe(Effect.orElseSucceed(() => new URL("../vite.config.ts", import.meta.url).pathname));
+  const configPath = (name: string) =>
+    path
+      .fromFileUrl(new URL(`../${name}`, import.meta.url))
+      .pipe(Effect.orElseSucceed(() => new URL(`../${name}`, import.meta.url).pathname));
+  const viteConfig = yield* configPath("vite.config.ts");
+  const viteEffectConfig = yield* configPath("vite.effect.config.ts");
 
-  return { clientDir, clientIndex: path.join(clientDir, "index.html"), viteConfig };
+  return {
+    clientDir,
+    clientIndex: path.join(clientDir, "index.html"),
+    // Both pages are one artifact: a probe of `index.html` alone would call a
+    // React-only build complete and serve a 404 for the ported page.
+    clientEffectIndex: path.join(clientDir, "effect/index.html"),
+    viteConfig,
+    viteEffectConfig,
+  };
 });
 
 const compiled = isCompiled(import.meta.url);
@@ -97,7 +108,10 @@ const missingClient = (): BuildError =>
 /** One megabyte per process; rotation waits for OP-7. */
 const LOG_CAP_BYTES = 1024 * 1024;
 
-const buildClient = (viteConfig: string): Effect.Effect<void, BuildError> =>
+const buildClient = (
+  viteConfig: string,
+  viteEffectConfig: string,
+): Effect.Effect<void, BuildError> =>
   compiled
     ? Effect.fail(missingClient())
     : Effect.tryPromise({
@@ -105,6 +119,7 @@ const buildClient = (viteConfig: string): Effect.Effect<void, BuildError> =>
           console.log("building client…");
           const { build } = await import("vite");
           await build({ configFile: viteConfig });
+          await build({ configFile: viteEffectConfig });
         },
         catch: (cause) =>
           BuildError.make({
@@ -113,13 +128,17 @@ const buildClient = (viteConfig: string): Effect.Effect<void, BuildError> =>
       });
 
 /** Editor mode's standard output is the frame stream: Vite must stay silent. */
-const buildClientQuietly = (viteConfig: string): Effect.Effect<void, BuildError> =>
+const buildClientQuietly = (
+  viteConfig: string,
+  viteEffectConfig: string,
+): Effect.Effect<void, BuildError> =>
   compiled
     ? Effect.fail(missingClient())
     : Effect.tryPromise({
         try: async () => {
           const { build } = await import("vite");
           await build({ configFile: viteConfig, logLevel: "silent" });
+          await build({ configFile: viteEffectConfig, logLevel: "silent" });
         },
         catch: (cause) =>
           BuildError.make({
@@ -174,7 +193,8 @@ const runExportCommand = (file: string, destination: string) =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
     const path = yield* Path.Path;
-    const { clientDir, clientIndex, viteConfig } = yield* clientPaths;
+    const { clientDir, clientIndex, clientEffectIndex, viteConfig, viteEffectConfig } =
+      yield* clientPaths;
     const source = yield* readSource(file);
     const sourcePath = path.resolve(file);
     const target = yield* resolveExportTarget({
@@ -195,8 +215,12 @@ const runExportCommand = (file: string, destination: string) =>
 
     const fs = yield* FileSystem.FileSystem;
     yield* ensureClientBuild({
-      exists: () => fs.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
-      build: () => buildClientQuietly(viteConfig),
+      exists: () =>
+        Effect.all([fs.exists(clientIndex), fs.exists(clientEffectIndex)]).pipe(
+          Effect.map(([page, ported]) => page && ported),
+          Effect.orElseSucceed(() => false),
+        ),
+      build: () => buildClientQuietly(viteConfig, viteEffectConfig),
     });
 
     const built = yield* buildHtmlExport({
@@ -234,7 +258,8 @@ const runServer = (file: string, open: boolean) =>
     const renderer = yield* Renderer;
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
-    const { clientDir, clientIndex, viteConfig } = yield* clientPaths;
+    const { clientDir, clientIndex, clientEffectIndex, viteConfig, viteEffectConfig } =
+      yield* clientPaths;
     const absolute = path.resolve(file);
     const rendered = yield* Ref.make<DocumentModel | null>(null);
     const initialSource = yield* Ref.make("");
@@ -248,8 +273,12 @@ const runServer = (file: string, open: boolean) =>
           yield* Ref.set(initialSource, source);
         }),
       ensureClient: ensureClientBuild({
-        exists: () => fs.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
-        build: () => buildClient(viteConfig),
+        exists: () =>
+          Effect.all([fs.exists(clientIndex), fs.exists(clientEffectIndex)]).pipe(
+            Effect.map(([page, ported]) => page && ported),
+            Effect.orElseSucceed(() => false),
+          ),
+        build: () => buildClient(viteConfig, viteEffectConfig),
       }),
       start: () =>
         Effect.gen(function* () {
@@ -338,7 +367,8 @@ const runEditor = (
     const renderer = yield* Renderer;
     const pathService = yield* Path.Path;
     const fileSystem = yield* FileSystem.FileSystem;
-    const { clientDir, clientIndex, viteConfig } = yield* clientPaths;
+    const { clientDir, clientIndex, clientEffectIndex, viteConfig, viteEffectConfig } =
+      yield* clientPaths;
     const httpContext = yield* Effect.context<
       HttpServer.HttpServer | HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
     >();
@@ -467,8 +497,12 @@ const runEditor = (
       });
 
     const ensureClient = ensureClientBuild({
-      exists: () => fileSystem.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
-      build: () => buildClientQuietly(viteConfig),
+      exists: () =>
+        Effect.all([fileSystem.exists(clientIndex), fileSystem.exists(clientEffectIndex)]).pipe(
+          Effect.map(([page, ported]) => page && ported),
+          Effect.orElseSucceed(() => false),
+        ),
+      build: () => buildClientQuietly(viteConfig, viteEffectConfig),
     });
 
     const runExport = (

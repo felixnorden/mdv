@@ -15,6 +15,7 @@
     "e2e",
     "e2e-a11y",
     "e2e-arms",
+    "e2e-effect",
     "../core/src/render/plugins.d.ts"
   ],
   // The ported subtree has its own project: two projects may never cover one

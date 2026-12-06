@@ -217,3 +217,15 @@ The experiment leaves code whose only consumer is the comparison. After the verd
   runs.
 
 The executable checklist is `docs/effect-ui/cleanup.md`.
+
+---
+
+# Round 4 — slice 10 build and transition
+
+Decisions taken while porting the mount and the Model bridge.
+
+| Decision           | Choice                                                                                  | Reason                                                                                                                                                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build shape        | Two passes into one output directory, not one build with two inputs                     | One build hoisted the shared modules into a chunk both pages fetch, and the React page's initial bytes rose 115.6 → 121.1 KB with no React change. The comparison needs a byte-identical React arm, so each entry gets its own rollup pass. `build:client` runs both; every build path uses it. |
+| Session transition | The session travels in the message (`SessionChanged { session }`), and `drive` sends it | `setProps` re-renders and then the message would re-render again. One message means one render, and the transition is `(Model, message)`, which the purity dimension scores at 2.                                                                                                               |
+| Empty region       | `mountEmptyRegion` is deleted when the frame replaces it                                | Slice 9 needed it to prove the gate; slice 10 mounts the frame, so the function had no caller but its test. The browser spec carries the "zero blocks" claim.                                                                                                                                   |

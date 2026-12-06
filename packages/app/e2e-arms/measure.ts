@@ -142,8 +142,10 @@ const digestOf = (file: string): string =>
   createHash("sha256").update(readFileSync(file)).digest("hex");
 
 const buildClient = (): void => {
-  const result = spawnSync("bun", ["x", "vite", "build"], { cwd: app, stdio: "inherit" });
-  if (result.status !== 0) throw new Error(`vite build failed with ${String(result.status)}`);
+  // Both passes, or a React-only build would delete the ported artifact the
+  // run is about to measure.
+  const result = spawnSync("bun", ["run", "build:client"], { cwd: app, stdio: "inherit" });
+  if (result.status !== 0) throw new Error(`client build failed with ${String(result.status)}`);
 };
 
 const readingsFor = async (input: {

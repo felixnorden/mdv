@@ -3,10 +3,14 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["bun", "node"],
+    "types": ["bun", "node", "vite/client"],
     // The kit's types are written for this flag; enabling it app-wide would
     // change 15 diagnostics outside the ported subtree, which is out of scope.
     "exactOptionalPropertyTypes": true
   },
-  "include": ["src/client/effect"]
+  // The protocol's declarations reach the markdown modules, which import a
+  // dependency with no types. The app project carries these ambient modules for
+  // the same reason; this project includes them so a ported import of
+  // `@mdv/core/protocol` type-checks instead of failing on that dependency.
+  "include": ["src/client/effect", "../core/src/render/plugins.d.ts"]
 }

@@ -44,28 +44,47 @@ const record = process.argv.includes("--record");
 const chunks: Chunk[] = [];
 const outDir = mkdtempSync(path.join(tmpdir(), "mdv-bundle-"));
 
-await build({
-  configFile: path.join(appDir, "vite.config.ts"),
-  logLevel: "silent",
-  build: { outDir },
-  plugins: [
-    {
-      name: "mdv-bundle-report",
-      generateBundle(_options, bundle) {
-        for (const item of Object.values(bundle)) {
-          if (item.type !== "chunk") continue;
-          chunks.push({
-            fileName: item.fileName,
-            isEntry: item.isEntry,
-            imports: item.imports,
-            modules: Object.keys(item.modules),
-            code: item.code,
-          });
-        }
-      },
-    },
-  ],
-});
+const reportPlugin = {
+  name: "mdv-bundle-report",
+  generateBundle(
+    _options: unknown,
+    bundle: Record<
+      string,
+      {
+        type: string;
+        fileName: string;
+        isEntry?: boolean;
+        imports?: readonly string[];
+        modules?: Record<string, unknown>;
+        code?: string;
+      }
+    >,
+  ) {
+    for (const item of Object.values(bundle)) {
+      if (item.type !== "chunk") continue;
+      chunks.push({
+        fileName: item.fileName,
+        isEntry: item.isEntry === true,
+        imports: item.imports ?? [],
+        modules: Object.keys(item.modules ?? {}),
+        code: item.code ?? "",
+      });
+    }
+  },
+};
+
+// Two passes into one temp directory: the React page with its own config and
+// the ported page with its own, exactly as `bun run build` does. One pass with
+// two inputs hoists shared modules into a chunk both pages fetch, which inflates
+// the React page's initial bytes without a React change.
+for (const config of ["vite.config.ts", "vite.effect.config.ts"]) {
+  await build({
+    configFile: path.join(appDir, config),
+    logLevel: "silent",
+    build: { outDir, emptyOutDir: false },
+    plugins: [reportPlugin],
+  });
+}
 
 try {
   const report = readBundle(chunks);

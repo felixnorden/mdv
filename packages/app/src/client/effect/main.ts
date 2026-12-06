@@ -1,8 +1,30 @@
 /**
  * The ported arm's entry. It is built into production and mounts only when the
  * dev gate is open, so a wrong address paints nothing and says why.
+ *
+ * This is the arm's only entrypoint, so it is the only place that runs an
+ * Effect program and the only place a layer would ever be provided: the frame
+ * needs none beyond the browser host `BrowserHost.mountEffect` builds from the
+ * container's own document.
  */
-import { bootPorted, mountEmptyRegion } from "./gate.ts";
+import { Effect, Scope } from "effect";
+
+import { normalizeSeed } from "../../appearance-seed.ts";
+import { bootPorted } from "./gate.ts";
+import { mountFrame } from "./mount.ts";
+// The frame is the page, so it paints from the page's own sheets: the framework
+// layer first, then the app rules that alias it. Math's sheet arrives with the
+// document it belongs to.
+// oxlint-disable-next-line import/no-unassigned-import
+import "../daisyui.css";
+// oxlint-disable-next-line import/no-unassigned-import
+import "../styles.css";
+
+declare global {
+  interface Window {
+    readonly __mdvAppearance?: unknown;
+  }
+}
 
 const container = document.getElementById("effect-root");
 const notice = document.getElementById("effect-notice");
@@ -13,13 +35,32 @@ const showNotice = (text: string): void => {
   notice.hidden = false;
 };
 
+/**
+ * The mount's Scope is the page's, so the tree stays mounted: a mount that
+ * completed inside `Effect.scoped` would be unmounted the moment its own effect
+ * finished, which is exactly the flash this avoids.
+ */
+const pageScope = Scope.makeUnsafe();
+
+/**
+ * The seed is what the served page carried, read once and never again. No
+ * session arrives in this slice, so the frame paints no heading and the
+ * selected region stays empty.
+ */
+const mountPage = (target: HTMLElement): void => {
+  mountFrame({
+    container: target,
+    props: { seed: normalizeSeed(window.__mdvAppearance), session: null },
+  }).pipe(Scope.provide(pageScope), Effect.runFork);
+};
+
 if (container === null) {
   showNotice("the ported page has no #effect-root");
 } else {
   bootPorted({
     location: window.location,
     container,
-    mount: mountEmptyRegion,
+    mount: mountPage,
     notice: showNotice,
   });
 }

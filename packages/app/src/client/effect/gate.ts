@@ -25,16 +25,6 @@ export type PortedBootResult = "gated" | "mounted";
 export const portedArmRequested = (location: GateLocation): boolean =>
   new URLSearchParams(location.search).get(ARM_PARAM) === ARM_VALUE;
 
-/**
- * The region an open gate mounts. The ported subtree renders into it, so this
- * slice proves the gate and claims nothing about paint.
- */
-export const mountEmptyRegion = (container: HTMLElement): void => {
-  const region = container.ownerDocument.createElement("main");
-  region.dataset["effectRoot"] = "";
-  container.append(region);
-};
-
 export const bootPorted = (deps: PortedBootDeps): PortedBootResult => {
   if (!portedArmRequested(deps.location)) {
     deps.notice(GATE_NOTICE);
