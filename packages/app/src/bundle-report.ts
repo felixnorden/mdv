@@ -21,6 +21,8 @@ const RENDERER =
 export type Chunk = {
   readonly fileName: string;
   readonly isEntry: boolean;
+  /** Rollup's input key, which names the entry and carries no content hash. */
+  readonly name?: string | undefined;
   /** Static imports only: a dynamic import is its own chunk and not in the closure. */
   readonly imports: readonly string[];
   readonly modules: readonly string[];
@@ -31,6 +33,8 @@ export type Chunk = {
 export type EntryClosure = {
   /** The entry chunk's file name; vite names it after the html input key. */
   readonly entry: string;
+  /** The input key, free of the content hash rollup appends. */
+  readonly key: string;
   /** The entry and every chunk it imports statically, transitively. */
   readonly chunks: readonly string[];
   /** Every module in the closure, in chunk order. */
@@ -86,6 +90,7 @@ export const readBundle = (chunks: readonly Chunk[]): BundleReport => {
     for (const name of closure) initial.add(name);
     entries.push({
       entry: chunk.fileName,
+      key: chunk.name ?? entryKeyOf(chunk.fileName),
       chunks: closure,
       modules: closure.flatMap((name) => byName.get(name)?.modules ?? []).map(normaliseModule),
     });
@@ -190,7 +195,7 @@ export const perEntryVerdict = (report: BundleReport, recorded: RecordedEntries)
   let reason: string | null = null;
 
   for (const [key, budget] of Object.entries(recorded)) {
-    const closure = report.entries.find((candidate) => entryKeyOf(candidate.entry) === key);
+    const closure = report.entries.find((candidate) => candidate.key === key);
     if (closure === undefined) {
       if (reason === null) reason = `${key}: entry missing from the build`;
       continue;
@@ -231,7 +236,7 @@ export const closureChanged = (report: BundleReport, recorded: RecordedEntries):
     return { changed: false, added: [], removed: [] };
   }
 
-  const closure = report.entries.find((candidate) => entryKeyOf(candidate.entry) === key);
+  const closure = report.entries.find((candidate) => candidate.key === key);
   const recordedSet = new Set(budget.modules);
   const measuredSet = new Set(closure?.modules ?? []);
   const added = [...measuredSet].filter((module) => !recordedSet.has(module)).toSorted();

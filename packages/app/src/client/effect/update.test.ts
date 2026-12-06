@@ -1,0 +1,236 @@
+/**
+ * Reducer parity: the ported update runs the React arm's own reducer, so the
+ * same frames must leave both arms in the same state. The frames here are
+ * decoded by the wire's decoder, exactly as the socket decodes them, and both
+ * arms start from their own empty state.
+ *
+ * The last test guards the import: a ported file that grew its own reducer would
+ * pass every parity test in this file and still be two implementations.
+ */
+import { decodeServerMessage, type ServerMessage, type WireBlock } from "@mdv/core/protocol";
+import { Result } from "effect";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+import { applyServerMessage, emptyPreviewState, type PreviewState } from "../store.ts";
+import { initPortModel, withMessage } from "./update.ts";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+
+/** One frame, decoded the way the socket decodes it, or a hard failure. */
+const frameOf = (value: unknown): ServerMessage => {
+  const decoded = decodeServerMessage(JSON.stringify(value));
+  if (!Result.isSuccess(decoded)) throw new Error(`undecodable frame: ${value as string}`);
+  return decoded.success;
+};
+
+const block = (id: string, hash: string): WireBlock => ({
+  id: id as WireBlock["id"],
+  hash,
+  kind: "paragraph",
+  range: { startLine: 1, endLine: 1 },
+  hast: { type: "element", tagName: "p", properties: {}, children: [] },
+});
+
+const ready = frameOf({
+  _tag: "ready",
+  protocolVersion: 1,
+  title: null,
+  fileName: "notes.md",
+});
+
+const snapshot = frameOf({
+  _tag: "snapshot",
+  seq: 1,
+  title: "Notes",
+  blocks: [block("a", "h1"), block("b", "h2")],
+});
+
+const insert = frameOf({
+  _tag: "patch",
+  seq: 2,
+  title: "Notes",
+  order: ["a", "c", "b"],
+  upserts: [block("c", "h3")],
+  removed: [],
+});
+
+const remove = frameOf({
+  _tag: "patch",
+  seq: 3,
+  title: "Notes",
+  removed: ["b"],
+  upserts: [block("a", "h4")],
+});
+
+/** The scripted sequence every parity test reads from. */
+const scripted: readonly ServerMessage[] = [ready, snapshot, insert, remove];
+
+/** What the comparison actually compares: the document, not the whole page. */
+const documentOf = (state: PreviewState) => ({
+  title: state.title,
+  lastSeq: state.lastSeq,
+  order: state.order,
+  blocks: state.blocks,
+  banner: state.banner,
+});
+
+describe("reducer parity", () => {
+  it("applies the scripted sequence to both arms, step for step", () => {
+    let react: PreviewState = emptyPreviewState;
+    let ported = initPortModel({ seed: null, session: null });
+
+    for (const message of scripted) {
+      react = applyServerMessage(react, message);
+      ported = withMessage(ported, { seed: null, session: null }, message);
+
+      // Every intermediate state, so an arm that only converges at the end
+      // cannot pass by accident.
+      expect(documentOf(ported.document)).toEqual(documentOf(react));
+    }
+
+    expect(ported.document.order).toEqual(["a", "c", "b"]);
+    expect(ported.document.blocks.get("b" as WireBlock["id"])).toBeUndefined();
+    expect(ported.frame.identity.title).toBe("Notes");
+  });
+
+  it("drops a stale patch exactly as the React arm does, and renders nothing", () => {
+    const props = { seed: null, session: null };
+    let react: PreviewState = emptyPreviewState;
+    let ported = initPortModel(props);
+    for (const message of scripted) {
+      react = applyServerMessage(react, message);
+      ported = withMessage(ported, props, message);
+    }
+
+    const stale = frameOf({
+      _tag: "patch",
+      seq: 2,
+      title: "Stale",
+      removed: [],
+      upserts: [],
+    });
+
+    expect(documentOf(applyServerMessage(react, stale))).toEqual(documentOf(react));
+    // The same Model object: the reducer returned the same document, so the
+    // renderer has nothing to compare or paint.
+    expect(withMessage(ported, props, stale)).toBe(ported);
+  });
+
+  it("removes a block from the order in both arms", () => {
+    const props = { seed: null, session: null };
+    let react: PreviewState = emptyPreviewState;
+    let ported = initPortModel(props);
+    for (const message of scripted.slice(0, 3)) {
+      react = applyServerMessage(react, message);
+      ported = withMessage(ported, props, message);
+    }
+
+    const removal = frameOf({
+      _tag: "patch",
+      seq: 4,
+      title: "Notes",
+      order: ["a", "c"],
+      upserts: [],
+      removed: ["b"],
+    });
+
+    const nextReact = applyServerMessage(react, removal);
+    const nextPorted = withMessage(ported, props, removal);
+
+    expect(documentOf(nextPorted.document)).toEqual(documentOf(nextReact));
+    expect(nextPorted.document.order).not.toContain("b");
+    expect(nextPorted.document.blocks.has("b" as WireBlock["id"])).toBe(false);
+  });
+
+  it("raises the same banner for an error frame", () => {
+    const props = { seed: null, session: null };
+    const failure = frameOf({
+      _tag: "error",
+      stage: "export",
+      message: "the pdf writer failed",
+      failureStage: "print",
+    });
+
+    const react = applyServerMessage(emptyPreviewState, failure);
+    const ported = withMessage(initPortModel(props), props, failure);
+
+    expect(ported.document.banner).toEqual(react.banner);
+    expect(ported.document.banner).toEqual({
+      stage: "export",
+      message: "the pdf writer failed",
+      tone: "error",
+      failureStage: "print",
+    });
+  });
+});
+
+describe("the fold keeps what the page was served with", () => {
+  it("keeps the served session's heading and the seed's appearance across a message", () => {
+    const seed = {
+      mode: "dark" as const,
+      page: { light: "github-light", dark: "github-dark" },
+      code: { light: "light-plus", dark: "dark-plus" },
+    };
+    const servedFrame = frameOf({
+      _tag: "session",
+      fileName: "served.md",
+      title: "Served",
+      showFileName: false,
+      width: "640px",
+      fontSize: "16px",
+      markdownCss: null,
+      codeCss: null,
+      scrollMode: "middle",
+      smoothScroll: true,
+      themeMode: "light",
+    });
+    if (servedFrame._tag !== "session") throw new Error("expected a session frame");
+    const props = { seed, session: servedFrame };
+
+    const model = withMessage(initPortModel(props), props, snapshot);
+
+    // The seed still wins the appearance, and the session outranks the
+    // document's title, exactly as the React page's `headingOf` orders them.
+    expect(model.frame.appearance).toEqual(seed);
+    expect(model.frame.identity.heading).toBe("Served");
+    expect(model.document.title).toBe("Notes");
+  });
+});
+
+describe("the ported subtree keeps one reducer", () => {
+  const portedDir = here;
+
+  /** Every ported source, except this file's own assertions. */
+  const sources = (): readonly { readonly file: string; readonly text: string }[] =>
+    readdirSync(portedDir, { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name) => ({ file: name, text: readFileSync(path.join(portedDir, name), "utf8") }));
+
+  it("imports the reducer from the store, and defines no copy", () => {
+    const update = sources().find((source) => source.file === "update.ts");
+    expect(update, "the ported update module exists").toBeDefined();
+    expect(update?.text).toContain('from "../store.ts"');
+    expect(update?.text).toContain("applyServerMessage");
+
+    for (const source of sources()) {
+      expect(source.text, `${source.file} defines a reducer`).not.toMatch(
+        /(?:const|function)\s+applyServerMessage/u,
+      );
+    }
+
+    // Exactly one ported module reaches the store's reducer, and it is the fold.
+    const importers = sources().filter((source) =>
+      /import[^;]*\{[^}]*applyServerMessage[^}]*\}[^;]*from\s*"\.\.\/store\.ts"/u.test(source.text),
+    );
+    expect(importers.map((source) => source.file)).toEqual(["update.ts"]);
+
+    // And one export takes a message: a copy under another name would need one.
+    const messageShaped = sources().filter((source) =>
+      /export const \w+ = \([^)]*message: ServerMessage/u.test(source.text),
+    );
+    expect(messageShaped.map((source) => source.file)).toEqual(["update.ts"]);
+  });
+});

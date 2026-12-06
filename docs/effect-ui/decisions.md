@@ -229,3 +229,24 @@ Decisions taken while porting the mount and the Model bridge.
 | Build shape        | Two passes into one output directory, not one build with two inputs                     | One build hoisted the shared modules into a chunk both pages fetch, and the React page's initial bytes rose 115.6 → 121.1 KB with no React change. The comparison needs a byte-identical React arm, so each entry gets its own rollup pass. `build:client` runs both; every build path uses it. |
 | Session transition | The session travels in the message (`SessionChanged { session }`), and `drive` sends it | `setProps` re-renders and then the message would re-render again. One message means one render, and the transition is `(Model, message)`, which the purity dimension scores at 2.                                                                                                               |
 | Empty region       | `mountEmptyRegion` is deleted when the frame replaces it                                | Slice 9 needed it to prove the gate; slice 10 mounts the frame, so the function had no caller but its test. The browser spec carries the "zero blocks" claim.                                                                                                                                   |
+
+---
+
+# Round 5 — where the update runs, and where the patch mark sits
+
+Slice 11 first shipped a `seam.ts` that turned a stream of decoded messages into
+streams of Model states and marked `preview:patch` after the fold. Review refused
+it twice: the stream had no consumer, the fold ran twice (seam and component), and
+one comment claimed the socket marks before its reducer, which is false.
+
+| Decision        | Choice                                                                      | Reason                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One fold site   | The component's `update` folds; `withMessage` is the only fold              | A stream seam and a component transition are two paths to the same Model. Keep the one the page runs.                                                                                                                                                                                                                                                             |
+| Patch mark      | Slice 14's socket edge writes it immediately after `root.send(...)` returns | `Renderer` applies an update inside `send` (its docs: an update's events arrive "inside `send`, both before the container shows the new view"), so the fold has run when `send` returns and the paint has not. The React arm marks after `onMessage`, which carries its reducer inside `setState`, so both windows open after the reducer and close at the paint. |
+| Slice 11's seam | Deleted, not deferred                                                       | Without a consumer it proved nothing about the anchor, and the socket edge that will exist is one callback, not a stream. The plan named a file for the wrong shape.                                                                                                                                                                                              |
+
+Open for slice 14: prove the placement with a browser assertion that the mark
+lands after the fold and before the paint (a `performance.measure` between the
+socket's mark and the next frame), and note that React may also run its updater
+during the render pass when it does not compute eager state, so the React window's
+lower edge is the common case, not a law.

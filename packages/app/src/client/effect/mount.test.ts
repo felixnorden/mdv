@@ -12,8 +12,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AppearanceSeed } from "../../appearance-seed.ts";
-import { initModel, sessionFields, type FrameProps } from "./model.ts";
+import { initModel, type FrameProps } from "./model.ts";
 import { FrameMessage, drive, mountFrame, type FrameRoot } from "./mount.ts";
+import { initPortModel, withMessage } from "./update.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = path.resolve(here, "../../../../..");
@@ -169,7 +170,7 @@ describe("drive", () => {
     // No `setProps`: the props never change after mount, so the session travels
     // in the message and no second render is spent on the same fact.
     expect(recorder.props).toEqual([]);
-    expect(recorder.sent).toEqual([FrameMessage.SessionChanged({ session: next.session })]);
+    expect(recorder.sent).toEqual([FrameMessage.Received({ message: next.session })]);
     expect(container.writes).toEqual([]);
   });
 });
@@ -249,14 +250,20 @@ describe("the page contract", () => {
   });
 });
 
-describe("sessionFields", () => {
-  it("derives the identity the session names, without a host", () => {
+describe("withMessage", () => {
+  it("derives the identity a session names, without a host", () => {
     const props: FrameProps = { seed: seedServed, session: null };
 
-    const fields = withoutAmbient(() => sessionFields(props, sessionOf("Reading")));
+    const model = withoutAmbient(() =>
+      withMessage(initPortModel(props), props, sessionOf("Reading")),
+    );
 
     // The seed still wins the appearance; the session names the heading.
-    expect(fields.appearance).toEqual(seedServed);
-    expect(fields.identity).toEqual({ title: "Reading", heading: "Reading", fileName: null });
+    expect(model.frame.appearance).toEqual(seedServed);
+    expect(model.frame.identity).toEqual({
+      title: "Reading",
+      heading: "Reading",
+      fileName: null,
+    });
   });
 });

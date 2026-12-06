@@ -24,7 +24,6 @@ import { build } from "vite";
 import {
   closureChanged,
   closureKb,
-  entryKeyOf,
   GROWTH_GUARD,
   INITIAL_JS_KB,
   offendersOf,
@@ -53,6 +52,7 @@ const reportPlugin = {
       {
         type: string;
         fileName: string;
+        name?: string;
         isEntry?: boolean;
         imports?: readonly string[];
         modules?: Record<string, unknown>;
@@ -65,6 +65,7 @@ const reportPlugin = {
       chunks.push({
         fileName: item.fileName,
         isEntry: item.isEntry === true,
+        name: typeof item.name === "string" ? item.name : undefined,
         imports: item.imports ?? [],
         modules: Object.keys(item.modules ?? {}),
         code: item.code ?? "",
@@ -92,7 +93,7 @@ try {
   const recorded: RecordedEntries = record
     ? Object.fromEntries(
         report.entries.map((entry) => {
-          const key = entryKeyOf(entry.entry);
+          const key = entry.key;
           const kb = closureKb(report, entry);
           return [
             key,
@@ -117,7 +118,7 @@ try {
     );
   }
 
-  const ported = report.entries.find((entry) => entryKeyOf(entry.entry) === "effect");
+  const ported = report.entries.find((entry) => entry.key === "effect");
   const reactInPorted = (ported?.modules ?? []).filter((module) => REACT_MODULE.test(module));
   if (ported !== undefined && reactInPorted.length > 0) {
     console.error(`React is reachable from the ported entry:\n${reactInPorted.join("\n")}`);

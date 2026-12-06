@@ -2,47 +2,52 @@
 // effect/ui is @stability unstable API: mounting the ported tree is the experiment.
 /**
  * The bridge between the Model and the document: one component, one mount, and
- * the re-drive handle `BrowserHost.mountEffect` hands back. A session change
- * sends one message to that root, never a second mount, so the container is
- * replaced exactly never.
+ * the handle `BrowserHost.mountEffect` hands back. A server message sends one
+ * message to that root, never a second mount, so the container is replaced
+ * exactly never.
  */
 import { Effect, Schema, type Scope } from "effect";
 import { Head, Renderer, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
-import {
-  FramePropsSchema,
-  ModelSchema,
-  initModel,
-  sessionFields,
-  type FrameProps,
-  type Model,
-} from "./model.ts";
+import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
+import { initPortModel, withMessage, type PortModel } from "./update.ts";
 import { frameView } from "./view/frame.ts";
 
-/** A session change is the only fact this slice's Model follows. */
-export const FrameMessage = UiSchema.TaggedEnum({ SessionChanged: { session: Schema.Any } });
+/**
+ * The document holds the wire's blocks in a Map, so its Schema is the wire's
+ * own decoder's business; the frame half is declared.
+ */
+export const PortModelSchema = Schema.Struct({
+  frame: ModelSchema,
+  document: Schema.Any,
+});
+
+/** One decoded server message. A session is one of them, so it has no second path. */
+export const FrameMessage = UiSchema.TaggedEnum({ Received: { message: Schema.Any } });
 
 export type FrameMessage = typeof FrameMessage.Type;
 
 export const Frame = Html.component({
   name: "PreviewFrame",
   props: FramePropsSchema,
-  model: ModelSchema,
+  model: PortModelSchema,
   message: FrameMessage,
 }).make({
-  init: ($) => initModel($.props),
-  // The session travels in the message, so the transition is (Model, message) and
-  // one render. The seed is a prop that never changes after mount.
+  init: ($) => initPortModel($.props),
+  // The message carries the fact, so the transition is (Model, message) and one
+  // render. The seed is a prop that never changes after mount.
   update: {
-    SessionChanged: ($, { session }) => $.evolve(sessionFields($.props, session)),
+    // The fold returns the previous Model object when the reducer kept the
+    // document; the renderer decides what to do with that identity.
+    Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
   },
-  head: ({ model }) => [Head.title(model.identity.title)],
-  view: frameView,
+  head: ({ model }) => [Head.title(model.frame.identity.title)],
+  view: (h, model) => frameView(h, model.frame),
 });
 
-/** The mounted tree: the caller reads its Model and re-drives its props. */
-export type FrameRoot = Renderer.Root<Model, FrameMessage, FrameProps>;
+/** The mounted tree: the caller reads its Model and sends it messages. */
+export type FrameRoot = Renderer.Root<PortModel, FrameMessage, FrameProps>;
 
 /** How the tree reaches the page: the one seam a test doubles. */
 export type FrameMount = (
@@ -67,9 +72,11 @@ export const mountFrame = (deps: {
   (deps.mount ?? mountWithBrowserHost)(deps.props, deps.container);
 
 /**
- * A session change, re-driven rather than remounted: one message, one render,
- * and the container is never replaced.
+ * A session, delivered rather than remounted: one message, one render, and the
+ * container is never replaced. Other messages take the socket's own path.
  */
 export const drive = (root: FrameRoot, session: FrameProps["session"]): void => {
-  root.send(FrameMessage.SessionChanged({ session }));
+  // Nothing to apply before a session arrives; mounting already returned the
+  // Model for that case, so a null sends nothing rather than an empty message.
+  if (session !== null) root.send(FrameMessage.Received({ message: session }));
 };

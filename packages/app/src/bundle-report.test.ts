@@ -34,6 +34,24 @@ describe("readBundle", () => {
   });
 });
 
+describe("entry keys", () => {
+  it("keeps the input key when rollup's hash has a hyphen in it", () => {
+    // Vite hashes are not always alphanumeric: `effect-B-moB3E4.js` strips to
+    // `effect-B` by file name alone, so the chunk's own name is the key.
+    const report = readBundle([
+      chunk({ fileName: "assets/effect-B-moB3E4.js", name: "effect", isEntry: true }),
+    ]);
+
+    expect(report.entries.map((entry) => entry.key)).toEqual(["effect"]);
+  });
+
+  it("falls back to the file name when a caller omits the name", () => {
+    const report = readBundle([chunk({ fileName: "assets/index-a.js", isEntry: true })]);
+
+    expect(report.entries.map((entry) => entry.key)).toEqual(["index"]);
+  });
+});
+
 describe("offendersOf", () => {
   it("names a renderer module when one is reachable from the entry", () => {
     const report = readBundle([

@@ -92,17 +92,28 @@ export const appearanceOf = (props: FrameProps): Model["appearance"] => ({
   },
 });
 
+/** The document facts the identity reads, or `null` before the first frame. */
+export type DocumentSummary = {
+  readonly title: string | null;
+  readonly fileName: string | null;
+};
+
 /**
- * The heading falls back through the session's title, a document title, and the
- * file name, in the order `headingOf` already states; before the first session
- * frame there is none of the three, so the toolbar holds no h1 yet.
+ * The heading falls back through the session's title, the document's title and
+ * the file name, in the order `headingOf` already states; before any frame there
+ * is none of the three, so the toolbar holds no h1 yet.
  */
-export const identityOf = (props: FrameProps): Model["identity"] => {
-  const heading = headingOf(props.session, null, null);
+export const identityOf = (
+  session: SessionMessage | null,
+  document: DocumentSummary | null,
+): Model["identity"] => {
+  const title = document?.title ?? null;
+  const fileName = document?.fileName ?? null;
+  const heading = headingOf(session, title, fileName);
   return {
     title: heading ?? "Preview",
     heading,
-    fileName: fileNameLineOf(props.session, null, null),
+    fileName: fileNameLineOf(session, title, fileName),
   };
 };
 
@@ -113,19 +124,6 @@ export const identityOf = (props: FrameProps): Model["identity"] => {
  */
 export const initModel = (props: FrameProps): Model => ({
   appearance: appearanceOf(props),
-  identity: identityOf(props),
+  identity: identityOf(props.session, null),
   states: { inspector: "closed", outline: false },
-});
-
-/**
- * The one transition's fields: immutable props plus the session a message
- * carries. Pure, so `update` is a read and a merge, and a test can prove it
- * without a host.
- */
-export const sessionFields = (
-  props: FrameProps,
-  session: SessionMessage | null,
-): Pick<Model, "appearance" | "identity"> => ({
-  appearance: appearanceOf({ seed: props.seed, session }),
-  identity: identityOf({ seed: null, session }),
 });
