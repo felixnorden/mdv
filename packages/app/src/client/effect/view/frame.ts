@@ -1,9 +1,10 @@
 // @effect-diagnostics unstableApiUsage:off
 // effect/ui is @stability unstable API: the frame is the ported arm's first markup.
 /**
- * The page frame the browser assertions pin: the shell, the toolbar's identity,
- * and the reading surface's identities and relationships. The selected region
- * inside it stays absent, so the page paints no `[data-block-id]` at all.
+ * The page frame the browser assertions pin: the shell, the toolbar's skip
+ * link, identity and status region, the document frame with its banner, and the
+ * reading surface's identities. The selected region inside it stays absent, so
+ * the page paints no `[data-block-id]` at all.
  *
  * Classes are set with `attr("class", …)` rather than the builder's `class`,
  * so the design scan's class reader sees the ported sources and the daisyUI
@@ -11,14 +12,17 @@
  */
 import type { Html } from "effect/ui/html";
 
-import type { Model } from "../model.ts";
+import { bannerSentence } from "../../export-copy.ts";
+import { bannerLandmark, skipLink, statusRegion } from "../controls.ts";
+import type { PortModel } from "../update.ts";
 
 /**
  * Generic over the message so one view fits the component that composes it: the
  * frame sends nothing yet, so nothing here names a message.
  */
-export const frameView = <Msg>(h: Html.H<Msg>, model: Model) =>
-  h.div
+export const frameView = <Msg>(h: Html.H<Msg>, port: PortModel) => {
+  const { frame: model, document } = port;
+  return h.div
     .attr("class", "preview-shell")
     .attrs({
       // The shell's two states; the rail's gutter stays off while no rail renders.
@@ -32,6 +36,7 @@ export const frameView = <Msg>(h: Html.H<Msg>, model: Model) =>
         .attr("class", "mdv-toolbar")
         .attr("role", "banner")
         .children(
+          skipLink(h),
           h.div
             .attr("class", "mdv-toolbar__group mdv-toolbar__identity")
             .children(
@@ -42,12 +47,20 @@ export const frameView = <Msg>(h: Html.H<Msg>, model: Model) =>
                 ? null
                 : h.span.attr("class", "preview-file-name").children(model.identity.fileName),
             ),
+          // Inside the banner landmark, as today: the page's one live region.
+          statusRegion(h),
         ),
       h.main
         .attrs({ id: "preview-main" })
         .attr("class", "preview-main")
         .children(
           h.div.attr("class", "preview-document").children(
+            document.banner === null
+              ? null
+              : bannerLandmark(h, {
+                  tone: document.banner.tone,
+                  children: bannerSentence(document.banner),
+                }),
             // The reading surface is the skip link's target, so it is a
             // programmatic focus stop; the region inside it stays absent.
             h.article
@@ -56,3 +69,4 @@ export const frameView = <Msg>(h: Html.H<Msg>, model: Model) =>
           ),
         ),
     );
+};

@@ -11,6 +11,7 @@ import { Effect, Scope } from "effect";
 
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootPorted } from "./gate.ts";
+import { byId, showNotice } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
 // The frame is the page, so it paints from the page's own sheets: the framework
 // layer first, then the app rules that alias it. Math's sheet arrives with the
@@ -26,13 +27,12 @@ declare global {
   }
 }
 
-const container = document.getElementById("effect-root");
-const notice = document.getElementById("effect-notice");
+const container = byId(document, "effect-root");
+const notice = byId(document, "effect-notice");
 
-const showNotice = (text: string): void => {
-  if (notice === null) return;
-  notice.textContent = text;
-  notice.hidden = false;
+/** The gate's message, with the notice element bound once. */
+const announce = (text: string): void => {
+  showNotice(notice, text);
 };
 
 /**
@@ -55,12 +55,12 @@ const mountPage = (target: HTMLElement): void => {
 };
 
 if (container === null) {
-  showNotice("the ported page has no #effect-root");
+  announce("the ported page has no #effect-root");
 } else {
   bootPorted({
     location: window.location,
     container,
     mount: mountPage,
-    notice: showNotice,
+    notice: announce,
   });
 }

@@ -43,7 +43,7 @@ export const Frame = Html.component({
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
   },
   head: ({ model }) => [Head.title(model.frame.identity.title)],
-  view: (h, model) => frameView(h, model.frame),
+  view: frameView,
 });
 
 /** The mounted tree: the caller reads its Model and sends it messages. */
