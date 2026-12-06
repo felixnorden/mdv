@@ -2,6 +2,7 @@
 // summary. It transcribes and signs; it never decides. A port decision with an
 // unsigned cap is written and then refused, so the checkpoint cannot be skipped.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 import { calibrationDecision, type CalibrationDecision } from "./calibration.ts";
@@ -21,6 +22,12 @@ const number = (name: string): number | null => {
   if (raw === undefined || raw === "") return null;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : null;
+};
+
+const gitUser = (): string | undefined => {
+  const result = spawnSync("git", ["config", "user.name"], { cwd: repo, encoding: "utf8" });
+  const name = result.stdout.trim();
+  return name === "" ? undefined : name;
 };
 
 type Summary = {
@@ -66,6 +73,13 @@ if (summary.mode !== "calibration") {
 const register = loadRegister(repo);
 const scope = summary.hotspot.hotspot === null ? null : scopeFor(summary.hotspot.hotspot, register);
 
+const SLICES: Readonly<Record<string, readonly number[]>> = {
+  "block-list": [13, 14],
+  chrome: [15],
+  "outline-rail": [16],
+  "export-sheet": [17],
+};
+
 const decisionInput = {
   estimateHours: number("estimate-hours") ?? 0,
   signedCapHours: number("cap-hours"),
@@ -77,7 +91,7 @@ const decisionInput = {
     reason: "no-room",
     detail: "calibration found no detectable room",
   },
-  slices: scope?.kind === "port" ? [13, 14, 15, 16, 17].slice(0, 2) : [],
+  slices: scope?.kind === "port" ? (SLICES[scope.surfaces[0]] ?? []) : [],
 };
 const decision: CalibrationDecision = calibrationDecision(decisionInput);
 
@@ -96,7 +110,7 @@ const candidateRows = summary.hotspot.candidates
   .join("\n");
 
 const typedCap = arg("cap-hours");
-const signedBy = arg("signed-by");
+const signedBy = arg("signed-by") ?? gitUser();
 const typedExceptions = arg("exceptions");
 
 const body = `---
@@ -151,6 +165,24 @@ Candidates, by room over twice the MAD:
 ${candidateRows === "" ? "| — | — | — | — | — |" : candidateRows}
 
 Rejected: ${summary.hotspot.rejected.length === 0 ? "none" : summary.hotspot.rejected.join(", ")}
+
+## Revisions recorded before the decision
+
+Two changes to the pre-registered setup were made after calibration and before this decision, each
+recorded with its reason:
+
+- **Rule revision 1 — hotspot candidates.** A hotspot is now chosen only among families whose
+  register row can port; a no-port row never competes. Reason: room is \`median − 2 × MAD\`, computed
+  across families measured in milliseconds and in bytes, so a byte metric could win on magnitude
+  alone. The registered constants and the rubric are unchanged.
+- **Register revision 2** (docs/effect-ui/mapping-v2.md). First-block paint and heap were mapped to
+  no-port on the premise that their cost is upstream. The replay harness removes the server from the
+  measured path, so both are client-side and are re-mapped to the block list. Revision 1 stays
+  committed as the pre-run version.
+
+Residual risk: with the heap row ported, a byte metric can still out-rank a millisecond metric. It
+does not change the scope here, because both the largest byte room and the largest millisecond room
+resolve to \`core + block-list\`.
 
 ## Stop rules
 

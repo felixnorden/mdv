@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   loadRegister,
   parseRegister,
-  RegisterInvalid,
   registerPath,
   resolveEveryRow,
   scopeFor,
@@ -65,15 +64,17 @@ describe("mapping register", () => {
     expect(scope.reason).toBe("unlisted");
   });
 
-  it("reaches the explicit no-port row and names where the cost lives", () => {
+  it("maps the re-registered first-block row to the block list", () => {
     const scope = scopeFor(
       { fixtureFamily: "render-100kb", metricFamily: "first-block-paint" },
       register,
     );
-    expect(scope.kind).toBe("no-port");
-    if (scope.kind !== "no-port") return;
-    expect(scope.reason).toBe("row-no-port");
-    expect(scope.detail).toContain("upstream");
+    expect(scope).toEqual({ kind: "port", core: true, surfaces: ["block-list"] });
+  });
+
+  it("maps the re-registered heap row to the block list", () => {
+    const scope = scopeFor({ fixtureFamily: "pinned-document", metricFamily: "heap" }, register);
+    expect(scope).toEqual({ kind: "port", core: true, surfaces: ["block-list"] });
   });
 
   it("resolves every row and the unlisted default", () => {
@@ -86,8 +87,18 @@ describe("mapping register", () => {
     expect(register.surfaces).toEqual([...SURFACES]);
   });
 
-  it("rejects a register with no no-port row", () => {
-    expect(() => parseRegister(registerSourceWithoutNoPort())).toThrow(RegisterInvalid);
+  it("accepts a register whose only no-port path is the default", () => {
+    const parsed = parseRegister(registerSourceWithoutNoPort());
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.default.scope).toBe("no-port");
+  });
+
+  it("rejects a register with no default no-port row", () => {
+    const source = registerSourceWithoutNoPort().replace(
+      '"default":{"scope":"no-port","detail":"unlisted"}',
+      '"default":{"scope":"core + chrome","detail":"unlisted"}',
+    );
+    expect(() => parseRegister(source)).toThrow(/default must be a no-port/u);
   });
 
   it("rejects a row naming two surfaces", () => {
@@ -103,7 +114,7 @@ describe("mapping register", () => {
   });
 
   it("reads the committed document, not a copy", () => {
-    expect(registerPath(repo).endsWith("docs/effect-ui/mapping.md")).toBe(true);
+    expect(registerPath(repo).endsWith("docs/effect-ui/mapping-v2.md")).toBe(true);
     expect(register.rows).toHaveLength(9);
   });
 

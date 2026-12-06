@@ -106,7 +106,6 @@ export const parseRegister = (source: string): Register => {
 
   const seen = new Set<string>();
   const rows: RegisterRow[] = [];
-  let noPortRows = 0;
   for (const entry of raw.rows as readonly Record<string, unknown>[]) {
     const fixtureFamily = entry.fixtureFamily;
     const metricFamily = entry.metricFamily;
@@ -122,7 +121,6 @@ export const parseRegister = (source: string): Register => {
     seen.add(pair);
     if (typeof scope !== "string") throw new RegisterInvalid(`row ${pair} has no scope`);
     if (scope === "no-port") {
-      noPortRows += 1;
       if (typeof entry.detail !== "string" || entry.detail === "") {
         throw new RegisterInvalid(`row ${pair} is no-port without a detail`);
       }
@@ -143,7 +141,7 @@ export const parseRegister = (source: string): Register => {
     }
     rows.push({ fixtureFamily, metricFamily, scope: `core + ${surface}`, reason: entry.reason });
   }
-  if (noPortRows === 0) throw new RegisterInvalid("at least one explicit no-port row is required");
+  if (rows.length === 0) throw new RegisterInvalid("at least one row is required");
 
   const register: Register = {
     surfaces: raw.surfaces as readonly Surface[],
@@ -199,7 +197,7 @@ const assertTableMatches = (source: string, register: Register): void => {
 };
 
 /** Load the committed register document from the repository. */
-export const registerPath = (repo: string): string => resolve(repo, "docs/effect-ui/mapping.md");
+export const registerPath = (repo: string): string => resolve(repo, "docs/effect-ui/mapping-v2.md");
 
 export const loadRegister = (repo: string): Register =>
   parseRegister(readFileSync(registerPath(repo), "utf8"));

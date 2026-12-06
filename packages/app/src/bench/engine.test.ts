@@ -109,4 +109,38 @@ describe("engine", () => {
     expect(report.verdict.outcome).toBe("win");
     expect(report.promotionInputs).toEqual({ runtime: "win", bundle: "ok" });
   });
+
+  it("excludes a family whose register row cannot port", () => {
+    const heapRun: RunDirectory = {
+      identity: {
+        machine: "test",
+        release: "test",
+        cpu: "test",
+        commit: "test",
+        branch: "test",
+        fixture: "pinned-document",
+        fixtureFamily: "pinned-document",
+        fixtureDigest: "digest",
+        mode: "calibration",
+      },
+      windows: [0, 1, 2].map((index) => ({
+        window: { ...window("react", index), condition: "unthrottled" },
+        readings: [
+          { fixtureFamily: "pinned-document", metricFamily: "heap", value: 155_000, unit: "bytes" },
+        ],
+      })),
+    };
+    const patchRun = run("react", [100, 100, 100], "calibration");
+    const withoutFilter = engine({ mode: "calibration", runs: [patchRun, heapRun] });
+    const withFilter = engine({
+      mode: "calibration",
+      runs: [patchRun, heapRun],
+      portable: (pair) => pair.metricFamily !== "heap",
+    });
+    if (withoutFilter.mode !== "calibration" || withFilter.mode !== "calibration") return;
+    expect(withoutFilter.hotspot.room && withoutFilter.hotspot.hotspot.metricFamily).toBe("heap");
+    expect(withFilter.hotspot.room && withFilter.hotspot.hotspot.metricFamily).toBe(
+      "patch-latency",
+    );
+  });
 });

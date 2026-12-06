@@ -187,3 +187,18 @@ catalog entry, the `packages/app` devDependency and the lockfile record in the s
 promotes the port. If calibration ends the work, remove it with the harness additions. Recorded here
 rather than deferred to Slice 19, because the tree must not carry an undocumented dependency while
 the experiment runs.
+
+---
+
+# Round 3 — calibration checkpoint
+
+Decisions taken at the slice 8 checkpoint, after the calibration run.
+
+| Decision              | Choice                                                                  | Reason                                                                                                                                                    |
+| --------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hotspot candidates    | Only families whose register row can port; a no-port row never competes | Room is `median − 2 × MAD` across milliseconds and bytes, so a byte metric could win on magnitude alone. The rule constants and the rubric are unchanged. |
+| Register revision     | Commit `docs/effect-ui/mapping-v2.md`; revision 1 stays                 | Replay removes the server, so first-block paint and heap are client-side, not upstream; both re-map to `core + block-list`.                               |
+| No-port rows          | The unlisted default is the only no-port path in revision 2             | Every measured family is client-side under replay. The loader now requires the default and accepts zero explicit no-port rows.                            |
+| Effort cap            | 128 hours for slices 9–19, no buffer                                    | The estimate table totals 128 h. A 20% buffer would have been 154 h and was declined.                                                                     |
+| Divergence exceptions | 2                                                                       | Each entry needs a reason and a browser assertion.                                                                                                        |
+| Residual risk         | A byte metric can still out-rank a millisecond metric                   | It does not change the scope: the largest byte room and the largest millisecond room both resolve to `core + block-list`.                                 |

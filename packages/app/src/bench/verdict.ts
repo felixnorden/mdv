@@ -5,10 +5,12 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { engine } from "./engine.ts";
+import { loadRegister, scopeFor, type Hotspot } from "./mapping.ts";
 import type { RunDirectory } from "./summary.ts";
 
 const here = import.meta.dirname;
 const app = resolve(here, "../..");
+const repo = resolve(app, "../..");
 const armsDir = resolve(app, "bench/arms");
 const summaryPath = resolve(app, "bench/arms-summary.json");
 const verdictPath = resolve(app, "bench/arms-verdict.json");
@@ -38,10 +40,18 @@ const bundle = (() => {
   return { reactKb: recorded.reactKb, flexKb: recorded.flexKb };
 })();
 
+const register = loadRegister(repo);
+const portable = (pair: Hotspot): boolean => scopeFor(pair, register).kind === "port";
+
 const report =
   mode === "calibration"
-    ? engine({ mode: "calibration", runs })
-    : engine({ mode: "verdict", runs, ...(bundle === undefined ? {} : { bundle }) });
+    ? engine({ mode: "calibration", runs, portable })
+    : engine({
+        mode: "verdict",
+        runs,
+        portable,
+        ...(bundle === undefined ? {} : { bundle }),
+      });
 
 const summary = {
   mode: report.mode,

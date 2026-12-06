@@ -66,52 +66,10 @@
       "mad": 0
     },
     {
-      "fixtureFamily": "render-1mb",
-      "metricFamily": "first-block-paint",
-      "median": 1078.2500001192093,
-      "mad": 18.300000190734863
-    },
-    {
-      "fixtureFamily": "render-1mb",
-      "metricFamily": "patch-latency",
-      "median": 111.79999995231628,
-      "mad": 8.949999928474426
-    },
-    {
-      "fixtureFamily": "render-1mb",
-      "metricFamily": "scroll-p95",
-      "median": 16.799999999999727,
-      "mad": 4.547473508864641e-13
-    },
-    {
-      "fixtureFamily": "kitchen-sink",
-      "metricFamily": "first-block-paint",
-      "median": 61.5,
-      "mad": 1.4500000476837158
-    },
-    {
       "fixtureFamily": "kitchen-sink",
       "metricFamily": "gesture-latency",
       "median": 34.200000047683716,
       "mad": 3.25
-    },
-    {
-      "fixtureFamily": "kitchen-sink",
-      "metricFamily": "scroll-p95",
-      "median": 16.800000000000182,
-      "mad": 0
-    },
-    {
-      "fixtureFamily": "kitchen-sink",
-      "metricFamily": "first-block-paint",
-      "median": 119.25,
-      "mad": 5.350000023841858
-    },
-    {
-      "fixtureFamily": "kitchen-sink",
-      "metricFamily": "gesture-latency",
-      "median": 40.200000047683716,
-      "mad": 2.0500000715255737
     },
     {
       "fixtureFamily": "kitchen-sink",
@@ -132,24 +90,6 @@
       "mad": 1.75
     },
     {
-      "fixtureFamily": "render-100kb",
-      "metricFamily": "first-block-paint",
-      "median": 194.69999992847443,
-      "mad": 5.850000023841858
-    },
-    {
-      "fixtureFamily": "render-100kb",
-      "metricFamily": "patch-latency",
-      "median": 47.699999928474426,
-      "mad": 4.300000071525574
-    },
-    {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "first-block-paint",
-      "median": 81.89999997615814,
-      "mad": 1.149999976158142
-    },
-    {
       "fixtureFamily": "pinned-document",
       "metricFamily": "gesture-latency",
       "median": 31.399999976158142,
@@ -160,24 +100,6 @@
       "metricFamily": "heap",
       "median": 155068,
       "mad": 4
-    },
-    {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "first-block-paint",
-      "median": 186.34999990463257,
-      "mad": 6.1499998569488525
-    },
-    {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "gesture-latency",
-      "median": 39.90000009536743,
-      "mad": 1.9000000953674316
-    },
-    {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "heap",
-      "median": 229688,
-      "mad": 56
     }
   ],
   "hotspot": {
@@ -186,7 +108,7 @@
       "fixtureFamily": "pinned-document",
       "metricFamily": "heap"
     },
-    "roomValue": 229576,
+    "roomValue": 155060,
     "rejected": [],
     "candidates": [
       {
@@ -211,60 +133,11 @@
         "roomValue": 16.799999999999955
       },
       {
-        "fixtureFamily": "render-1mb",
-        "metricFamily": "first-block-paint",
-        "median": 1078.2500001192093,
-        "mad": 18.300000190734863,
-        "roomValue": 1041.6499997377396
-      },
-      {
-        "fixtureFamily": "render-1mb",
-        "metricFamily": "patch-latency",
-        "median": 111.79999995231628,
-        "mad": 8.949999928474426,
-        "roomValue": 93.90000009536743
-      },
-      {
-        "fixtureFamily": "render-1mb",
-        "metricFamily": "scroll-p95",
-        "median": 16.799999999999727,
-        "mad": 4.547473508864641e-13,
-        "roomValue": 16.799999999998818
-      },
-      {
-        "fixtureFamily": "kitchen-sink",
-        "metricFamily": "first-block-paint",
-        "median": 61.5,
-        "mad": 1.4500000476837158,
-        "roomValue": 58.59999990463257
-      },
-      {
         "fixtureFamily": "kitchen-sink",
         "metricFamily": "gesture-latency",
         "median": 34.200000047683716,
         "mad": 3.25,
         "roomValue": 27.700000047683716
-      },
-      {
-        "fixtureFamily": "kitchen-sink",
-        "metricFamily": "scroll-p95",
-        "median": 16.800000000000182,
-        "mad": 0,
-        "roomValue": 16.800000000000182
-      },
-      {
-        "fixtureFamily": "kitchen-sink",
-        "metricFamily": "first-block-paint",
-        "median": 119.25,
-        "mad": 5.350000023841858,
-        "roomValue": 108.54999995231628
-      },
-      {
-        "fixtureFamily": "kitchen-sink",
-        "metricFamily": "gesture-latency",
-        "median": 40.200000047683716,
-        "mad": 2.0500000715255737,
-        "roomValue": 36.09999990463257
       },
       {
         "fixtureFamily": "kitchen-sink",
@@ -288,27 +161,6 @@
         "roomValue": 31.899999976158142
       },
       {
-        "fixtureFamily": "render-100kb",
-        "metricFamily": "first-block-paint",
-        "median": 194.69999992847443,
-        "mad": 5.850000023841858,
-        "roomValue": 182.9999998807907
-      },
-      {
-        "fixtureFamily": "render-100kb",
-        "metricFamily": "patch-latency",
-        "median": 47.699999928474426,
-        "mad": 4.300000071525574,
-        "roomValue": 39.09999978542328
-      },
-      {
-        "fixtureFamily": "pinned-document",
-        "metricFamily": "first-block-paint",
-        "median": 81.89999997615814,
-        "mad": 1.149999976158142,
-        "roomValue": 79.60000002384186
-      },
-      {
         "fixtureFamily": "pinned-document",
         "metricFamily": "gesture-latency",
         "median": 31.399999976158142,
@@ -321,27 +173,6 @@
         "median": 155068,
         "mad": 4,
         "roomValue": 155060
-      },
-      {
-        "fixtureFamily": "pinned-document",
-        "metricFamily": "first-block-paint",
-        "median": 186.34999990463257,
-        "mad": 6.1499998569488525,
-        "roomValue": 174.05000019073486
-      },
-      {
-        "fixtureFamily": "pinned-document",
-        "metricFamily": "gesture-latency",
-        "median": 39.90000009536743,
-        "mad": 1.9000000953674316,
-        "roomValue": 36.09999990463257
-      },
-      {
-        "fixtureFamily": "pinned-document",
-        "metricFamily": "heap",
-        "median": 229688,
-        "mad": 56,
-        "roomValue": 229576
       }
     ]
   },

@@ -1,6 +1,6 @@
 // One engine, two modes. Calibration admits one arm and emits a summary with no
 // outcome; verdict admits both arms fresh and emits an outcome.
-import type { FixtureFamily, MetricFamily } from "./mapping.ts";
+import type { FixtureFamily, Hotspot, MetricFamily } from "./mapping.ts";
 import { selectHotspot, type FamilyReading, type HotspotResult } from "./hotspot.ts";
 import { applyRule, RULE, type Comparison, type Verdict } from "./rule.ts";
 import type { ConditionName } from "./schedule.ts";
@@ -43,11 +43,16 @@ export type VerdictReport = {
 };
 
 export type EngineInput =
-  | { readonly mode: "calibration"; readonly runs: readonly RunDirectory[] }
+  | {
+      readonly mode: "calibration";
+      readonly runs: readonly RunDirectory[];
+      readonly portable?: (pair: Hotspot) => boolean;
+    }
   | {
       readonly mode: "verdict";
       readonly runs: readonly RunDirectory[];
       readonly bundle?: BundleFigures;
+      readonly portable?: (pair: Hotspot) => boolean;
     };
 
 const armsIn = (runs: readonly RunDirectory[]): ReadonlySet<string> =>
@@ -60,7 +65,8 @@ const armsIn = (runs: readonly RunDirectory[]): ReadonlySet<string> =>
 const familyReadings = (summaries: readonly Summary[]): readonly FamilyReading[] =>
   summaries.flatMap((summary) =>
     summary.metrics
-      .filter((stat) => stat.arm === "react")
+      // One reading per family: the unthrottled condition sets the target.
+      .filter((stat) => stat.arm === "react" && stat.condition === "unthrottled")
       .map((stat) => ({
         fixtureFamily: stat.fixtureFamily as FixtureFamily,
         metricFamily: stat.metricFamily,
@@ -68,6 +74,19 @@ const familyReadings = (summaries: readonly Summary[]): readonly FamilyReading[]
         mad: stat.mad,
       })),
   );
+
+const portableOnly = (
+  readings: readonly FamilyReading[],
+  portable: ((pair: Hotspot) => boolean) | undefined,
+): readonly FamilyReading[] =>
+  portable === undefined
+    ? readings
+    : readings.filter((reading) =>
+        portable({
+          fixtureFamily: reading.fixtureFamily,
+          metricFamily: reading.metricFamily,
+        }),
+      );
 
 const candidateFor = (hotspot: HotspotResult): { readonly median: number } | null => {
   if (!hotspot.room) return null;
@@ -90,7 +109,7 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
       );
     }
     const summaries = input.runs.map((run) => summarise(run));
-    const families = familyReadings(summaries);
+    const families = portableOnly(familyReadings(summaries), input.portable);
     const hotspot = selectHotspot(families);
     const best = candidateFor(hotspot);
     return {
@@ -145,14 +164,17 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
     comparisons.push({ fixtureFamily, metricFamily, comparable, conditions });
   }
 
-  const families: FamilyReading[] = comparisons
-    .filter((comparison) => comparison.comparable)
-    .map((comparison) => ({
-      fixtureFamily: comparison.fixtureFamily,
-      metricFamily: comparison.metricFamily,
-      median: comparison.conditions.unthrottled?.react.median ?? Number.NaN,
-      mad: comparison.conditions.unthrottled?.react.mad ?? Number.NaN,
-    }));
+  const families: readonly FamilyReading[] = portableOnly(
+    comparisons
+      .filter((comparison) => comparison.comparable)
+      .map((comparison) => ({
+        fixtureFamily: comparison.fixtureFamily,
+        metricFamily: comparison.metricFamily,
+        median: comparison.conditions.unthrottled?.react.median ?? Number.NaN,
+        mad: comparison.conditions.unthrottled?.react.mad ?? Number.NaN,
+      })),
+    input.portable,
+  );
   const hotspot = selectHotspot(families);
   if (!hotspot.room) throw new ModeViolation("verdict mode has no comparable hotspot");
 
