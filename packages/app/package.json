@@ -11,7 +11,7 @@
     "render": "bun src/main.ts render",
     "bench": "bun src/bench.ts",
     "build": "vite build && bun scripts/build-export-families.ts",
-    "check:types": "tsc --noEmit",
+    "check:types": "tsc --noEmit && tsc -p tsconfig.effect.json --noEmit",
     "check:design": "vitest run src/client/design-system.test.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

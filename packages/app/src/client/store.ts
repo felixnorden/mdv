@@ -9,7 +9,7 @@ import type {
   WireBlock,
 } from "@mdv/core/protocol";
 
-import type { BannerTone } from "./system/chrome.tsx";
+import type { BannerTone } from "./banner-tone.ts";
 
 export type Banner = {
   readonly stage: string;

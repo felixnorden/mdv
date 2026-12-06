@@ -1,37 +1,47 @@
 #!/usr/bin/env bun
 /**
- * PF-7's initial-chunk guard: one build with the app's real config, the entry
- * closure's gzip figure, and a failure that names the offending chunk and
- * module rather than guessing from minified text.
+ * PF-7's initial-chunk guard, now per entry: one build with the app's real
+ * config, each entry closure's gzip figure, and a failure that names the
+ * offending chunk and module rather than guessing from minified text.
+ *
+ * The React figure keeps its tolerance. The ported arm is held to the React
+ * figure times the growth guard, and its closure must carry no React module.
+ * A changed React closure fails before any re-record: `--record` rewrites
+ * `bench/entry-closures.json`, so the change is a decision in the diff.
  *
  * Deliberately outside `check`: it builds. CI runs it after the existing build
- * step. Usage: `bun run check:bundle`.
+ * step. Usage: `bun run check:bundle` and `bun run check:bundle -- --record`.
  *
  * It builds into a temporary directory: writing over `dist/client` would drop
  * the export family bundles, which a later `build:server` would then copy.
  */
-import { Buffer } from "node:buffer";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 import {
-  budgetVerdict,
-  gzipKb,
+  closureChanged,
+  closureKb,
+  entryKeyOf,
+  GROWTH_GUARD,
   INITIAL_JS_KB,
   offendersOf,
+  perEntryVerdict,
+  REACT_MODULE,
   readBundle,
   TOLERANCE_KB,
   type Chunk,
+  type RecordedEntries,
 } from "../packages/app/src/bundle-report.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appDir = path.join(root, "packages/app");
+const recordPath = path.join(appDir, "bench/entry-closures.json");
+const record = process.argv.includes("--record");
 
 const chunks: Chunk[] = [];
-const code = new Map<string, string>();
 const outDir = mkdtempSync(path.join(tmpdir(), "mdv-bundle-"));
 
 await build({
@@ -49,8 +59,8 @@ await build({
             isEntry: item.isEntry,
             imports: item.imports,
             modules: Object.keys(item.modules),
+            code: item.code,
           });
-          code.set(item.fileName, item.code);
         }
       },
     },
@@ -59,25 +69,69 @@ await build({
 
 try {
   const report = readBundle(chunks);
-  const initialCode = report.initial.map((fileName) => code.get(fileName) ?? "").join("\n");
-  const measuredKb = gzipKb(Buffer.from(initialCode));
-  const offenders = offendersOf(report);
 
-  console.log(
-    `initial JS ${measuredKb.toFixed(1)} KB gzip (recorded ${INITIAL_JS_KB}, tolerance ${TOLERANCE_KB})`,
-  );
+  const recorded: RecordedEntries = record
+    ? Object.fromEntries(
+        report.entries.map((entry) => {
+          const key = entryKeyOf(entry.entry);
+          const kb = closureKb(report, entry);
+          return [
+            key,
+            key === "effect"
+              ? { arm: "flex", recordedKb: kb, growthFactor: GROWTH_GUARD }
+              : {
+                  arm: "react",
+                  recordedKb: INITIAL_JS_KB,
+                  toleranceKb: TOLERANCE_KB,
+                  modules: entry.modules,
+                },
+          ];
+        }),
+      )
+    : (JSON.parse(readFileSync(recordPath, "utf8")) as RecordedEntries);
 
-  if (offenders.length > 0) {
-    console.error(`renderer or sanitiser reachable from the entry:\n${offenders.join("\n")}`);
-    process.exit(1);
+  const verdict = perEntryVerdict(report, recorded);
+
+  for (const figure of verdict.figures) {
+    console.log(
+      `${figure.arm} (${figure.key}): ${figure.measuredKb.toFixed(1)} KB gzip (limit ${figure.limitKb.toFixed(1)}, recorded ${recorded[figure.key]?.recordedKb.toFixed(1)})`,
+    );
   }
 
-  const verdict = budgetVerdict({ measuredKb });
-  if (!verdict.ok) {
+  const ported = report.entries.find((entry) => entryKeyOf(entry.entry) === "effect");
+  const reactInPorted = (ported?.modules ?? []).filter((module) => REACT_MODULE.test(module));
+  if (ported !== undefined && reactInPorted.length > 0) {
+    console.error(`React is reachable from the ported entry:\n${reactInPorted.join("\n")}`);
+    process.exitCode = 1;
+  }
+
+  const offenders = offendersOf(report);
+  if (offenders.length > 0) {
+    console.error(`renderer or sanitiser reachable from an entry:\n${offenders.join("\n")}`);
+    process.exitCode = 1;
+  }
+
+  const change = closureChanged(report, recorded);
+  if (record && change.changed) {
+    console.log(`react closure moved: +${change.added.length} -${change.removed.length}`);
+  } else if (change.changed) {
     console.error(
-      `${verdict.reason}: ${measuredKb.toFixed(1)} KB over ${INITIAL_JS_KB + TOLERANCE_KB} KB`,
+      `the React closure changed; re-record with --record after checking why:\n${[
+        ...change.added.map((module) => `+ ${module}`),
+        ...change.removed.map((module) => `- ${module}`),
+      ].join("\n")}`,
     );
-    process.exit(1);
+    process.exitCode = 1;
+  }
+
+  if (!verdict.ok) {
+    console.error(verdict.reason ?? "a budget failed");
+    process.exitCode = 1;
+  }
+
+  if (record) {
+    writeFileSync(recordPath, `${JSON.stringify(recorded, null, 2)}\n`);
+    console.log(`recorded ${Object.keys(recorded).length} entry budgets`);
   }
 } finally {
   rmSync(outDir, { recursive: true, force: true });

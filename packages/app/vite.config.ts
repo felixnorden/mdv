@@ -16,6 +16,13 @@ export default defineConfig({
   build: {
     outDir: here("./dist/client"),
     emptyOutDir: true,
+    // Two pages, one build: the React arm and the ported arm under one origin.
+    rollupOptions: {
+      input: {
+        index: here("./src/client/index.html"),
+        effect: here("./src/client/effect/index.html"),
+      },
+    },
   },
   server: {
     // Dev-only: both routes target the fixed dev port; the proxy never reaches

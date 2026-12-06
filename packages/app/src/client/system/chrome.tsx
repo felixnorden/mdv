@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { reasonPhrase, type DiagnosticReason } from "@mdv/core/protocol";
 
 import type { DiagnosticsView } from "../diagnostics.ts";
+import type { BannerTone } from "../banner-tone.ts";
 import { cx } from "./cx";
 import { CloseIcon } from "./icons";
 import { Button, IconButton } from "./controls";
@@ -400,7 +401,9 @@ export const ReasonTooltip = ({
   );
 };
 
-export type BannerTone = "warning" | "error" | "success";
+// The tone list lives beside this file, React-free, so the store and the
+// ported arm read it without importing chrome.
+export type { BannerTone } from "../banner-tone.ts";
 
 /** One alert recipe. An error uses the error role; a reconnect uses warning. */
 export const Banner = ({

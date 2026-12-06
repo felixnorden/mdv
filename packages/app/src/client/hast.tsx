@@ -1,35 +1,17 @@
 import { createElement, type ReactNode } from "react";
 
-export type HastText = {
-  readonly type: "text";
-  readonly value: string;
-};
+import {
+  isRecord,
+  type HastElement as HastElementShape,
+  type HastNode as HastNodeShape,
+} from "./hast-tree.ts";
 
-export type HastElement = {
-  readonly type: "element";
-  readonly tagName: string;
-  readonly properties?: Record<string, unknown>;
-  readonly children?: readonly HastNode[];
-};
-
-export type HastNode = HastText | HastElement;
-export type HastChildren = readonly HastNode[];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-const isNode = (value: unknown): value is HastNode => {
-  if (!isRecord(value)) return false;
-  if (value.type === "text") return typeof value.value === "string";
-  if (value.type !== "element") return false;
-  if (typeof value.tagName !== "string") return false;
-  if (value.children === undefined) return true;
-  return Array.isArray(value.children) && value.children.every(isNode);
-};
-
-/** The one runtime guard for the `unknown` `hast` field. */
-export const readTree = (value: unknown): HastChildren | null =>
-  Array.isArray(value) && value.every(isNode) ? value : null;
+// The React-free half lives beside this file. The types keep their names so the
+// component and the type still merge, and existing callers are unchanged.
+export type HastNode = HastNodeShape;
+export type HastElement = HastElementShape;
+export { readTree } from "./hast-tree.ts";
+export type { HastChildren, HastText } from "./hast-tree.ts";
 
 /** Properties the page maps. Everything else, including `on*`, is dropped. */
 const ALLOWED_PROPERTIES = new Set([

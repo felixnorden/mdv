@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   budgetVerdict,
+  closureChanged,
+  closureMatches,
   gzipKb,
+  normaliseModule,
+  perEntryVerdict,
+  REACT_MODULE,
   INITIAL_JS_KB,
   offendersOf,
   readBundle,
@@ -78,5 +83,101 @@ describe("budgetVerdict", () => {
       ok: false,
       reason: "initial chunk grew",
     });
+  });
+});
+
+const twoEntries = (reactModules: readonly string[], flexModules: readonly string[] = []) =>
+  readBundle([
+    chunk({ fileName: "index-a.js", isEntry: true, modules: reactModules, code: "a" }),
+    chunk({ fileName: "effect-b.js", isEntry: true, modules: flexModules, code: "b" }),
+  ]);
+
+const recorded = {
+  index: {
+    arm: "react" as const,
+    recordedKb: 114.5,
+    toleranceKb: 2,
+    modules: ["src/client/app.tsx"],
+  },
+  effect: { arm: "flex" as const, recordedKb: 1.2, growthFactor: 1.15 },
+};
+
+describe("closureMatches", () => {
+  it("finds no React module in the ported entry's closure", () => {
+    const report = twoEntries(["node_modules/react/index.js"], ["src/client/effect/main.ts"]);
+
+    expect(closureMatches(report, REACT_MODULE)).toEqual([
+      "index-a.js: node_modules/react/index.js",
+    ]);
+    const ported = report.entries.find((entry) => entry.entry === "effect-b.js");
+    expect(ported?.modules.some((module) => REACT_MODULE.test(module))).toBe(false);
+  });
+});
+
+describe("perEntryVerdict", () => {
+  it("budgets both entries on their own figures", () => {
+    const verdict = perEntryVerdict(twoEntries(["src/client/app.tsx"]), recorded);
+
+    expect(verdict.ok).toBe(true);
+    expect(verdict.figures.map((figure) => figure.arm)).toEqual(["react", "flex"]);
+    const [react, flex] = verdict.figures;
+    expect(react?.limitKb).toBe(116.5);
+    expect(flex?.limitKb).toBeCloseTo(131.675, 2);
+  });
+
+  it("fails the ported arm above the growth guard", () => {
+    const over = { ...recorded, effect: { ...recorded.effect, growthFactor: 0.0001 } };
+    const verdict = perEntryVerdict(
+      twoEntries(["src/client/app.tsx"], ["src/client/effect/main.ts"]),
+      over,
+    );
+
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toContain("effect");
+  });
+
+  it("fails an entry the build does not have", () => {
+    const verdict = perEntryVerdict(
+      readBundle([chunk({ fileName: "index-a.js", isEntry: true })]),
+      recorded,
+    );
+
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toContain("effect: entry missing");
+  });
+});
+
+describe("closureChanged", () => {
+  it("names the module a changed main-entry closure gained", () => {
+    const change = closureChanged(
+      twoEntries(["src/client/app.tsx", "src/client/new-thing.ts"]),
+      recorded,
+    );
+
+    expect(change.changed).toBe(true);
+    expect(change.added).toEqual(["src/client/new-thing.ts"]);
+    expect(change.removed).toEqual([]);
+  });
+
+  it("passes when the recorded closure is unchanged", () => {
+    expect(closureChanged(twoEntries(["src/client/app.tsx"]), recorded)).toEqual({
+      changed: false,
+      added: [],
+      removed: [],
+    });
+  });
+});
+
+describe("normaliseModule", () => {
+  it("makes a module id portable across worktrees and machines", () => {
+    expect(normaliseModule("/Users/someone/repo/packages/app/src/client/app.tsx")).toBe(
+      "packages/app/src/client/app.tsx",
+    );
+    expect(
+      normaliseModule(
+        "/Users/someone/repo/node_modules/.bun/react@19.3.1/node_modules/react/index.js",
+      ),
+    ).toBe("node_modules/react/index.js");
+    expect(normaliseModule("\0rolldown/runtime.js")).toBe("\0rolldown/runtime.js");
   });
 });

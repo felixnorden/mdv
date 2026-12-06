@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun", "node"],
+    // The kit's types are written for this flag; enabling it app-wide would
+    // change 15 diagnostics outside the ported subtree, which is out of scope.
+    "exactOptionalPropertyTypes": true
+  },
+  "include": ["src/client/effect"]
+}

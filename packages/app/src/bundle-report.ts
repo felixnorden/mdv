@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { gzipSync } from "node:zlib";
 
 /**
@@ -23,32 +24,90 @@ export type Chunk = {
   /** Static imports only: a dynamic import is its own chunk and not in the closure. */
   readonly imports: readonly string[];
   readonly modules: readonly string[];
+  /** The chunk's code, when the caller measured it. */
+  readonly code?: string;
+};
+
+export type EntryClosure = {
+  /** The entry chunk's file name; vite names it after the html input key. */
+  readonly entry: string;
+  /** The entry and every chunk it imports statically, transitively. */
+  readonly chunks: readonly string[];
+  /** Every module in the closure, in chunk order. */
+  readonly modules: readonly string[];
 };
 
 export type BundleReport = {
   readonly initial: readonly string[];
+  readonly entries: readonly EntryClosure[];
   readonly chunks: readonly Chunk[];
 };
 
-/** The entry and every chunk it imports statically, transitively. */
+/**
+ * A module id that survives a worktree, a machine and the package manager's
+ * layout: repo-relative for our sources, `node_modules/...` for a dependency.
+ * Without this the recorded closure is a path on the recorder's disk.
+ */
+export const normaliseModule = (id: string): string => {
+  const dependency = id.lastIndexOf("/node_modules/");
+  if (dependency !== -1) return id.slice(dependency + 1);
+
+  const app = id.lastIndexOf("/packages/app/");
+  if (app !== -1) return id.slice(app + 1);
+
+  const repo = id.lastIndexOf("/packages/");
+  if (repo !== -1) return id.slice(repo + 1);
+
+  return id;
+};
+
 export const readBundle = (chunks: readonly Chunk[]): BundleReport => {
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk] as const));
   const initial = new Set<string>();
 
-  const visit = (name: string): void => {
-    if (initial.has(name)) return;
-    const chunk = byName.get(name);
-    if (chunk === undefined) return;
-    initial.add(name);
-    for (const imported of chunk.imports) visit(imported);
+  const closureOf = (root: string): string[] => {
+    const reached = new Set<string>();
+    const visit = (name: string): void => {
+      if (reached.has(name)) return;
+      const chunk = byName.get(name);
+      if (chunk === undefined) return;
+      reached.add(name);
+      for (const imported of chunk.imports) visit(imported);
+    };
+    visit(root);
+    return [...reached];
   };
 
+  const entries: EntryClosure[] = [];
+
   for (const chunk of chunks) {
-    if (chunk.isEntry) visit(chunk.fileName);
+    if (!chunk.isEntry) continue;
+    const closure = closureOf(chunk.fileName);
+    for (const name of closure) initial.add(name);
+    entries.push({
+      entry: chunk.fileName,
+      chunks: closure,
+      modules: closure.flatMap((name) => byName.get(name)?.modules ?? []).map(normaliseModule),
+    });
   }
 
-  return { initial: [...initial], chunks };
+  return { initial: [...initial], entries, chunks };
 };
+
+/** The modules one entry's closure carries. */
+export const modulesOf = (report: BundleReport, entry: string): readonly string[] =>
+  report.entries.find((candidate) => candidate.entry === entry)?.modules ?? [];
+
+/** Every `entry: module` line whose module matches `pattern`. */
+export const closureMatches = (report: BundleReport, pattern: RegExp): readonly string[] =>
+  report.entries.flatMap((entry) =>
+    entry.modules
+      .filter((module) => pattern.test(module))
+      .map((module) => `${entry.entry}: ${module}`),
+  );
+
+/** React in the ported entry's closure is the one thing the split must prevent. */
+export const REACT_MODULE = /node_modules\/(?:react|react-dom)\//u;
 
 /** A module, not a byte count: the offending chunk and the offending module. */
 export const offendersOf = (report: BundleReport): readonly string[] =>
@@ -74,4 +133,109 @@ export const budgetVerdict = (input: {
   return input.measuredKb <= recorded + tolerance
     ? { ok: true }
     : { ok: false, reason: "initial chunk grew" };
+};
+
+/** The ported arm may grow this much over the React figure, and no more. */
+export const GROWTH_GUARD = 1.15;
+
+/** A recorded budget for one page entry, keyed by the vite html input name. */
+export type RecordedEntry = {
+  readonly arm: "react" | "flex";
+  /** The figure measured when the entry was recorded. */
+  readonly recordedKb: number;
+  /** React compares against its figure plus a tolerance; flex ignores this. */
+  readonly toleranceKb?: number;
+  /** Flex compares against the React figure times this guard. */
+  readonly growthFactor?: number;
+  /** The closure recorded with the figure; a changed set fails before a re-record. */
+  readonly modules?: readonly string[];
+};
+
+export type RecordedEntries = Readonly<Record<string, RecordedEntry>>;
+
+export type EntryFigure = {
+  readonly key: string;
+  readonly arm: "react" | "flex";
+  readonly entry: string;
+  readonly measuredKb: number;
+  readonly limitKb: number;
+  readonly within: boolean;
+  readonly modules: readonly string[];
+};
+
+export type EntryVerdict = {
+  readonly ok: boolean;
+  readonly figures: readonly EntryFigure[];
+  readonly reason: string | null;
+};
+
+export const entryKeyOf = (fileName: string): string =>
+  fileName.replace(/^.*\//u, "").replace(/-[^-]+\.js$/u, "");
+
+/** The gzipped bytes of one entry's closure, as the script measures it. */
+export const closureKb = (report: BundleReport, entry: EntryClosure): number => {
+  const byName = new Map(report.chunks.map((chunk) => [chunk.fileName, chunk] as const));
+  const code = entry.chunks.map((name) => byName.get(name)?.code ?? "").join("\n");
+  return gzipKb(Buffer.from(code));
+};
+
+/**
+ * Each entry is budgeted on its own: React against its recorded figure plus the
+ * tolerance, the ported arm against the React figure times the growth guard. A
+ * missing entry fails rather than passing by omission.
+ */
+export const perEntryVerdict = (report: BundleReport, recorded: RecordedEntries): EntryVerdict => {
+  const react = Object.values(recorded).find((entry) => entry.arm === "react");
+  const figures: EntryFigure[] = [];
+  let reason: string | null = null;
+
+  for (const [key, budget] of Object.entries(recorded)) {
+    const closure = report.entries.find((candidate) => entryKeyOf(candidate.entry) === key);
+    if (closure === undefined) {
+      if (reason === null) reason = `${key}: entry missing from the build`;
+      continue;
+    }
+
+    const measuredKb = closureKb(report, closure);
+    const limitKb =
+      budget.arm === "flex" && react !== undefined
+        ? react.recordedKb * (budget.growthFactor ?? GROWTH_GUARD)
+        : budget.recordedKb + (budget.toleranceKb ?? TOLERANCE_KB);
+    const within = measuredKb <= limitKb;
+    if (!within && reason === null) reason = `${key}: grew past ${limitKb.toFixed(1)} KB`;
+
+    figures.push({
+      key,
+      arm: budget.arm,
+      entry: closure.entry,
+      measuredKb,
+      limitKb,
+      within,
+      modules: closure.modules,
+    });
+  }
+
+  return { ok: reason === null, figures, reason };
+};
+
+export type ClosureChange = {
+  readonly changed: boolean;
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+};
+
+/** A changed React closure is a decision, not a tolerance: name what moved. */
+export const closureChanged = (report: BundleReport, recorded: RecordedEntries): ClosureChange => {
+  const [key, budget] = Object.entries(recorded).find(([, entry]) => entry.arm === "react") ?? [];
+  if (key === undefined || budget?.modules === undefined) {
+    return { changed: false, added: [], removed: [] };
+  }
+
+  const closure = report.entries.find((candidate) => entryKeyOf(candidate.entry) === key);
+  const recordedSet = new Set(budget.modules);
+  const measuredSet = new Set(closure?.modules ?? []);
+  const added = [...measuredSet].filter((module) => !recordedSet.has(module)).toSorted();
+  const removed = [...recordedSet].filter((module) => !measuredSet.has(module)).toSorted();
+
+  return { changed: added.length > 0 || removed.length > 0, added, removed };
 };
