@@ -25,6 +25,21 @@ The design system's static rules run alone through:
 bun run check:design
 ```
 
+The effect-ui calibration harness has its own commands. It measures a bench arm against a pinned
+fixture and writes a committed record; it is not part of `bun run check` and adds no CI job.
+
+```sh
+bun run check:mapping        # the committed scope register parses and every row resolves
+bun run measure:arms         # builds the client, then measures the schedule for one fixture
+bun run verdict:arms         # writes bench/arms-summary.json (verdict mode adds arms-verdict.json)
+bun run calibration:report   # writes docs/effect-ui/calibration.md; non-zero while the cap is unsigned
+```
+
+Raw runs live under `packages/app/bench/arms/` and are gitignored. Committed records live under
+`docs/effect-ui/`. `measure:arms` and `verdict:arms` take `--fixtures=`, `--iterations=` and
+`--no-build`; the full schedule is 258 windows per fixture and takes minutes, so do not run it in an
+inner loop.
+
 Do not add npm, pnpm, or a second lockfile.
 
 ## Invariants

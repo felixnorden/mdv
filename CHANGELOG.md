@@ -6,6 +6,17 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An effect-ui calibration harness: a pinned fixture with a provenance digest, a fail-closed scope
+  register, a replay driver, metric collectors, a two-condition schedule with one browser context per
+  window, a hotspot selector, the pre-registered win rule, and a calibration report. The React arm's
+  p95 bench and its stored baseline are untouched, and no CI job is added.
+- `measure:arms`, `verdict:arms`, `calibration:report` and `check:mapping` commands, documented in the
+  README and `AGENTS.md`.
+- The committed calibration record and the register under `docs/effect-ui/`, plus a post-implementation
+  cleanup checklist for the experiment's decision machinery.
+
 ## [0.4.3] - 2026-12-05
 
 ### Fixed

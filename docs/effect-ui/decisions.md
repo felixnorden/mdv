@@ -202,3 +202,18 @@ Decisions taken at the slice 8 checkpoint, after the calibration run.
 | Effort cap            | 128 hours for slices 9–19, no buffer                                    | The estimate table totals 128 h. A 20% buffer would have been 154 h and was declined.                                                                     |
 | Divergence exceptions | 2                                                                       | Each entry needs a reason and a browser assertion.                                                                                                        |
 | Residual risk         | A byte metric can still out-rank a millisecond metric                   | It does not change the scope: the largest byte room and the largest millisecond room both resolve to `core + block-list`.                                 |
+
+## Post-verdict cleanup
+
+The experiment leaves code whose only consumer is the comparison. After the verdict:
+
+- **Delete**: the scope register and its loader, the hotspot selector, the calibration decision and
+  report, the two-arm rule, the promotion veto, the verdict engine, the verdict command, and their
+  tests. The decision machinery has nothing left to decide.
+- **Keep**: the single-arm regression bench (collectors, schedule, summary, replay driver, pinned
+  fixture) and every recorded result.
+- **Delete with the losing arm**: that arm's entry, modules, tests and configs.
+- **Proof**: `bun run check` green, `rg` finds no import of a deleted module, and the surviving bench
+  runs.
+
+The executable checklist is `docs/effect-ui/cleanup.md`.

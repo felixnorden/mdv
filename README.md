@@ -299,7 +299,15 @@ bun run check:a11y         # needs Chromium: axe, contrast, focus, scroll
 bun run editor:conformance # replays the recorded adapter cases in both editors
 bun run bench:browser      # paint budgets against the stored baseline
 bun run check:bundle       # the page's gzip budget
+bun run check:mapping      # the effect-ui scope register parses and resolves
+bun run measure:arms       # needs Chromium: measures the bench schedule on one fixture
+bun run verdict:arms       # turns the runs into bench/arms-summary.json
+bun run calibration:report # writes docs/effect-ui/calibration.md; refuses an unsigned cap
 ```
+
+The effect-ui measurement writes raw runs to the gitignored `packages/app/bench/arms/` and keeps
+its committed records under `docs/effect-ui/`. It adds no CI job. A full calibration is 258 windows
+per fixture, so pass `--fixtures=` and `--iterations=` for a quick run.
 
 `banner:record` renders the README in light and dark mode, splits the frames on
 a diagonal, scrolls both to the Commands heading, and writes
