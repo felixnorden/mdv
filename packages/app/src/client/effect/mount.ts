@@ -11,7 +11,7 @@ import { Head, Renderer, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
 import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
-import { initPortModel, withMessage, type PortModel } from "./update.ts";
+import { initPortModel, withConnection, withMessage, type PortModel } from "./update.ts";
 import { frameView } from "./view/frame.ts";
 
 /**
@@ -23,8 +23,14 @@ export const PortModelSchema = Schema.Struct({
   document: Schema.Any,
 });
 
-/** One decoded server message. A session is one of them, so it has no second path. */
-export const FrameMessage = UiSchema.TaggedEnum({ Received: { message: Schema.Any } });
+/**
+ * One decoded server message, or the connection that carries it. A session is
+ * one of the messages, so it has no second path.
+ */
+export const FrameMessage = UiSchema.TaggedEnum({
+  ConnectionOpened: {},
+  Received: { message: Schema.Any },
+});
 
 export type FrameMessage = typeof FrameMessage.Type;
 
@@ -38,6 +44,8 @@ export const Frame = Html.component({
   // The message carries the fact, so the transition is (Model, message) and one
   // render. The seed is a prop that never changes after mount.
   update: {
+    // A connection scopes the stale-seq floor; it changes no document.
+    ConnectionOpened: ($) => $.set(withConnection($.model, $.props)),
     // The fold returns the previous Model object when the reducer kept the
     // document; the renderer decides what to do with that identity.
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),

@@ -13,6 +13,7 @@ import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootPorted } from "./gate.ts";
 import { byId, showNotice } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
+import { connectPort } from "./socket.ts";
 // The frame is the page, so it paints from the page's own sheets: the framework
 // layer first, then the app rules that alias it. Math's sheet arrives with the
 // document it belongs to.
@@ -43,15 +44,19 @@ const announce = (text: string): void => {
 const pageScope = Scope.makeUnsafe();
 
 /**
- * The seed is what the served page carried, read once and never again. No
- * session arrives in this slice, so the frame paints no heading and the
- * selected region stays empty.
+ * The seed is what the served page carried, read once and never again; the
+ * session and the document arrive on the socket, one message each.
  */
 const mountPage = (target: HTMLElement): void => {
-  mountFrame({
-    container: target,
-    props: { seed: normalizeSeed(window.__mdvAppearance), session: null },
-  }).pipe(Scope.provide(pageScope), Effect.runFork);
+  const page = Effect.gen(function* () {
+    const root = yield* mountFrame({
+      container: target,
+      props: { seed: normalizeSeed(window.__mdvAppearance), session: null },
+    });
+    // The socket lives as long as the page does: it is not tied to the mount.
+    return connectPort(root);
+  });
+  page.pipe(Scope.provide(pageScope), Effect.runFork);
 };
 
 if (container === null) {

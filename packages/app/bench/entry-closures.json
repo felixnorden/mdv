@@ -1,15 +1,11 @@
 {
-  "effect": {
-    "arm": "flex",
-    "recordedKb": 0.6708984375,
-    "growthFactor": 1.15
-  },
   "index": {
     "arm": "react",
     "recordedKb": 114.5,
     "toleranceKb": 2,
     "modules": [
       "\u0000rolldown/runtime.js",
+      "\u0000vite/modulepreload-polyfill.js",
       "node_modules/react/cjs/react.production.js",
       "node_modules/react/index.js",
       "node_modules/scheduler/cjs/scheduler.production.js",
@@ -106,12 +102,14 @@
       "packages/app/src/client/diagram/state.ts",
       "packages/app/src/client/diagram/region.tsx",
       "packages/app/src/client/hast-tree.ts",
+      "packages/app/src/client/hast-props.ts",
       "node_modules/react/cjs/react-jsx-runtime.production.js",
       "node_modules/react/jsx-runtime.js",
       "packages/app/src/client/hast.tsx",
       "packages/app/src/client/system/cx.ts",
       "packages/app/src/client/system/icons.tsx",
       "packages/app/src/client/system/controls.tsx",
+      "packages/app/src/client/mention-reason.ts",
       "packages/app/src/client/system/chrome.tsx",
       "packages/app/src/client/blocks.tsx",
       "packages/app/src/client/diagnostics.ts",
@@ -143,8 +141,12 @@
       "node_modules/katex/dist/katex.min.css",
       "packages/app/src/client/styles.css",
       "packages/app/src/client/main.tsx",
-      "packages/app/src/client/index.html",
-      "\u0000vite/modulepreload-polyfill.js"
+      "packages/app/src/client/index.html"
     ]
+  },
+  "effect": {
+    "arm": "flex",
+    "recordedKb": 70.0361328125,
+    "growthFactor": 1.15
   }
 }

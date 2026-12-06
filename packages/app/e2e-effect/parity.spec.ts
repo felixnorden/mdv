@@ -1,9 +1,9 @@
 // @effect-diagnostics asyncFunction:off
 /**
  * Core-path parity: the same facts read from today's page and from the ported
- * page. Every row must match except the ones `docs/effect-ui/divergences.md`
- * lists, and each of those assertions appears here in the register's own
- * spelling, so an entry cannot drift from the test that backs it.
+ * page. Every row must match. The divergences live in
+ * `docs/effect-ui/divergences.md`, and each entry's assertion is spelled out in
+ * the suite it names, so an entry cannot drift from the test that backs it.
  *
  * Today's page is read only after its first document has landed, so a row is
  * never "equal" because both pages are empty.
@@ -133,9 +133,9 @@ test("the core paths match today's page, divergences excepted", async ({ page })
     // No banner on either page before a message arrives.
     expect(ported.alertCount).toBe(react.alertCount);
 
-    // The register's entries, in its own spelling.
-    expect(headingOf(ported)).toBeNull();
-    expect(fileNameOf(ported)).toBeNull();
+    // The session arrives on the socket, so the identity matches too.
+    expect(headingOf(ported)).toBe(headingOf(react));
+    expect(fileNameOf(ported)).toBe(fileNameOf(react));
 
     // The precondition every conditional slice reads, from this page's own tree.
     expect(
@@ -147,7 +147,7 @@ test("the core paths match today's page, divergences excepted", async ({ page })
         chrome: ported.inspector,
         exportSheet: ported.exportSheet,
       }),
-    ).toEqual({ complete: true, surfaces: [] });
+    ).toEqual({ complete: true, surfaces: ["block-list"] });
   } finally {
     await server.stop();
     copy.stop();

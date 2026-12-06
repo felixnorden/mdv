@@ -3,6 +3,9 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    // A mapper test renders the React arm as its fixture; the ported sources
+    // still import no React, and the bundle gate proves that closure.
+    "jsx": "react-jsx",
     "types": ["bun", "node", "vite/client"],
     // The kit's types are written for this flag; enabling it app-wide would
     // change 15 diagnostics outside the ported subtree, which is out of scope.

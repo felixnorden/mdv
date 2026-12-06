@@ -4,8 +4,9 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { judgeRegister, portableByRegister } from "./comparability.ts";
 import { engine } from "./engine.ts";
-import { loadRegister, scopeFor, type Hotspot } from "./mapping.ts";
+import { loadRegister } from "./mapping.ts";
 import type { RunDirectory } from "./summary.ts";
 
 const here = import.meta.dirname;
@@ -41,7 +42,8 @@ const bundle = (() => {
 })();
 
 const register = loadRegister(repo);
-const portable = (pair: Hotspot): boolean => scopeFor(pair, register).kind === "port";
+const comparability = judgeRegister(register);
+const portable = portableByRegister(register);
 
 const report =
   mode === "calibration"
@@ -56,6 +58,8 @@ const report =
 const summary = {
   mode: report.mode,
   runs: runs.map((run) => run.identity),
+  // Which paths compete and which were never in the contest, named by scope.
+  comparability,
   ...(report.mode === "calibration"
     ? {
         families: report.families,

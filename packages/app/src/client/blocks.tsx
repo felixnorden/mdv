@@ -1,8 +1,6 @@
 import {
-  DIAGNOSTIC_REASONS,
   MENTION_ATTR_REASON,
   type BlockId,
-  type DiagnosticReason,
   type DiagnosticsLevel,
   type WireBlock,
 } from "@mdv/core/protocol";
@@ -11,6 +9,7 @@ import { memo, useRef, type ReactNode } from "react";
 import { DiagramRegion } from "./diagram/region.tsx";
 import { HastNode, readTree, type HastElement, type HastNode as HastNodeType } from "./hast.tsx";
 import { IconButton } from "./system/controls.tsx";
+import { reasonOf } from "./mention-reason.ts";
 import { ReasonTooltip } from "./system/chrome.tsx";
 import { AlertIcon, CheckIcon, CopyIcon } from "./system/icons.tsx";
 
@@ -45,14 +44,6 @@ const withHeadingControl = (node: HastElement, element: ReactNode): ReactNode =>
 /** Only headings carry a control; links are plain links. */
 const decorate = (node: HastElement, element: ReactNode): ReactNode =>
   HEADING_TAGS.has(node.tagName) ? withHeadingControl(node, element) : element;
-
-const reasonOf = (value: unknown): DiagnosticReason | null => {
-  if (typeof value !== "string") return null;
-  for (const reason of DIAGNOSTIC_REASONS) {
-    if (reason === value) return reason;
-  }
-  return null;
-};
 
 /** At `off` an unresolved occurrence renders alone: no wrapper, no tooltip node. */
 const withMentionReason = (

@@ -1,0 +1,120 @@
+// @effect-diagnostics asyncFunction:off
+/**
+ * Slice 13's browser evidence: a replayed snapshot paints every block, in the
+ * same order and with the same text as today's page, and the register's entries
+ * price what the port does not paint yet. The affordance counts below also
+ * carry `divergence-debts.md`'s entries, so the debt stays visible.
+ *
+ * The ported arm is opened through its own config (`playwright.effect.config.ts`),
+ * outside `bun run check`.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+
+type DocumentFacts = {
+  readonly ids: readonly (string | null)[];
+  readonly text: string;
+  readonly headings: number;
+  readonly copyLinks: number;
+  readonly actions: number;
+  readonly placeholders: number;
+};
+
+const documentFacts = async (page: Page, url: string): Promise<DocumentFacts> => {
+  await page.goto(url);
+  await page.waitForSelector("#preview-document [data-block-id]", { state: "attached" });
+  // The session names the document in the same breath as the snapshot, so the
+  // reading surface is settled when its own blocks are.
+  return page.evaluate(() => {
+    const surface = document.querySelector("#preview-document");
+    if (surface === null) throw new Error("no reading surface");
+    // The image fallback prints the resolved reference where the port keeps the
+    // img, so its text is read separately and left out of the comparison.
+    const withoutPlaceholders = surface.cloneNode(true) as HTMLElement;
+    for (const node of withoutPlaceholders.querySelectorAll("[data-mdv-placeholder]")) {
+      node.remove();
+    }
+    const comparableText = (withoutPlaceholders.textContent ?? "").replaceAll(/\s+/gu, " ").trim();
+    return {
+      ids: [...surface.querySelectorAll("[data-block-id]")].map((node) =>
+        node.getAttribute("data-block-id"),
+      ),
+      text: comparableText,
+      headings: surface.querySelectorAll("h1").length,
+      copyLinks: surface.querySelectorAll("[data-mdv-copy-link]").length,
+      actions: surface.querySelectorAll("[data-mdv-actions]").length,
+      placeholders: surface.querySelectorAll("[data-mdv-placeholder]").length,
+    };
+  });
+};
+
+test("the replayed document paints every block with today's order and text", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    const react = await documentFacts(page, server.url);
+    const ported = await documentFacts(
+      page,
+      new URL("effect/index.html?arm=effect", server.url).href,
+    );
+
+    // Today's page really paints a document, so the comparison is not vacuous.
+    expect(react.ids.length).toBeGreaterThan(0);
+    expect(react.text.length).toBeGreaterThan(0);
+
+    expect(ported.ids).toEqual(react.ids);
+    // The text row is compared with the register's divergences excepted: the
+    // fallback's reference text is stripped from today's side above.
+    expect(ported.text).toBe(react.text);
+
+    // The toolbar owns the page's h1, so a document heading is demoted. The
+    // frame's own h1 lives in the header, outside this surface.
+    expect(ported.headings).toBe(0);
+    expect(react.headings).toBe(0);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});
+
+test("the register's affordance entries hold on both pages", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    const reactPage = await page.context().newPage();
+    const portedPage = await page.context().newPage();
+    await documentFacts(reactPage, server.url);
+    await documentFacts(portedPage, new URL("effect/index.html?arm=effect", server.url).href);
+
+    // Today's page paints the controls; the port paints none of them yet, and
+    // `docs/effect-ui/divergences.md` records each absence.
+    expect(await reactPage.locator("[data-mdv-copy-link]").count()).toBeGreaterThan(0);
+    expect(await reactPage.locator("[data-mdv-actions]").count()).toBeGreaterThan(0);
+    // The fallback replaces a broken image after its `error` event, so it is
+    // awaited rather than counted at once.
+    await expect
+      .poll(async () => reactPage.locator("[data-mdv-placeholder]").count())
+      .toBeGreaterThan(0);
+    expect(await portedPage.locator("[data-mdv-copy-link]").count()).toBe(0);
+    expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0);
+    expect(await portedPage.locator("[data-mdv-placeholder]").count()).toBe(0);
+
+    // A mapped Markdown link: today's page intercepts the click and asks the
+    // editor to open it, so the preview tab stays where it is. The port paints
+    // the same attribute and lets the browser navigate.
+    const reactUrl = reactPage.url();
+    await reactPage.locator('[data-mdv-link="markdown"]').first().click();
+    await reactPage.waitForTimeout(200);
+    expect(reactPage.url()).toBe(reactUrl);
+
+    await portedPage.locator('[data-mdv-link="markdown"]').first().click();
+    await portedPage.waitForLoadState("domcontentloaded");
+    expect(new URL(portedPage.url()).pathname.startsWith("/local/")).toBe(true);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});

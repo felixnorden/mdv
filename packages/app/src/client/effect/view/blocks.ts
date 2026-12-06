@@ -1,0 +1,101 @@
+// @effect-diagnostics unstableApiUsage:off
+// effect/ui* is @stability unstable API: the ported block list is the experiment.
+/**
+ * The ported block list: one wrapper per ordered block, the sanitised tree
+ * inside it, and the mention reason React already prints. It reads the wire's
+ * own blocks, so it never parses source text.
+ *
+ * A block that the wire marks as front matter paints nothing, as today; the
+ * order, not the map, decides what a reader sees.
+ */
+import {
+  MENTION_ATTR_REASON,
+  reasonPhrase,
+  type BlockId,
+  type DiagnosticsLevel,
+  type WireBlock,
+} from "@mdv/core/protocol";
+import type { Html } from "effect/ui/html";
+import type * as View from "effect/ui/View";
+
+import { readTree } from "../../hast-tree.ts";
+import { reasonOf } from "../../mention-reason.ts";
+import type { HastElement } from "../../hast-tree.ts";
+import type { PreviewState } from "../../store.ts";
+import { nodeView, type Decoration } from "../mapper.ts";
+
+/**
+ * The mention's tooltip anchor, with today's hidden node beside the occurrence.
+ * The reveal needs a message and a pointer edge, so the node starts hidden and
+ * stays hidden: `docs/effect-ui/divergence-debts.md` records that absence, with
+ * the assertion that will price it.
+ */
+const withMentionReason = <Msg>(
+  h: Html.H<Msg>,
+  node: HastElement,
+  element: View.Content<Msg>,
+  level: DiagnosticsLevel,
+): View.Content<Msg> => {
+  if (level === "off") return element;
+  const reason = reasonOf(node.properties?.[MENTION_ATTR_REASON]);
+  if (reason === null) return element;
+  return h.span.attr("class", "mdv-tooltip-anchor").children(
+    element,
+    h.span
+      .attr("class", "mdv-tooltip")
+      .attr("aria-hidden", "true")
+      .children(`Not expanded: ${reasonPhrase(reason)}.`),
+  );
+};
+
+/**
+ * One block: its wrapper and its tree. The caller filters front matter, so this
+ * function paints what it is handed and has no empty case.
+ */
+export const blockView = <Msg>(
+  h: Html.H<Msg>,
+  block: WireBlock,
+  level: DiagnosticsLevel,
+): View.Content<Msg> => {
+  const tree = readTree(block.hast);
+  const decorate: Decoration<Msg> = (node, element) => withMentionReason(h, node, element, level);
+  return (
+    h.div
+      // The key is the block's id, so a reorder moves this subtree and a patch
+      // with the same id keeps it.
+      .key(block.id)
+      .attr("data-block-id", block.id)
+      .children(...(tree ?? []).map((node) => nodeView(h, node, decorate)))
+  );
+};
+
+/** How one block becomes a node; the list is the only caller in production. */
+export type BlockRenderer = <Msg>(
+  h: Html.H<Msg>,
+  block: WireBlock,
+  level: DiagnosticsLevel,
+) => View.Content<Msg>;
+
+/**
+ * The order decides the list; a block the wire dropped is not painted. Each
+ * entry is keyed by the block's id and built lazily, so a one-block patch
+ * rebuilds one block and a reorder moves the same subtrees.
+ */
+export const blocksView = <Msg>(
+  h: Html.H<Msg>,
+  document: PreviewState,
+  render: BlockRenderer = blockView,
+): readonly View.Content<Msg>[] => {
+  const level = document.session?.diagnostics ?? "summary";
+  const painted: View.Content<Msg>[] = [];
+  for (const id of document.order as readonly BlockId[]) {
+    const block = document.blocks.get(id);
+    if (block === undefined) continue;
+    if (block.kind === "frontMatter") continue;
+    // `h.lazy` compares these arguments with `===`, and the wire keeps an
+    // untouched block's object across a patch, so `sameBlock`'s rule and this
+    // cache agree: one changed block, one rebuilt view.
+    painted.push(h.lazy(render, block, level));
+  }
+  return painted;
+};

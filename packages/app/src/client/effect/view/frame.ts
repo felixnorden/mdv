@@ -15,6 +15,7 @@ import type { Html } from "effect/ui/html";
 import { bannerSentence } from "../../export-copy.ts";
 import { bannerLandmark, skipLink, statusRegion } from "../controls.ts";
 import type { PortModel } from "../update.ts";
+import { blocksView } from "./blocks.ts";
 
 /**
  * Generic over the message so one view fits the component that composes it: the
@@ -62,10 +63,12 @@ export const frameView = <Msg>(h: Html.H<Msg>, port: PortModel) => {
                   children: bannerSentence(document.banner),
                 }),
             // The reading surface is the skip link's target, so it is a
-            // programmatic focus stop; the region inside it stays absent.
+            // programmatic focus stop; the blocks it holds paint from the
+            // replayed document.
             h.article
               .attrs({ id: "preview-document", tabindex: "-1" })
-              .attr("class", "preview-body"),
+              .attr("class", "preview-body")
+              .children(...blocksView(h, document)),
           ),
         ),
     );

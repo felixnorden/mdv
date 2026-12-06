@@ -10,7 +10,12 @@
  */
 import type { ServerMessage } from "@mdv/core/protocol";
 
-import { applyServerMessage, emptyPreviewState, type PreviewState } from "../store.ts";
+import {
+  applyServerMessage,
+  connectionOpened,
+  emptyPreviewState,
+  type PreviewState,
+} from "../store.ts";
 import { appearanceOf, identityOf, initModel, type FrameProps, type Model } from "./model.ts";
 
 /** The whole ported Model: the painted frame, and the document behind it. */
@@ -46,6 +51,15 @@ const fold = (frame: Model, props: FrameProps, document: PreviewState): Model =>
   appearance: appearanceOf({ seed: props.seed, session: document.session }),
   identity: identityOf(document.session, document),
 });
+
+/**
+ * A socket opened: the reducer's own connection rule clears the stale floor so
+ * a replayed frame is never dropped, and the frame re-derives from what is left.
+ */
+export const withConnection = (model: PortModel, props: FrameProps): PortModel => {
+  const document = connectionOpened(model.document);
+  return { document, frame: fold(model.frame, props, document) };
+};
 
 /**
  * One server message: the reducer first, then the fold only when the document

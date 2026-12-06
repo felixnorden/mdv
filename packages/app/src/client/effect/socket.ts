@@ -1,0 +1,29 @@
+/**
+ * The ported page's socket edge. It reuses the React arm's `connectClient`
+ * unchanged — same handshake, same retry schedule, same close handling — and
+ * sends one message to the mounted root per decoded frame.
+ *
+ * The `preview:patch` mark is the shared edge's own, written after `onMessage`
+ * returns, which is after the fold ran and before the next paint. That window
+ * is what the rule compares, so it must not be re-written here.
+ */
+import type { ServerMessage } from "@mdv/core/protocol";
+
+import { connectClient, type ClientSocket, type ConnectOptions } from "../socket.ts";
+import { FrameMessage, type FrameRoot } from "./mount.ts";
+
+/**
+ * One socket for one mounted root; the caller keeps it for the page's life. The
+ * connect seams pass through so a test can drive the edge without a server.
+ */
+export const connectPort = (
+  root: FrameRoot,
+  options: Omit<ConnectOptions, "onMessage" | "onOpen"> = {},
+): ClientSocket =>
+  connectClient({
+    ...options,
+    // A connection is a fact, not a server frame: the reducer's own
+    // `connectionOpened` scopes the stale-seq floor to this connection.
+    onOpen: () => root.send(FrameMessage.ConnectionOpened()),
+    onMessage: (message: ServerMessage) => root.send(FrameMessage.Received({ message })),
+  });

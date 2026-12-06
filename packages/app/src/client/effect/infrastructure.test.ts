@@ -11,7 +11,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { coreComplete, selectedSurface, surfacesLanded } from "./core-complete.ts";
-import { divergencesValid, parseDivergences } from "./divergences.ts";
+import {
+  debtsValid,
+  divergencesValid,
+  parseDebts,
+  parseDivergences,
+  parseScopeLines,
+  scopeLinesValid,
+} from "./divergences.ts";
 import { imperativeCalls, infrastructureItems } from "./infrastructure.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -105,11 +112,15 @@ describe("the core-complete proof", () => {
 describe("the divergence register", () => {
   const register = (): string =>
     readFileSync(path.join(repoRoot, "docs/effect-ui/divergences.md"), "utf8");
+  const debtsSource = (): string =>
+    readFileSync(path.join(repoRoot, "docs/effect-ui/divergence-debts.md"), "utf8");
 
   it("holds entries that each name a reason and a browser assertion", () => {
     const entries = parseDivergences(register());
 
     expect(entries.length).toBeGreaterThan(0);
+    // The signed checkpoint agreed two; a third is a re-signature, not a commit.
+    expect(entries.length).toBeLessThanOrEqual(2);
     expect(divergencesValid(entries)).toEqual({ ok: true, entries });
     for (const entry of entries) {
       expect(entry.source).toMatch(/^e2e-effect\/[a-z-]+\.spec\.ts$/u);
@@ -126,6 +137,85 @@ describe("the divergence register", () => {
         spelling(entry.assertion),
       );
     }
+  });
+
+  it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
+    const debts = parseDebts(debtsSource());
+
+    // Six debts and one scope line: the count is a record, not a description.
+    expect(debts).toHaveLength(6);
+    expect(debtsValid(debts)).toEqual({ ok: true, entries: debts });
+    // A debt names the slice that pays it; an unnamed owner is how a debt rots.
+    for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);
+    // A debt already in the register would be counted twice; the same holds
+    // inside the file, so the ids are compared across both tables too.
+    const registered = new Set(parseDivergences(register()).map((entry) => entry.id));
+    for (const debt of debts) expect(registered.has(debt.id)).toBe(false);
+
+    const scope = parseScopeLines(debtsSource());
+    expect(scope).toHaveLength(1);
+    expect(scopeLinesValid(scope)).toEqual({ ok: true, entries: scope });
+    expect(scope[0]?.scope).toContain("Out of Scope");
+    expect(scope[0]?.scope).toContain("plan v3");
+    // A scope line already in the register would record the same absence twice.
+    for (const line of scope) expect(registered.has(line.id)).toBe(false);
+    expect(new Set([...debts.map((debt) => debt.id), ...scope.map((line) => line.id)]).size).toBe(
+      debts.length + scope.length,
+    );
+  });
+
+  it("names a row whose column count changed", () => {
+    const six = "| `x` | a | b | c | `expect(1).toBe(1)` | extra |";
+    expect(() => parseDebts(`| a | b | c | d | e |\n${six}`)).toThrow(/6 cells/u);
+    expect(() => parseScopeLines(`## Scope decisions\n| a | b | c | d | e |`)).toThrow(/5 cells/u);
+  });
+
+  it("fails a scope line that loses its ruling or its price", () => {
+    const line = {
+      id: "scope",
+      differs: "one thing",
+      scope: 'Out of Scope — "Diagrams in the ported arm"',
+      assertion: 'expect(await portedPage.locator("[data-x]").count()).toBe(0)',
+    };
+    expect(scopeLinesValid([line])).toEqual({ ok: true, entries: [line] });
+    expect(scopeLinesValid([{ ...line, scope: "" }])).toEqual({ ok: false, id: "scope" });
+    expect(scopeLinesValid([{ ...line, assertion: "a sentence" }])).toEqual({
+      ok: false,
+      id: "scope",
+    });
+  });
+
+  it("fails a debt that loses its owner, its fixture or its price", () => {
+    const base = {
+      id: "x",
+      differs: "one thing",
+      owner: "15 — chrome regions",
+      fixture: "kitchen-sink.md",
+      assertion: 'expect(await portedPage.locator("[data-x]").count()).toBe(0)',
+    };
+
+    expect(debtsValid([base])).toEqual({ ok: true, entries: [base] });
+    expect(debtsValid([{ ...base, owner: "" }])).toEqual({
+      ok: false,
+      reason: "owner-missing",
+      id: "x",
+    });
+    expect(debtsValid([{ ...base, fixture: "" }])).toEqual({
+      ok: false,
+      reason: "fixture-missing",
+      id: "x",
+    });
+    expect(debtsValid([{ ...base, assertion: "" }])).toEqual({
+      ok: false,
+      reason: "assertion-missing",
+      id: "x",
+    });
+    // A sentence about an assertion is not an assertion.
+    expect(debtsValid([{ ...base, assertion: "hover the tooltip" }])).toEqual({
+      ok: false,
+      reason: "assertion-not-code",
+      id: "x",
+    });
   });
 
   it("fails an entry with a reason and no assertion", () => {

@@ -1,14 +1,15 @@
 // @effect-diagnostics asyncFunction:off
 /**
- * Slice 10's browser evidence: the ported page paints the frame and nothing
- * inside its reading surface. The ported arm is opened through its own config
+ * Slice 10's frame evidence, carried forward: the ported page paints the shell,
+ * the landmark and the reading surface, and slice 13's block list paints the
+ * replayed document inside it. The ported arm is opened through its own config
  * (`playwright.effect.config.ts`), outside `bun run check`.
  */
 import { expect, test } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e/preview-server.ts";
 
-test("the ported page paints the frame with its selected region empty", async ({ page }) => {
+test("the ported page paints the frame and the replayed document", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
@@ -27,9 +28,12 @@ test("the ported page paints the frame with its selected region empty", async ({
     await expect(page.locator("#effect-notice")).toHaveCount(1);
     await expect(page.locator("#effect-notice")).toBeHidden();
 
-    // The selected region is absent, not empty-looking: no block is painted at
-    // all in this slice.
-    expect(await page.locator("[data-block-id]").count()).toBe(0);
+    // The replayed document paints: each block is a wrapper inside the reading
+    // surface, and the wrapper holds the tree, not an empty box.
+    await page.waitForSelector("#preview-document [data-block-id]", { state: "attached" });
+    const blocks = page.locator("#preview-document [data-block-id]");
+    expect(await blocks.count()).toBeGreaterThan(0);
+    expect(await blocks.first().locator("*").count()).toBeGreaterThan(0);
   } finally {
     await server.stop();
     copy.stop();
