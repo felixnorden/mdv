@@ -14,6 +14,7 @@
     "vite.export.config.ts",
     "e2e",
     "e2e-a11y",
+    "e2e-arms",
     "../core/src/render/plugins.d.ts"
   ]
 }

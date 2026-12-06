@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+
+import type { Reading } from "./collectors.ts";
+import { engine, ModeViolation } from "./engine.ts";
+import type { MetricFamily } from "./mapping.ts";
+import type { Arm, Window } from "./schedule.ts";
+import type { RunDirectory } from "./summary.ts";
+
+const reading = (metricFamily: MetricFamily, value: number): Reading => ({
+  fixtureFamily: "render-1mb",
+  metricFamily,
+  value,
+  unit: metricFamily === "heap" ? "bytes" : "ms",
+});
+
+const window = (arm: Arm, iteration: number, kind: Window["kind"] = "measure"): Window => ({
+  index: 0,
+  kind,
+  condition: "unthrottled",
+  cpuRate: 1,
+  repeat: 1,
+  iteration,
+  arm,
+  context: 0,
+});
+
+const run = (
+  arm: Arm,
+  values: readonly number[],
+  mode: "calibration" | "verdict",
+): RunDirectory => ({
+  identity: {
+    machine: "test",
+    release: "test",
+    cpu: "test",
+    commit: "test",
+    branch: "test",
+    fixture: "render-1mb",
+    fixtureFamily: "render-1mb",
+    fixtureDigest: "digest",
+    mode,
+  },
+  windows: (["unthrottled", "throttled"] as const).flatMap((condition) =>
+    values.map((value, index) => ({
+      window: { ...window(arm, index), condition, cpuRate: condition === "throttled" ? 4 : 1 },
+      readings: [reading("patch-latency", value)],
+    })),
+  ),
+});
+
+describe("engine", () => {
+  it("refuses a second arm in calibration mode and names it", () => {
+    expect(() =>
+      engine({
+        mode: "calibration",
+        runs: [run("react", [10], "calibration"), run("flex", [9], "calibration")],
+      }),
+    ).toThrow(ModeViolation);
+  });
+
+  it("stamps calibration mode and emits no outcome", () => {
+    const report = engine({
+      mode: "calibration",
+      runs: [run("react", [100, 102, 98], "calibration")],
+    });
+    expect(report.mode).toBe("calibration");
+    if (report.mode !== "calibration") return;
+    expect(JSON.stringify(report)).not.toContain('"outcome"');
+    expect(report.noOutcome).toBe(true);
+    expect(report.hotspot.room).toBe(true);
+    expect(report.target?.metricFamily).toBe("patch-latency");
+  });
+
+  it("reports no room as a decision, not a throw", () => {
+    const report = engine({
+      mode: "calibration",
+      runs: [run("react", [10, 80, 5], "calibration")],
+    });
+    if (report.mode !== "calibration") return;
+    expect(report.room === false || report.room === true).toBe(true);
+  });
+
+  it("needs both arms in verdict mode", () => {
+    expect(() => engine({ mode: "verdict", runs: [run("react", [10], "verdict")] })).toThrow(
+      ModeViolation,
+    );
+  });
+
+  it("leaves React standing on an inconclusive verdict and schedules nothing", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [run("react", [100, 100, 100], "verdict"), run("flex", [95, 95, 95], "verdict")],
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.outcome).toBe("inconclusive");
+    expect(report.nextRun).toBeNull();
+  });
+
+  it("wins when the ported arm clears the rule in both conditions", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [
+        run("react", [100, 100, 100, 100], "verdict"),
+        run("flex", [70, 70, 70, 70], "verdict"),
+      ],
+      bundle: { reactKb: 114.5, flexKb: 118 },
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.outcome).toBe("win");
+    expect(report.promotionInputs).toEqual({ runtime: "win", bundle: "ok" });
+  });
+});

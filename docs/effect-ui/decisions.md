@@ -1,0 +1,189 @@
+---
+date: 2026-12-06T13:10:00.000Z
+slug: effect-ui
+kind: grilling-record
+session: qrspi-effect-ui
+git_commit: ca20102de02592483fe07565ff5bdeec151e3d44
+branch: feat/effect-ui
+repository: mdv
+status: settled
+inputs:
+  - .qrspi/research/20261206-effect-ui.md
+  - .qrspi/designs/20261206-effect-ui.md
+  - .qrspi/outlines/20261206-effect-ui.md
+  - .qrspi/plans/20261206-effect-ui.md
+---
+
+# Grilling Record: effect-ui
+
+Eight rounds on the pre-grilling QRSPI artifacts. Every decision below is settled and supersedes the corresponding statement in the design, outline or plan. The four input artifacts stay as the pre-grilling baseline; the next phases write new artifacts beside them.
+
+## Contradictions found
+
+1. No winner rule existed. The plan recorded runtime medians and stated they were "never enforced".
+2. Idiomatic Effect code, half the goal, had no deliverable. The only mention of the word was a lint pragma.
+3. The plan edited the React arm it measures against, and the existing React p95 baselines assume an untouched build.
+4. Markup-level DOM parity is unreachable once kit components render the controls.
+5. The harness landed after nine slices, and nothing tested the premise that React is slow where the plan claimed.
+
+## Decisions
+
+### Verdict
+
+| Decision         | Choice                                                                                               | Rejected                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------- | --------------------------- |
+| Decision rule    | Pre-registered in the plan before any run                                                            | Judge after the numbers     |
+| Regression guard | No worse than 10% on FCP, LCP, first-block paint, click-response                                     | Statistical test with alpha |
+| Win margin       | Median delta exceeds twice the larger arm's median absolute deviation on patch latency or scroll p95 | Any median delta counts     |
+| Bundle guard     | Ported entry no more than 15% above the React entry's initial JS                                     | Runtime only                |
+| Stability        | The deciding run repeats three times in one sitting; the verdict must hold in all three              | One run decides             |
+| Losing arm       | Both arms stay; deleting the loser is a follow-up plan                                               | Delete in this plan         |
+| Bundle size      | Counts in the verdict through the guard above                                                        | Not measured                |
+
+### Premise and order
+
+| Decision       | Choice                                                                                                                                                                                              | Rejected                     |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Calibration    | A zero slice builds the shared harness, measures the React arm alone, records the target, and estimates effort                                                                                      | Port first, measure later    |
+| Port condition | The port proceeds only if calibration leaves room inside the rule and the estimate fits the agreed cap                                                                                              | Port regardless              |
+| Stop rules     | Three: a second adapter module for the same concern, an exception list over the agreed count, calibration showing React already inside the target                                                   | Run to completion            |
+| Effort         | Slice zero returns a written estimate; the engineer signs the cap at the calibration checkpoint from real numbers; the plan is cut to the reading surface before porting if the estimate exceeds it | No estimate, cap guessed now |
+
+### Measurement
+
+| Decision       | Choice                                                                                                                      | Rejected                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Server cost    | Replay decides; the live server is a realism check                                                                          | Live only, replay only                      |
+| Replay seam    | Playwright WebSocket routing; no app edits in either arm                                                                    | In-app replay seam                          |
+| Frame capture  | Captured per run in a setup pass, replayed to both arms, not committed                                                      | Committed captures, per-iteration recapture |
+| First block    | Detected harness-side, no app mark, so the React arm stays byte-identical                                                   | Shared app mark                             |
+| Render metric  | First markdown painted is primary; FCP and LCP are context and never decide the verdict                                     | All three decide, drop LCP                  |
+| Interactivity  | Three gestures: inspector toggle, TOC jump, export open; the worst decides                                                  | Inspector toggle only                       |
+| Memory         | Forced GC before each heap read; deltas from the post-first-block snapshot                                                  | Directional only, drop memory               |
+| Fixtures       | Synthetic 1mb and 100kb plus kitchen-sink, plus one real repository document in the render family                           | Synthetic only                              |
+| Runs           | One server, one fixture copy and one browser per fixture; alternating arm order; one discarded warmup per arm; N = 20       | Single arm per session                      |
+| Review         | Independent reviewer exists check:a11y precedent; the deciding run is repeated, not distributed over days                   | CI-pinned runner, three days                |
+| Verdict record | Mechanical rule application over the run JSON; summary and verdict committed under the planning artifacts; raw runs ignored | Human-only verdict, commit all JSON         |
+
+### Interface and parity
+
+| Decision          | Choice                                                                                                                                                                                | Rejected                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Control strategy  | Kit components wherever they cover the control                                                                                                                                        | Exact markup rebuilt by hand      |
+| Parity definition | Same roles, accessible names, states, focus order and affordances, plus a committed divergence list; verified in the browser                                                          | Markup-level parity, no parity    |
+| Gaps              | Skip link, polite status region, count badge, banner landmark built from view primitives and infrastructure                                                                           | Raw HTML chunks, drop them        |
+| Styling           | Kit components receive the existing class recipes; daisyUI and the tokens stay the only stylesheet; design.md gains the rows                                                          | Kit styling owns the look         |
+| Imperative DOM    | The infrastructure module owns focus, scroll, inert, theme links and clipboard; each is listed and counted; the rubric hard dimension is "no imperative mutation of rendered content" | No DOM calls at all, allow freely |
+| Test vehicle      | effect/ui's own testing modules in the existing node environment, no new dependency                                                                                                   | Add jsdom, Playwright only        |
+| Component tests   | Ported unit tests at the pure level and in effect/ui's harness; Playwright owns DOM assertions                                                                                        | Static markup tests               |
+| a11y              | Out of scope for parity; one axe smoke run on the ported page as a guard                                                                                                              | Full parity suite                 |
+| Shipping          | Ported page is dev-gated and unreachable for readers until the verdict; its bytes are still in production builds                                                                      | Ship both pages immediately       |
+| Docs              | CHANGELOG, design.md rows, and the command lists in AGENTS.md and the README                                                                                                          | CHANGELOG and design.md only      |
+
+### Idiom
+
+| Decision      | Choice                                                                                                                                                               | Rejected                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Rubric home   | A committed rubric document beside the plan, each 0-2 anchor described, two dimensions hard                                                                          | Rubric as a plan section         |
+| Dimensions    | Model and update purity; Commands for effects; streams for server push; no imperative mutation of rendered content; unstable-API containment; readable decomposition | Proxy counts only                |
+| Hard failures | Model and update purity, and Commands for effects; a zero fails the slice gate; the rest is advisory                                                                 | All advisory, single final score |
+| Reviewer      | A fresh read-only reviewer per landed slice, scoring from the diff and the plan; verdicts committed                                                                  | Implementer self-score           |
+
+### Gates and dependency
+
+| Decision       | Choice                                                                                                                                                                                              | Rejected                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| check:effect   | Its own script, like check:a11y, outside root check; no CI job is added in this work — the ported arm replaces React if it wins, so CI adopts it only after the verdict                             | Add to root check, add a CI job now |
+| Design scans   | Extended to read attribute-class spellings in the ported sources in the same slice that lands markup, so the gate is never vacuous                                                                  | Accept the gap                      |
+| Bundle budget  | Per entry, enforced; the React figure keeps its value; a changed main-entry closure counts as a failed slice, isolated chunking first, re-record only as a last resort                              | Combined figure                     |
+| Devtools       | Dropped from the slice: providing it puts a provider and a MessageLog inside the measured entry; the dependency stays installed with a removal trigger if the port still does not use it at the end | Integrate dev-only                  |
+| effect version | Pinned at 4.2.0 for the experiment; upgrades are a separate change that keeps the adapter contract tests green                                                                                      | Allow bumps mid-port                |
+| Plan form      | One plan: calibration slices first, then port slices marked contingent, each with its own gate; a failed calibration ends the plan through its own stop rule and the verdict record says why        | Stop the plan at calibration        |
+
+## Consequences for the next phases
+
+- Design: replace markup parity with role-and-affordance parity and a divergence list; make calibration and the conditional port part of the solution shape; state the verdict rule, the idiom rubric and the replay seam as design decisions.
+- Structure: add the calibration and harness components, the two measurement modes, the rubric review step, and the divergence-list artifact; re-derive sequencing with slice zero first.
+- Plan: re-derive the slices from the new outline; the slice count and order change. No slice may reintroduce the five contradictions above.
+
+---
+
+# Round 2
+
+Second grilling, on the v2 artifacts. These decisions supersede any earlier row they touch.
+
+## Conflicts found inside v2
+
+1. LCP appears as a 10% guard input and as context-only, one line after the other.
+2. The frame capture pass has no line excluding it from the measured window.
+3. Repeat ordering is React-first in two of three repeats.
+4. The rubric declares the reviewer read-only; the plan has that reviewer committing verdicts.
+5. The real-document fixture is the living interface document, not a pinned copy.
+6. The dev gate is proved twice, at unit level and in the browser; kept deliberately, because on an empty subtree a working gate and a missing gate look the same.
+
+## Decisions
+
+### Port scope follows evidence
+
+| Decision            | Choice                                                                                                                              | Rejected                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Scope selection     | Calibration names the hotspot; a mapping table committed before calibration selects the ported scope                                | Fixed full surface                      |
+| Mapping commitment  | The table is written and committed before any calibration run, so scope cannot be chosen after the numbers                          | Decide at the checkpoint                |
+| No-port row         | A hotspot the client port cannot move ends the plan, and the report says where the cost lives                                       | Port the nearest path                   |
+| Hotspot selector    | The verdict engine computes it from calibration numbers; the table selects the scope                                                | Human judgement at the checkpoint       |
+| Always ported       | Ported page, mount and Model bridge, scoped type project, per-entry budget, dev gate, parity for ported paths, reducer parity, docs | Whole surface or nothing                |
+| Conditional surface | Block list, chrome, outline rail, export sheet, each selected by the hotspot path                                                   | Port everything once calibration passes |
+| Verdict scope       | Only metrics whose code path is ported enter the verdict; unported paths are marked not comparable                                  | Judge every metric                      |
+
+### Win rule
+
+| Decision     | Choice                                                                                       | Rejected                                       |
+| ------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Conditions   | Unthrottled and 4x CPU throttled, both required                                              | Unthrottled only                               |
+| Sample size  | N=20 unthrottled, N=10 throttled                                                             | N=20 everywhere                                |
+| Win size     | 20% on the hotspot metric in both conditions, plus the 2x MAD margin                         | Any stable win, 2x MAD alone                   |
+| Margins      | 2x MAD in both conditions; the 20% floor carries the smaller throttled sample                | 3x MAD when throttled                          |
+| Guard inputs | First-block paint and click-response only; FCP and LCP are printed context and never decide  | LCP decides                                    |
+| Bundle guard | 15% on the ported entry, unchanged                                                           | Runtime only                                   |
+| Inconclusive | React stays; the result is recorded and no automatic re-run happens                          | Re-run with a larger N, reopen the measurement |
+| Idiom veto   | A hard-dimension zero, or a hard-zero trend, blocks promotion even after a large runtime win | Runtime always decides                         |
+
+### Run method
+
+| Decision       | Choice                                                                                                                                          | Rejected                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Isolation      | A fresh browser context and page per measured iteration; the warmup in its own context; capture in its own context, outside any measured window | One context per fixture                        |
+| Ordering       | Four repeats ordered R-F, F-R, F-R, R-F, with arm order alternating every iteration                                                             | Three repeats, React-first twice               |
+| Reference arm  | The verdict uses fresh same-session runs of both arms; calibration numbers set only the target and the scope                                    | Reuse calibration numbers                      |
+| Room           | Detectable and worth winning: React's spread allows a 20% win to be seen, and its slowest family has headroom for the win to matter             | Detectability only, absolute budgets           |
+| Target numbers | No absolute budgets; headroom is judged and signed at the checkpoint with the numbers visible                                                   | Budgets committed now, reuse old p95 baselines |
+| Pinned fixture | A copy of a real document under `fixtures/pinned/` with origin and digest recorded beside it                                                    | Measure the living document                    |
+
+### Records and aftermath
+
+| Decision            | Choice                                                                                                | Rejected                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Verdict authorship  | The read-only reviewer returns text; the orchestrator commits it verbatim                             | Reviewer writes its own files |
+| Divergence register | The slice author writes entries, each with a reason and a browser assertion; the reviewer checks them | Reviewer authors them         |
+| Round-2 record      | Appended to this file as a new section                                                                | A second decisions file       |
+| After the verdict   | The harness becomes a single-arm regression bench with recorded budgets when the losing arm goes      | Retire the harness            |
+
+## Consequences
+
+- Design: the solution shape must make the port evidence-scoped and conditional, with the always-ported core named separately from the hotspot-selected surface; the veto and the two measurement conditions belong in Key Decisions.
+- Structure: the mapping table, the verdict engine, the two run conditions and the isolation rules become components with interfaces; sequencing starts from the committed mapping, not from a fixed surface list.
+- Plan: the contingent slices are selected by the mapping table; every port slice's verdict judges only its ported path; no slice may reintroduce the six conflicts above.
+
+---
+
+## Dependency trigger
+
+`@effect/ui-devtools@4.2.0` is installed and committed (`package.json` catalog, `packages/app`
+`devDependencies`, `bun.lock`). No slice may import it into a measured entry: providing its layer
+puts a `MessageLog` and a provider inside the entry that also builds the measured bundle.
+
+**Removal trigger:** if the port is promoted and no ported entry imports the package, remove the
+catalog entry, the `packages/app` devDependency and the lockfile record in the same change that
+promotes the port. If calibration ends the work, remove it with the harness additions. Recorded here
+rather than deferred to Slice 19, because the tree must not carry an undocumented dependency while
+the experiment runs.

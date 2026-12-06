@@ -1,0 +1,194 @@
+// The pre-registered rule, fixed in code before any deciding run. Every verdict
+// artefact quotes these constants, so a silent edit fails a test.
+import type { FixtureFamily, Hotspot, MetricFamily } from "./mapping.ts";
+import type { ConditionName } from "./schedule.ts";
+
+export const RULE = {
+  conditions: ["unthrottled", "throttled"],
+  iterations: { unthrottled: 20, throttled: 10 },
+  winPercent: 0.2,
+  madFactor: 2,
+  guards: { firstBlockPaint: 0.1, clickResponse: 0.1 },
+  contextOnly: ["fcp", "lcp"],
+  bundle: { guardPercent: 0.15, per: "entry" },
+  repeats: 4,
+  onInconclusive: "react-stays",
+} as const;
+
+export type Outcome = "win" | "loss" | "inconclusive" | "not-comparable";
+
+export type ArmStat = { readonly median: number; readonly mad: number };
+
+export type Comparison = {
+  readonly fixtureFamily: FixtureFamily;
+  readonly metricFamily: MetricFamily;
+  readonly comparable: boolean;
+  readonly conditions: Partial<Readonly<Record<ConditionName, { react: ArmStat; flex: ArmStat }>>>;
+};
+
+export type ContextComparison = {
+  readonly react: number;
+  readonly flex: number;
+};
+
+export type RuleInput = {
+  readonly hotspot: Hotspot;
+  readonly comparisons: readonly Comparison[];
+  readonly context?: Partial<Readonly<Record<"fcp" | "lcp", ContextComparison>>>;
+  readonly bundle: { readonly reactKb: number; readonly flexKb: number };
+  readonly repeatOutcomes?: readonly Outcome[];
+};
+
+export type Verdict = {
+  readonly outcome: Outcome;
+  readonly hotspot: Hotspot;
+  readonly reasons: readonly string[];
+  readonly compared: readonly string[];
+  readonly notComparable: readonly string[];
+  readonly context: Readonly<Record<string, ContextComparison & { readonly breach: boolean }>>;
+  readonly repeats: readonly Outcome[];
+  readonly rule: typeof RULE;
+};
+
+const label = (comparison: { fixtureFamily: string; metricFamily: string }): string =>
+  `${comparison.fixtureFamily}/${comparison.metricFamily}`;
+
+const guardLimit = (
+  metricFamily: "first-block-paint" | "gesture-latency",
+  reactMedian: number,
+): number =>
+  reactMedian *
+  (1 +
+    (metricFamily === "first-block-paint"
+      ? RULE.guards.firstBlockPaint
+      : RULE.guards.clickResponse));
+
+export const applyRule = (input: RuleInput): Verdict => {
+  const compared = input.comparisons.filter((comparison) => comparison.comparable);
+  const notComparable = input.comparisons.filter((comparison) => !comparison.comparable).map(label);
+  const reasons: string[] = [];
+
+  const context: Record<string, ContextComparison & { breach: boolean }> = {};
+  for (const [name, value] of Object.entries(input.context ?? {})) {
+    if (value === undefined) continue;
+    const breach = value.flex > value.react * (1 + RULE.guards.firstBlockPaint);
+    context[name] = { ...value, breach };
+  }
+
+  const deciding = compared.find(
+    (comparison) =>
+      comparison.fixtureFamily === input.hotspot.fixtureFamily &&
+      comparison.metricFamily === input.hotspot.metricFamily,
+  );
+  if (deciding === undefined) {
+    return {
+      outcome: "not-comparable",
+      hotspot: input.hotspot,
+      reasons: [
+        `the hotspot's own path is not comparable: ${input.hotspot.fixtureFamily}/${input.hotspot.metricFamily}`,
+        ...(notComparable.length === 0 ? [] : [`not comparable: ${notComparable.join(", ")}`]),
+      ],
+      compared: compared.map(label),
+      notComparable,
+      context,
+      repeats: input.repeatOutcomes ?? [],
+      rule: RULE,
+    };
+  }
+
+  const guards = [
+    { name: "first-block-paint", reason: "guard:firstBlockPaint" },
+    { name: "gesture-latency", reason: "guard:clickResponse" },
+  ] as const;
+  for (const guard of guards) {
+    const comparison = compared.find((candidate) => candidate.metricFamily === guard.name);
+    if (comparison === undefined) continue;
+    for (const condition of RULE.conditions) {
+      const stats = comparison.conditions[condition];
+      if (stats === undefined) {
+        reasons.push(`${guard.name} has no ${condition} reading`);
+        continue;
+      }
+      const limit = guardLimit(guard.name, stats.react.median);
+      if (stats.flex.median > limit) {
+        return {
+          outcome: "loss",
+          hotspot: input.hotspot,
+          reasons: [
+            `${guard.reason}: ${condition} ${stats.flex.median.toFixed(1)} exceeds ${limit.toFixed(1)}`,
+          ],
+          compared: compared.map(label),
+          notComparable,
+          context,
+          repeats: input.repeatOutcomes ?? [],
+          rule: RULE,
+        };
+      }
+    }
+  }
+
+  const bundleLimit = input.bundle.reactKb * (1 + RULE.bundle.guardPercent);
+  if (input.bundle.flexKb > bundleLimit) {
+    return {
+      outcome: "loss",
+      hotspot: input.hotspot,
+      reasons: [
+        `bundle: ${input.bundle.flexKb.toFixed(1)} KB exceeds ${bundleLimit.toFixed(1)} KB (1.15 x ${input.bundle.reactKb.toFixed(1)})`,
+      ],
+      compared: compared.map(label),
+      notComparable,
+      context,
+      repeats: input.repeatOutcomes ?? [],
+      rule: RULE,
+    };
+  }
+
+  let won = true;
+  for (const condition of RULE.conditions) {
+    const stats = deciding.conditions[condition];
+    if (stats === undefined) {
+      return {
+        outcome: "inconclusive",
+        hotspot: input.hotspot,
+        reasons: [`no ${condition} reading for the deciding metric`],
+        compared: compared.map(label),
+        notComparable,
+        context,
+        repeats: input.repeatOutcomes ?? [],
+        rule: RULE,
+      };
+    }
+    const floor = stats.react.median * (1 - RULE.winPercent);
+    const delta = stats.react.median - stats.flex.median;
+    const margin = RULE.madFactor * Math.max(stats.react.mad, stats.flex.mad);
+    if (stats.flex.median > floor) {
+      won = false;
+      reasons.push(
+        `shortfall:${condition} ${stats.flex.median.toFixed(1)} is not at or below ${floor.toFixed(1)} (20% win required)`,
+      );
+    } else if (delta <= margin) {
+      won = false;
+      reasons.push(
+        `shortfall:${condition} delta ${delta.toFixed(1)} does not clear 2 x MAD ${margin.toFixed(1)}`,
+      );
+    }
+  }
+
+  let outcome: Outcome = won ? "win" : "inconclusive";
+  if (input.repeatOutcomes !== undefined) {
+    if (input.repeatOutcomes.some((repeat) => repeat === "loss")) outcome = "loss";
+    else if (input.repeatOutcomes.some((repeat) => repeat !== "win")) outcome = "inconclusive";
+  }
+  if (outcome !== "win") reasons.push("stability: the verdict did not hold");
+
+  return {
+    outcome,
+    hotspot: input.hotspot,
+    reasons,
+    compared: compared.map(label),
+    notComparable,
+    context,
+    repeats: input.repeatOutcomes ?? [],
+    rule: RULE,
+  };
+};

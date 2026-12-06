@@ -80,3 +80,6 @@ test-results
 .pi
 
 .worktrees
+
+# Raw arm runs: the summary is committed beside the record, the runs are not.
+packages/app/bench/arms/

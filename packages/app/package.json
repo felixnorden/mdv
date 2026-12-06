@@ -32,6 +32,7 @@
     "@axe-core/playwright": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
+    "@effect/ui-devtools": "catalog:",
     "@effect/vitest": "catalog:",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
