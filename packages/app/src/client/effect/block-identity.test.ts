@@ -85,6 +85,7 @@ const Probe = Html.component({
     InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
     IssuesToggled: ($) => $.set(withPanelToggled($.model, "issues")),
     ChromeClosed: ($) => $.set(withChromeClosed($.model)),
+    ChromeDismissed: ($) => $.set(withChromeClosed($.model)),
     ExportOpened: ($) => $.set(withExportOpened($.model)),
     ExportDismissed: ($) => $.set(withExportDismissed($.model)),
     LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),

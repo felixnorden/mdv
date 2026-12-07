@@ -30,13 +30,16 @@ import { optionsForMode } from "../../display.ts";
 import { pageThemesFor } from "../../page-theme.ts";
 import { SCALE_PRESETS, WIDTH_PRESETS } from "../../view-presets.ts";
 import { glyph, widthGlyph } from "./icons.ts";
-import { MenuLayer, MenuTrigger } from "./layers.ts";
+import { LayerWatch, MenuTrigger } from "./layers.ts";
 
 /** The panel's own ids: stable, and named after what they label. */
 export const PANEL_ID = "preview-panel";
 export const PANEL_TITLE_ID = "preview-panel-title";
 export const APPEARANCE_GROUP_ID = "preview-panel-appearance";
 export const READING_GROUP_ID = "preview-panel-reading";
+
+/** The trigger a dismissed settings panel returns focus to. */
+export const INSPECTOR_TOGGLE = "[data-inspector-toggle]";
 
 /** The two lists' stable ids: the list, each row and the trigger read from one. */
 export const PAGE_THEME_MENU_ID = "preview-page-theme";
@@ -80,7 +83,8 @@ export const appearanceGroup = (h: Html.H<FrameMessage>, model: Model) => {
         onMove: (index) => FrameMessage.MenuMoved({ index }),
         onChoose: (value) => FrameMessage.MenuChosen({ value }),
         triggerMount: MenuTrigger({ menu: "pageTheme", open: open === "pageTheme" }),
-        layerMount: MenuLayer({
+        layerMount: LayerWatch({
+          kind: "menu",
           menu: "pageTheme",
           open: open === "pageTheme",
           active: model.menu.active,
@@ -103,7 +107,8 @@ export const appearanceGroup = (h: Html.H<FrameMessage>, model: Model) => {
         onMove: (index) => FrameMessage.MenuMoved({ index }),
         onChoose: (value) => FrameMessage.MenuChosen({ value }),
         triggerMount: MenuTrigger({ menu: "codeTheme", open: open === "codeTheme" }),
-        layerMount: MenuLayer({
+        layerMount: LayerWatch({
+          kind: "menu",
           menu: "codeTheme",
           open: open === "codeTheme",
           active: model.menu.active,
@@ -170,32 +175,54 @@ export const panelShell = (
   input: {
     readonly open: boolean;
     readonly children: readonly (View.Content<FrameMessage> | null)[];
+    readonly kind?: "panel" | "issues";
+    readonly id?: string;
+    readonly title?: string;
+    readonly titleId?: string;
+    readonly trigger?: string;
   },
 ) => {
   const { open } = input;
-  return h.div
+  const id = input.id ?? PANEL_ID;
+  const title = input.title ?? "Settings";
+  const titleId = input.titleId ?? PANEL_TITLE_ID;
+  const trigger = input.trigger ?? INSPECTOR_TOGGLE;
+  // The layer's own watch: focus in, Escape, a press outside and focus leaving
+  // are the same installation as a list's, so the two never disagree.
+  const mounted = h.div
     .attrs({
-      id: PANEL_ID,
+      id,
       role: "dialog",
-      "aria-labelledby": PANEL_TITLE_ID,
+      "aria-labelledby": titleId,
       "data-state": open ? "open" : "closed",
       hidden: open ? undefined : "",
     })
     .attr("class", "mdv-inspector")
-    .children(
-      h.div.attr("class", "mdv-inspector__head").children(
-        h.h2.attr("class", "mdv-inspector__title").attr("id", PANEL_TITLE_ID).children("Settings"),
-        iconButton(h, {
-          label: "Close",
-          // The head's own class joins the recipe, as today's control does.
-          class: `${ICON_BUTTON_CLASS} mdv-inspector__close`,
-          data: { "data-inspector-close": "true" },
-          children: [glyph(h, "close")],
-          on: FrameMessage.ChromeClosed(),
-        }),
-      ),
-      ...input.children,
+    .onMount(
+      LayerWatch({
+        kind: input.kind ?? "panel",
+        menu: null,
+        open,
+        active: 0,
+        count: 0,
+        values: [],
+        trigger,
+      }),
     );
+  return mounted.children(
+    h.div.attr("class", "mdv-inspector__head").children(
+      h.h2.attr("class", "mdv-inspector__title").attr("id", titleId).children(title),
+      iconButton(h, {
+        label: "Close",
+        // The head's own class joins the recipe, as today's control does.
+        class: `${ICON_BUTTON_CLASS} mdv-inspector__close`,
+        data: { "data-inspector-close": "true" },
+        children: [glyph(h, "close")],
+        on: FrameMessage.ChromeClosed(),
+      }),
+    ),
+    ...input.children,
+  );
 };
 
 /** What the panel reads, so the frame paints it in today's order: last child. */

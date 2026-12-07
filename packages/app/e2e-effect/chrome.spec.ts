@@ -276,3 +276,127 @@ test("the Appearance group's two lists match today's page", async ({ page }) => 
     copy.stop();
   }
 });
+
+/** How a page names the element focus sits on: its word, its id or its class. */
+const focusKey = (target: Page): Promise<string> =>
+  target.evaluate(() => {
+    const element = document.activeElement;
+    if (element === null || element === document.body) return "body";
+    const label = element.getAttribute("aria-label");
+    const id = element.getAttribute("id");
+    if (label !== null) return label;
+    if (id !== null && id !== "") return id;
+    return typeof element.className === "string" ? element.className : element.tagName;
+  });
+
+/** One page's answers to the shared dismissal, in order. */
+type Dismissal = {
+  readonly focusIn: string;
+  readonly escape: { readonly hidden: boolean; readonly focus: string };
+  readonly outside: { readonly hidden: boolean; readonly focus: string };
+  readonly focusOut: { readonly hidden: boolean; readonly focus: string };
+  readonly menuEscape: {
+    readonly listHidden: boolean;
+    readonly panel: string | null;
+    readonly focus: string;
+  };
+  readonly secondEscape: { readonly hidden: boolean; readonly focus: string };
+};
+
+const dismissalsOf = async (
+  target: Page,
+  url: string,
+  openPanel: (page: Page) => Promise<void>,
+): Promise<Dismissal> => {
+  await target.goto(url);
+  await target.waitForSelector(".preview-document");
+  await target.waitForSelector(".preview-title", { state: "attached" });
+  const panel = target.locator("#preview-panel");
+  const settings = target.getByRole("button", { name: "Settings", exact: true });
+  const code = target.locator('[data-theme-select="light"]');
+  const list = target.locator('[data-theme-select="light"] ~ [role="listbox"]');
+
+  await openPanel(target);
+  await expect(panel).toBeVisible();
+  // Focus enters the card on open, as today's card takes it.
+  const focusIn = await focusKey(target);
+
+  // Escape closes and returns focus to the trigger it came from.
+  await target.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const escape = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+
+  // A press on the reading surface closes it, and focus stays where the press
+  // put it.
+  await openPanel(target);
+  await expect(panel).toBeVisible();
+  await target.locator("#preview-document").click({ position: { x: 5, y: 5 } });
+  await expect(panel).toBeHidden();
+  const outside = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+
+  // Focus leaving the card closes it and keeps the destination.
+  await openPanel(target);
+  await expect(panel).toBeVisible();
+  await target.locator(".mdv-skip-link").focus();
+  await expect(panel).toBeHidden();
+  const focusOut = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+
+  // A list's Escape closes the list only and returns focus to its trigger;
+  // the panel stays open until the next Escape.
+  await openPanel(target);
+  await expect(panel).toBeVisible();
+  await code.focus();
+  await target.keyboard.press("ArrowDown");
+  await expect(list).toBeVisible();
+  await target.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  const menuEscape = {
+    listHidden: await list.isHidden(),
+    panel: await panel.getAttribute("data-state"),
+    focus: await focusKey(target),
+  };
+  await expect(panel).toBeVisible();
+  await target.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const secondEscape = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+  // Leave the card closed for the next case.
+  if (!(await panel.isHidden())) await settings.click();
+
+  return { focusIn, escape, outside, focusOut, menuEscape, secondEscape };
+};
+
+test("the panel's one dismissal closes it the same way on both pages", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+  const today = await page.context().newPage();
+
+  try {
+    const openPorted = async (target: Page): Promise<void> => {
+      await target.getByRole("button", { name: "Settings", exact: true }).click();
+    };
+    const openToday = async (target: Page): Promise<void> => {
+      await target.getByRole("button", { name: "Settings", exact: true }).click();
+    };
+
+    const ported = await dismissalsOf(page, portedUrl(server.url), openPorted);
+    const react = await dismissalsOf(today, new URL("index.html", server.url).href, openToday);
+
+    // One fact per line, so a difference names the behaviour it broke.
+    expect(ported.focusIn).toBe(react.focusIn);
+    expect(ported.focusIn).toBe("Close");
+    expect(ported.escape).toEqual(react.escape);
+    expect(ported.escape.focus).toBe("Settings");
+    expect(ported.outside).toEqual(react.outside);
+    expect(ported.outside.focus).toBe("preview-document");
+    expect(ported.focusOut).toEqual(react.focusOut);
+    expect(ported.focusOut.focus).toBe("mdv-skip-link");
+    expect(ported.menuEscape).toEqual(react.menuEscape);
+    expect(ported.menuEscape).toEqual({ listHidden: true, panel: "open", focus: "Code theme" });
+    expect(ported.secondEscape).toEqual(react.secondEscape);
+    expect(ported.secondEscape.focus).toBe("Settings");
+  } finally {
+    await today.close();
+    await server.stop();
+    copy.stop();
+  }
+});

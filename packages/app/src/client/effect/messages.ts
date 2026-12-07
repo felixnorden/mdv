@@ -17,6 +17,9 @@ export const FrameMessage = UiSchema.TaggedEnum({
   InspectorToggled: {},
   IssuesToggled: {},
   ChromeClosed: {},
+  // A shared dismissal: Escape, a press outside or focus leaving the layer,
+  // with the focus decision the page's own rule made at the event.
+  ChromeDismissed: { returnFocus: Schema.Boolean },
   ExportOpened: {},
   ExportDismissed: {},
   LineNumbersToggled: {},

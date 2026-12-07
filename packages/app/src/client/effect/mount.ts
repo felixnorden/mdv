@@ -41,7 +41,7 @@ import {
   type PortModel,
 } from "./update.ts";
 import { frameView } from "./view/frame.ts";
-import { menuTriggerSelector } from "./view/panel.ts";
+import { INSPECTOR_TOGGLE, menuTriggerSelector } from "./view/panel.ts";
 
 /**
  * The document holds the wire's blocks in a Map, so its Schema is the wire's
@@ -74,7 +74,20 @@ export const Frame = Html.component({
     // rendered tree changes, so there is no Command to issue.
     InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
     IssuesToggled: ($) => $.set(withPanelToggled($.model, "issues")),
-    ChromeClosed: ($) => $.set(withChromeClosed($.model)),
+    // Close returns focus to the panel's own trigger, as today's card does.
+    ChromeClosed: ($) => {
+      const selector = chromeTriggerOf($.model.frame.states.chrome);
+      const next = withChromeClosed($.model);
+      return next === $.model ? $.set(next) : $.set(next).run(FocusTrigger.make({ selector }));
+    },
+    // Escape, a press outside and focus leaving land here; the event decided
+    // whether the layer still held focus, so that decision travels with it.
+    ChromeDismissed: ($, { returnFocus }) => {
+      const selector = chromeTriggerOf($.model.frame.states.chrome);
+      const next = withChromeClosed($.model);
+      if (next === $.model) return $.set(next);
+      return returnFocus ? $.set(next).run(FocusTrigger.make({ selector })) : $.set(next);
+    },
     ExportOpened: ($) => $.set(withExportOpened($.model)),
     ExportDismissed: ($) => $.set(withExportDismissed($.model)),
     // The choices a reload remembers write beside their transition, and only
@@ -201,6 +214,10 @@ export const mountFrame = (deps: {
  * A session, delivered rather than remounted: one message, one render, and the
  * container is never replaced. Other messages take the socket's own path.
  */
+/** The toolbar trigger a panel returns focus to, by the slot it occupies. */
+const chromeTriggerOf = (chrome: PortModel["frame"]["states"]["chrome"]): string =>
+  chrome === "issues" ? "[data-issues-toggle]" : INSPECTOR_TOGGLE;
+
 /** The trigger a closed list returns focus to; a closed menu has none to name. */
 const triggerOf = (menu: PortModel["frame"]["menu"]["open"]): string =>
   menu === null ? "" : menuTriggerSelector(menu);
