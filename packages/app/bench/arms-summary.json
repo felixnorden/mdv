@@ -1,35 +1,13 @@
 {
-  "mode": "calibration",
+  "mode": "verdict",
   "runs": [
     {
       "machine": "darwin 27.2.0",
       "release": "27.2.0",
       "cpu": "Apple M1 Max",
-      "commit": "ca20102de02592483fe07565ff5bdeec151e3d44",
+      "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
       "branch": "feat/effect-ui",
-      "mode": "calibration",
-      "fixture": "fixtures/generated/1mb.md",
-      "fixtureFamily": "render-1mb",
-      "fixtureDigest": "1071a6a53c19a0f3b31f9e63ec4a7d3d56bf54b13839e8f1f4170fa84f1e9c54"
-    },
-    {
-      "machine": "darwin 27.2.0",
-      "release": "27.2.0",
-      "cpu": "Apple M1 Max",
-      "commit": "ca20102de02592483fe07565ff5bdeec151e3d44",
-      "branch": "feat/effect-ui",
-      "mode": "calibration",
-      "fixture": "fixtures/kitchen-sink.md",
-      "fixtureFamily": "kitchen-sink",
-      "fixtureDigest": "bee8c5bf12ed7da080cfd16aeab0b8640b21e0f8491d067d993e96fc4042979d"
-    },
-    {
-      "machine": "darwin 27.2.0",
-      "release": "27.2.0",
-      "cpu": "Apple M1 Max",
-      "commit": "ca20102de02592483fe07565ff5bdeec151e3d44",
-      "branch": "feat/effect-ui",
-      "mode": "calibration",
+      "mode": "verdict",
       "fixture": "fixtures/generated/100kb.md",
       "fixtureFamily": "render-100kb",
       "fixtureDigest": "3db00c92e7113f5faa826a33a91f3d13f8ad1405a96dc4699a45a5c111b929f0"
@@ -38,148 +16,2450 @@
       "machine": "darwin 27.2.0",
       "release": "27.2.0",
       "cpu": "Apple M1 Max",
-      "commit": "ca20102de02592483fe07565ff5bdeec151e3d44",
+      "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
       "branch": "feat/effect-ui",
-      "mode": "calibration",
+      "mode": "verdict",
       "fixture": "fixtures/pinned/design.md",
       "fixtureFamily": "pinned-document",
       "fixtureDigest": "1f1b43bc3398930043cd8c58723faf06acf1640df41aa2f0693575d0f671989c"
+    },
+    {
+      "machine": "darwin 27.2.0",
+      "release": "27.2.0",
+      "cpu": "Apple M1 Max",
+      "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+      "branch": "feat/effect-ui",
+      "mode": "verdict",
+      "fixture": "fixtures/generated/1mb.md",
+      "fixtureFamily": "render-1mb",
+      "fixtureDigest": "1071a6a53c19a0f3b31f9e63ec4a7d3d56bf54b13839e8f1f4170fa84f1e9c54"
+    },
+    {
+      "machine": "darwin 27.2.0",
+      "release": "27.2.0",
+      "cpu": "Apple M1 Max",
+      "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+      "branch": "feat/effect-ui",
+      "mode": "verdict",
+      "fixture": "fixtures/kitchen-sink.md",
+      "fixtureFamily": "kitchen-sink",
+      "fixtureDigest": "bee8c5bf12ed7da080cfd16aeab0b8640b21e0f8491d067d993e96fc4042979d"
     }
   ],
-  "families": [
+  "summaries": [
     {
-      "fixtureFamily": "render-1mb",
-      "metricFamily": "first-block-paint",
-      "median": 354.2499998807907,
-      "mad": 10.449999809265137
-    },
-    {
-      "fixtureFamily": "render-1mb",
-      "metricFamily": "patch-latency",
-      "median": 45.699999928474426,
-      "mad": 4.450000047683716
-    },
-    {
-      "fixtureFamily": "render-1mb",
-      "metricFamily": "scroll-p95",
-      "median": 16.799999999999955,
-      "mad": 0
-    },
-    {
-      "fixtureFamily": "kitchen-sink",
-      "metricFamily": "gesture-latency",
-      "median": 34.200000047683716,
-      "mad": 3.25
-    },
-    {
-      "fixtureFamily": "kitchen-sink",
-      "metricFamily": "scroll-p95",
-      "median": 16.800000000000182,
-      "mad": 0
-    },
-    {
-      "fixtureFamily": "render-100kb",
-      "metricFamily": "first-block-paint",
-      "median": 82.44999992847443,
-      "mad": 1.9499999284744263
-    },
-    {
-      "fixtureFamily": "render-100kb",
-      "metricFamily": "patch-latency",
-      "median": 35.39999997615814,
-      "mad": 1.75
-    },
-    {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "gesture-latency",
-      "median": 31.399999976158142,
-      "mad": 1.5
-    },
-    {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "heap",
-      "median": 155068,
-      "mad": 4
-    }
-  ],
-  "hotspot": {
-    "room": true,
-    "hotspot": {
-      "fixtureFamily": "pinned-document",
-      "metricFamily": "heap"
-    },
-    "roomValue": 155060,
-    "rejected": [],
-    "candidates": [
-      {
-        "fixtureFamily": "render-1mb",
-        "metricFamily": "first-block-paint",
-        "median": 354.2499998807907,
-        "mad": 10.449999809265137,
-        "roomValue": 333.35000026226044
-      },
-      {
-        "fixtureFamily": "render-1mb",
-        "metricFamily": "patch-latency",
-        "median": 45.699999928474426,
-        "mad": 4.450000047683716,
-        "roomValue": 36.799999833106995
-      },
-      {
-        "fixtureFamily": "render-1mb",
-        "metricFamily": "scroll-p95",
-        "median": 16.799999999999955,
-        "mad": 0,
-        "roomValue": 16.799999999999955
-      },
-      {
-        "fixtureFamily": "kitchen-sink",
-        "metricFamily": "gesture-latency",
-        "median": 34.200000047683716,
-        "mad": 3.25,
-        "roomValue": 27.700000047683716
-      },
-      {
-        "fixtureFamily": "kitchen-sink",
-        "metricFamily": "scroll-p95",
-        "median": 16.800000000000182,
-        "mad": 0,
-        "roomValue": 16.800000000000182
-      },
-      {
+      "mode": "verdict",
+      "identity": {
+        "machine": "darwin 27.2.0",
+        "release": "27.2.0",
+        "cpu": "Apple M1 Max",
+        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "branch": "feat/effect-ui",
+        "mode": "verdict",
+        "fixture": "fixtures/generated/100kb.md",
         "fixtureFamily": "render-100kb",
-        "metricFamily": "first-block-paint",
-        "median": 82.44999992847443,
-        "mad": 1.9499999284744263,
-        "roomValue": 78.55000007152557
+        "fixtureDigest": "3db00c92e7113f5faa826a33a91f3d13f8ad1405a96dc4699a45a5c111b929f0"
       },
-      {
-        "fixtureFamily": "render-100kb",
-        "metricFamily": "patch-latency",
-        "median": 35.39999997615814,
-        "mad": 1.75,
-        "roomValue": 31.899999976158142
+      "counts": {
+        "windows": 256,
+        "discarded": 32,
+        "measured": 480
       },
-      {
+      "metrics": [
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 85.25,
+          "mad": 3.25,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 32.09999990463257,
+          "mad": 2.2999998331069946,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 86.64999985694885,
+          "mad": 5.2499998807907104,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 33.049999952316284,
+          "mad": 2.700000047683716,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 234.14999985694885,
+          "mad": 19.25,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 45.10000002384186,
+          "mad": 4.25,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 229.69999992847443,
+          "mad": 17.100000023841858,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 43.14999997615814,
+          "mad": 2.7500001192092896,
+          "comparable": true
+        }
+      ],
+      "discarded": [
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 123.09999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 40.39999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 88.09999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 21.200000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 81.10000014305115,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 37.19999980926514,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 87.79999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 25.59999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 121.20000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 31.299999952316284,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 134.09999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 28.59999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 82.20000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 36.700000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 80.20000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 35.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 205.70000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 43.700000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 226.19999980926514,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 49.200000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 230,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 52.09999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 259.7000000476837,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 40.39999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 221.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 36.60000014305115,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 221.79999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 50.799999952316284,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 227.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 43.700000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "first-block-paint",
+          "value": 208.39999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-100kb",
+          "metricFamily": "patch-latency",
+          "value": 53.09999990463257,
+          "unit": "ms"
+        }
+      ]
+    },
+    {
+      "mode": "verdict",
+      "identity": {
+        "machine": "darwin 27.2.0",
+        "release": "27.2.0",
+        "cpu": "Apple M1 Max",
+        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "branch": "feat/effect-ui",
+        "mode": "verdict",
+        "fixture": "fixtures/pinned/design.md",
         "fixtureFamily": "pinned-document",
-        "metricFamily": "gesture-latency",
-        "median": 31.399999976158142,
-        "mad": 1.5,
-        "roomValue": 28.399999976158142
+        "fixtureDigest": "1f1b43bc3398930043cd8c58723faf06acf1640df41aa2f0693575d0f671989c"
+      },
+      "counts": {
+        "windows": 256,
+        "discarded": 48,
+        "measured": 720
+      },
+      "metrics": [
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 86.29999995231628,
+          "mad": 2.0499998331069946,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 35.25,
+          "mad": 3.450000047683716,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 155068,
+          "mad": 8,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 86.5,
+          "mad": 2.549999952316284,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 34.950000047683716,
+          "mad": 2.6999999284744263,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 155068,
+          "mad": 4,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 216.29999995231628,
+          "mad": 13.199999928474426,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 53.049999952316284,
+          "mad": 6.850000023841858,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 229700,
+          "mad": 62,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 239,
+          "mad": 23.949999928474426,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 52.199999928474426,
+          "mad": 5.349999904632568,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 229694,
+          "mad": 70,
+          "comparable": true
+        }
+      ],
+      "discarded": [
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 84.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 31,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 199500,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 83.70000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 31.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 155076,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 84,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 35.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 155052,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 90.39999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 36.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 155080,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 84.79999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 47.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 155068,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 81.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 33,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 155068,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 154,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 30.100000143051147,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 226952,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 98.70000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 86.79999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 156536,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 213,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 50.59999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 229700,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 262.59999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 107.10000014305115,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 229880,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 464.89999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 61.299999952316284,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 218184,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 223.79999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 55.80000019073486,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 229516,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 397.2000000476837,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 45.89999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 229672,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 235.59999990463257,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 56,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 229516,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 464.19999980926514,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 221.29999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 185692,
+          "unit": "bytes"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 300.2999999523163,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 71,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 229760,
+          "unit": "bytes"
+        }
+      ]
+    },
+    {
+      "mode": "verdict",
+      "identity": {
+        "machine": "darwin 27.2.0",
+        "release": "27.2.0",
+        "cpu": "Apple M1 Max",
+        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "branch": "feat/effect-ui",
+        "mode": "verdict",
+        "fixture": "fixtures/generated/1mb.md",
+        "fixtureFamily": "render-1mb",
+        "fixtureDigest": "1071a6a53c19a0f3b31f9e63ec4a7d3d56bf54b13839e8f1f4170fa84f1e9c54"
+      },
+      "counts": {
+        "windows": 256,
+        "discarded": 48,
+        "measured": 720
+      },
+      "metrics": [
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 369.25,
+          "mad": 10.199999928474426,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 46.14999997615814,
+          "mad": 4.5,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 16.799999999999955,
+          "mad": 0,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 368.7999999523163,
+          "mad": 12.25,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 46.85000002384186,
+          "mad": 4.949999928474426,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 16.799999999999955,
+          "mad": 1.1368683772161603e-13,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 1230.25,
+          "mad": 75.69999992847443,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 126.14999985694885,
+          "mad": 10.49999988079071,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 16.799999999999727,
+          "mad": 4.547473508864641e-13,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 1275.5000001192093,
+          "mad": 95.45000004768372,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 132.25,
+          "mad": 10.600000143051147,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 16.799999999999727,
+          "mad": 4.547473508864641e-13,
+          "comparable": true
+        }
+      ],
+      "discarded": [
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 362.30000019073486,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 52.60000014305115,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000068,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 396.2999999523163,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 41.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000045,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 362.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 43.700000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000045,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 372.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 37.200000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000045,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 361.2999999523163,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 47.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000045,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 367.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 44,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.799999999999955,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 358.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 55.799999952316284,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 383.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 59.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000045,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1200.3999998569489,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 132.69999980926514,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000273,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1155.6000001430511,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 122.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1431.5999999046326,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 127.79999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000273,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1259.7999999523163,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 143.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1409.4000000953674,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 186.70000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1428.6000001430511,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 152.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000273,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1110.9000000953674,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 113.29999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 1182.2999999523163,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 113.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000273,
+          "unit": "ms"
+        }
+      ]
+    },
+    {
+      "mode": "verdict",
+      "identity": {
+        "machine": "darwin 27.2.0",
+        "release": "27.2.0",
+        "cpu": "Apple M1 Max",
+        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "branch": "feat/effect-ui",
+        "mode": "verdict",
+        "fixture": "fixtures/kitchen-sink.md",
+        "fixtureFamily": "kitchen-sink",
+        "fixtureDigest": "bee8c5bf12ed7da080cfd16aeab0b8640b21e0f8491d067d993e96fc4042979d"
+      },
+      "counts": {
+        "windows": 256,
+        "discarded": 48,
+        "measured": 720
+      },
+      "metrics": [
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 67,
+          "mad": 1.5499999523162842,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 35.950000047683716,
+          "mad": 4.450000047683716,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "arm": "react",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 16.799999999999272,
+          "mad": 9.094947017729282e-13,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 67.05000007152557,
+          "mad": 1.8500001430511475,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 37.049999952316284,
+          "mad": 5.350000023841858,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "arm": "flex",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 16.800000000000182,
+          "mad": 0,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 147.29999995231628,
+          "mad": 6.900000095367432,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 57.14999997615814,
+          "mad": 4.149999976158142,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "arm": "react",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 16.799999999999272,
+          "mad": 9.094947017729282e-13,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 149.64999997615814,
+          "mad": 10.949999928474426,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 56.549999952316284,
+          "mad": 6.899999976158142,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "arm": "flex",
+          "condition": "throttled",
+          "samples": 40,
+          "median": 16.799999999999272,
+          "mad": 9.094947017729282e-13,
+          "comparable": true
+        }
+      ],
+      "discarded": [
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 118.29999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 85.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.799999999999272,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 66.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 35.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 79,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 36.799999952316284,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 65.20000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 33,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 62.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 38,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 66.19999980926514,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 42.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 66,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 37,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 63.700000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 33.700000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 134.40000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 57.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 138.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 52,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 177.29999995231628,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 56.80000019073486,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 179,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 64.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.799999999999272,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 141.30000019073486,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 55.200000047683716,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 170.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 64.39999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 148.39999985694885,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 50.90000009536743,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 177.70000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 103.70000004768372,
+          "unit": "ms"
+        },
+        {
+          "arm": "flex",
+          "condition": "throttled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.699999999999818,
+          "unit": "ms"
+        }
+      ]
+    }
+  ],
+  "comparability": {
+    "judged": [
+      {
+        "fixtureFamily": "render-1mb",
+        "metricFamily": "first-block-paint",
+        "comparable": true,
+        "scope": "core + block-list",
+        "reason": "the register selects block-list and that surface has landed"
+      },
+      {
+        "fixtureFamily": "render-100kb",
+        "metricFamily": "first-block-paint",
+        "comparable": true,
+        "scope": "core + block-list",
+        "reason": "the register selects block-list and that surface has landed"
+      },
+      {
+        "fixtureFamily": "render-1mb",
+        "metricFamily": "patch-latency",
+        "comparable": true,
+        "scope": "core + block-list",
+        "reason": "the register selects block-list and that surface has landed"
+      },
+      {
+        "fixtureFamily": "render-1mb",
+        "metricFamily": "scroll-p95",
+        "comparable": true,
+        "scope": "core + block-list",
+        "reason": "the register selects block-list and that surface has landed"
+      },
+      {
+        "fixtureFamily": "render-100kb",
+        "metricFamily": "patch-latency",
+        "comparable": true,
+        "scope": "core + block-list",
+        "reason": "the register selects block-list and that surface has landed"
       },
       {
         "fixtureFamily": "pinned-document",
         "metricFamily": "heap",
-        "median": 155068,
-        "mad": 4,
-        "roomValue": 155060
+        "comparable": true,
+        "scope": "core + block-list",
+        "reason": "the register selects block-list and that surface has landed"
+      }
+    ],
+    "skipped": [
+      {
+        "fixtureFamily": "kitchen-sink",
+        "metricFamily": "gesture-latency",
+        "comparable": false,
+        "scope": "core + chrome",
+        "reason": "the register selects chrome, which has not landed"
+      },
+      {
+        "fixtureFamily": "kitchen-sink",
+        "metricFamily": "scroll-p95",
+        "comparable": false,
+        "scope": "core + outline-rail",
+        "reason": "the register selects outline-rail, which has not landed"
+      },
+      {
+        "fixtureFamily": "pinned-document",
+        "metricFamily": "gesture-latency",
+        "comparable": false,
+        "scope": "core + export-sheet",
+        "reason": "the register selects export-sheet, which has not landed"
       }
     ]
   },
-  "room": true,
-  "target": {
-    "fixtureFamily": "pinned-document",
-    "metricFamily": "heap",
-    "value": 124054.40000000001
+  "verdict": {
+    "outcome": "inconclusive",
+    "hotspot": {
+      "fixtureFamily": "pinned-document",
+      "metricFamily": "heap"
+    },
+    "reasons": [
+      "shortfall:unthrottled 155068.0 is not at or below 124054.4 (20% win required)",
+      "shortfall:throttled 229694.0 is not at or below 183760.0 (20% win required)",
+      "stability: the verdict did not hold"
+    ],
+    "compared": [
+      "render-100kb/first-block-paint",
+      "render-100kb/patch-latency",
+      "pinned-document/heap",
+      "render-1mb/first-block-paint",
+      "render-1mb/patch-latency",
+      "render-1mb/scroll-p95"
+    ],
+    "notComparable": [
+      "pinned-document/first-block-paint",
+      "pinned-document/gesture-latency",
+      "kitchen-sink/first-block-paint",
+      "kitchen-sink/gesture-latency",
+      "kitchen-sink/scroll-p95"
+    ],
+    "context": {},
+    "repeats": ["inconclusive", "inconclusive", "inconclusive", "inconclusive"],
+    "rule": {
+      "conditions": ["unthrottled", "throttled"],
+      "iterations": {
+        "unthrottled": 20,
+        "throttled": 10
+      },
+      "winPercent": 0.2,
+      "madFactor": 2,
+      "guards": {
+        "firstBlockPaint": 0.1,
+        "clickResponse": 0.1
+      },
+      "contextOnly": ["fcp", "lcp"],
+      "bundle": {
+        "guardPercent": 0.15,
+        "per": "entry"
+      },
+      "repeats": 4,
+      "onInconclusive": "react-stays"
+    }
+  },
+  "promotionInputs": {
+    "runtime": "inconclusive",
+    "bundle": "ok"
   }
 }

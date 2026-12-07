@@ -3,8 +3,10 @@
 import type { FixtureFamily, Hotspot, MetricFamily } from "./mapping.ts";
 import { selectHotspot, type FamilyReading, type HotspotResult } from "./hotspot.ts";
 import { applyRule, RULE, type Comparison, type Verdict } from "./rule.ts";
-import type { ConditionName } from "./schedule.ts";
+import { REPEATS, type ConditionName } from "./schedule.ts";
+import { mad, median } from "./collectors.ts";
 import { statOf, summarise, type RunDirectory, type Summary } from "./summary.ts";
+import { repeatOutcomesOf, type RepeatReading } from "./rule.ts";
 
 export const CONDITIONS = ["unthrottled", "throttled"] as const;
 
@@ -214,6 +216,7 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
   // hotspot, so the rule records `not-comparable` without naming a pair that
   // took no part in the contest.
   const decidingPair = hotspot.room ? hotspot.hotspot : (compared[0] ?? null);
+  const repeats = repeatReadings(input.runs, decidingPair);
   const verdict = applyRule({
     hotspot:
       decidingPair === null
@@ -221,6 +224,9 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
         : { fixtureFamily: decidingPair.fixtureFamily, metricFamily: decidingPair.metricFamily },
     comparisons,
     bundle: input.bundle,
+    // The rule must hold in all four repeats. Absent a deciding pair there is
+    // nothing to hold, so the field stays undefined and the artefact says so.
+    ...(repeats.length === 0 ? {} : { repeatOutcomes: repeatOutcomesOf(repeats) }),
   });
   return {
     mode: "verdict",
@@ -229,6 +235,53 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
     promotionInputs: { runtime: verdict.outcome, bundle: bundleState },
     nextRun: null,
   };
+};
+
+/** The deciding pair's readings, one entry per repeat, both conditions each. */
+const repeatReadings = (
+  runs: readonly RunDirectory[],
+  pair: Hotspot | null,
+): readonly RepeatReading[] => {
+  if (pair === null) return [];
+  return REPEATS.map(({ repeat }) => {
+    const conditions: {
+      [K in ConditionName]?: {
+        react: { median: number; mad: number };
+        flex: { median: number; mad: number };
+      };
+    } = {};
+    for (const condition of CONDITIONS) {
+      const react = repeatStat(runs, pair, "react", condition, repeat);
+      const flex = repeatStat(runs, pair, "flex", condition, repeat);
+      if (react === null || flex === null) continue;
+      conditions[condition] = { react: { median: react.median, mad: react.mad }, flex };
+    }
+    return { repeat, conditions };
+  });
+};
+
+const repeatStat = (
+  runs: readonly RunDirectory[],
+  pair: Hotspot,
+  arm: "react" | "flex",
+  condition: ConditionName,
+  repeat: number,
+): { readonly median: number; readonly mad: number } | null => {
+  const values: number[] = [];
+  for (const run of runs) {
+    for (const windowRun of run.windows) {
+      if (windowRun.window.kind !== "measure") continue;
+      if (windowRun.window.arm !== arm) continue;
+      if (windowRun.window.condition !== condition) continue;
+      if (windowRun.window.repeat !== repeat) continue;
+      for (const reading of windowRun.readings) {
+        if (reading.fixtureFamily !== pair.fixtureFamily) continue;
+        if (reading.metricFamily !== pair.metricFamily) continue;
+        values.push(reading.value);
+      }
+    }
+  }
+  return values.length === 0 ? null : { median: median(values), mad: mad(values) };
 };
 
 const summaryStat = (

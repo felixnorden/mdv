@@ -48,6 +48,28 @@ const run = (
   ),
 });
 
+/** One run whose per-repeat values differ: the stability input's fixture. */
+const runByRepeat = (
+  arm: Arm,
+  perRepeat: readonly (readonly number[])[],
+  mode: "calibration" | "verdict",
+): RunDirectory => ({
+  ...run(arm, perRepeat.flat(), mode),
+  windows: (["unthrottled", "throttled"] as const).flatMap((condition) =>
+    perRepeat.flatMap((values, repeatIndex) =>
+      values.map((value, index) => ({
+        window: {
+          ...window(arm, index),
+          condition,
+          cpuRate: condition === "throttled" ? 4 : 1,
+          repeat: repeatIndex + 1,
+        },
+        readings: [reading("patch-latency", value)],
+      })),
+    ),
+  ),
+});
+
 /** One run with its throttled windows removed: a condition the session never measured. */
 const unthrottledOnly = (directory: RunDirectory): RunDirectory => ({
   ...directory,
@@ -113,13 +135,33 @@ describe("engine", () => {
     const report = engine({
       mode: "verdict",
       runs: [
-        run("react", [100, 100, 100, 100], "verdict"),
-        run("flex", [70, 70, 70, 70], "verdict"),
+        runByRepeat(
+          "react",
+          [
+            [100, 100],
+            [100, 100],
+            [100, 100],
+            [100, 100],
+          ],
+          "verdict",
+        ),
+        runByRepeat(
+          "flex",
+          [
+            [70, 70],
+            [70, 70],
+            [70, 70],
+            [70, 70],
+          ],
+          "verdict",
+        ),
       ],
       bundle: { reactKb: 114.5, flexKb: 118 },
       portable: () => true,
     });
     if (report.mode !== "verdict") return;
+    // The win needs all four repeats: one repeat is not a session.
+    expect(report.verdict.repeats).toEqual(["win", "win", "win", "win"]);
     expect(report.verdict.outcome).toBe("win");
     expect(report.promotionInputs).toEqual({ runtime: "win", bundle: "ok" });
   });
@@ -178,6 +220,73 @@ describe("engine", () => {
         bundle: { reactKb: 0, flexKb: 0 },
       }),
     ).toThrow(ModeViolation);
+  });
+
+  it("records the four repeats, and one repeat that misses is no win", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [
+        runByRepeat(
+          "react",
+          [
+            [100, 100],
+            [100, 100],
+            [100, 100],
+            [100, 100],
+          ],
+          "verdict",
+        ),
+        // Three repeats clear the rule, the third does not.
+        runByRepeat(
+          "flex",
+          [
+            [70, 70],
+            [70, 70],
+            [95, 95],
+            [70, 70],
+          ],
+          "verdict",
+        ),
+      ],
+      portable: () => true,
+      bundle: { reactKb: 114.5, flexKb: 120 },
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.repeats).toEqual(["win", "win", "inconclusive", "win"]);
+    expect(report.verdict.outcome).toBe("inconclusive");
+  });
+
+  it("wins when all four repeats clear the rule", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [
+        runByRepeat(
+          "react",
+          [
+            [100, 100],
+            [100, 100],
+            [100, 100],
+            [100, 100],
+          ],
+          "verdict",
+        ),
+        runByRepeat(
+          "flex",
+          [
+            [70, 70],
+            [70, 70],
+            [70, 70],
+            [70, 70],
+          ],
+          "verdict",
+        ),
+      ],
+      portable: () => true,
+      bundle: { reactKb: 114.5, flexKb: 120 },
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.repeats).toEqual(["win", "win", "win", "win"]);
+    expect(report.verdict.outcome).toBe("win");
   });
 
   it("judges a comparable pair even when the hotspot shows no room", () => {

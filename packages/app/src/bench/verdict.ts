@@ -60,6 +60,9 @@ const report =
 const summary = {
   mode: report.mode,
   runs: runs.map((run) => run.identity),
+  // Every median and MAD the verdict rests on, so a committed run is
+  // re-derivable without the raw window directories.
+  summaries: report.summaries,
   // Which paths compete and which were never in the contest, named by scope.
   comparability,
   ...(report.mode === "calibration"
@@ -76,7 +79,11 @@ writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
 if (report.mode === "verdict") {
   writeFileSync(
     verdictPath,
-    JSON.stringify({ ...report.verdict, promotionInputs: report.promotionInputs }, null, 2),
+    JSON.stringify(
+      { ...report.verdict, promotionInputs: report.promotionInputs, summaries: report.summaries },
+      null,
+      2,
+    ),
   );
 }
 process.stdout.write(

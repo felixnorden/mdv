@@ -55,6 +55,38 @@ export type Verdict = {
 const label = (comparison: { fixtureFamily: string; metricFamily: string }): string =>
   `${comparison.fixtureFamily}/${comparison.metricFamily}`;
 
+/**
+ * The hotspot's win test in one condition: the ported median must be at or below
+ * 80 % of React's, and clear 2 x MAD. One function, because the pooled verdict
+ * and the four-repeat stability input must apply the same rule.
+ */
+export type ArmPair = { readonly react: ArmStat; readonly flex: ArmStat };
+
+export const winIn = (stats: ArmPair): "win" | "shortfall" | "margin" => {
+  const floor = stats.react.median * (1 - RULE.winPercent);
+  if (stats.flex.median > floor) return "shortfall";
+  return stats.react.median - stats.flex.median <=
+    RULE.madFactor * Math.max(stats.react.mad, stats.flex.mad)
+    ? "margin"
+    : "win";
+};
+
+/** One repeat's readings for the deciding pair; both conditions are required. */
+export type RepeatReading = {
+  readonly repeat: number;
+  readonly conditions: Partial<Readonly<Record<ConditionName, { react: ArmStat; flex: ArmStat }>>>;
+};
+
+/** The stability input: the same win test, applied to each repeat on its own. */
+export const repeatOutcomesOf = (readings: readonly RepeatReading[]): readonly Outcome[] =>
+  readings.map((reading) => {
+    for (const condition of RULE.conditions) {
+      const stats = reading.conditions[condition];
+      if (stats === undefined || winIn(stats) !== "win") return "inconclusive";
+    }
+    return "win";
+  });
+
 const guardLimit = (
   metricFamily: "first-block-paint" | "gesture-latency",
   reactMedian: number,
@@ -169,12 +201,13 @@ export const applyRule = (input: RuleInput): Verdict => {
     const floor = stats.react.median * (1 - RULE.winPercent);
     const delta = stats.react.median - stats.flex.median;
     const margin = RULE.madFactor * Math.max(stats.react.mad, stats.flex.mad);
-    if (stats.flex.median > floor) {
+    const test = winIn(stats);
+    if (test === "shortfall") {
       won = false;
       reasons.push(
         `shortfall:${condition} ${stats.flex.median.toFixed(1)} is not at or below ${floor.toFixed(1)} (20% win required)`,
       );
-    } else if (delta <= margin) {
+    } else if (test === "margin") {
       won = false;
       reasons.push(
         `shortfall:${condition} delta ${delta.toFixed(1)} does not clear 2 x MAD ${margin.toFixed(1)}`,
