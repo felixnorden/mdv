@@ -7,9 +7,8 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { AXE_TAGS } from "./axe-tags.ts";
 import { openPanel, PANEL_TOGGLE } from "./panel.ts";
-
-const TAGS = ["wcag2a", "wcag2aa", "best-practice"];
 
 const PANEL_NAMES = [
   "Close",
@@ -132,7 +131,7 @@ test("the rendered page reports no structural axe violation", async ({ page }) =
     await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
 
-    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     console.log(`axe kitchen-sink: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
   } finally {
@@ -149,7 +148,7 @@ test("the TOC document keeps every landmark unique", async ({ page }) => {
     await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
 
-    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     console.log(`axe toc: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
   } finally {
@@ -168,7 +167,7 @@ test("a document that opens below h1 yields only the accepted heading-order find
     await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
 
-    const withHeadingOrder = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const withHeadingOrder = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     const accepted = withHeadingOrder.violations.filter(
       (finding) => finding.id === "heading-order",
     );
@@ -177,7 +176,7 @@ test("a document that opens below h1 yields only the accepted heading-order find
     );
 
     const results = await new AxeBuilder({ page })
-      .withTags(TAGS)
+      .withTags(AXE_TAGS)
       .disableRules(["heading-order"])
       .analyze();
     expect(results.violations).toEqual([]);
@@ -195,7 +194,7 @@ test("every panel control passes axe and shows a visible focus ring", async ({ p
     await page.waitForSelector("[data-block-id]");
     await expect(page.locator("#preview-panel")).toHaveAttribute("data-state", "open");
 
-    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     console.log(`axe panel: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
 
@@ -621,7 +620,7 @@ test("the panel closes on Escape, an outside click, and Close", async ({ page })
       expect(bottom).toBeLessThanOrEqual(800.5);
     }
 
-    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     console.log(`axe panel: ${results.violations.length} violations`);
     expect(results.violations).toEqual([]);
 

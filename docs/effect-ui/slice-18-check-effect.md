@@ -1,0 +1,87 @@
+---
+date: 2026-12-07T00:10:00.000Z
+slug: effect-ui
+kind: slice-verdict
+session: qrspi-effect-ui
+branch: feat/effect-ui
+status: committed
+design: .qrspi/designs/20261206-effect-ui-v3.md
+record: docs/effect-ui/decisions.md
+slice: 18
+plan: .qrspi/plans/20261206-effect-ui-v3.md
+---
+
+# Slice 18 — `check:effect` and the axe smoke run
+
+`bun run check:effect` runs the ported arm's own suites: a build of both pages,
+then one Playwright run over `e2e-effect/` with the smoke case among them. It
+stays outside `bun run check`, and no CI job runs it. The slice adds
+specifications and two script lines; it adds no behaviour and renames nothing on
+today's page.
+
+## What landed
+
+- `packages/app/package.json` `check:effect` = `bun run build:client && playwright test -c playwright.effect.config.ts`.
+- Root `package.json` `check:effect` = `bun run --filter '@mdv/preview' check:effect`.
+- `e2e-effect/smoke.spec.ts` — one axe run against the ported page, closed and
+  with the sheet open, over the registered tag set. It asserts that the scan
+  reached the page and found no violation of a registered rule. It makes no
+  parity claim.
+- `e2e-a11y/axe-tags.ts` — `AXE_TAGS`, the registered set, now read by
+  `e2e-a11y/a11y.spec.ts` and the smoke run, so the two cannot drift.
+- `src/client/effect/check-effect.test.ts` — four cases that read the two
+  `package.json` files, `playwright.effect.config.ts` and `.github/workflows/ci.yml`.
+- `docs/effect-ui/axe-smoke.json` — the smoke run's report, committed.
+
+## Dimension scores
+
+| #   | Dimension                                  | Score | Hard | Evidence                                                                                                                                                            |
+| --- | ------------------------------------------ | ----- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Model and update purity                    | **2** | yes  | Untouched: no ported Model or transition changed. The slice's own code reads files and runs axe; neither is a state transition.                                     |
+| 2   | Commands for effects                       | **2** | yes  | Untouched.                                                                                                                                                          |
+| 3   | Streams for server push                    | **2** |      | Untouched.                                                                                                                                                          |
+| 4   | No imperative mutation of rendered content | **1** |      | Untouched, so the count stays 23, all in `infrastructure.ts`. The smoke run reads the page and writes nothing to it.                                                |
+| 5   | Unstable-API containment                   | **2** |      | `check-effect.test.ts` and `smoke.spec.ts` import no `effect/ui*`; the gate adds no new reader of the unstable surface.                                             |
+| 6   | Readable decomposition                     | **2** |      | One gate case file, one smoke spec, one shared tag list, two script lines. The smoke's `settle` helper names the one browser fact the scan depends on and says why. |
+
+Escape-hatch count: **23**, unchanged. No hard zero.
+
+**verdict: pass** — the slice's diff adds specifications and two script lines.
+`check:effect` exits 0 with 22 specs.
+
+## Corrections to the plan
+
+- **The script builds both pages, not one.** The plan's snippet is
+  `vite build && playwright test …`. A bare `vite build` is the React pass only,
+  and the React build must run first: the effect build writes into the same
+  `dist/client` with `emptyOutDir: false`, and the ported suite also opens
+  today's page for comparison. `check:a11y`'s line is the precedent, so
+  `check:effect` is `bun run build:client && …`, which is both passes.
+- **There is no `scripts/check-effect.ts`.** The plan listed one; the `check:a11y`
+  precedent has no such file, and the plan's own snippet is the two script lines.
+  A script whose body is one command adds a file to read, not a fact to know.
+  The gate's shape is asserted in `check-effect.test.ts` instead.
+- **The scan reads the settled page.** Measured mid-fade, axe reports
+  `color-contrast` on both arms — the scrim is translucent while it arrives, so
+  bisected button and destination colours fall under the ratio against the
+  backdrop. Settled, both arms report zero. Scanning the settled page judges the
+  page instead of the transition, and the one browser fact is named in `settle`.
+- **The report is committed from the same code path.**
+  `AXE_SMOKE_RECORD=1 bun run check:effect` writes `docs/effect-ui/axe-smoke.json`;
+  otherwise the run attaches it to the test report. The file is the run's own
+  output, not a second reader of the page.
+
+## What the smoke run certifies, and what it does not
+
+It reports. AR-1's evidence stays `e2e-a11y/a11y.spec.ts` on today's page, and
+the record says so in its header. The two assertions are about the instrument:
+47 rules passed on the closed page and 33 with the sheet open, so a scan that
+matched nothing cannot pass as a clean page. Zero violations were found on the
+registered set. That is a guard against a regression, not a claim of parity or of
+accessibility — neither arm has been certified, and node-level review remains out
+of scope.
+
+## Conditions carried
+
+- `bun run check:effect` exits 0 (22 specs), `bun run check` is unchanged and
+  green, `.github/workflows/ci.yml` mentions no `check:effect`.

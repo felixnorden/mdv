@@ -460,3 +460,30 @@ The lesson worth keeping is the same one round 14 recorded from the other side: 
 "measured first" claim is only as wide as the code that was read. The lock was
 one file above the component that was inspected, and the a11y suite already said
 so — a suite the record had not been read against.
+
+## Round 17 — `check:effect` is a gate, not a verdict
+
+Slice 18 adds the ported arm's own check and one axe smoke run. Four rulings:
+
+- **The script builds both pages.** The plan's snippet was `vite build`, which is
+  the React pass alone; the ported build writes into the same output directory
+  with `emptyOutDir: false` and needs the React pass to have run, and the ported
+  suite opens today's page for comparison. `check:a11y`'s line is the precedent,
+  so the script is `bun run build:client && playwright test -c playwright.effect.config.ts`.
+- **No `scripts/check-effect.ts`.** The plan listed one; the precedent has none and
+  the plan's own snippet is two script lines. The gate's shape is asserted
+  instead — `check-effect.test.ts` reads both `package.json` files, the runner
+  config and `ci.yml`, and fails if any root script other than `check:effect`
+  chains it, or if CI mentions it.
+- **The smoke scans the settled page.** Measured mid-fade, axe reports
+  `color-contrast` on **both** arms: the scrim is translucent while it arrives, so
+  the colours behind it are measured against the backdrop. Settled, both arms
+  report nothing. The smoke waits for `document.getAnimations()` to finish, which
+  is a browser fact, not a sleep, and says why in the helper.
+- **The record comes out of the run.** `AXE_SMOKE_RECORD=1` writes
+  `docs/effect-ui/axe-smoke.json` from the spec itself; the default run attaches
+  the same JSON to the test report. One code path, one reader of the page.
+
+The gate certifies nothing. It asserts that the scan reached the page (47 and 33
+rules passed, zero violations) and reports; AR-1's evidence stays the a11y suite
+on today's page, and no accessibility parity is claimed.

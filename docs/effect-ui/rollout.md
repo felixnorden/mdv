@@ -109,7 +109,7 @@ add the assertion before it can claim parity:
 | 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; all seven paid | each assertion in its own suite               |
 | 16   | outline rail with one roving tab stop — landed as `9bc84b5`                                                                               | `rail.spec.ts`                                |
 | 17   | export sheet, four intents, inert, scroll lock, connection edges — **landed `cbcfbf2`, reviewed and fixed in `23cea14`**                  | `export.spec.ts`                              |
-| 18   | `check:effect` plus one axe smoke on the ported page                                                                                      | `bun run check:effect`                        |
+| 18   | `check:effect` plus one axe smoke on the ported page — landed `PENDING18`                                                                 | `bun run check:effect`                        |
 | 19   | the five open behaviours above, each with a new assertion                                                                                 | `behaviour.spec.ts`                           |
 | 20   | React deleted; docs, contract and register updated                                                                                        | `bun run check`, `check:bundle`, `check:a11y` |
 
