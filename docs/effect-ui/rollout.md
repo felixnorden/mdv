@@ -59,12 +59,12 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 
 ### Panels
 
-| what today's page has                                                                 | port has | proof today                      | owner |
-| ------------------------------------------------------------------------------------- | -------- | -------------------------------- | ----- |
-| inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press  | no       | `#preview-panel` (15 assertions) | 15    |
-| issues card `#preview-issues`, same panel recipe, reason list                         | no       | `#preview-issues`                | 15    |
-| export sheet `#preview-export`, four intents, destination, scrim, inert + scroll lock | no       | `#preview-export`                | 17    |
-| outline rail `.mdv-toc`, roving tab stop, one link per heading                        | no       | `.mdv-toc`                       | 16    |
+| what today's page has                                                                 | port has | proof today                               | owner |
+| ------------------------------------------------------------------------------------- | -------- | ----------------------------------------- | ----- |
+| inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press  | yes      | `chrome.spec.ts` (both arms, same fields) | —     |
+| issues card `#preview-issues`, same panel recipe, reason list                         | yes      | `chrome.spec.ts`, `issues.test.ts`        | —     |
+| export sheet `#preview-export`, four intents, destination, scrim, inert + scroll lock | no       | `#preview-export`                         | 17    |
+| outline rail `.mdv-toc`, roving tab stop, one link per heading                        | no       | `.mdv-toc`                                | 16    |
 
 ### Reading surface
 
@@ -92,7 +92,7 @@ add the assertion before it can claim parity:
 - runtime theme switching when a session changes mode;
 - clipboard failure feedback in the status region;
 - focus return after a sheet closes;
-- inspector focus-out dismissal.
+- ~~inspector focus-out dismissal~~ — asserted by `chrome.spec.ts`'s dismissal case.
 
 ## The sequence
 
@@ -115,9 +115,10 @@ imports, and the deletion needs everything else.
 
 ## The register, re-signed
 
-The signed checkpoint allowed 2 exceptions. The rollout closes both by
-implementation, so the register's cap must fall to 0 before React is deleted, and
-the seventh debt (`diagram-region`) is either paid or re-signed as out of scope.
+The signed checkpoint allowed 2 exceptions. The rollout closed both by
+implementation, so the register is empty, and the one scope line
+(`diagram-region`, which is a ruling rather than a debt) is either re-signed or
+left as the scope the plan set.
 That is a signature from the human, not an author's decision; it is requested in
 `cleanup.md` and recorded in `decisions.md`.
 
@@ -173,7 +174,7 @@ read one spelling. That module is inside the React entry's closure, so
 panel pull-in, up from 70.1. The growth is the slice's own work — `boot.ts`,
 `display.ts`, the panel, the two controls and the tables — not a dependency.
 
-Still open in 15c, and the reason the item stays open: the Appearance group's two
-dropdowns (with the listbox's ids, keyboard model and placement), and the
-dismissal the panel shares with them — focus in on open, focus back to the
-trigger, Escape, outside press, focus-out.
+Both halves are now landed: the Appearance group's two dropdowns with the
+listbox's ids, keyboard model and placement (`72aacbf`), and the one dismissal
+the panel, both lists and the issues card share — focus in on open, focus back to
+the trigger, Escape, outside press, focus-out (`acbb8c7`, `2baa8ff`).

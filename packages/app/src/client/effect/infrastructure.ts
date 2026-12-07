@@ -17,9 +17,10 @@ import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 import type { Placement } from "./model.ts";
 
 /**
- * The roles this module owns. The rubric's four remaining roles — focus
- * movement, scroll, the `inert` attribute, the clipboard — have no call yet:
- * each arrives with the slice that needs it. Two entries in the list are roles
+ * The roles this module owns. Every rubric role now has a call: focus movement,
+ * scroll, the `inert` attribute, the theme `<link>` swap and the clipboard are
+ * each used by the slice that needed them, and the layer roles came with the
+ * panel, its lists and the issues card. Two entries in the list are roles
  * whose function lives in a shared module the port reuses rather than copies
  * (`theme-link`, `image-fallback`); they are roles because the contact with the
  * document still happens, and the count is what this list exists for. `gate-chrome` is the container

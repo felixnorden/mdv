@@ -211,6 +211,11 @@ test("the Appearance group's two lists match today's page", async ({ page }) => 
       return placement;
     };
 
+    // Both names before the press, so the change is measured against them.
+    const themeBefore = {
+      ported: await page.locator("html").getAttribute("data-theme"),
+      today: await today.locator("html").getAttribute("data-theme"),
+    };
     const portedPlace = await place(page, '[data-page-theme-select="light"]');
     const todayPlace = await place(today, '[data-page-theme-select="light"]');
     expect(Math.round(portedPlace.top)).toBe(Math.round(todayPlace.top));
@@ -229,7 +234,9 @@ test("the Appearance group's two lists match today's page", async ({ page }) => 
     const portedTheme = await page.locator("html").getAttribute("data-theme");
     const todayTheme = await today.locator("html").getAttribute("data-theme");
     expect(portedTheme).toBe(todayTheme);
-    expect(portedTheme).not.toBe("mdv-light");
+    // The press moved the name it found, rather than leaving it where it was.
+    expect(portedTheme).not.toBe(themeBefore.ported);
+    expect(todayTheme).not.toBe(themeBefore.today);
     const portedPick = await page.evaluate(
       (key) => window.sessionStorage.getItem(key),
       PAGE_THEME_LIGHT_KEY,
@@ -292,15 +299,13 @@ const focusKey = (target: Page): Promise<string> =>
 /** One page's answers to the shared dismissal, in order. */
 type Dismissal = {
   readonly focusIn: string;
-  readonly escape: { readonly hidden: boolean; readonly focus: string };
-  readonly outside: { readonly hidden: boolean; readonly focus: string };
-  readonly focusOut: { readonly hidden: boolean; readonly focus: string };
-  readonly menuEscape: {
-    readonly listHidden: boolean;
-    readonly panel: string | null;
-    readonly focus: string;
-  };
-  readonly secondEscape: { readonly hidden: boolean; readonly focus: string };
+  // A field read after a passing `toBeHidden` could only be `true`, so the
+  // type carries the fact that can differ: where focus went.
+  readonly escape: { readonly focus: string };
+  readonly outside: { readonly focus: string };
+  readonly focusOut: { readonly focus: string };
+  readonly menuEscape: { readonly panel: string | null; readonly focus: string };
+  readonly secondEscape: { readonly focus: string };
 };
 
 const dismissalsOf = async (
@@ -324,7 +329,7 @@ const dismissalsOf = async (
   // Escape closes and returns focus to the trigger it came from.
   await target.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  const escape = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+  const escape = { focus: await focusKey(target) };
 
   // A press on the reading surface closes it, and focus stays where the press
   // put it.
@@ -332,14 +337,14 @@ const dismissalsOf = async (
   await expect(panel).toBeVisible();
   await target.locator("#preview-document").click({ position: { x: 5, y: 5 } });
   await expect(panel).toBeHidden();
-  const outside = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+  const outside = { focus: await focusKey(target) };
 
   // Focus leaving the card closes it and keeps the destination.
   await openPanel(target);
   await expect(panel).toBeVisible();
   await target.locator(".mdv-skip-link").focus();
   await expect(panel).toBeHidden();
-  const focusOut = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+  const focusOut = { focus: await focusKey(target) };
 
   // A list's Escape closes the list only and returns focus to its trigger;
   // the panel stays open until the next Escape.
@@ -351,14 +356,13 @@ const dismissalsOf = async (
   await target.keyboard.press("Escape");
   await expect(list).toBeHidden();
   const menuEscape = {
-    listHidden: await list.isHidden(),
     panel: await panel.getAttribute("data-state"),
     focus: await focusKey(target),
   };
   await expect(panel).toBeVisible();
   await target.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  const secondEscape = { hidden: await panel.isHidden(), focus: await focusKey(target) };
+  const secondEscape = { focus: await focusKey(target) };
   // Leave the card closed for the next case.
   if (!(await panel.isHidden())) await settings.click();
 
@@ -391,7 +395,8 @@ test("the panel's one dismissal closes it the same way on both pages", async ({ 
     expect(ported.focusOut).toEqual(react.focusOut);
     expect(ported.focusOut.focus).toBe("mdv-skip-link");
     expect(ported.menuEscape).toEqual(react.menuEscape);
-    expect(ported.menuEscape).toEqual({ listHidden: true, panel: "open", focus: "Code theme" });
+    // The list's Escape leaves the panel open: that is the fact the row carries.
+    expect(ported.menuEscape).toEqual({ panel: "open", focus: "Code theme" });
     expect(ported.secondEscape).toEqual(react.secondEscape);
     expect(ported.secondEscape.focus).toBe("Settings");
   } finally {
@@ -491,7 +496,7 @@ test("the issues card matches today's card, count and focus included", async ({ 
     expect(ported.count).toBe(react.count);
     expect(ported.count).toBe(3);
     expect(ported.focusAfterEscape).toBe(react.focusAfterEscape);
-    expect(ported.focusAfterEscape.startsWith("Issues, 3")).toBe(true);
+    expect(ported.focusAfterEscape).toBe("Issues, 3");
   } finally {
     await today.close();
     await server.stop();
