@@ -10,6 +10,7 @@
  */
 import type { ServerMessage } from "@mdv/core/protocol";
 
+import { outlineOf } from "../outline-derive.ts";
 import {
   applyServerMessage,
   connectionOpened,
@@ -96,10 +97,7 @@ export const withMessage = (
  * sheet holds the page.
  */
 const sameStates = (a: Model["states"], b: Model["states"]): boolean =>
-  a.chrome === b.chrome &&
-  a.exporting === b.exporting &&
-  a.lineNumbers === b.lineNumbers &&
-  a.outline === b.outline;
+  a.chrome === b.chrome && a.exporting === b.exporting && a.lineNumbers === b.lineNumbers;
 
 const withStates = (model: PortModel, states: Model["states"]): PortModel =>
   sameStates(model.frame.states, states) ? model : { ...model, frame: { ...model.frame, states } };
@@ -243,3 +241,52 @@ export const withCodeThemeSet = (model: PortModel, code: Model["code"]): PortMod
   code.light === model.frame.code.light && code.dark === model.frame.code.dark
     ? model
     : { ...model, frame: { ...model.frame, code } };
+
+/* The rail's two identities. The rows stay derived from the document, so this
+   holds only which row is at the reading line and which one the tab stop sits
+   on; the same pair costs no render. */
+const sameRail = (a: Model["rail"], b: Model["rail"]): boolean =>
+  a.active === b.active && a.focused === b.focused;
+
+const withRail = (model: PortModel, rail: Model["rail"]): PortModel =>
+  sameRail(model.frame.rail, rail) ? model : { ...model, frame: { ...model.frame, rail } };
+
+/** The section at the reading line, as the mount measured it. */
+export const withRailActive = (model: PortModel, id: string | null): PortModel =>
+  withRail(model, { ...model.frame.rail, active: id });
+
+/** The row holding focus; a row's own focus message repeats this id. */
+export const withRailFocused = (model: PortModel, id: string | null): PortModel =>
+  withRail(model, { ...model.frame.rail, focused: id });
+
+/**
+ * The rail's four keys, with today's arithmetic: the move starts at the focused
+ * row (or the first while none is focused), clamps to the ends, and any other
+ * key changes nothing. The rows are re-derived here because the Model keeps only
+ * identities, never a second copy of the outline.
+ */
+export const withRailKey = (model: PortModel, key: string): PortModel => {
+  const entries = outlineOf(model.document.order, model.document.blocks);
+  if (entries.length === 0) return model;
+
+  const last = entries.length - 1;
+  const focused = model.frame.rail.focused;
+  const from = Math.max(
+    0,
+    entries.findIndex((entry) => entry.id === focused),
+  );
+  const to =
+    key === "ArrowDown"
+      ? Math.min(from + 1, last)
+      : key === "ArrowUp"
+        ? Math.max(from - 1, 0)
+        : key === "Home"
+          ? 0
+          : key === "End"
+            ? last
+            : null;
+  if (to === null) return model;
+
+  const next = entries[to];
+  return next === undefined ? model : withRailFocused(model, next.id);
+};

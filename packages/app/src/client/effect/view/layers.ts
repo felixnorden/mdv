@@ -18,8 +18,11 @@ import {
   focusLayer,
   installLayerWatch,
   installMenuTrigger,
+  installRailKeys,
   scrollActiveOption,
+  watchRailActive,
   type LayerRequest,
+  type RailRequest,
 } from "../infrastructure.ts";
 import { FrameMessage } from "../messages.ts";
 import type { MenuName } from "../model.ts";
@@ -126,6 +129,57 @@ export const LayerWatch = Mount.makeStream(
               ),
             )
           : Stream.empty,
+      ),
+    ),
+);
+
+/** One rail request, as the message the frame's update answers. */
+const railMessageOf = (request: RailRequest): FrameMessage => {
+  switch (request.type) {
+    case "key":
+      return FrameMessage.RailKeyPressed({ key: request.key });
+    case "focus":
+      return FrameMessage.RailFocused({ id: request.id });
+    case "navigate":
+      return FrameMessage.RailNavigated({ id: request.id });
+  }
+};
+
+/**
+ * The rail's own mount: its keys, its roving focus and the reading line's
+ * measurement, installed on the nav while it renders. The update owns the
+ * arithmetic and the scroll; this mount only turns the page's events into
+ * messages, and a changed outline restarts both watchers.
+ */
+export const RailWatch = Mount.makeStream(
+  "RailWatch",
+  {
+    args: Schema.Struct({
+      entries: Schema.Array(
+        Schema.Struct({ id: Schema.String, text: Schema.String, level: Schema.Finite }),
+      ),
+    }),
+  },
+  (node: HTMLElement, args, changes) =>
+    Stream.concat(Stream.make(args), changes).pipe(
+      Stream.switchMap((current) =>
+        Stream.callback<FrameMessage>((queue) =>
+          Effect.acquireRelease(
+            Effect.sync(() => {
+              const releaseKeys = installRailKeys(node, (request) =>
+                offer(queue, railMessageOf(request)),
+              );
+              const releaseActive = watchRailActive(current.entries, (id) =>
+                offer(queue, FrameMessage.RailActive({ id })),
+              );
+              return () => {
+                releaseKeys();
+                releaseActive();
+              };
+            }),
+            (release) => Effect.sync(release),
+          ),
+        ),
       ),
     ),
 );

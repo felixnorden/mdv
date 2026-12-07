@@ -133,7 +133,6 @@ describe("initModel", () => {
       chrome: "none",
       exporting: false,
       lineNumbers: false,
-      outline: false,
     });
     expect(first.view).toEqual(frameProps().view);
   });

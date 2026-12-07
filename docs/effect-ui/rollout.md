@@ -64,7 +64,7 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 | inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press  | yes      | `chrome.spec.ts` (both arms, same fields) | —     |
 | issues card `#preview-issues`, same panel recipe, reason list                         | yes      | `chrome.spec.ts`, `issues.test.ts`        | —     |
 | export sheet `#preview-export`, four intents, destination, scrim, inert + scroll lock | no       | `#preview-export`                         | 17    |
-| outline rail `.mdv-toc`, roving tab stop, one link per heading                        | no       | `.mdv-toc`                                | 16    |
+| outline rail `.mdv-toc`, roving tab stop, one link per heading                        | yes      | `rail.spec.ts` (both arms, one run)       | —     |
 
 ### Reading surface
 
@@ -103,7 +103,7 @@ add the assertion before it can claim parity:
 | 15c  | view state and panel landed `c90c131`, `3e1d85c`; dropdowns landed `72aacbf`; dismissal landed `acbb8c7`                                  | a panel fidelity case, `chrome.spec.ts`       |
 | 15d  | issues card, blocked by the shared dismissal — landed `2baa8ff`                                                                           | the same files                                |
 | 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; all seven paid | each assertion in its own suite               |
-| 16   | outline rail with one roving tab stop                                                                                                     | `rail.spec.ts`                                |
+| 16   | outline rail with one roving tab stop — **landed as `feat(effect-ui): the outline rail renders one roving tab stop (rollout 16)`**        | `rail.spec.ts`                                |
 | 17   | export sheet, four intents, inert and scroll lock                                                                                         | `export.spec.ts`                              |
 | 18   | `check:effect` plus one axe smoke on the ported page                                                                                      | `bun run check:effect`                        |
 | 19   | the six behaviours above, each with a new assertion                                                                                       | `behaviour.spec.ts`                           |

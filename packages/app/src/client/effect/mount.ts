@@ -10,11 +10,14 @@ import { Effect, Schema, type Scope } from "effect";
 import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
+import { outlineOf } from "../outline-derive.ts";
 import {
   ChooseCodeTheme,
   ChoosePageTheme,
+  FocusRailRow,
   FocusTrigger,
   PlaceMenu,
+  ScrollHeading,
   WriteAxes,
   WriteLineNumbers,
   WriteSheets,
@@ -38,6 +41,9 @@ import {
   withPageThemeSet,
   withPanelToggled,
   withPresetChanged,
+  withRailActive,
+  withRailFocused,
+  withRailKey,
   type PortModel,
 } from "./update.ts";
 import { frameView } from "./view/frame.ts";
@@ -180,6 +186,25 @@ export const Frame = Html.component({
             WriteSheets.make({ ids: next.frame.code, session: $.model.document.session }),
           );
     },
+    // A rail key moves the roving identity in the Model; the row's focus is the
+    // one effect, and it is issued only when the identity actually moved.
+    RailKeyPressed: ($, { key }) => {
+      const next = withRailKey($.model, key);
+      if (next === $.model) return $.set(next);
+      const entries = outlineOf($.model.document.order, $.model.document.blocks);
+      const index = entries.findIndex((entry) => entry.id === next.frame.rail.focused);
+      return index < 0 ? $.set(next) : $.set(next).run(FocusRailRow.make({ index }));
+    },
+    // A row's own focus (from Tab or the command above) lands here; the same id
+    // returns the same Model, so the command's own focus is not a second render.
+    RailFocused: ($, { id }) => $.set(withRailFocused($.model, id)),
+    // The section at the reading line, measured where the document lives.
+    RailActive: ($, { id }) => $.set(withRailActive($.model, id)),
+    // A row's activation is the heading scroll, with the session's preference.
+    RailNavigated: ($, { id }) =>
+      $.set($.model).run(
+        ScrollHeading.make({ id, smooth: $.model.document.session?.smoothScroll ?? true }),
+      ),
   },
   head: ({ model }) => [Head.title(model.frame.identity.title)],
   view: frameView,

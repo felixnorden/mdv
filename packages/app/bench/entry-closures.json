@@ -122,6 +122,7 @@
       "packages/app/src/client/presets.ts",
       "packages/app/src/client/inspector.tsx",
       "packages/app/src/client/outline-derive.ts",
+      "packages/app/src/client/outline-live.ts",
       "packages/app/src/client/outline.ts",
       "packages/app/src/client/system/toc.tsx",
       "packages/app/src/client/toolbar.tsx",
@@ -147,7 +148,7 @@
   },
   "effect": {
     "arm": "flex",
-    "recordedKb": 82.115234375,
+    "recordedKb": 97.0791015625,
     "growthFactor": 1.15
   }
 }

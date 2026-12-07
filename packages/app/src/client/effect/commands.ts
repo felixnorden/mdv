@@ -18,8 +18,11 @@ import { optionsForMode, withTheme, type Display } from "../display.ts";
 import { setPageTheme } from "../page-theme.ts";
 import { sheetLinks } from "../session.ts";
 import {
+  focusRailRow,
   focusSelector,
   placeLayer,
+  railElement,
+  scrollToHeading,
   writeAxes,
   writeLineNumbers,
   writeThemeSheets,
@@ -122,4 +125,27 @@ export const WriteSheets = Command.make(
       const display = displayOf(ids);
       if (display !== null) writeThemeSheets(document, sheetLinks(display, session));
     }).pipe(Effect.as(Component.noop)),
+);
+
+/**
+ * The rail's roving tab stop moved: focus that row, as today's rail focuses it
+ * from its own key handler. The Model decided the index; this command only
+ * performs the move.
+ */
+export const FocusRailRow = Command.make(
+  "FocusRailRow",
+  { args: { index: Schema.Finite } },
+  ({ index }) =>
+    Effect.sync(() => {
+      const rail = railElement(document);
+      if (rail !== null) focusRailRow(rail, index);
+    }).pipe(Effect.as(Component.noop)),
+);
+
+/** A row was activated: today's heading scroll, with the session's preference. */
+export const ScrollHeading = Command.make(
+  "ScrollHeading",
+  { args: { id: Schema.String, smooth: Schema.Boolean } },
+  ({ id, smooth }) =>
+    Effect.sync(() => scrollToHeading(id, smooth)).pipe(Effect.as(Component.noop)),
 );

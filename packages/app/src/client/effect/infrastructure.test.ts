@@ -49,9 +49,11 @@ describe("the imperative-DOM role", () => {
       "layer-placement",
       "layer-trigger",
       "layer-dismissal",
+      "rail-keys",
+      "rail-active",
     ]);
-    // Fourteen roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(14);
+    // Sixteen roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(16);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -62,11 +64,13 @@ describe("the imperative-DOM role", () => {
     // The citable count: a lookup, two writes in `showNotice`, the content
     // click listener's status lookup, the tooltip's two attribute writes and
     // its revealed-node lookup, the trigger's two row lookups, the layer's two
-    // focus lookups and its scroll lookup (two hits on one line), and the
-    // trigger a dismissal returns focus to. `writeAxes` calls the page's own
-    // `applyView`, the stored presets go through `Storage.setItem`, and every
-    // listener is added rather than touching the tree, so none adds a hit here.
-    expect(hits).toHaveLength(16);
+    // focus lookups and its scroll lookup (two hits on one line), the trigger a
+    // dismissal returns focus to, and the rail row's focus. `writeAxes` calls
+    // the page's own `applyView`, the stored presets go through
+    // `Storage.setItem`, the heading scroll reuses today's `scrollToHeading`,
+    // and every listener is added rather than touching the tree, so none adds a
+    // hit here.
+    expect(hits).toHaveLength(17);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }

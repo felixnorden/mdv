@@ -53,6 +53,7 @@ const modelOf = (testCase: ToolbarCase): Model => ({
   slots: { light: "mdv-light", dark: "mdv-dark" },
   code: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
   menu: { open: null, active: 0, placement: null },
+  rail: { active: null, focused: null },
   view: {
     pageTheme: testCase.mode === "dark" ? "mdv-dark" : "mdv-light",
     colorMode: testCase.mode,
@@ -64,7 +65,6 @@ const modelOf = (testCase: ToolbarCase): Model => ({
     chrome: testCase.inspectorOpen ? "settings" : testCase.issuesOpen ? "issues" : "none",
     exporting: false,
     lineNumbers: testCase.lineNumbers,
-    outline: false,
   },
 });
 

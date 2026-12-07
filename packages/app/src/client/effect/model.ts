@@ -75,6 +75,17 @@ const MenuSchema = Schema.Struct({
   placement: Schema.NullOr(PlacementSchema),
 });
 
+/**
+ * The rail's two identities: the section at the reading line and the row the
+ * roving tab stop sits on. Both are ids from the shared outline derivation; the
+ * rows themselves are never stored, so a stored copy cannot disagree with the
+ * document the frame paints.
+ */
+const RailSchema = Schema.Struct({
+  active: Schema.NullOr(Schema.String),
+  focused: Schema.NullOr(Schema.String),
+});
+
 export type MenuName = (typeof MENUS)[number];
 export type Placement = typeof PlacementSchema.Type;
 
@@ -129,6 +140,8 @@ export const ModelSchema = Schema.Struct({
   view: ViewSchema,
   /** The one open list, if any: which it is, its active row and its placement. */
   menu: MenuSchema,
+  /** The rail's reading-line section and the row its roving tab stop sits on. */
+  rail: RailSchema,
   identity: Schema.Struct({
     /** The tab's name: the session's heading, or the page's own name. */
     title: Schema.String,
@@ -143,8 +156,6 @@ export const ModelSchema = Schema.Struct({
     /** The modal sheet owns the page while it is open; the panels yield to it. */
     exporting: Schema.Boolean,
     lineNumbers: Schema.Boolean,
-    /** The rail's gutter: off while the frame renders no rail. */
-    outline: Schema.Boolean,
   }),
 });
 
@@ -203,11 +214,11 @@ export const initModel = (props: FrameProps): Model => ({
   code: props.code,
   view: props.view,
   menu: { open: null, active: 0, placement: null },
+  rail: { active: null, focused: null },
   identity: identityOf(props.session, null),
   states: {
     chrome: "none",
     exporting: false,
     lineNumbers: props.lineNumbers,
-    outline: false,
   },
 });

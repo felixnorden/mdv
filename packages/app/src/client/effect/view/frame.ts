@@ -14,12 +14,14 @@ import type { Html } from "effect/ui/html";
 import { diagnosticsView } from "../../diagnostics.ts";
 import { levelOf } from "../../diagnostics-level.ts";
 import { bannerSentence } from "../../export-copy.ts";
+import { outlineOf } from "../../outline-derive.ts";
 import { layoutStyleOf } from "../../session.ts";
 import { bannerLandmark } from "../controls.ts";
 import { type FrameMessage } from "../messages.ts";
 import type { PreviewState } from "../../store.ts";
 import type { PortModel } from "../update.ts";
 import { blocksView } from "./blocks.ts";
+import { railView } from "./outline.ts";
 import { issuesCardView, panelView } from "./panel.ts";
 import { toolbarView } from "./toolbar.ts";
 
@@ -36,16 +38,19 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
     blocks: document.blocks,
     level: levelOf(document.session),
   });
+  // One derivation for the rail and the shell's gutter attribute: the shared
+  // outline, never a second copy. Two rows are the least an outline can be.
+  const entries = outlineOf(document.order, document.blocks);
   return h.div
     .attr("class", "preview-shell")
     .attrs({
       // The shell's states, in today's spelling: the settings panel is the
-      // inspector, the sheet yields to the page, and the rail's gutter stays off
-      // while no rail renders.
+      // inspector, the sheet yields to the page, and the rail's gutter is on
+      // exactly while the rail itself renders.
       "data-inspector":
         model.states.chrome === "settings" && !model.states.exporting ? "open" : "closed",
       "data-export": model.states.exporting ? "open" : undefined,
-      "data-outline": model.states.outline ? "on" : undefined,
+      "data-outline": entries.length >= 2 ? "on" : undefined,
       // The session's own measurements, in React's serialization: a custom
       // property per axis and a space between them, so the two shells compare.
       style: styleOf(document.session),
@@ -60,6 +65,13 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
       // the issues card follows it, under the same one-slot rule.
       panelView(h, { model }),
       issuesCardView(h, { model, view: issues }),
+      // Chrome, not content: the rail sits between the cards and main, so the
+      // exported document and the reading surface compare equal.
+      railView(h, {
+        entries,
+        activeId: model.rail.active,
+        focusedId: model.rail.focused,
+      }),
       h.main
         .attrs({ id: "preview-main" })
         .attr("class", "preview-main")

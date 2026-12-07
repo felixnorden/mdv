@@ -33,6 +33,13 @@ export const FrameMessage = UiSchema.TaggedEnum({
   MenuMoved: { index: Schema.Finite },
   MenuPlaced: { top: Schema.Finite, left: Schema.Finite, width: Schema.Finite },
   MenuChosen: { value: Schema.String },
+  // The rail: one of its four keys, the row focus landed on (or left), the
+  // section the reading line measured, and a row's navigation intent. The
+  // navigation travels as a message so the scroll is a Command, never a handler.
+  RailKeyPressed: { key: Schema.String },
+  RailFocused: { id: Schema.NullOr(Schema.String) },
+  RailActive: { id: Schema.NullOr(Schema.String) },
+  RailNavigated: { id: Schema.String },
   // What the page's own write functions answered with: the remembered slots and
   // the display's two ids, fed back so the update can paint and persist them.
   PageThemeSet: { slots: SlotsSchema },

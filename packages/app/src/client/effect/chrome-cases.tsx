@@ -7,6 +7,7 @@ import type { PageThemeScheme } from "../page-theme.ts";
 import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../presets.ts";
 import { Inspector, IssuesCard } from "../system/chrome.tsx";
 import { Dropdown, Group, Segmented } from "../system/controls.tsx";
+import { TableOfContents, type TocEntry } from "../system/toc.tsx";
 import { WidthGlyph } from "../system/icons.tsx";
 import { DocumentToolbar } from "../toolbar.tsx";
 import type { Presets } from "../view-presets.ts";
@@ -119,4 +120,13 @@ export const inspectorPanelMarkup = (testCase: {
         onPresetChange={noop}
       />
     </Inspector>,
+  );
+
+/** The React arm's own outline rail, with the rows and reading line given. */
+export const railMarkup = (testCase: {
+  readonly entries: readonly TocEntry[];
+  readonly activeId: string | null;
+}): string =>
+  renderToStaticMarkup(
+    <TableOfContents entries={testCase.entries} activeId={testCase.activeId} onNavigate={noop} />,
   );

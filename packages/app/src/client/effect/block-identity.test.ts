@@ -99,6 +99,11 @@ const Probe = Html.component({
     MenuChosen: ($) => $,
     PageThemeSet: ($) => $,
     CodeThemeSet: ($) => $,
+    // The rail's messages move an identity the probe does not paint.
+    RailKeyPressed: ($) => $,
+    RailFocused: ($) => $,
+    RailActive: ($) => $,
+    RailNavigated: ($) => $,
   },
   view: (h, port: PortModel) => h.main.children(...blocksView(h, port.document, counter)),
 });

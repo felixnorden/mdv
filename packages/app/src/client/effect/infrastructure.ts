@@ -12,19 +12,25 @@ import { syncThemeSheets } from "../theme-sheets.ts";
 import type { View } from "../axes.ts";
 import { applyView } from "../axes.ts";
 import { LINE_NUMBERS_KEY } from "../display.ts";
+import type { OutlineEntry } from "../outline-derive.ts";
+import { watchOutline } from "../outline-live.ts";
 import { COLOR_MODE_KEY } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 import type { Placement } from "./model.ts";
 
+// The heading scroll is today's own function; the role below names its call.
+export { scrollToHeading } from "../outline-live.ts";
+
 /**
  * The roles this module owns. Every rubric role now has a call: focus movement,
  * scroll, the `inert` attribute, the theme `<link>` swap and the clipboard are
- * each used by the slice that needed them, and the layer roles came with the
- * panel, its lists and the issues card. Two entries in the list are roles
- * whose function lives in a shared module the port reuses rather than copies
- * (`theme-link`, `image-fallback`); they are roles because the contact with the
- * document still happens, and the count is what this list exists for. `gate-chrome` is the container
- * lookup and the fail-closed notice, which run before any view exists.
+ * each used by the slice that needed them, the layer roles came with the panel,
+ * its lists and the issues card, and the rail's two came with the outline rail.
+ * Some entries are roles whose function lives in a shared module the port
+ * reuses rather than copies (`theme-link`, `image-fallback`, and the rail's
+ * heading scroll); they are roles because the contact with the document still
+ * happens, and the count is what this list exists for. `gate-chrome` is the
+ * container lookup and the fail-closed notice, which run before any view exists.
  *
  * `root-axes` is the page's own write site: the four attributes `axes.ts` names
  * (`data-theme`, `data-color-mode`, `data-width`, `data-scale`) and the two
@@ -35,8 +41,14 @@ import type { Placement } from "./model.ts";
  */
 export const infrastructureItems = () =>
   [
-    { role: "focus", purpose: "move focus to the reading surface or back to a trigger" },
-    { role: "scroll", purpose: "scroll a heading into view, honouring reduced motion" },
+    {
+      role: "focus",
+      purpose: "move focus to the reading surface, back to a trigger, or along the rail's rows",
+    },
+    {
+      role: "scroll",
+      purpose: "scroll a heading into view from the rail, honouring reduced motion",
+    },
     {
       role: "inert",
       purpose: "hold the chrome and the document out of the page while a modal owns it",
@@ -81,6 +93,15 @@ export const infrastructureItems = () =>
     {
       role: "layer-dismissal",
       purpose: "close a list on a press outside it, and an open layer on Escape or focus leaving",
+    },
+    {
+      role: "rail-keys",
+      purpose:
+        "the rail's arrows move its roving tab stop; a row's click or Enter asks for the heading",
+    },
+    {
+      role: "rail-active",
+      purpose: "the section at the reading line, measured on scroll and resize",
     },
   ] as const;
 
@@ -496,4 +517,108 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
       scope?.removeEventListener("resize", onFollow);
     }
   };
+};
+
+/** One thing the rail's listeners ask its owner to do, as plain data. */
+export type RailRequest =
+  | { readonly type: "key"; readonly key: string }
+  | { readonly type: "focus"; readonly id: string | null }
+  | { readonly type: "navigate"; readonly id: string };
+
+/** A row's link, as today's rail spells it. */
+const RAIL_LINK = "a.mdv-toc__link";
+
+/** The rail's four keys: the arrows, Home and End move the roving stop. */
+const RAIL_KEYS = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);
+
+/** A node that can answer `closest`, without reading a DOM global in a test. */
+type RowSource = { closest(selector: string): Element | null };
+
+const isRowSource = (value: unknown): value is RowSource =>
+  typeof value === "object" &&
+  value !== null &&
+  "closest" in value &&
+  typeof value.closest === "function";
+
+/** A related target the node's own `contains` can be asked about. */
+const isDomNode = (value: unknown): value is Node =>
+  typeof value === "object" && value !== null && "nodeType" in value;
+
+/** The row under an event's target, or null when the event missed a row. */
+const rowAt = (target: EventTarget | null): Element | null =>
+  target !== null && isRowSource(target) ? target.closest(RAIL_LINK) : null;
+
+/** A row's id: its href without the fragment marker. */
+const rowId = (row: Element | null): string | null => {
+  const href = row?.getAttribute("href") ?? "";
+  return href.startsWith("#") ? href.slice(1) : null;
+};
+
+/**
+ * The rail's own listeners: its four keys (with the browser's scroll prevented),
+ * a row's click or Enter asking for the heading, focus entering a row naming it,
+ * and focus leaving the rail clearing it. Every rule is today's
+ * `TableOfContents`; the scroll itself is a Command, so this handler never moves
+ * the page.
+ */
+export const installRailKeys = (
+  node: HTMLElement,
+  onRequest: (request: RailRequest) => void,
+): (() => void) => {
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (RAIL_KEYS.has(event.key)) {
+      event.preventDefault();
+      onRequest({ type: "key", key: event.key });
+      return;
+    }
+    if (event.key !== "Enter") return;
+    const id = rowId(rowAt(event.target));
+    if (id === null) return;
+    event.preventDefault();
+    onRequest({ type: "navigate", id });
+  };
+
+  const onClick = (event: MouseEvent): void => {
+    const id = rowId(rowAt(event.target));
+    if (id === null) return;
+    event.preventDefault();
+    onRequest({ type: "navigate", id });
+  };
+
+  const onFocusIn = (event: FocusEvent): void => {
+    const id = rowId(rowAt(event.target));
+    if (id !== null) onRequest({ type: "focus", id });
+  };
+
+  const onFocusOut = (event: FocusEvent): void => {
+    const next = event.relatedTarget;
+    if (next !== null && isDomNode(next) && node.contains(next)) return;
+    onRequest({ type: "focus", id: null });
+  };
+
+  node.addEventListener("keydown", onKeyDown);
+  node.addEventListener("click", onClick);
+  node.addEventListener("focusin", onFocusIn);
+  node.addEventListener("focusout", onFocusOut);
+  return () => {
+    node.removeEventListener("keydown", onKeyDown);
+    node.removeEventListener("click", onClick);
+    node.removeEventListener("focusin", onFocusIn);
+    node.removeEventListener("focusout", onFocusOut);
+  };
+};
+
+/** The section at the reading line, on scroll and resize: the shared watcher. */
+export const watchRailActive = (
+  entries: readonly OutlineEntry[],
+  onChange: (id: string | null) => void,
+): (() => void) => watchOutline(entries, onChange);
+
+/** The rail's nav, the element a row's focus move starts from. */
+export const railElement = (doc: Document): HTMLElement | null =>
+  doc.querySelector<HTMLElement>(".mdv-toc");
+
+/** Focus one row of the rail: the roving tab stop moved where the Model says. */
+export const focusRailRow = (node: HTMLElement, index: number): void => {
+  node.querySelectorAll<HTMLElement>(".mdv-toc__link")[index]?.focus();
 };

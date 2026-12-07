@@ -18,6 +18,7 @@ import { coreComplete } from "../src/client/effect/core-complete.ts";
 type Facts = {
   readonly shellClass: string | null;
   readonly shellInspector: string | null;
+  readonly shellOutline: string | null;
   readonly headerRole: string | null;
   readonly headerClass: string | null;
   readonly skipHref: string | null;
@@ -50,6 +51,10 @@ const factsAt = async (page: Page, url: string, loaded: boolean): Promise<Facts>
     await page.waitForSelector("[data-block-id]", { state: "attached" });
     await page.waitForSelector(".preview-title", { state: "attached" });
     await page.waitForSelector(".preview-file-name", { state: "attached" });
+  } else {
+    // The ported page paints its shell before the first frame; the rail and the
+    // gutter attribute are derived from that frame, so wait for its blocks.
+    await page.waitForSelector("[data-block-id]", { state: "attached" });
   }
   // An empty reading surface has no box, so "attached" is the honest state.
   await page.waitForSelector("#preview-document", { state: "attached" });
@@ -61,6 +66,7 @@ const factsAt = async (page: Page, url: string, loaded: boolean): Promise<Facts>
     return {
       shellClass: attr(".preview-shell", "class"),
       shellInspector: attr(".preview-shell", "data-inspector"),
+      shellOutline: attr(".preview-shell", "data-outline"),
       headerRole: attr(".mdv-toolbar", "role"),
       headerClass: attr(".mdv-toolbar", "class"),
       skipHref: attr(".mdv-skip-link", "href"),
@@ -112,6 +118,10 @@ test("the core paths match today's page, divergences excepted", async ({ page })
     // the landmark, and the reading surface's identities.
     expect(ported.shellClass).toBe(react.shellClass);
     expect(ported.shellInspector).toBe(react.shellInspector);
+    // The rail's gutter is derived from the outline on both arms, so the
+    // attribute is compared against today's value, not merely present.
+    expect(ported.shellOutline).toBe(react.shellOutline);
+    expect(react.shellOutline).toBe("on");
     expect(ported.headerClass).toBe(react.headerClass);
     expect(ported.headerRole).toBe("banner");
     expect(react.headerRole).toBe("banner");
@@ -138,7 +148,8 @@ test("the core paths match today's page, divergences excepted", async ({ page })
     expect(fileNameOf(ported)).toBe(fileNameOf(react));
 
     // The precondition every conditional slice reads, from this page's own tree.
-    // The chrome landed in slices 15a-15c, so its surface is part of the core now.
+    // The chrome landed in slices 15a-15c and the rail in slice 16, so both
+    // surfaces are part of the core now.
     expect(
       coreComplete({
         shell: ported.shellClass !== null,
@@ -148,7 +159,7 @@ test("the core paths match today's page, divergences excepted", async ({ page })
         chrome: ported.inspector,
         exportSheet: ported.exportSheet,
       }),
-    ).toEqual({ complete: true, surfaces: ["block-list", "chrome"] });
+    ).toEqual({ complete: true, surfaces: ["block-list", "outline-rail", "chrome"] });
   } finally {
     await server.stop();
     copy.stop();
