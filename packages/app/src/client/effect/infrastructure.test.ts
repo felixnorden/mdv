@@ -127,8 +127,9 @@ describe("the divergence register", () => {
   it("holds entries that each name a reason and a browser assertion", () => {
     const entries = parseDivergences(register());
 
-    expect(entries.length).toBeGreaterThan(0);
-    // The signed checkpoint agreed two; a third is a re-signature, not a commit.
+    // Zero is the target, not a smell: slice 15e paid both signed entries. The
+    // cap still holds, so a new entry is a re-signature and never a quiet commit.
+    expect(entries).toHaveLength(0);
     expect(entries.length).toBeLessThanOrEqual(2);
     expect(divergencesValid(entries)).toEqual({ ok: true, entries });
     for (const entry of entries) {

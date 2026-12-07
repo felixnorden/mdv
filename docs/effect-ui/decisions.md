@@ -381,6 +381,7 @@ agreed exceptions.
 
 ### Register payments
 
-| Entry            | What the change does                                                                   | The price it replaces                                                                |
-| ---------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `image-fallback` | The entry runs today's own `installImageFallback` on the surface, with its own factory | `count()).toBe(0)`, which asserted no placeholder appeared; now both arms swap alike |
+| Entry               | What the change does                                                                                | The price it replaces                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `image-fallback`    | The entry runs today's own `installImageFallback` on the surface, with its own factory              | `count()).toBe(0)`, which asserted no placeholder appeared; now both arms swap alike                                       |
+| `heading-copy-link` | A heading with an id gains the control as a sibling, through a decoration that may return two nodes | `count()).toBe(0)`, which asserted the control was absent; now both pages carry one per heading, copying the same fragment |

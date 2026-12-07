@@ -14,8 +14,16 @@ import type * as View from "effect/ui/View";
 import type { HastElement, HastNode } from "../hast-tree.ts";
 import { VOID_ELEMENTS, domAttributes, renderedTag, withMappedReferences } from "../hast-props.ts";
 
-/** A wrapper a caller puts around one element: the mention tooltip, a heading control. */
-export type Decoration<Msg> = (node: HastElement, element: View.Content<Msg>) => View.Content<Msg>;
+/**
+ * A wrapper a caller puts around one element: the mention tooltip, or the
+ * heading's copy-link control. A control that sits *beside* its element returns
+ * two nodes, which is why the decoration may hand back a list — a heading and
+ * its button are siblings in today's DOM, not a wrapper and a child.
+ */
+export type Decoration<Msg> = (
+  node: HastElement,
+  element: View.Content<Msg>,
+) => View.Content<Msg> | readonly View.Content<Msg>[];
 
 /**
  * One element: the demoted tag, its allow-listed attributes, and its children
@@ -26,20 +34,43 @@ export const elementView = <Msg>(
   h: Html.H<Msg>,
   node: HastElement,
   decorate?: Decoration<Msg>,
-): View.Content<Msg> => {
+): View.Content<Msg> | readonly View.Content<Msg>[] => {
   const builder = h
     .el(renderedTag(node.tagName))
     .attrs(domAttributes(withMappedReferences(node.tagName, node.properties ?? {})));
   const element: View.Content<Msg> = VOID_ELEMENTS.has(node.tagName)
     ? builder
-    : builder.children(...(node.children ?? []).map((child) => nodeView(h, child, decorate)));
+    : builder.children(...(node.children ?? []).flatMap((child) => nodeParts(h, child, decorate)));
   return decorate === undefined ? element : decorate(node, element);
 };
 
-/** One node: a text child is a text node, so no element wrapper is invented. */
+/** `Array.isArray` does not narrow a readonly array, so the test is a predicate. */
+export const isParts = <Msg>(
+  value: View.Content<Msg> | readonly View.Content<Msg>[],
+): value is readonly View.Content<Msg>[] => Array.isArray(value);
+
+/** One node, as the parts it paints: one element, or a control beside it. */
+export const nodeParts = <Msg>(
+  h: Html.H<Msg>,
+  node: HastNode,
+  decorate?: Decoration<Msg>,
+): readonly View.Content<Msg>[] => {
+  if (node.type === "text") return [h.text(node.value)];
+  const painted: View.Content<Msg> | readonly View.Content<Msg>[] = elementView(h, node, decorate);
+  return isParts(painted) ? painted : [painted];
+};
+
+/**
+ * One node as a single piece, for a caller that paints a lone element. A
+ * decoration that returns siblings is not a single piece, so the first one is
+ * what this reads: `nodeParts` is the honest call for a list of children.
+ */
 export const nodeView = <Msg>(
   h: Html.H<Msg>,
   node: HastNode,
   decorate?: Decoration<Msg>,
-): View.Content<Msg> =>
-  node.type === "text" ? h.text(node.value) : elementView(h, node, decorate);
+): View.Content<Msg> => {
+  const [first] = nodeParts(h, node, decorate);
+  if (first === undefined) throw new Error("a node painted nothing");
+  return first;
+};

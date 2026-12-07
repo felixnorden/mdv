@@ -23,8 +23,30 @@ import { reasonOf } from "../../mention-reason.ts";
 import type { HastElement } from "../../hast-tree.ts";
 import type { PreviewState } from "../../store.ts";
 import { identityOfBlock } from "../block-identity.ts";
-import { nodeView, type Decoration } from "../mapper.ts";
-import { actionCluster } from "./actions.ts";
+import { isParts, nodeParts, type Decoration } from "../mapper.ts";
+import { actionCluster, copyLinkControl } from "./actions.ts";
+import type { HastNode } from "../../hast-tree.ts";
+
+/** The words inside one heading: the name its copy-link control announces. */
+const textOf = (node: HastNode): string =>
+  node.type === "text" ? node.value : (node.children ?? []).map(textOf).join("");
+
+const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+
+/**
+ * A heading with its own id gains the copy-link control beside it, never inside:
+ * the heading's bytes and id stay untouched, and the control is a sibling in the
+ * same parent, as today's page paints it.
+ */
+const withHeadingControl = <Msg>(
+  h: Html.H<Msg>,
+  node: HastElement,
+  element: View.Content<Msg>,
+): View.Content<Msg> | readonly View.Content<Msg>[] => {
+  const id = node.properties?.["id"];
+  if (!HEADING_TAGS.has(node.tagName) || typeof id !== "string") return element;
+  return [element, copyLinkControl(h, id, textOf(node))];
+};
 
 /**
  * The mention's tooltip anchor, with today's hidden node beside the occurrence.
@@ -61,7 +83,12 @@ export const blockView = <Msg>(
 ): View.Content<Msg> => {
   const tree = readTree(block.hast);
   const identity = identityOfBlock(block, level);
-  const decorate: Decoration<Msg> = (node, element) => withMentionReason(h, node, element, level);
+  const decorate: Decoration<Msg> = (node, element) => {
+    const withControl = withHeadingControl(h, node, element);
+    // A heading and its control are two siblings; the mention wrapper only ever
+    // wraps one element, and a heading is never a mention occurrence.
+    return isParts(withControl) ? withControl : withMentionReason(h, node, withControl, level);
+  };
   return (
     h.div
       // The key is the block's identity, read once from the module that states
@@ -70,7 +97,7 @@ export const blockView = <Msg>(
       .key(`${identity.id}:${identity.hash}:${identity.level}`)
       .attr("data-block-id", identity.id)
       .children(
-        ...(tree ?? []).map((node) => nodeView(h, node, decorate)),
+        ...(tree ?? []).flatMap((node) => nodeParts(h, node, decorate)),
         // The cluster follows the payload it copies, as today: one chip for a
         // code or table block, and the diagram's own fence name for its source.
         block.kind === "code" || block.kind === "table"

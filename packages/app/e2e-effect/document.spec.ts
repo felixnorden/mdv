@@ -184,7 +184,41 @@ test("the register's affordance entries hold on both pages", async ({ page }) =>
     expect(reactCopy.status).toBe("Copied code");
     expect(portedCopy).toEqual(reactCopy);
 
-    expect(await portedPage.locator("[data-mdv-copy-link]").count()).toBe(0);
+    // The heading's copy-link control: one per heading that has an id, in the
+    // same order, with the same names — the register's last entry, paid.
+    const linksAt = async (reading: Page) =>
+      reading.evaluate(() =>
+        [...document.querySelectorAll("[data-mdv-copy-link]")].map((control) => ({
+          target: control.getAttribute("data-mdv-copy-link"),
+          label: control.getAttribute("aria-label"),
+          label_: control.getAttribute("title"),
+          className: control.getAttribute("class"),
+          sibling: control.previousElementSibling?.tagName ?? null,
+          icons: [...control.querySelectorAll("[data-mdv-icon]")].map((icon) =>
+            icon.getAttribute("data-mdv-icon"),
+          ),
+        })),
+      );
+    const reactLinks = await linksAt(reactPage);
+    const portedLinks = await linksAt(portedPage);
+    expect(reactLinks.length).toBeGreaterThan(0);
+    expect(portedLinks).toEqual(reactLinks);
+
+    // The control copies the heading's own anchor, not the page's address.
+    const linkCopy = async (reading: Page) => {
+      const control = reading.locator("[data-mdv-copy-link]").first();
+      await control.evaluate((node) => {
+        node.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      await expect(control).toHaveAttribute("data-mdv-state", "copied");
+      return reading.evaluate(() => navigator.clipboard.readText());
+    };
+    const reactAnchor = await linkCopy(reactPage);
+    const portedAnchor = await linkCopy(portedPage);
+    // Each page copies its own address plus the heading's id, so the fragment is
+    // the fact the two can share.
+    expect(new URL(reactAnchor).hash).toBe("#kitchen-sink");
+    expect(new URL(portedAnchor).hash).toBe(new URL(reactAnchor).hash);
 
     // A mapped Markdown link is a route, not a navigation: today's page cancels
     // the click and asks the socket to carry it, so the preview tab stays where
