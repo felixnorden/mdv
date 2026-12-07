@@ -2,7 +2,7 @@
 
 `divergences.md` holds at most the two entries the signed checkpoint agreed
 (`docs/effect-ui/calibration.md`: "Agreed divergence exceptions: 2"). Every other
-absence is real and none of them is excused: the five debts below each name the
+absence is real and none of them is excused: the four debts below each name the
 slice that pays them, the fixture they are priced on and the assertion they will
 gain, and the one scope line below them names the ruling that forbids payment.
 
@@ -23,13 +23,12 @@ chrome slice needs no new plumbing for them. The signed checkpoint selects `core
 and the plan runs at most one surface, so slice 15 does not run in this
 execution: the debts stay unpaid and visible. If a later checkpoint selects
 chrome, that slice pays them; until then the register under-reports the ported
-page by six absences — five that slice 15 can pay and one the scope forbids —
+page by five absences — four that slice 15 can pay and one the scope forbids —
 which the verdict says in those words.
 
 | id                     | what differs                                                                                                                | owning slice                       | fixture to price it                                                    | planned assertion                                                                     |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `block-action-cluster` | Today's page wraps each code, table and diagram payload in a copy cluster; the port paints none.                            | 15 — chrome regions                | `kitchen-sink.md`                                                      | `expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0)`              |
-| `mention-tooltip`      | The port paints the tooltip hidden and never reveals it; today's page sets `data-shown="true"` on pointer enter.            | 15 — chrome regions                | `fixtures/mentions-issues.md`                                          | `expect(await portedPage.locator(".mdv-tooltip[data-shown]").count()).toBe(0)`        |
 | `scrollable-fence`     | Today's page marks an outgrowing fence with a tab stop, `role="group"`, a name and `data-mdv-scroll`.                       | 15 — chrome regions                | a fixture with a fence wider than the reading box, added with slice 15 | `expect(await portedPage.locator("[data-mdv-scroll]").count()).toBe(0)`               |
 | `shell-layout-style`   | Today's page writes the session's custom properties on the shell; the port paints none.                                     | 15 — chrome regions (display only) | a fixture whose session sets a width, added with slice 15              | `expect(await portedPage.locator(".preview-shell").getAttribute("style")).toBe(null)` |
 | `theme-sheets`         | Today's page links the configured page and code theme sheets (`syncThemeSheets`); the port loads the app's own sheets only. | 15 — chrome regions (display only) | `kitchen-sink.md` with a configured `markdownCss`, added with slice 15 | `expect(await portedPage.locator('link[data-slot="markdown"]').count()).toBe(0)`      |

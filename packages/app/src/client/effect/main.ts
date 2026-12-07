@@ -13,7 +13,7 @@ import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
 import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
-import { byId, installLinkIntent, showNotice } from "./infrastructure.ts";
+import { byId, installLinkIntent, installTooltipReveal, showNotice } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
 import { connectPort } from "./socket.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
@@ -82,6 +82,10 @@ const mountPage = (target: HTMLElement): void => {
     // A marked reference is a route: the click is cancelled here and carried by
     // the same socket, exactly as today's page does it.
     installLinkIntent(document, (href) => socket.send({ _tag: "link", href }));
+    // The mention's reason is shown where the pointer rests, as today's page
+    // shows it: a decoration on the reading surface, not a control.
+    const surface = byId(document, "preview-document");
+    if (surface !== null) installTooltipReveal(document, surface);
     return socket;
   });
   page.pipe(Scope.provide(pageScope), Effect.runFork);

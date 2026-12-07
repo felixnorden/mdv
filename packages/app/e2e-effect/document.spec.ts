@@ -124,3 +124,40 @@ test("the register's affordance entries hold on both pages", async ({ page }) =>
     copy.stop();
   }
 });
+
+test("an unexpanded mention prints its reason while the pointer rests on it", async ({ page }) => {
+  const copy = copyFixture("fixtures/mentions-issues.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    const shownOn = async (url: string): Promise<readonly number[]> => {
+      const reading = await page.context().newPage();
+      await reading.goto(url);
+      await reading.waitForSelector(".mdv-tooltip-anchor");
+      // Hidden before the pointer arrives, so the reveal is the only thing that
+      // can make it visible.
+      const before = await reading.locator(`.mdv-tooltip[data-shown]`).count();
+      await reading.locator(".mdv-tooltip-anchor").first().hover();
+      await reading.waitForSelector(`.mdv-tooltip[data-shown="true"]`);
+      const during = await reading.locator(`.mdv-tooltip[data-shown="true"]`).count();
+      // Escape dismisses it while the pointer still rests on the anchor.
+      await reading.keyboard.press("Escape");
+      const afterEscape = await reading.locator(`.mdv-tooltip[data-shown]`).count();
+      // Leaving clears the dismissal, so the reason comes back on a new hover.
+      await reading.mouse.move(0, 0);
+      await reading.locator(".mdv-tooltip-anchor").first().hover();
+      const again = await reading.locator(`.mdv-tooltip[data-shown="true"]`).count();
+      await reading.close();
+      return [before, during, afterEscape, again];
+    };
+
+    const react = await shownOn(server.url);
+    const ported = await shownOn(new URL("effect/index.html?arm=effect", server.url).href);
+
+    expect(react).toEqual([0, 1, 0, 1]);
+    expect(ported).toEqual(react);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});

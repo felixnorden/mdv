@@ -47,6 +47,10 @@ export const infrastructureItems = () =>
       role: "link-intent",
       purpose: "a marked reference is a route the socket carries, not a navigation",
     },
+    {
+      role: "tooltip",
+      purpose: "reveal an unexpanded mention's reason while the pointer rests on it",
+    },
   ] as const;
 
 export type InfrastructureItem = ReturnType<typeof infrastructureItems>[number];
@@ -167,4 +171,71 @@ export const installLinkIntent = (
   };
   doc.addEventListener("click", handler);
   return () => doc.removeEventListener("click", handler);
+};
+
+/** The anchor and the node inside it that carries the explanation. */
+const TOOLTIP_ANCHOR = ".mdv-tooltip-anchor";
+const TOOLTIP_NODE = ".mdv-tooltip";
+
+/** The one state the reveal owns, spelled as today's page spells it. */
+const SHOWN_ATTRIBUTE = "data-shown";
+
+/**
+ * An unexpanded mention prints its reason on hover, and the explanation is
+ * decorative: no role, no id, no tab stop. Today's page shows it while the
+ * pointer rests on the anchor and hides it on leave or on Escape, and remembers
+ * the Escape until the pointer leaves — otherwise the answer would come back
+ * under the pointer the reader just dismissed.
+ *
+ * `pointerover`/`pointerout` bubble, unlike enter/leave, so a move between the
+ * anchor's own children is not a leave; the related target says which it was.
+ */
+export const installTooltipReveal = (doc: Document, surface: HTMLElement): (() => void) => {
+  let dismissed: Element | null = null;
+
+  const setShown = (anchor: Element, shown: boolean): void => {
+    const node = anchor.querySelector(TOOLTIP_NODE);
+    if (node === null) return;
+    if (shown) node.setAttribute(SHOWN_ATTRIBUTE, "true");
+    else node.removeAttribute(SHOWN_ATTRIBUTE);
+  };
+
+  const anchorAt = (target: EventTarget | null): Element | null =>
+    target instanceof Element ? target.closest(TOOLTIP_ANCHOR) : null;
+
+  const onOver = (event: PointerEvent): void => {
+    const anchor = anchorAt(event.target);
+    if (anchor === null || anchor === dismissed) return;
+    // A move inside the anchor is not a new arrival.
+    const from = event.relatedTarget;
+    if (from instanceof Node && anchor.contains(from)) return;
+    setShown(anchor, true);
+  };
+
+  const onOut = (event: PointerEvent): void => {
+    const anchor = anchorAt(event.target);
+    if (anchor === null) return;
+    // A move to a child of the anchor is not a leave.
+    const to = event.relatedTarget;
+    if (to instanceof Node && anchor.contains(to)) return;
+    setShown(anchor, false);
+    if (dismissed === anchor) dismissed = null;
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    const anchor = anchorAt(surface.querySelector(`.mdv-tooltip[${SHOWN_ATTRIBUTE}]`));
+    if (anchor === null) return;
+    setShown(anchor, false);
+    dismissed = anchor;
+  };
+
+  surface.addEventListener("pointerover", onOver);
+  surface.addEventListener("pointerout", onOut);
+  doc.addEventListener("keydown", onKeyDown);
+  return () => {
+    surface.removeEventListener("pointerover", onOver);
+    surface.removeEventListener("pointerout", onOut);
+    doc.removeEventListener("keydown", onKeyDown);
+  };
 };
