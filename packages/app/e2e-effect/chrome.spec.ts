@@ -81,6 +81,23 @@ test("the toolbar carries today's controls, and the toggles act on the page", as
       "off",
     );
 
+    // Today's page writes the same attribute from the same preference, so the
+    // spelling is compared, not described. The debt this closes was priced on
+    // the attribute being absent; a positive parity reading replaces it.
+    const today = await page.context().newPage();
+    await today.goto(new URL("index.html", server.url).href);
+    await today.waitForSelector(".preview-title", { state: "attached" });
+    await today.getByRole("button", { name: "Line numbers" }).click();
+    await today.waitForSelector("#preview-document[data-line-numbers]", { state: "attached" });
+    const todayValue = await today.locator("#preview-document").getAttribute("data-line-numbers");
+    await today.close();
+    expect(todayValue).toBe("on");
+    await numbers.click();
+    await expect(page.locator("#preview-document")).toHaveAttribute(
+      "data-line-numbers",
+      todayValue ?? "",
+    );
+
     // The settings trigger opens the panel: a dialog, named by its own heading,
     // with the close control a keyboard reader lands on first.
     const panel = page.locator("#preview-panel");
