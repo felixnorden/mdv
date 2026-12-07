@@ -13,6 +13,10 @@ import { SlotsSchema } from "./model.ts";
 
 export const FrameMessage = UiSchema.TaggedEnum({
   ConnectionOpened: {},
+  // A close is a fact too: today's page closes the sheet, counts the attempt
+  // and clears the count on the next frame. The counter is the arm's own state,
+  // so the message carries nothing.
+  ConnectionClosed: {},
   Received: { message: Schema.Any },
   // The chrome's own messages: one panel slot, one modal sheet, three toggles.
   InspectorToggled: {},

@@ -120,6 +120,10 @@ const focusText = (target: Page): Promise<string> =>
     return active?.getAttribute("aria-label") ?? active?.textContent?.trim() ?? "body";
   });
 
+/** The root's inline overflow: how a page that cannot scroll says so. */
+const overflowOf = (target: Page): Promise<string> =>
+  target.evaluate(() => document.documentElement.style.overflow);
+
 const exportButton = (target: Page) => target.getByRole("button", { name: "Export", exact: true });
 
 test("the sheet's trigger, open markup and three ways out match today's page", async ({ page }) => {
@@ -139,11 +143,16 @@ test("the sheet's trigger, open markup and three ways out match today's page", a
     }
 
     // The trigger before the press: today's one primary, and the relation it
-    // declares to the sheet it opens.
+    // declares to the sheet it opens. Focus is its own fact, read on each page:
+    // at rest it sits on the body, where neither arm has moved it.
     const portedIdle = await sheetOf(page);
     const reactIdle = await sheetOf(today);
     expect(portedIdle.shell.dataExport).toBeNull();
-    expect(portedIdle).toEqual({ ...reactIdle, focus: portedIdle.focus });
+    expect(portedIdle.trigger).toEqual(reactIdle.trigger);
+    expect(portedIdle.shell).toEqual(reactIdle.shell);
+    expect(portedIdle.sheet).toEqual(reactIdle.sheet);
+    expect(portedIdle.focus).toBeNull();
+    expect(reactIdle.focus).toBeNull();
 
     // The press opens the dialog and moves focus into it, on both arms.
     for (const target of [page, today]) await exportButton(target).click();
@@ -174,6 +183,10 @@ test("the sheet's trigger, open markup and three ways out match today's page", a
     expect(portedOpen.sheet.actions).toEqual(["Cancel", "Done"]);
     expect(portedOpen.sheet.scrim?.label).toBe("Close Export");
     expect(portedOpen.sheet.scrim?.tabindex).toBe("-1");
+    // The page behind a modal sheet does not scroll, on either arm: today's
+    // `main.tsx` effect, and the port's own installation of it.
+    expect(await overflowOf(page)).toBe("hidden");
+    expect(await overflowOf(page)).toBe(await overflowOf(today));
     // Focus moved to the head's close control on both pages.
     expect(await focusText(page)).toBe("Close");
     expect(await focusText(today)).toBe("Close");
@@ -199,6 +212,9 @@ test("the sheet's trigger, open markup and three ways out match today's page", a
     expect(portedClosed.shell).toEqual((await sheetOf(today)).shell);
     expect(portedClosed.shell.dataExport).toBeNull();
     expect(portedClosed.sheet.scrim).toBeNull();
+    // The close gives the page its scroll back, on both arms.
+    expect(await overflowOf(page)).toBe("");
+    expect(await overflowOf(page)).toBe(await overflowOf(today));
     // The pick survives the close and the next open takes the session's
     // preference back, as today's page does.
     expect(portedClosed.sheet.destination).toBe("notes.html");
@@ -251,7 +267,7 @@ test("the scrim, Cancel and the close control dismiss the sheet on both pages", 
   }
 });
 
-test("the tab order wraps inside the sheet on the ported page", async ({ page }) => {
+test("the tab order wraps at both edges on both pages", async ({ page }) => {
   const dir = mkdtempSync(join(tmpdir(), "mdv-export-tab-"));
   writeFileSync(join(dir, "notes.md"), SOURCE);
   const server = await startEditorPage({ document: { path: join(dir, "notes.md"), text: SOURCE } });
@@ -290,6 +306,10 @@ test("the ported sheet confirms without writing a file, a bar or an announcement
   writeFileSync(join(dir, "notes.md"), SOURCE);
   const server = await startEditorPage({ document: { path: join(dir, "notes.md"), text: SOURCE } });
   const before = readdirSync(dir);
+  // A download would land in the browser's own directory, not beside the
+  // source, so the directory listing alone cannot prove one never happened.
+  const downloads: string[] = [];
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
 
   try {
     await page.goto(portedUrl(server.url));
@@ -311,6 +331,7 @@ test("the ported sheet confirms without writing a file, a bar or an announcement
     await expect(exportButton(page)).toBeFocused();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
     await expect(page.locator(".preview-status")).toHaveText("");
+    expect(downloads).toEqual([]);
     expect(readdirSync(dir)).toEqual(before);
   } finally {
     await server.stop();

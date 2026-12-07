@@ -64,24 +64,27 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 | inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press | yes      | `chrome.spec.ts` (both arms, same fields)            | —                   |
 | issues card `#preview-issues`, same panel recipe, reason list                        | yes      | `chrome.spec.ts`, `issues.test.ts`                   | —                   |
 | export sheet `#preview-export`, four intents, destination, scrim, inert              | yes      | `export.spec.ts` (open markup, three ways out, Done) | —                   |
+| the sheet opens and closes with the connection, and the page scrolls again           | yes      | `reconnect.spec.ts`, `export.spec.ts` (overflow)     | —                   |
 | the sheet's generated file and its running bar                                       | no       | scope line `export-generation`                       | re-sign or stay out |
 | outline rail `.mdv-toc`, roving tab stop, one link per heading                       | yes      | `rail.spec.ts` (both arms, one run)                  | —                   |
 
 ### Reading surface
 
-| what today's page has                                               | port has | proof today                                | owner               |
-| ------------------------------------------------------------------- | -------- | ------------------------------------------ | ------------------- |
-| block list: ids, order, text, mapper rules                          | yes      | `document.spec.ts`, `mapper.test.ts`       | —                   |
-| heading copy-link control                                           | yes      | `document.spec.ts` (one per heading)       | —                   |
-| code/table/diagram copy clusters                                    | yes      | `document.spec.ts` (attributes and press)  | —                   |
-| image fallback placeholder                                          | yes      | `document.spec.ts` (nodes compared)        | —                   |
-| markdown-link interception                                          | yes      | `document.spec.ts` (both pages hold still) | —                   |
-| mention tooltip reveal (`data-shown`)                               | yes      | `document.spec.ts` (four questions)        | —                   |
-| scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll` | yes      | `document.spec.ts` on `wide-fence.md`      | —                   |
-| `data-line-numbers` on the surface                                  | yes      | `chrome.spec.ts` (read from today's page)  | —                   |
-| shell width/font custom properties                                  | yes      | `document.spec.ts` on an editor page       | —                   |
-| configured theme sheets (`link[data-slot]`)                         | yes      | `document.spec.ts` (slot by slot)          | —                   |
-| diagram regions                                                     | no       | scope line `diagram-region`                | re-sign or stay out |
+| what today's page has                                                 | port has | proof today                                | owner               |
+| --------------------------------------------------------------------- | -------- | ------------------------------------------ | ------------------- |
+| block list: ids, order, text, mapper rules                            | yes      | `document.spec.ts`, `mapper.test.ts`       | —                   |
+| heading copy-link control                                             | yes      | `document.spec.ts` (one per heading)       | —                   |
+| code/table/diagram copy clusters                                      | yes      | `document.spec.ts` (attributes and press)  | —                   |
+| image fallback placeholder                                            | yes      | `document.spec.ts` (nodes compared)        | —                   |
+| markdown-link interception                                            | yes      | `document.spec.ts` (both pages hold still) | —                   |
+| mention tooltip reveal (`data-shown`)                                 | yes      | `document.spec.ts` (four questions)        | —                   |
+| scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll`   | yes      | `document.spec.ts` on `wide-fence.md`      | —                   |
+| `data-line-numbers` on the surface                                    | yes      | `chrome.spec.ts` (read from today's page)  | —                   |
+| shell width/font custom properties                                    | yes      | `document.spec.ts` on an editor page       | —                   |
+| configured theme sheets (`link[data-slot]`)                           | yes      | `document.spec.ts` (slot by slot)          | —                   |
+| status region and its `[role="alert"]` banners                        | yes      | `parity.spec.ts`, `reconnect.spec.ts`      | —                   |
+| reconnect notice while the socket is down, cleared on the first frame | yes      | `reconnect.spec.ts` (both arms, one run)   | —                   |
+| diagram regions                                                       | no       | scope line `diagram-region`                | re-sign or stay out |
 
 ### Behaviours no assertion names yet
 

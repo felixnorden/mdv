@@ -12,6 +12,7 @@ import { BlockList } from "./blocks.tsx";
 import { diagnosticsView } from "./diagnostics.ts";
 import { levelOf } from "./diagnostics-level.ts";
 import { bannerSentence } from "./export-copy.ts";
+import { reconnectSentence } from "./reconnect-copy.ts";
 import { ExportSheet } from "./export-sheet.tsx";
 import { InspectorPanel } from "./inspector.tsx";
 import { outlineOf, scrollToHeading, useOutlineActive } from "./outline.ts";
@@ -45,8 +46,6 @@ export type AppProps = {
   readonly onExportDone: () => void;
   readonly onExportDismiss: () => void;
 };
-
-const RESTART_HINT_ATTEMPTS = 6;
 
 export const App = ({
   state,
@@ -163,11 +162,7 @@ export const App = ({
           {/* The store banner is rendered exactly as it is today and wins: a version
               mismatch is the one close where retrying cannot help. */}
           {state.banner === null && reconnecting != null ? (
-            <Banner>
-              {reconnecting.attempts >= RESTART_HINT_ATTEMPTS
-                ? "Reconnecting to the preview… Restart with :MarkdownPreview"
-                : "Reconnecting to the preview…"}
-            </Banner>
+            <Banner>{reconnectSentence(reconnecting.attempts)}</Banner>
           ) : null}
           {state.banner === null ? null : (
             <Banner tone={state.banner.tone}>{bannerSentence(state.banner)}</Banner>

@@ -59,6 +59,7 @@ const modelOf = (testCase: ToolbarCase): Model => ({
     canExport: testCase.canExport,
     generation: "absent",
   },
+  reconnect: { attempts: null },
   rail: { active: null, focused: null },
   view: {
     pageTheme: testCase.mode === "dark" ? "mdv-dark" : "mdv-light",

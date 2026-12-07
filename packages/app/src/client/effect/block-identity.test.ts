@@ -19,6 +19,7 @@ import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
   withChromeClosed,
+  withConnectionClosed,
   withExportConfirmed,
   withExportDismissed,
   withExportFormatChosen,
@@ -81,6 +82,7 @@ const Probe = Html.component({
   init: ($) => initPortModel($.props),
   update: {
     ConnectionOpened: ($) => $.set({ ...$.model, frame: $.model.frame }),
+    ConnectionClosed: ($) => $.set(withConnectionClosed($.model)),
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
     // The probe paints the list, not the chrome: each chrome message is a state
     // transition the probe does not read.

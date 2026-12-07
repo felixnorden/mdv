@@ -45,6 +45,13 @@ const ExportSchema = Schema.Struct({
   generation: Schema.Literal("absent"),
 });
 
+/**
+ * The reconnect notice's state: today's page counts the closes since the last
+ * frame and clears the count on the next one, so `null` means the page is not
+ * waiting and a number is the attempt a reader is looking at.
+ */
+const ReconnectSchema = Schema.Struct({ attempts: Schema.NullOr(Schema.Finite) });
+
 /** One scheme's two configured theme names, as a session or a seed carries them. */
 const ThemePairSchema = Schema.Struct({
   light: Schema.NullOr(Schema.String),
@@ -160,6 +167,8 @@ export const ModelSchema = Schema.Struct({
   menu: MenuSchema,
   /** The export sheet's four facts; the sheet itself paints from them. */
   export: ExportSchema,
+  /** The reconnect notice: how many closes since the last frame, or none. */
+  reconnect: ReconnectSchema,
   /** The rail's reading-line section and the row its roving tab stop sits on. */
   rail: RailSchema,
   identity: Schema.Struct({
@@ -250,6 +259,7 @@ export const initModel = (props: FrameProps): Model => ({
   view: props.view,
   menu: { open: null, active: 0, placement: null },
   export: exportOf(props.session),
+  reconnect: { attempts: null },
   rail: { active: null, focused: null },
   identity: identityOf(props.session, null),
   states: {

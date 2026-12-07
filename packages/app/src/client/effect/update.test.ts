@@ -20,6 +20,8 @@ import {
   initPortModel,
   withChromeClosed,
   withCodeThemeSet,
+  withConnection,
+  withConnectionClosed,
   withExportDismissed,
   withExportOpened,
   withLineNumbersToggled,
@@ -283,6 +285,47 @@ describe("the chrome's states", () => {
     const exporting = withExportOpened(model);
     expect(withExportOpened(exporting)).toBe(exporting);
     expect(states(withExportOpened(withPanelToggled(model, "issues"))).chrome).toBe("none");
+  });
+});
+
+describe("the connection's two edges", () => {
+  const props = frameProps();
+  const model = initPortModel(props);
+
+  it("closes the sheet on an open, as today's page does", () => {
+    const open = withExportOpened(model);
+    const reopened = withConnection(open, props);
+
+    // The store's own `connectionOpened` resets its export slice, so the sheet
+    // closes; the format a reader chose survives, as it does there.
+    expect(reopened.frame.states.exporting).toBe(false);
+    expect(reopened.frame.export.format).toBe(open.frame.export.format);
+    expect(reopened.document.export.sheet).toBe(false);
+    expect(reopened.frame.reconnect.attempts).toBeNull();
+  });
+
+  it("closes the sheet and counts the attempt on a close", () => {
+    const open = withExportOpened(model);
+    const closed = withConnectionClosed(open);
+
+    expect(closed.frame.states.exporting).toBe(false);
+    expect(closed.frame.reconnect.attempts).toBe(1);
+    // The shared reducer's own close rule runs too, so the two records agree.
+    expect(closed.document.export.sheet).toBe(false);
+    // A second close counts again: a retry that failed is news.
+    expect(withConnectionClosed(closed).frame.reconnect.attempts).toBe(2);
+  });
+
+  it("clears the count on the next frame, and keeps a frame that changed nothing", () => {
+    const closed = withConnectionClosed(model);
+    const stale = { _tag: "patch", seq: 0, title: "Doc", upserts: [], removed: [] } as const;
+    const next = withMessage(closed, props, frameOf(stale));
+
+    // The count is attempt state, not document state: the same document still
+    // needs one render, because the notice comes down with the frame.
+    expect(next.document).toBe(closed.document);
+    expect(next.frame.reconnect.attempts).toBeNull();
+    expect(withMessage(next, props, frameOf(stale))).toBe(next);
   });
 });
 

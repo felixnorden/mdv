@@ -13,6 +13,7 @@ import type { ServerMessage } from "@mdv/core/protocol";
 import { outlineOf } from "../outline-derive.ts";
 import {
   applyServerMessage,
+  connectionClosed,
   connectionOpened,
   emptyPreviewState,
   type ExportFormat,
@@ -71,6 +72,19 @@ const fold = (frame: Model, props: FrameProps, document: PreviewState): Model =>
 };
 
 /**
+ * The two connection edges, as today's page runs them. The sheet's flag lives in
+ * `states`, so the close must be written here too: the store's `connectionOpened`
+ * and `connectionClosed` both reset its own export slice, and a page that kept a
+ * modal sheet over a dead socket would disagree with the arm it replaces.
+ */
+const sheetClosed = (frame: Model): Model =>
+  frame.states.exporting ? { ...frame, states: { ...frame.states, exporting: false } } : frame;
+
+/** The attempt count, with the same Model when it already reads what it should. */
+const withAttempts = (frame: Model, attempts: number | null): Model =>
+  frame.reconnect.attempts === attempts ? frame : { ...frame, reconnect: { attempts } };
+
+/**
  * A socket opened: the reducer's own connection rule clears the stale floor so
  * a replayed frame is never dropped, and the frame re-derives from what is left.
  *
@@ -82,13 +96,27 @@ const fold = (frame: Model, props: FrameProps, document: PreviewState): Model =>
  */
 export const withConnection = (model: PortModel, props: FrameProps): PortModel => {
   const document = connectionOpened(model.document);
-  return { document, frame: fold(model.frame, props, document) };
+  return { document, frame: sheetClosed(fold(model.frame, props, document)) };
+};
+
+/**
+ * A close: today's page closes the sheet, resets its export slice and counts the
+ * attempt; the count clears on the next frame, never on a reconnect. No
+ * transition here can be a no-op — the count always moves.
+ */
+export const withConnectionClosed = (model: PortModel): PortModel => {
+  const attempts = (model.frame.reconnect.attempts ?? 0) + 1;
+  return {
+    document: connectionClosed(model.document),
+    frame: { ...sheetClosed(model.frame), reconnect: { attempts } },
+  };
 };
 
 /**
  * One server message: the reducer first, then the fold only when the document
  * actually changed. A stale patch returns the same document, so it returns the
- * same Model and the renderer has nothing to paint.
+ * same Model and the renderer has nothing to paint. A frame also clears the
+ * reconnect count, as today's page does on every decoded message.
  */
 export const withMessage = (
   model: PortModel,
@@ -96,9 +124,11 @@ export const withMessage = (
   message: ServerMessage,
 ): PortModel => {
   const document = applyServerMessage(model.document, message);
-  return document === model.document
-    ? model
-    : { document, frame: fold(model.frame, props, document) };
+  const frame = withAttempts(
+    document === model.document ? model.frame : fold(model.frame, props, document),
+    null,
+  );
+  return document === model.document && frame === model.frame ? model : { document, frame };
 };
 
 /**

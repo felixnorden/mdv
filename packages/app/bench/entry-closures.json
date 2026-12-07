@@ -115,6 +115,7 @@
       "packages/app/src/client/diagnostics.ts",
       "packages/app/src/client/diagnostics-level.ts",
       "packages/app/src/client/export-copy.ts",
+      "packages/app/src/client/reconnect-copy.ts",
       "packages/app/src/client/export-destination.ts",
       "packages/app/src/client/system/progress.tsx",
       "packages/app/src/client/export-sheet.tsx",
@@ -149,7 +150,7 @@
   },
   "effect": {
     "arm": "flex",
-    "recordedKb": 98.0068359375,
+    "recordedKb": 98.2724609375,
     "growthFactor": 1.15
   }
 }

@@ -46,42 +46,51 @@ describe("the comparability bridge", () => {
   it("splits the register into what competes and what was never in the contest", () => {
     const { judged, skipped } = judgeRegister(committed);
 
-    // Only a landed surface competes: the tree paints the block list and
-    // nothing else, so the chrome, rail and sheet rows are skipped.
-    expect(judged.every((entry) => entry.scope === "core + block-list")).toBe(true);
-    expect(skipped.length).toBeGreaterThan(0);
-    for (const surface of ["chrome", "outline-rail", "export-sheet"]) {
-      expect(skipped.some((entry) => entry.scope === `core + ${surface}`)).toBe(true);
+    // Every row the register names selects a surface that has landed, so every
+    // row competes and nothing is skipped. The register holds no `no-port` row.
+    expect(skipped).toEqual([]);
+    expect(judged.length).toBe(committed.rows.length);
+    for (const surface of ["block-list", "chrome", "outline-rail", "export-sheet"]) {
+      expect(judged.some((entry) => entry.scope === `core + ${surface}`)).toBe(true);
     }
-    // Both post-load paths the block list unlocks compete; nothing else does.
-    const paths = judged.map((entry) => `${entry.fixtureFamily}/${entry.metricFamily}`);
-    expect(paths).toContain("render-1mb/patch-latency");
-    expect(paths).toContain("render-1mb/scroll-p95");
-    expect(paths).toContain("render-100kb/patch-latency");
-    expect(paths).toContain("pinned-document/heap");
-    expect(paths).toContain("render-1mb/first-block-paint");
-    expect(judged.length).toBe(6);
-    expect(skipped.length).toBe(3);
+    // The four families the register's order names, in that order.
     expect(judged.map((entry) => `${entry.fixtureFamily}/${entry.metricFamily}`)).toEqual([
       "render-1mb/first-block-paint",
       "render-100kb/first-block-paint",
       "render-1mb/patch-latency",
       "render-1mb/scroll-p95",
       "render-100kb/patch-latency",
+      "kitchen-sink/gesture-latency",
+      "kitchen-sink/scroll-p95",
+      "pinned-document/gesture-latency",
       "pinned-document/heap",
     ]);
-    expect(judged.length + skipped.length).toBe(committed.rows.length);
   });
 
   it("holds the landed record to the register's rows", () => {
-    // The record is hand-kept, so the test is the thing that keeps it honest:
-    // it names exactly the block list today, and each row's surface is in it.
-    expect([...LANDED_SURFACES]).toEqual(["block-list"]);
+    // The record is hand-kept, so the test is the thing that keeps it honest: it
+    // names the four landed surfaces in the register's order, and every surface
+    // a row selects is in it — a row whose surface is missing would be skipped,
+    // and the plan's gate for it could not pass.
+    expect([...LANDED_SURFACES]).toEqual(["block-list", "chrome", "outline-rail", "export-sheet"]);
 
     const { judged, skipped } = judgeRegister(committed);
-    for (const entry of judged) expect(entry.scope).toBe("core + block-list");
-    for (const entry of skipped)
-      expect(LANDED_SURFACES.some((surface) => entry.scope === `core + ${surface}`)).toBe(false);
+    expect(skipped).toEqual([]);
+    for (const entry of judged)
+      expect(LANDED_SURFACES).toContain(entry.scope.slice("core + ".length));
+  });
+
+  it("judges the export sheet's path comparable on the committed register", () => {
+    // The plan's slice-17 gate, as code: `gesture-latency` on the pinned
+    // document is the export trigger's path, and the surface it names has now
+    // landed, so the run would judge it instead of skipping it.
+    const judgement = judgePath(
+      { fixtureFamily: "pinned-document", metricFamily: "gesture-latency" },
+      committed,
+    );
+
+    expect(judgement.comparable).toBe(true);
+    expect(judgement.scope).toBe("core + export-sheet");
   });
 
   it("gives the engine the same decision it reports", () => {

@@ -2,12 +2,11 @@
 
 `divergences.md` holds at most the two entries the signed checkpoint agreed
 (`docs/effect-ui/calibration.md`: "Agreed divergence exceptions: 2"). Every other
-absence is real and none of them is excused: no debt remains below: every row that named an owner was paid by slice 15e. This
-prose is kept, so a new debt has a shape to follow.
-slice that paid it, the fixture it was priced on and the assertion that replaced
-its absence, and the one scope line below the table names the ruling that forbids
-payment. The table has no rows: slice 15e paid each one by implementing the
-difference, not by excusing it.
+absence is real and none of them is excused: the table below has no rows, because
+slice 15e paid each one by implementing the difference. A row that returns needs
+an owner, the slice that pays it, the fixture it is priced on and the assertion
+that replaces its absence. The two scope lines under the table are not debts: they
+name rulings that forbid payment, and each prices its own absence.
 
 A debt moves into the register only after a re-signature: the register is capped
 at the signed two, so paying the first debt raises the count and fails its test
@@ -16,7 +15,7 @@ decisions entry, and `infrastructure.test.ts` fails a row that loses its owner, 
 fixture or an assertion, and fails a count that no longer matches the rows
 recorded in `decisions.md` (round 8 counted seven; round 11 records six, because
 slice 15e paid `line-numbers`). The scope table below is parsed and pinned
-separately, to exactly one row with a price of its own.
+separately, to two rows with a price of their own.
 
 **Owners and the selected scope.** Every row in the debt table belongs to slice
 15, the chrome slice. `(display only)` marks the one row slice 15 pays by

@@ -18,14 +18,17 @@ import { FrameMessage, type FrameRoot } from "./mount.ts";
  */
 export const connectPort = (
   root: FrameRoot,
-  options: Omit<ConnectOptions, "onMessage" | "onOpen"> = {},
+  options: Omit<ConnectOptions, "onClose" | "onMessage" | "onOpen"> = {},
   afterMessage?: (frame: ServerMessage) => void,
 ): ClientSocket =>
   connectClient({
     ...options,
     // A connection is a fact, not a server frame: the reducer's own
-    // `connectionOpened` scopes the stale-seq floor to this connection.
+    // `connectionOpened` scopes the stale-seq floor to this connection, and a
+    // close is the other edge of the same fact — today's page closes the sheet
+    // and counts the attempt from it.
     onOpen: () => root.send(FrameMessage.ConnectionOpened()),
+    onClose: () => root.send(FrameMessage.ConnectionClosed()),
     onMessage: (message: ServerMessage) => {
       root.send(FrameMessage.Received({ message }));
       // The frame is not the whole page: the head's sheets follow the session,

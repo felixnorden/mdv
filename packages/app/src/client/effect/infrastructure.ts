@@ -108,7 +108,7 @@ export const infrastructureItems = () =>
     {
       role: "sheet",
       purpose:
-        "move focus into an open modal sheet, wrap its tab order, close it on Escape, and give the trigger back its focus",
+        "move focus into an open modal sheet, hold the page's scroll, wrap its tab order, close it on Escape, and give the trigger back its focus and the scroll",
     },
   ] as const;
 
@@ -584,13 +584,14 @@ const SHEET_STOPS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * The modal sheet's own page rules, as today's `Sheet` runs them: focus enters
- * on open, Escape asks its owner to dismiss (a field's own Escape keeps its
- * meaning), Tab wraps only at the two edges, and the trigger takes focus back
- * when the sheet closes. The scrim and the close control are the view's, so no
- * listener is added for either. Releasing the installation is the close: it
- * removes the listeners and returns focus, which is why a mounted-open sheet and
- * a sheet that opened later behave the same way.
+ * The modal sheet's own page rules, as today's page runs them: focus enters on
+ * open, the document behind it stops scrolling (today's `main.tsx` effect),
+ * Escape asks its owner to dismiss (a field's own Escape keeps its meaning), Tab
+ * wraps only at the two edges, and the trigger takes focus back when the sheet
+ * closes. The scrim and the close control are the view's, so no listener is
+ * added for either. Releasing the installation is the close: it removes the
+ * listeners, restores the previous overflow and returns focus, which is why a
+ * mounted-open sheet and one that opened later behave the same way.
  */
 export const installSheet = (sheet: {
   readonly section: HTMLElement;
@@ -599,8 +600,13 @@ export const installSheet = (sheet: {
 }): (() => void) => {
   const doc = sheet.section.ownerDocument;
   const scope = doc.defaultView;
+  const root = doc.documentElement;
 
   sheet.section.querySelector<HTMLElement>("[data-sheet-close]")?.focus();
+  // The page behind a modal sheet does not scroll; the value a stylesheet or an
+  // earlier sheet left behind is what the close puts back.
+  const previousOverflow = root.style.overflow;
+  root.style.overflow = "hidden";
 
   const onEscape = (event: KeyboardEvent): void => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -632,6 +638,7 @@ export const installSheet = (sheet: {
   return () => {
     scope?.removeEventListener("keydown", onEscape);
     sheet.section.removeEventListener("keydown", onTab);
+    root.style.overflow = previousOverflow;
     focusSelector(doc, sheet.trigger);
   };
 };

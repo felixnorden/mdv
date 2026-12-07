@@ -14,9 +14,21 @@ import {
 /**
  * The surfaces the ported arm actually paints. It is a record, not a guess: a
  * surface enters here in the slice that lands it, with that slice's verdict.
- * Slice 13 landed the block list; slices 15–17 have not run.
+ *
+ *   block-list    slice 13, `docs/effect-ui/rollout.md`
+ *   chrome        slice 15c-15e, `docs/effect-ui/rollout.md`
+ *   outline-rail  slice 16, `docs/effect-ui/slice-16-outline-rail.md`
+ *   export-sheet  slice 17, `docs/effect-ui/slice-17-export-sheet.md`
+ *
+ * The order is the register's, so the record reads as a subset of it. A surface
+ * leaves only with its region, which is the deletion slice's business.
  */
-export const LANDED_SURFACES: readonly Surface[] = ["block-list"];
+export const LANDED_SURFACES: readonly Surface[] = [
+  "block-list",
+  "chrome",
+  "outline-rail",
+  "export-sheet",
+];
 
 /** The register row's own scope text; a port judgement always has a row. */
 const rowScope = (pair: Hotspot, register: Register): string => {

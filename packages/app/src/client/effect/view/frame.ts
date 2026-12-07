@@ -14,6 +14,7 @@ import type { Html } from "effect/ui/html";
 import { diagnosticsView } from "../../diagnostics.ts";
 import { levelOf } from "../../diagnostics-level.ts";
 import { bannerSentence } from "../../export-copy.ts";
+import { reconnectSentence } from "../../reconnect-copy.ts";
 import { outlineOf } from "../../outline-derive.ts";
 import { layoutStyleOf } from "../../session.ts";
 import { bannerLandmark } from "../controls.ts";
@@ -80,6 +81,14 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
         .attr("class", "preview-main")
         .children(
           h.div.attr("class", "preview-document").children(
+            // The reconnect notice comes first and yields to a store banner: a
+            // version mismatch is the one close where retrying cannot help.
+            document.banner === null && model.reconnect.attempts !== null
+              ? bannerLandmark(h, {
+                  tone: "warning",
+                  children: reconnectSentence(model.reconnect.attempts),
+                })
+              : null,
             document.banner === null
               ? null
               : bannerLandmark(h, {

@@ -29,6 +29,7 @@ import {
   withChromeClosed,
   withCodeThemeSet,
   withConnection,
+  withConnectionClosed,
   withExportConfirmed,
   withExportDismissed,
   withExportFormatChosen,
@@ -73,8 +74,10 @@ export const Frame = Html.component({
   // The message carries the fact, so the transition is (Model, message) and one
   // render. The seed is a prop that never changes after mount.
   update: {
-    // A connection scopes the stale-seq floor; it changes no document.
+    // A connection scopes the stale-seq floor; it changes no document. Both
+    // edges close the sheet, as today's page does.
     ConnectionOpened: ($) => $.set(withConnection($.model, $.props)),
+    ConnectionClosed: ($) => $.set(withConnectionClosed($.model)),
     // The fold returns the previous Model object when the reducer kept the
     // document; the renderer decides what to do with that identity.
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),

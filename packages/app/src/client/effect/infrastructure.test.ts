@@ -67,13 +67,14 @@ describe("the imperative-DOM role", () => {
     // its revealed-node lookup, the trigger's two row lookups, the layer's two
     // focus lookups and its scroll lookup (two hits on one line), the trigger a
     // dismissal returns focus to, and the rail row's focus. The modal sheet
-    // adds three: its close control's focus on open, the tab order's two edges
-    // and their wrap. `writeAxes` calls the page's own `applyView`, the stored
-    // presets go through `Storage.setItem`, the heading scroll reuses today's
-    // `scrollToHeading`, the sheet's return focus reuses `focusSelector`, and
-    // every listener is added rather than touching the tree, so none adds a
-    // hit here.
-    expect(hits).toHaveLength(20);
+    // adds six: its close control's focus on open, the tab order's two edges
+    // and their wrap, and the scroll lock's three reads and writes of the
+    // root's inline overflow. `writeAxes` calls the page's own `applyView`, the
+    // stored presets go through `Storage.setItem`, the heading scroll reuses
+    // today's `scrollToHeading`, the sheet's return focus reuses
+    // `focusSelector`, and every listener is added rather than touching the
+    // tree, so none adds a hit here.
+    expect(hits).toHaveLength(23);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }
