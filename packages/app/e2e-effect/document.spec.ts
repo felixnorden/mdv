@@ -100,13 +100,34 @@ test("the register's affordance entries hold on both pages", async ({ page }) =>
     expect(await reactPage.locator("[data-mdv-copy-link]").count()).toBeGreaterThan(0);
     expect(await reactPage.locator("[data-mdv-actions]").count()).toBeGreaterThan(0);
     // The fallback replaces a broken image after its `error` event, so it is
-    // awaited rather than counted at once.
-    await expect
-      .poll(async () => reactPage.locator("[data-mdv-placeholder]").count())
-      .toBeGreaterThan(0);
+    // awaited rather than counted at once. Both arms swap the image for the
+    // same node — the same stamp, the reference it prints, and the box it keeps
+    // — so the fallback is compared, not merely counted.
+    const placeholdersAt = async (reading: Page) => {
+      await expect
+        .poll(async () => reading.locator("[data-mdv-placeholder]").count())
+        .toBeGreaterThan(0);
+      return reading.evaluate(() =>
+        [...document.querySelectorAll("[data-mdv-placeholder]")].map((node) => ({
+          source: node.getAttribute("data-mdv-source"),
+          resolved: node.getAttribute("data-mdv-resolved"),
+          role: node.getAttribute("role"),
+          label: node.getAttribute("aria-label"),
+          style: node.getAttribute("style"),
+          text: node.textContent,
+          imagesLeft: node.parentElement?.querySelectorAll("img").length ?? 0,
+        })),
+      );
+    };
+    const reactPlaceholders = await placeholdersAt(reactPage);
+    const portedPlaceholders = await placeholdersAt(portedPage);
+    expect(reactPlaceholders.length).toBeGreaterThan(0);
+    // The register's `image-fallback` entry priced the absence; this is the
+    // parity reading that replaces it.
+    expect(portedPlaceholders).toEqual(reactPlaceholders);
+
     expect(await portedPage.locator("[data-mdv-copy-link]").count()).toBe(0);
     expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0);
-    expect(await portedPage.locator("[data-mdv-placeholder]").count()).toBe(0);
 
     // A mapped Markdown link is a route, not a navigation: today's page cancels
     // the click and asks the socket to carry it, so the preview tab stays where

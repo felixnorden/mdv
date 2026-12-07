@@ -367,8 +367,9 @@ that one debt was already paid: `line-numbers` had been painted on
 ## Round 12 — The debts close one region at a time
 
 Slice 15e pays the absences it inherits by implementing each one, then deleting
-its row in the same commit. This round records the payments as they land; its
-list grows with the slice.
+its row in the same commit. This round records the payments as they land: the
+debt rows below, then the register entries that were the checkpoint's two
+agreed exceptions.
 
 | Payment               | What the change does                                                                                              | The price it replaces                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -376,3 +377,9 @@ list grows with the slice.
 | `mention-tooltip`     | One listener pair on the reading surface sets and clears `data-shown` on the anchor's node, with Escape dismissal | `count()).toBe(0)`, which asserted the reason never showed; now both pages show and clear it           |
 | `scrollable-fence`    | The entry runs today's own `installScrollableBlocks` on the reading surface; a wide-fence fixture prices it       | `count()).toBe(0)`, which asserted no box was marked; now both pages mark, name and unmark alike       |
 | `theme-sheets`        | The entry syncs the head once at boot and after every session, with today's `syncThemeSheets`                     | `count()).toBe(0)`, which asserted no configured sheet was linked; now both heads carry the same links |
+
+### Register payments
+
+| Entry            | What the change does                                                                   | The price it replaces                                                                |
+| ---------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `image-fallback` | The entry runs today's own `installImageFallback` on the surface, with its own factory | `count()).toBe(0)`, which asserted no placeholder appeared; now both arms swap alike |

@@ -12,7 +12,7 @@ import { Effect, Scope } from "effect";
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
 import { sheetLinks } from "../session.ts";
-import { installScrollableBlocks } from "../controls.ts";
+import { installImageFallback, installScrollableBlocks } from "../controls.ts";
 import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
 import {
@@ -106,6 +106,9 @@ const mountPage = (target: HTMLElement): void => {
       // A box that outgrows the column becomes a labelled tab stop, and gives
       // the stop back when it fits again: today's own rule, reused.
       installScrollableBlocks(surface);
+      // A failed image becomes the placeholder that prints its reference, so a
+      // broken picture still says what it was. Same rule, same default factory.
+      installImageFallback(surface);
     }
     return socket;
   });

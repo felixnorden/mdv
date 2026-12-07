@@ -17,7 +17,10 @@ import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 /**
  * The roles this module owns. The rubric's four remaining roles — focus
  * movement, scroll, the `inert` attribute, the clipboard — have no call yet:
- * each arrives with the slice that needs it. `gate-chrome` is the container
+ * each arrives with the slice that needs it. Two entries in the list are roles
+ * whose function lives in a shared module the port reuses rather than copies
+ * (`theme-link`, `image-fallback`); they are roles because the contact with the
+ * document still happens, and the count is what this list exists for. `gate-chrome` is the container
  * lookup and the fail-closed notice, which run before any view exists.
  *
  * `root-axes` is the page's own write site: the four attributes `axes.ts` names
@@ -59,6 +62,10 @@ export const infrastructureItems = () =>
     {
       role: "scroll-box",
       purpose: "a box that outgrows the column becomes a labelled tab stop, and gives it back",
+    },
+    {
+      role: "image-fallback",
+      purpose: "swap a failed image for the placeholder that prints its reference",
     },
   ] as const;
 
