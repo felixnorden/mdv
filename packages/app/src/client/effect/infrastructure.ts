@@ -6,6 +6,8 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
+import type { SheetLink } from "../session.ts";
+import { syncThemeSheets } from "../theme-sheets.ts";
 import type { View } from "../axes.ts";
 import { applyView } from "../axes.ts";
 import { LINE_NUMBERS_KEY } from "../display.ts";
@@ -13,9 +15,9 @@ import { COLOR_MODE_KEY } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 
 /**
- * The roles this module owns. The five rubric roles — focus movement, scroll,
- * the `inert` attribute, the theme `<link>` swap, the clipboard — have no call
- * yet: each arrives with the slice that needs it. `gate-chrome` is the container
+ * The roles this module owns. The rubric's four remaining roles — focus
+ * movement, scroll, the `inert` attribute, the clipboard — have no call yet:
+ * each arrives with the slice that needs it. `gate-chrome` is the container
  * lookup and the fail-closed notice, which run before any view exists.
  *
  * `root-axes` is the page's own write site: the four attributes `axes.ts` names
@@ -33,7 +35,10 @@ export const infrastructureItems = () =>
       role: "inert",
       purpose: "hold the chrome and the document out of the page while a modal owns it",
     },
-    { role: "theme-link", purpose: "swap the page's theme stylesheet link" },
+    {
+      role: "theme-link",
+      purpose: "keep one head link per theme slot, and only their hrefs move",
+    },
     { role: "clipboard", purpose: "copy a source link" },
     {
       role: "gate-chrome",
@@ -242,4 +247,15 @@ export const installTooltipReveal = (doc: Document, surface: HTMLElement): (() =
     surface.removeEventListener("pointerout", onOut);
     doc.removeEventListener("keydown", onKeyDown);
   };
+};
+
+/**
+ * The page's stylesheets, per slot: today's own sync, so a configured page or
+ * code sheet lands where the React arm puts it and an unconfigured slot loses
+ * its link. The links live in the head and keep their identity; only their href
+ * moves, because a hoisted `<link precedence>` would otherwise keep the earlier
+ * sheet in the cascade.
+ */
+export const writeThemeSheets = (doc: Document, links: readonly SheetLink[]): void => {
+  syncThemeSheets(doc, links);
 };

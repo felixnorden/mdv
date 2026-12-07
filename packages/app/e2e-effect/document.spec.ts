@@ -12,8 +12,11 @@
  * outside `bun run check`.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-server.ts";
 
 type DocumentFacts = {
   readonly ids: readonly (string | null)[];
@@ -202,5 +205,52 @@ test("a box that outgrows the column becomes a labelled tab stop", async ({ page
   } finally {
     await server.stop();
     copy.stop();
+  }
+});
+
+test("the configured sheets land in the head, in today's order", async ({ page }) => {
+  // A configured page sheet is the one case the built-in sheets cannot cover:
+  // the session names it, so the head follows the session.
+  const dir = mkdtempSync(join(tmpdir(), "mdv-sheets-"));
+  const path = join(dir, "page.css");
+  // The toolbar owns the page's one h1, so a document heading is demoted.
+  writeFileSync(path, ".preview-body h2 { color: rgb(9, 9, 9); }\n");
+  const server = await startEditorPage({
+    configuration: [{ key: "theme.markdown_css", value: path, source: "setup:theme" }],
+    document: { path: join(tmpdir(), "sheets.md"), text: "# Sheets\n\nBody.\n" },
+  });
+
+  try {
+    const sheetsAt = async (url: string) => {
+      const reading = await page.context().newPage();
+      await reading.goto(url);
+      await reading.waitForSelector(".preview-body h2");
+      // The session names the sheet, so its link is awaited, not counted.
+      await reading.waitForSelector('link[data-slot="markdown"]', { state: "attached" });
+      const sheets = await reading.evaluate(() =>
+        [...document.querySelectorAll("link[data-slot]")].map((node) => ({
+          slot: node.getAttribute("data-slot"),
+          kind: (node.getAttribute("href") ?? "").startsWith("data:")
+            ? "inline"
+            : new URL(node.getAttribute("href") ?? "", location.href).pathname,
+        })),
+      );
+      const heading = await reading
+        .locator(".preview-body h2")
+        .evaluate((element) => getComputedStyle(element).color);
+      await reading.close();
+      return { sheets, heading };
+    };
+
+    const react = await sheetsAt(server.url);
+    const ported = await sheetsAt(new URL("effect/index.html?arm=effect", server.url).href);
+
+    // Mode sheets first, then the configured page sheet: the pinned cascade.
+    expect(react.sheets.map((sheet) => sheet.slot)).toEqual(["light", "dark", "markdown"]);
+    expect(react.heading).toBe("rgb(9, 9, 9)");
+    expect(ported).toEqual(react);
+  } finally {
+    await server.stop();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

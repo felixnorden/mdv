@@ -11,10 +11,17 @@ import { Effect, Scope } from "effect";
 
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
+import { sheetLinks } from "../session.ts";
 import { installScrollableBlocks } from "../controls.ts";
 import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
-import { byId, installLinkIntent, installTooltipReveal, showNotice } from "./infrastructure.ts";
+import {
+  byId,
+  installLinkIntent,
+  installTooltipReveal,
+  showNotice,
+  writeThemeSheets,
+} from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
 import { connectPort } from "./socket.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
@@ -58,16 +65,21 @@ const mountPage = (target: HTMLElement): void => {
     // the boot rule resolves the same values, so the Model starts equal to the
     // document and the model itself reads no environment.
     const seed = normalizeSeed(window.__mdvAppearance);
+    const display = readDisplay({
+      storage: window.sessionStorage,
+      ...(seed === null ? {} : { configured: seed.code }),
+    });
     const booted = bootView({
       matchMedia: (query) => window.matchMedia(query),
       storage: window.sessionStorage,
-      display: readDisplay({
-        storage: window.sessionStorage,
-        ...(seed === null ? {} : { configured: seed.code }),
-      }),
+      display,
       root: document.documentElement,
       seed,
     });
+    // The sheets are set before the first block paints, as today's page sets
+    // them: the configured page and code sheets arrive with the session, and
+    // an unconfigured slot starts with only the mode sheets.
+    writeThemeSheets(document, sheetLinks(display, null));
     const root = yield* mountFrame({
       container: target,
       props: {
@@ -79,7 +91,10 @@ const mountPage = (target: HTMLElement): void => {
       },
     });
     // The socket lives as long as the page does: it is not tied to the mount.
-    const socket = connectPort(root);
+    const socket = connectPort(root, {}, (message) => {
+      // A session names the configured sheets, so the head follows it.
+      if (message._tag === "session") writeThemeSheets(document, sheetLinks(display, message));
+    });
     // A marked reference is a route: the click is cancelled here and carried by
     // the same socket, exactly as today's page does it.
     installLinkIntent(document, (href) => socket.send({ _tag: "link", href }));

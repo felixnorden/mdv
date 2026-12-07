@@ -2,7 +2,7 @@
 
 `divergences.md` holds at most the two entries the signed checkpoint agreed
 (`docs/effect-ui/calibration.md`: "Agreed divergence exceptions: 2"). Every other
-absence is real and none of them is excused: the three debts below each name the
+absence is real and none of them is excused: the two debts below each name the
 slice that pays them, the fixture they are priced on and the assertion they will
 gain, and the one scope line below them names the ruling that forbids payment.
 
@@ -16,21 +16,20 @@ slice 15e paid `line-numbers`). The scope table below is parsed and pinned
 separately, to exactly one row with a price of its own.
 
 **Owners and the selected scope.** Every row in the debt table belongs to slice
-15, the chrome slice. `(display only)` marks the two rows slice 15 pays by
+15, the chrome slice. `(display only)` marks the one row slice 15 pays by
 rendering alone: the state is painted from the same view out of the wire tree,
 with no message edge, no clipboard and no new pointer or click handler, so the
 chrome slice needs no new plumbing for them. The signed checkpoint selects `core + block-list`,
 and the plan runs at most one surface, so slice 15 does not run in this
 execution: the debts stay unpaid and visible. If a later checkpoint selects
 chrome, that slice pays them; until then the register under-reports the ported
-page by four absences — three that slice 15 can pay and one the scope forbids —
+page by three absences — two that slice 15 can pay and one the scope forbids —
 which the verdict says in those words.
 
-| id                     | what differs                                                                                                                | owning slice                       | fixture to price it                                                    | planned assertion                                                                     |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `block-action-cluster` | Today's page wraps each code, table and diagram payload in a copy cluster; the port paints none.                            | 15 — chrome regions                | `kitchen-sink.md`                                                      | `expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0)`              |
-| `shell-layout-style`   | Today's page writes the session's custom properties on the shell; the port paints none.                                     | 15 — chrome regions (display only) | a fixture whose session sets a width, added with slice 15              | `expect(await portedPage.locator(".preview-shell").getAttribute("style")).toBe(null)` |
-| `theme-sheets`         | Today's page links the configured page and code theme sheets (`syncThemeSheets`); the port loads the app's own sheets only. | 15 — chrome regions (display only) | `kitchen-sink.md` with a configured `markdownCss`, added with slice 15 | `expect(await portedPage.locator('link[data-slot="markdown"]').count()).toBe(0)`      |
+| id                     | what differs                                                                                     | owning slice                       | fixture to price it                                       | planned assertion                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `block-action-cluster` | Today's page wraps each code, table and diagram payload in a copy cluster; the port paints none. | 15 — chrome regions                | `kitchen-sink.md`                                         | `expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0)`              |
+| `shell-layout-style`   | Today's page writes the session's custom properties on the shell; the port paints none.          | 15 — chrome regions (display only) | a fixture whose session sets a width, added with slice 15 | `expect(await portedPage.locator(".preview-shell").getAttribute("style")).toBe(null)` |
 
 ## Scope decisions, not debts
 

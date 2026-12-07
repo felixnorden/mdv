@@ -19,6 +19,7 @@ import { FrameMessage, type FrameRoot } from "./mount.ts";
 export const connectPort = (
   root: FrameRoot,
   options: Omit<ConnectOptions, "onMessage" | "onOpen"> = {},
+  afterMessage?: (frame: ServerMessage) => void,
 ): ClientSocket =>
   connectClient({
     ...options,
@@ -27,6 +28,9 @@ export const connectPort = (
     onOpen: () => root.send(FrameMessage.ConnectionOpened()),
     onMessage: (message: ServerMessage) => {
       root.send(FrameMessage.Received({ message }));
+      // The frame is not the whole page: the head's sheets follow the session,
+      // and the reading surface's own measurement follows the blocks.
+      afterMessage?.(message);
       // The fold has run when `send` returns; this mark opens the paint window
       // the shared edge closes with `preview:patch`, so a browser can order the
       // fold against the paint instead of only against "some later frame".
