@@ -1,0 +1,230 @@
+{
+  "scopeLine": "diagram-region",
+  "declared": "render-fidelity/diagrams-translations.md",
+  "table": [
+    {
+      "file": "diagrams-hostile.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "diagrams-theming.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "diagrams-translated-line.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "diagrams.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "export/plain.md",
+      "status": "same"
+    },
+    {
+      "file": "export/print-surface.md",
+      "status": "same"
+    },
+    {
+      "file": "hostile-links.md",
+      "status": "same"
+    },
+    {
+      "file": "kitchen-sink.md",
+      "status": "same"
+    },
+    {
+      "file": "link-targets/doc.md",
+      "status": "same"
+    },
+    {
+      "file": "link-targets/source.md",
+      "status": "same"
+    },
+    {
+      "file": "mentions-issues.md",
+      "status": "same"
+    },
+    {
+      "file": "pinned/design.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/code-controls.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/contrast.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/diagrams-declared-language.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "render-fidelity/diagrams-first-line.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "render-fidelity/diagrams-translations.md",
+      "status": "same but for the ruled-out diagram line"
+    },
+    {
+      "file": "render-fidelity/diagrams-uncovered.md",
+      "status": "same stamps, the region's body ruled out"
+    },
+    {
+      "file": "render-fidelity/duplicate-headings.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/extras.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/fence-tabindex.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/grammar-corpus.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/heading-structure.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-blocked.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-data.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-missing.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-raw-img.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-remote.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-root.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/images-unresolvable.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/math.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-claimed.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-invalid-profile.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-lookup.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-malformed.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-offline.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-scope-optional.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-unprofiled.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-unresolved-credentials.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-unresolved-failed.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-unresolved-rate.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/mentions-unresolved-rejected.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/nested/images-relative.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-breaks.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-html.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-langprefix.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-linkify.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-quotes.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-typographer.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/options-xhtml-out.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/themes-alt.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/themes.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/toc.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/typography.md",
+      "status": "same"
+    },
+    {
+      "file": "render-fidelity/wide-table.md",
+      "status": "same"
+    },
+    {
+      "file": "wide-fence.md",
+      "status": "same"
+    }
+  ]
+}

@@ -54,12 +54,18 @@ describe("the ported arm's gate", () => {
     expect(workflow).not.toContain("check:effect");
   });
 
-  it("runs the ported specs, the smoke run among them", () => {
-    // The runner's directory is the ported one, and the smoke spec lives there.
+  it("runs the ported specs, the smoke run and the examples among them", () => {
+    // The runner's directory is the ported one, and both report-only specs live
+    // there: the axe smoke and the two-arm comparison over every example file.
     const config = readFileSync(path.join(appDir, "playwright.effect.config.ts"), "utf8");
     expect(config).toContain('testDir: "e2e-effect"');
     expect(readFileSync(path.join(appDir, "e2e-effect/smoke.spec.ts"), "utf8")).toContain(
       "AXE_TAGS",
     );
+    const examples = readFileSync(path.join(appDir, "e2e-effect/fixtures.spec.ts"), "utf8");
+    expect(examples).toContain("fixtures/${folder}");
+    // The bench's generated documents are their own inputs, not examples.
+    expect(examples).toContain('entry.name !== "generated"');
+    expect(examples).toContain("docs/effect-ui/fixtures-report.json");
   });
 });

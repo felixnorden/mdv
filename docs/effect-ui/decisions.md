@@ -487,3 +487,32 @@ Slice 18 adds the ported arm's own check and one axe smoke run. Four rulings:
 The gate certifies nothing. It asserts that the scan reached the page (47 and 33
 rules passed, zero violations) and reports; AR-1's evidence stays the a11y suite
 on today's page, and no accessibility parity is claimed.
+
+## Round 18 — Every example, both arms, one run
+
+The port has per-surface evidence but no single answer to "does the ported page
+show our example documents the same way". `e2e-effect/fixtures.spec.ts` adds it:
+one preview server per file under `fixtures/`, both pages, one fingerprint each,
+compared. Measured: 56 files, 48 identical, 7 with a diagram region, 1 declared
+difference.
+
+- **A diagram region is compared by its stamp, not its body.** Today's preview
+  page loads the diagram families and draws them, so its region text is an SVG
+  the ported page never paints. That is the signed `diagram-region` scope line,
+  so the comparison keeps what both arms carry (`family:syntax:coverage` and the
+  reservation) and replaces the body with a marker. The scope row's price now
+  names this check, and the failure line for one file is asserted by name.
+- **The one real difference is copy, not structure.** For
+  `render-fidelity/diagrams-translations.md`, today's page tries to draw, fails,
+  and replaces the renderer's "the translator cannot express" with "This diagram
+  family is not available in this page"; the ported page keeps the renderer's
+  line. Both say "showing its source". Declared, asserted, priced by the scope
+  line — not a new divergence, because the port does not draw by ruling, not by
+  omission.
+- **The check reads a settled page.** Two differences the first draft reported
+  were mid-flight reads: a diagram draws after two frames and a lazy import, an
+  image fallback fires after its error. The fingerprint is now read until two
+  readings agree, and the record keeps the lesson next to the result.
+- **The bench's generated documents stay out.** `fixtures/generated/*` are
+  script-generated bench inputs pinned by the bench's fixture check; reading them
+  as examples would duplicate that pin and cost seconds per run.
