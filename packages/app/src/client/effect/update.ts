@@ -16,6 +16,7 @@ import {
   emptyPreviewState,
   type PreviewState,
 } from "../store.ts";
+import { SCALE_PRESETS, WIDTH_PRESETS } from "../view-presets.ts";
 import { appearanceOf, identityOf, initModel, type FrameProps, type Model } from "./model.ts";
 
 /** The whole ported Model: the painted frame, and the document behind it. */
@@ -48,7 +49,7 @@ export const initPortModel = (props: FrameProps): PortModel => ({
  */
 const fold = (frame: Model, props: FrameProps, document: PreviewState): Model => ({
   ...frame,
-  appearance: appearanceOf({ seed: props.seed, session: document.session, mode: props.mode }),
+  appearance: appearanceOf({ ...props, session: document.session }),
   identity: identityOf(document.session, document),
 });
 
@@ -89,7 +90,6 @@ export const withMessage = (
 const sameStates = (a: Model["states"], b: Model["states"]): boolean =>
   a.chrome === b.chrome &&
   a.exporting === b.exporting &&
-  a.mode === b.mode &&
   a.lineNumbers === b.lineNumbers &&
   a.outline === b.outline;
 
@@ -126,8 +126,44 @@ export const withExportDismissed = (model: PortModel): PortModel =>
 export const withLineNumbersToggled = (model: PortModel): PortModel =>
   withStates(model, { ...model.frame.states, lineNumbers: !model.frame.states.lineNumbers });
 
-export const withModeToggled = (model: PortModel): PortModel =>
-  withStates(model, {
-    ...model.frame.states,
-    mode: model.frame.states.mode === "dark" ? "light" : "dark",
-  });
+/** One offered value per axis; the guards narrow what the message carried. */
+const isWidth = (value: string): value is Model["view"]["width"] =>
+  WIDTH_PRESETS.some((preset) => preset === value);
+
+const isScale = (value: string): value is Model["view"]["scale"] =>
+  SCALE_PRESETS.some((preset) => preset === value);
+
+/**
+ * The scheme toggle: the painted name is the other slot's, which is why the
+ * model remembers the slots and paints one name.
+ */
+export const withModeToggled = (model: PortModel): PortModel => {
+  const { view, slots } = model.frame;
+  const colorMode = view.colorMode === "dark" ? "light" : "dark";
+  return withView(model, { ...view, colorMode, pageTheme: slots[colorMode] });
+};
+
+/** One preset axis moves, and only to a value the control offers. */
+export const withPresetChanged = (
+  model: PortModel,
+  axis: "width" | "scale",
+  value: string,
+): PortModel => {
+  const view = model.frame.view;
+  if (axis === "width") {
+    if (!isWidth(value) || view.width === value) return model;
+    return withView(model, { ...view, width: value });
+  }
+  if (!isScale(value) || view.scale === value) return model;
+  return withView(model, { ...view, scale: value });
+};
+
+/** The four axes are the write site's whole input; the same view costs no run. */
+const sameView = (a: Model["view"], b: Model["view"]): boolean =>
+  a.pageTheme === b.pageTheme &&
+  a.colorMode === b.colorMode &&
+  a.width === b.width &&
+  a.scale === b.scale;
+
+const withView = (model: PortModel, view: Model["view"]): PortModel =>
+  sameView(model.frame.view, view) ? model : { ...model, frame: { ...model.frame, view } };

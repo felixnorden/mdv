@@ -50,11 +50,17 @@ const modelOf = (testCase: ToolbarCase): Model => ({
     page: { light: "mdv-light", dark: "mdv-dark" },
     code: { light: "github-light", dark: "github-dark-default" },
   },
+  slots: { light: "mdv-light", dark: "mdv-dark" },
+  view: {
+    pageTheme: testCase.mode === "dark" ? "mdv-dark" : "mdv-light",
+    colorMode: testCase.mode,
+    width: "normal",
+    scale: "normal",
+  },
   identity: { title: "Reading", heading: "Reading", fileName: "notes.md" },
   states: {
     chrome: testCase.inspectorOpen ? "settings" : testCase.issuesOpen ? "issues" : "none",
     exporting: false,
-    mode: testCase.mode,
     lineNumbers: testCase.lineNumbers,
     outline: false,
   },

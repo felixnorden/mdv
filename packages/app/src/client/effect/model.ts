@@ -11,7 +11,9 @@ import type { SessionMessage } from "@mdv/core/protocol";
 import { Schema } from "effect";
 
 import type { AppearanceSeed } from "../../appearance-seed.ts";
+import type { PageThemeScheme, PageThemeSlots } from "../page-theme.ts";
 import { fileNameLineOf, headingOf } from "../session.ts";
+import { SCALE_PRESETS, WIDTH_PRESETS, type Presets } from "../view-presets.ts";
 
 /** `system` follows the reader's OS; it is never a painted theme. */
 const MODES = ["system", "light", "dark"] as const;
@@ -39,24 +41,49 @@ export const SeedSchema = Schema.Struct({
 });
 
 /**
+ * The four facts the page paints from, in `axes.ts`'s own spelling: the one
+ * write site (`applyView`) takes exactly this. The entry resolves them with the
+ * page's boot rule, so the Model starts equal to the document.
+ */
+export const ViewSchema = Schema.Struct({
+  pageTheme: Schema.String,
+  colorMode: Schema.Literals(SCHEMES),
+  width: Schema.Literals(WIDTH_PRESETS),
+  scale: Schema.Literals(SCALE_PRESETS),
+});
+
+/** One remembered page theme per scheme; the painted name is `view.pageTheme`. */
+const SlotsSchema = Schema.Struct({ light: Schema.String, dark: Schema.String });
+
+/**
  * What the entry mounts and re-drives with: the seed the page was served with,
- * and the newest session, or `null` before the first one arrives.
+ * the view the boot rule resolved, and the newest session, or `null` before the
+ * first one arrives.
  */
 export const FramePropsSchema = Schema.Struct({
   seed: Schema.NullOr(SeedSchema),
   // The wire's own decoder owns the session's shape, so this arm never declares
   // a second one; the TypeScript contract below still names the real message.
   session: Schema.Any,
-  // The prepaint script already resolved `system` against the reader's OS and
-  // the stored choice, and wrote it on the document element; the entry reads
-  // that one fact, so the model never reads the environment.
-  mode: Schema.Literals(SCHEMES),
+  // The prepaint script painted these four attributes and the entry resolves
+  // the same values, so the model never reads the environment itself.
+  view: ViewSchema,
+  slots: SlotsSchema,
+  // The display's own flag: a stored choice starts the page, not `false`.
+  lineNumbers: Schema.Boolean,
 });
 
 export type FrameProps = {
   readonly seed: AppearanceSeed | null;
   readonly session: SessionMessage | null;
-  readonly mode: "light" | "dark";
+  readonly view: {
+    readonly pageTheme: string;
+    readonly colorMode: PageThemeScheme;
+    readonly width: Presets["width"];
+    readonly scale: Presets["scale"];
+  };
+  readonly slots: PageThemeSlots;
+  readonly lineNumbers: boolean;
 };
 
 /** Everything the page paints from before a message changes it. */
@@ -68,6 +95,9 @@ const AppearanceSchema = Schema.Struct({
 
 export const ModelSchema = Schema.Struct({
   appearance: AppearanceSchema,
+  /** The remembered page theme per scheme, and the one the page paints. */
+  slots: SlotsSchema,
+  view: ViewSchema,
   identity: Schema.Struct({
     /** The tab's name: the session's heading, or the page's own name. */
     title: Schema.String,
@@ -81,8 +111,6 @@ export const ModelSchema = Schema.Struct({
     chrome: Schema.Literals(PANELS),
     /** The modal sheet owns the page while it is open; the panels yield to it. */
     exporting: Schema.Boolean,
-    /** The reader's scheme, resolved before mount and flipped by the toggle. */
-    mode: Schema.Literals(SCHEMES),
     lineNumbers: Schema.Boolean,
     /** The rail's gutter: off while the frame renders no rail. */
     outline: Schema.Boolean,
@@ -140,12 +168,13 @@ export const identityOf = (
  */
 export const initModel = (props: FrameProps): Model => ({
   appearance: appearanceOf(props),
+  slots: props.slots,
+  view: props.view,
   identity: identityOf(props.session, null),
   states: {
     chrome: "none",
     exporting: false,
-    mode: props.mode,
-    lineNumbers: false,
+    lineNumbers: props.lineNumbers,
     outline: false,
   },
 });

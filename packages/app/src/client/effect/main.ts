@@ -10,6 +10,8 @@
 import { Effect, Scope } from "effect";
 
 import { normalizeSeed } from "../../appearance-seed.ts";
+import { bootView } from "../boot.ts";
+import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
 import { byId, showNotice } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
@@ -51,15 +53,28 @@ const pageScope = Scope.makeUnsafe();
  */
 const mountPage = (target: HTMLElement): void => {
   const page = Effect.gen(function* () {
+    // The head snippet painted these four attributes from the stored choices;
+    // the boot rule resolves the same values, so the Model starts equal to the
+    // document and the model itself reads no environment.
+    const seed = normalizeSeed(window.__mdvAppearance);
+    const booted = bootView({
+      matchMedia: (query) => window.matchMedia(query),
+      storage: window.sessionStorage,
+      display: readDisplay({
+        storage: window.sessionStorage,
+        ...(seed === null ? {} : { configured: seed.code }),
+      }),
+      root: document.documentElement,
+      seed,
+    });
     const root = yield* mountFrame({
       container: target,
       props: {
-        seed: normalizeSeed(window.__mdvAppearance),
+        seed,
         session: null,
-        // The prepaint script resolved `system` and the stored choice, and wrote
-        // the scheme on the document element; the entry reads that one fact.
-        mode:
-          document.documentElement.getAttribute("data-color-mode") === "dark" ? "dark" : "light",
+        view: booted.view,
+        slots: booted.slots,
+        lineNumbers: booted.display.lineNumbers,
       },
     });
     // The socket lives as long as the page does: it is not tied to the mount.

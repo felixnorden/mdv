@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppearanceSeed } from "../../appearance-seed.ts";
 import { initModel, type FrameProps } from "./model.ts";
 import { FrameMessage, drive, mountFrame, type FrameRoot } from "./mount.ts";
+import { frameProps } from "./test-frame.ts";
 import { initPortModel, withMessage } from "./update.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -119,7 +120,7 @@ const rootDouble = (): {
 
 describe("initModel", () => {
   it("gives the same Model twice for the same seed and session, reading nothing ambient", () => {
-    const props: FrameProps = { seed: seedServed, session: sessionOf("Reading"), mode: "light" };
+    const props: FrameProps = frameProps({ seed: seedServed, session: sessionOf("Reading") });
 
     const [first, second] = withoutAmbient(() => [initModel(props), initModel(props)]);
 
@@ -131,16 +132,14 @@ describe("initModel", () => {
     expect(first.states).toEqual({
       chrome: "none",
       exporting: false,
-      mode: "light",
       lineNumbers: false,
       outline: false,
     });
+    expect(first.view).toEqual(frameProps().view);
   });
 
   it("derives the appearance from the session when no seed was served", () => {
-    const model = withoutAmbient(() =>
-      initModel({ seed: null, session: sessionOf(null), mode: "light" }),
-    );
+    const model = withoutAmbient(() => initModel(frameProps({ session: sessionOf(null) })));
 
     // A session's configured modes, its theme slots, and its hidden file line.
     expect(model.appearance.mode).toBe("dark");
@@ -155,8 +154,8 @@ describe("drive", () => {
     const container = containerDouble();
     const recorder = rootDouble();
     const mounts: Array<{ readonly props: FrameProps; readonly container: Element }> = [];
-    const first: FrameProps = { seed: null, session: null, mode: "light" };
-    const next: FrameProps = { seed: null, session: sessionOf("Reading"), mode: "light" };
+    const first: FrameProps = frameProps();
+    const next: FrameProps = frameProps({ session: sessionOf("Reading") });
     const scope = Scope.makeUnsafe();
 
     const root = mountFrame({
@@ -260,7 +259,7 @@ describe("the page contract", () => {
 
 describe("withMessage", () => {
   it("derives the identity a session names, without a host", () => {
-    const props: FrameProps = { seed: seedServed, session: null, mode: "light" };
+    const props: FrameProps = frameProps({ seed: seedServed });
 
     const model = withoutAmbient(() =>
       withMessage(initPortModel(props), props, sessionOf("Reading")),

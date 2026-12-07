@@ -49,6 +49,25 @@ test("the toolbar carries today's controls, and the toggles act on the page", as
     await expect(mode).toHaveAttribute("title", "Use light appearance");
     await expect(mode.locator("[data-mode-icon]")).toHaveAttribute("data-mode-icon", "moon");
 
+    // The toggle paints the page, not just itself: the root carries the scheme
+    // and the other slot's name, and the choice is remembered for the reload.
+    // The toggle is already dark here. Flipping back paints the light slot and
+    // remembers the choice; flipping again returns every attribute to where the
+    // dark pass left it.
+    const root = page.locator("html");
+    const darkTheme = await root.getAttribute("data-theme");
+    await expect(root).toHaveAttribute("data-color-mode", "dark");
+    await mode.click();
+    await expect(root).toHaveAttribute("data-color-mode", "light");
+    const lightTheme = await root.getAttribute("data-theme");
+    expect(lightTheme).not.toBe(darkTheme);
+    expect(await page.evaluate(() => window.sessionStorage.getItem("preview-color-mode"))).toBe(
+      "light",
+    );
+    await mode.click();
+    await expect(root).toHaveAttribute("data-color-mode", "dark");
+    expect(await root.getAttribute("data-theme")).toBe(darkTheme);
+
     // Line numbers move the sheet's own attribute on the reading surface.
     const numbers = actions.getByRole("button", { name: "Line numbers" });
     await expect(page.locator("#preview-document")).not.toHaveAttribute("data-line-numbers");
@@ -57,6 +76,10 @@ test("the toolbar carries today's controls, and the toggles act on the page", as
     await expect(page.locator("#preview-document")).toHaveAttribute("data-line-numbers", "on");
     await numbers.click();
     await expect(page.locator("#preview-document")).not.toHaveAttribute("data-line-numbers");
+    // The second press turned it back off, and the stored flag says so.
+    expect(await page.evaluate(() => window.sessionStorage.getItem("preview-line-numbers"))).toBe(
+      "off",
+    );
 
     // The settings trigger opens and closes the shell's one panel slot.
     await settings.click();

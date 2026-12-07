@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { blockIdentity, identityOfBlock, sameBlock } from "./block-identity.ts";
 import { FrameMessage, PortModelSchema } from "./mount.ts";
 import { FramePropsSchema, type FrameProps } from "./model.ts";
+import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
   withChromeClosed,
@@ -23,6 +24,7 @@ import {
   withLineNumbersToggled,
   withMessage,
   withModeToggled,
+  withPresetChanged,
   withPanelToggled,
   type PortModel,
 } from "./update.ts";
@@ -59,7 +61,7 @@ const patch = (ops: {
   ...(ops.order === undefined ? {} : { order: ops.order as readonly WireBlock["id"][] }),
 });
 
-const props: FrameProps = { seed: null, session: null, mode: "light" };
+const props: FrameProps = frameProps();
 
 /** The form the list paints: the real `blocksView`, with a counting renderer. */
 const calls: string[] = [];
@@ -87,6 +89,7 @@ const Probe = Html.component({
     ExportDismissed: ($) => $.set(withExportDismissed($.model)),
     LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),
     ModeToggled: ($) => $.set(withModeToggled($.model)),
+    PresetChanged: ($, { axis, value }) => $.set(withPresetChanged($.model, axis, value)),
   },
   view: (h, port: PortModel) => h.main.children(...blocksView(h, port.document, counter)),
 });

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { applyServerMessage, emptyPreviewState, type PreviewState } from "../store.ts";
+import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
   withChromeClosed,
@@ -23,6 +24,7 @@ import {
   withLineNumbersToggled,
   withMessage,
   withModeToggled,
+  withPresetChanged,
   withPanelToggled,
 } from "./update.ts";
 
@@ -89,11 +91,11 @@ const documentOf = (state: PreviewState) => ({
 describe("reducer parity", () => {
   it("applies the scripted sequence to both arms, step for step", () => {
     let react: PreviewState = emptyPreviewState;
-    let ported = initPortModel({ seed: null, session: null, mode: "light" as const });
+    let ported = initPortModel(frameProps());
 
     for (const message of scripted) {
       react = applyServerMessage(react, message);
-      ported = withMessage(ported, { seed: null, session: null, mode: "light" as const }, message);
+      ported = withMessage(ported, frameProps(), message);
 
       // Every intermediate state, so an arm that only converges at the end
       // cannot pass by accident.
@@ -106,7 +108,7 @@ describe("reducer parity", () => {
   });
 
   it("drops a stale patch exactly as the React arm does, and renders nothing", () => {
-    const props = { seed: null, session: null, mode: "light" as const };
+    const props = frameProps();
     let react: PreviewState = emptyPreviewState;
     let ported = initPortModel(props);
     for (const message of scripted) {
@@ -129,7 +131,7 @@ describe("reducer parity", () => {
   });
 
   it("removes a block from the order in both arms", () => {
-    const props = { seed: null, session: null, mode: "light" as const };
+    const props = frameProps();
     let react: PreviewState = emptyPreviewState;
     let ported = initPortModel(props);
     for (const message of scripted.slice(0, 3)) {
@@ -155,7 +157,7 @@ describe("reducer parity", () => {
   });
 
   it("raises the same banner for an error frame", () => {
-    const props = { seed: null, session: null, mode: "light" as const };
+    const props = frameProps();
     const failure = frameOf({
       _tag: "error",
       stage: "export",
@@ -197,7 +199,7 @@ describe("the fold keeps what the page was served with", () => {
       themeMode: "light",
     });
     if (servedFrame._tag !== "session") throw new Error("expected a session frame");
-    const props = { seed, session: servedFrame, mode: "light" as const };
+    const props = frameProps({ seed, session: servedFrame });
 
     const model = withMessage(initPortModel(props), props, snapshot);
 
@@ -210,7 +212,7 @@ describe("the fold keeps what the page was served with", () => {
 });
 
 describe("the chrome's states", () => {
-  const props = { seed: null, session: null, mode: "light" as const };
+  const props = frameProps();
   const model = initPortModel(props);
   const states = (next: typeof model) => next.frame.states;
 
@@ -235,11 +237,35 @@ describe("the chrome's states", () => {
     expect(withExportDismissed(model)).toBe(model);
   });
 
-  it("flips the two toolbar flags, and changes nothing else", () => {
+  it("flips the scheme and repaints the other slot, keeping the slot table", () => {
     const dark = withModeToggled(model);
-    expect(states(dark).mode).toBe("dark");
+    // The painted name is the other slot's, and the slots themselves are the
+    // memory a flip reads: today's page keeps them unchanged.
+    expect(dark.frame.view).toEqual({
+      ...model.frame.view,
+      colorMode: "dark",
+      pageTheme: "mdv-dark",
+    });
+    expect(dark.frame.slots).toBe(model.frame.slots);
     expect(states(dark).chrome).toBe("none");
-    expect(states(withModeToggled(dark)).mode).toBe("light");
+    expect(withModeToggled(dark).frame.view.colorMode).toBe("light");
+    expect(withModeToggled(dark).frame.view.pageTheme).toBe("mdv-light");
+  });
+
+  it("moves one preset axis, and only to a value the control offers", () => {
+    const wide = withPresetChanged(model, "width", "wide");
+    expect(wide.frame.view.width).toBe("wide");
+    // The other axis and the painted page theme stay where they were.
+    expect(wide.frame.view.scale).toBe("normal");
+    expect(wide.frame.view.pageTheme).toBe(model.frame.view.pageTheme);
+    expect(withPresetChanged(model, "width", "wide").frame).not.toBe(model.frame);
+    // A value the control does not offer, and the value already set, are no-ops.
+    expect(withPresetChanged(model, "width", "enormous")).toBe(model);
+    expect(withPresetChanged(wide, "width", "wide")).toBe(wide);
+    expect(withPresetChanged(model, "scale", "large").frame.view.scale).toBe("large");
+  });
+
+  it("flips the line-numbers flag, and changes nothing else", () => {
     const numbers = withLineNumbersToggled(model);
     expect(states(numbers).lineNumbers).toBe(true);
     expect(states(withLineNumbersToggled(numbers)).lineNumbers).toBe(false);

@@ -41,9 +41,10 @@ describe("the imperative-DOM role", () => {
       "theme-link",
       "clipboard",
       "gate-chrome",
+      "root-axes",
     ]);
-    // Six roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(6);
+    // Seven roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(7);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -52,6 +53,8 @@ describe("the imperative-DOM role", () => {
     const hits = imperativeCalls(portedSources());
 
     // The citable count: a lookup and two writes, in `byId` and `showNotice`.
+    // `writeAxes` calls the page's own `applyView`, and the stored presets go
+    // through `Storage.setItem`, so neither adds a pattern hit here.
     expect(hits).toHaveLength(3);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");

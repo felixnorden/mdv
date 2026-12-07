@@ -10,6 +10,7 @@ import { Effect, Schema, type Scope } from "effect";
 import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
+import { WriteAxes, WriteLineNumbers } from "./commands.ts";
 import { FrameMessage } from "./messages.ts";
 import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
 import {
@@ -22,6 +23,7 @@ import {
   withMessage,
   withModeToggled,
   withPanelToggled,
+  withPresetChanged,
   type PortModel,
 } from "./update.ts";
 import { frameView } from "./view/frame.ts";
@@ -53,15 +55,34 @@ export const Frame = Html.component({
     // The fold returns the previous Model object when the reducer kept the
     // document; the renderer decides what to do with that identity.
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
-    // Every handler is a pure state transition; the side effects a toggle needs
-    // (the scheme attribute, the stored choice, focus) arrive with the controls.
+    // The panel transitions are pure: a slot opens, and nothing outside the
+    // rendered tree changes, so there is no Command to issue.
     InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
     IssuesToggled: ($) => $.set(withPanelToggled($.model, "issues")),
     ChromeClosed: ($) => $.set(withChromeClosed($.model)),
     ExportOpened: ($) => $.set(withExportOpened($.model)),
     ExportDismissed: ($) => $.set(withExportDismissed($.model)),
-    LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),
-    ModeToggled: ($) => $.set(withModeToggled($.model)),
+    // The choices a reload remembers write beside their transition, and only
+    // when the transition moved: a refused toggle costs neither a render nor a
+    // write, and the same Model object is the test for "moved".
+    LineNumbersToggled: ($) => {
+      const next = withLineNumbersToggled($.model);
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(WriteLineNumbers.make({ on: next.frame.states.lineNumbers }));
+    },
+    ModeToggled: ($) => {
+      const next = withModeToggled($.model);
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(WriteAxes.make({ view: next.frame.view }));
+    },
+    PresetChanged: ($, { axis, value }) => {
+      const next = withPresetChanged($.model, axis, value);
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(WriteAxes.make({ view: next.frame.view }));
+    },
   },
   head: ({ model }) => [Head.title(model.frame.identity.title)],
   view: frameView,

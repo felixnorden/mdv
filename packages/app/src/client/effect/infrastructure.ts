@@ -6,14 +6,24 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
+import type { View } from "../axes.ts";
+import { applyView } from "../axes.ts";
+import { LINE_NUMBERS_KEY } from "../display.ts";
+import { COLOR_MODE_KEY } from "../page-theme.ts";
+import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 
 /**
  * The roles this module owns. The five rubric roles — focus movement, scroll,
  * the `inert` attribute, the theme `<link>` swap, the clipboard — have no call
- * yet: each arrives with the slice that needs it. The sixth, `gate-chrome`, is
- * the only one implemented today: the container lookup and the fail-closed
- * notice, which run before any view exists. A call is added to this list in the
- * same change that writes it, so the count never grows silently.
+ * yet: each arrives with the slice that needs it. `gate-chrome` is the container
+ * lookup and the fail-closed notice, which run before any view exists.
+ *
+ * `root-axes` is the page's own write site: the four attributes `axes.ts` names
+ * (`data-theme`, `data-color-mode`, `data-width`, `data-scale`) and the two
+ * stored choices they mirror. It is a role rather than a view because a control
+ * that paints nothing a reader can see would be a lie; the write has to happen
+ * somewhere, and here it is counted. A call is added to this list in the same
+ * change that writes it, so the count never grows silently.
  */
 export const infrastructureItems = () =>
   [
@@ -28,6 +38,10 @@ export const infrastructureItems = () =>
     {
       role: "gate-chrome",
       purpose: "the container lookup and the fail-closed notice, before any view exists",
+    },
+    {
+      role: "root-axes",
+      purpose: "write the four root attributes and the two stored presets a choice changes",
     },
   ] as const;
 
@@ -47,6 +61,26 @@ export const showNotice = (notice: HTMLElement | null, text: string): void => {
   if (notice === null) return;
   notice.textContent = text;
   notice.hidden = false;
+};
+
+/**
+ * The one root write. `applyView` is today's page's own function, so the ported
+ * arm and the React arm paint from one implementation and one spelling; the two
+ * stored presets are written beside it because a reload must keep the choice.
+ */
+export const writeAxes = (
+  view: View,
+  deps: { readonly storage: Storage; readonly root: Element },
+) => {
+  applyView(view, deps.root);
+  deps.storage.setItem(COLOR_MODE_KEY, view.colorMode);
+  deps.storage.setItem(WIDTH_KEY, view.width);
+  deps.storage.setItem(SCALE_KEY, view.scale);
+};
+
+/** The display's own stored flag, written by the same module for the same reason. */
+export const writeLineNumbers = (on: boolean, storage: Storage): void => {
+  storage.setItem(LINE_NUMBERS_KEY, on ? "on" : "off");
 };
 
 export type ImperativeHit = { readonly file: string; readonly line: number; readonly call: string };

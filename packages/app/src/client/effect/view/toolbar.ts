@@ -38,6 +38,7 @@ const modeIcon = (h: Html.H<FrameMessage>, mode: "light" | "dark") =>
 export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
   const { model } = input;
   const panelOpen = model.states.chrome === "settings" && !input.inactive;
+  const dark = model.view.colorMode === "dark";
 
   return h.header
     .attr("class", "mdv-toolbar")
@@ -58,9 +59,9 @@ export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
         // The scheme toggle states which appearance is on, not which is next.
         iconButton(h, {
           label: "Dark mode",
-          title: model.states.mode === "dark" ? "Use light appearance" : "Use dark appearance",
-          pressed: model.states.mode === "dark",
-          children: [modeIcon(h, model.states.mode)],
+          title: dark ? "Use light appearance" : "Use dark appearance",
+          pressed: dark,
+          children: [modeIcon(h, model.view.colorMode)],
           on: FrameMessage.ModeToggled(),
         }),
         iconButton(h, {

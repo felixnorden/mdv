@@ -11,7 +11,7 @@ import { UiSchema } from "effect/ui";
 export const FrameMessage = UiSchema.TaggedEnum({
   ConnectionOpened: {},
   Received: { message: Schema.Any },
-  // The chrome's own messages: one panel slot, one modal sheet, two toggles.
+  // The chrome's own messages: one panel slot, one modal sheet, three toggles.
   InspectorToggled: {},
   IssuesToggled: {},
   ChromeClosed: {},
@@ -19,6 +19,8 @@ export const FrameMessage = UiSchema.TaggedEnum({
   ExportDismissed: {},
   LineNumbersToggled: {},
   ModeToggled: {},
+  // One preset axis, carried by the control that moved it.
+  PresetChanged: { axis: Schema.Literals(["width", "scale"]), value: Schema.String },
 });
 
 export type FrameMessage = typeof FrameMessage.Type;
