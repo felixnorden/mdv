@@ -119,7 +119,7 @@ const rootDouble = (): {
 
 describe("initModel", () => {
   it("gives the same Model twice for the same seed and session, reading nothing ambient", () => {
-    const props: FrameProps = { seed: seedServed, session: sessionOf("Reading") };
+    const props: FrameProps = { seed: seedServed, session: sessionOf("Reading"), mode: "light" };
 
     const [first, second] = withoutAmbient(() => [initModel(props), initModel(props)]);
 
@@ -128,11 +128,19 @@ describe("initModel", () => {
     // it, and the session fills what a seedless page cannot know.
     expect(first.appearance).toEqual(seedServed);
     expect(first.identity).toEqual({ title: "Reading", heading: "Reading", fileName: null });
-    expect(first.states).toEqual({ inspector: "closed", outline: false });
+    expect(first.states).toEqual({
+      chrome: "none",
+      exporting: false,
+      mode: "light",
+      lineNumbers: false,
+      outline: false,
+    });
   });
 
   it("derives the appearance from the session when no seed was served", () => {
-    const model = withoutAmbient(() => initModel({ seed: null, session: sessionOf(null) }));
+    const model = withoutAmbient(() =>
+      initModel({ seed: null, session: sessionOf(null), mode: "light" }),
+    );
 
     // A session's configured modes, its theme slots, and its hidden file line.
     expect(model.appearance.mode).toBe("dark");
@@ -147,8 +155,8 @@ describe("drive", () => {
     const container = containerDouble();
     const recorder = rootDouble();
     const mounts: Array<{ readonly props: FrameProps; readonly container: Element }> = [];
-    const first: FrameProps = { seed: null, session: null };
-    const next: FrameProps = { seed: null, session: sessionOf("Reading") };
+    const first: FrameProps = { seed: null, session: null, mode: "light" };
+    const next: FrameProps = { seed: null, session: sessionOf("Reading"), mode: "light" };
     const scope = Scope.makeUnsafe();
 
     const root = mountFrame({
@@ -252,7 +260,7 @@ describe("the page contract", () => {
 
 describe("withMessage", () => {
   it("derives the identity a session names, without a host", () => {
-    const props: FrameProps = { seed: seedServed, session: null };
+    const props: FrameProps = { seed: seedServed, session: null, mode: "light" };
 
     const model = withoutAmbient(() =>
       withMessage(initPortModel(props), props, sessionOf("Reading")),

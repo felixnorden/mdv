@@ -11,7 +11,18 @@ import { Head, Renderer, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
 import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
-import { initPortModel, withConnection, withMessage, type PortModel } from "./update.ts";
+import {
+  initPortModel,
+  withChromeClosed,
+  withConnection,
+  withExportDismissed,
+  withExportOpened,
+  withLineNumbersToggled,
+  withMessage,
+  withModeToggled,
+  withPanelToggled,
+  type PortModel,
+} from "./update.ts";
 import { frameView } from "./view/frame.ts";
 
 /**
@@ -30,6 +41,14 @@ export const PortModelSchema = Schema.Struct({
 export const FrameMessage = UiSchema.TaggedEnum({
   ConnectionOpened: {},
   Received: { message: Schema.Any },
+  // The chrome's own messages: one panel slot, one modal sheet, two toggles.
+  InspectorToggled: {},
+  IssuesToggled: {},
+  ChromeClosed: {},
+  ExportOpened: {},
+  ExportDismissed: {},
+  LineNumbersToggled: {},
+  ModeToggled: {},
 });
 
 export type FrameMessage = typeof FrameMessage.Type;
@@ -49,6 +68,15 @@ export const Frame = Html.component({
     // The fold returns the previous Model object when the reducer kept the
     // document; the renderer decides what to do with that identity.
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
+    // Every handler is a pure state transition; the side effects a toggle needs
+    // (the scheme attribute, the stored choice, focus) arrive with the controls.
+    InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
+    IssuesToggled: ($) => $.set(withPanelToggled($.model, "issues")),
+    ChromeClosed: ($) => $.set(withChromeClosed($.model)),
+    ExportOpened: ($) => $.set(withExportOpened($.model)),
+    ExportDismissed: ($) => $.set(withExportDismissed($.model)),
+    LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),
+    ModeToggled: ($) => $.set(withModeToggled($.model)),
   },
   head: ({ model }) => [Head.title(model.frame.identity.title)],
   view: frameView,

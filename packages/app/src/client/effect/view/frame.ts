@@ -25,9 +25,15 @@ export const frameView = <Msg>(h: Html.H<Msg>, port: PortModel) => {
   return h.div
     .attr("class", "preview-shell")
     .attrs({
-      // The shell's two states; the rail's gutter stays off while no rail renders.
-      "data-inspector": model.states.inspector,
+      // The shell's states, in today's spelling: the settings panel is the
+      // inspector, the sheet yields to the page, and the rail's gutter stays off
+      // while no rail renders. The scheme is the prepaint script's attribute.
+      "data-inspector":
+        model.states.chrome === "settings" && !model.states.exporting ? "open" : "closed",
+      "data-export": model.states.exporting ? "open" : undefined,
       "data-outline": model.states.outline ? "on" : undefined,
+      "data-line-numbers": model.states.lineNumbers ? "on" : undefined,
+      "data-color-mode": model.states.mode,
     })
     .children(
       // The page's one h1 is the toolbar's, and it is absent until a session

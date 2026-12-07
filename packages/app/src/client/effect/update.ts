@@ -48,7 +48,7 @@ export const initPortModel = (props: FrameProps): PortModel => ({
  */
 const fold = (frame: Model, props: FrameProps, document: PreviewState): Model => ({
   ...frame,
-  appearance: appearanceOf({ seed: props.seed, session: document.session }),
+  appearance: appearanceOf({ seed: props.seed, session: document.session, mode: props.mode }),
   identity: identityOf(document.session, document),
 });
 
@@ -76,3 +76,58 @@ export const withMessage = (
     ? model
     : { document, frame: fold(model.frame, props, document) };
 };
+
+/**
+ * The chrome's state transitions, kept here with the fold so `mount.ts` stays a
+ * message table. Each returns the same Model object when the message changes
+ * nothing — a refused toggle costs no render.
+ *
+ * The rules are today's page's: one panel at a time, the modal sheet closes the
+ * panels and owns the page while it is open, and a toggle is refused while the
+ * sheet holds the page.
+ */
+const sameStates = (a: Model["states"], b: Model["states"]): boolean =>
+  a.chrome === b.chrome &&
+  a.exporting === b.exporting &&
+  a.mode === b.mode &&
+  a.lineNumbers === b.lineNumbers &&
+  a.outline === b.outline;
+
+const withStates = (model: PortModel, states: Model["states"]): PortModel =>
+  sameStates(model.frame.states, states) ? model : { ...model, frame: { ...model.frame, states } };
+
+/** One panel opens, or the same one closes; the sheet refuses both. */
+export const withPanelToggled = (model: PortModel, panel: "settings" | "issues"): PortModel => {
+  const states = model.frame.states;
+  if (states.exporting) return model;
+  const chrome = states.chrome === panel ? "none" : panel;
+  return chrome === states.chrome ? model : withStates(model, { ...states, chrome });
+};
+
+/** Escape, the scrim or a close control: every one of them lands here. */
+export const withChromeClosed = (model: PortModel): PortModel =>
+  model.frame.states.chrome === "none"
+    ? model
+    : withStates(model, { ...model.frame.states, chrome: "none" });
+
+/** The sheet is the one modal task: it closes the panels and owns the page. */
+export const withExportOpened = (model: PortModel): PortModel =>
+  model.frame.states.exporting && model.frame.states.chrome === "none"
+    ? model
+    : withStates(model, { ...model.frame.states, exporting: true, chrome: "none" });
+
+export const withExportDismissed = (model: PortModel): PortModel =>
+  model.frame.states.exporting
+    ? withStates(model, { ...model.frame.states, exporting: false })
+    : model;
+
+/* The two toggles change one flag each; neither is refused by the sheet, because
+   today's page keeps them available behind the modal. */
+export const withLineNumbersToggled = (model: PortModel): PortModel =>
+  withStates(model, { ...model.frame.states, lineNumbers: !model.frame.states.lineNumbers });
+
+export const withModeToggled = (model: PortModel): PortModel =>
+  withStates(model, {
+    ...model.frame.states,
+    mode: model.frame.states.mode === "dark" ? "light" : "dark",
+  });

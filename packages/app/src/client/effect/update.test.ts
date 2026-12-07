@@ -15,7 +15,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { applyServerMessage, emptyPreviewState, type PreviewState } from "../store.ts";
-import { initPortModel, withMessage } from "./update.ts";
+import {
+  initPortModel,
+  withChromeClosed,
+  withExportDismissed,
+  withExportOpened,
+  withLineNumbersToggled,
+  withMessage,
+  withModeToggled,
+  withPanelToggled,
+} from "./update.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
@@ -80,11 +89,11 @@ const documentOf = (state: PreviewState) => ({
 describe("reducer parity", () => {
   it("applies the scripted sequence to both arms, step for step", () => {
     let react: PreviewState = emptyPreviewState;
-    let ported = initPortModel({ seed: null, session: null });
+    let ported = initPortModel({ seed: null, session: null, mode: "light" as const });
 
     for (const message of scripted) {
       react = applyServerMessage(react, message);
-      ported = withMessage(ported, { seed: null, session: null }, message);
+      ported = withMessage(ported, { seed: null, session: null, mode: "light" as const }, message);
 
       // Every intermediate state, so an arm that only converges at the end
       // cannot pass by accident.
@@ -97,7 +106,7 @@ describe("reducer parity", () => {
   });
 
   it("drops a stale patch exactly as the React arm does, and renders nothing", () => {
-    const props = { seed: null, session: null };
+    const props = { seed: null, session: null, mode: "light" as const };
     let react: PreviewState = emptyPreviewState;
     let ported = initPortModel(props);
     for (const message of scripted) {
@@ -120,7 +129,7 @@ describe("reducer parity", () => {
   });
 
   it("removes a block from the order in both arms", () => {
-    const props = { seed: null, session: null };
+    const props = { seed: null, session: null, mode: "light" as const };
     let react: PreviewState = emptyPreviewState;
     let ported = initPortModel(props);
     for (const message of scripted.slice(0, 3)) {
@@ -146,7 +155,7 @@ describe("reducer parity", () => {
   });
 
   it("raises the same banner for an error frame", () => {
-    const props = { seed: null, session: null };
+    const props = { seed: null, session: null, mode: "light" as const };
     const failure = frameOf({
       _tag: "error",
       stage: "export",
@@ -188,7 +197,7 @@ describe("the fold keeps what the page was served with", () => {
       themeMode: "light",
     });
     if (servedFrame._tag !== "session") throw new Error("expected a session frame");
-    const props = { seed, session: servedFrame };
+    const props = { seed, session: servedFrame, mode: "light" as const };
 
     const model = withMessage(initPortModel(props), props, snapshot);
 
@@ -197,6 +206,51 @@ describe("the fold keeps what the page was served with", () => {
     expect(model.frame.appearance).toEqual(seed);
     expect(model.frame.identity.heading).toBe("Served");
     expect(model.document.title).toBe("Notes");
+  });
+});
+
+describe("the chrome's states", () => {
+  const props = { seed: null, session: null, mode: "light" as const };
+  const model = initPortModel(props);
+  const states = (next: typeof model) => next.frame.states;
+
+  it("opens one panel at a time, and the same toggle closes it", () => {
+    const settings = withPanelToggled(model, "settings");
+    expect(states(settings).chrome).toBe("settings");
+    // The other panel replaces it, which is today's single `chrome` slot.
+    expect(states(withPanelToggled(settings, "issues")).chrome).toBe("issues");
+    // The same panel again closes the slot, and a closed slot is a no-op.
+    expect(states(withPanelToggled(settings, "settings")).chrome).toBe("none");
+    expect(withChromeClosed(settings).frame.states.chrome).toBe("none");
+    expect(withChromeClosed(model)).toBe(model);
+  });
+
+  it("yields the panels to the sheet, and refuses a toggle while it owns the page", () => {
+    const exporting = withExportOpened(withPanelToggled(model, "settings"));
+    expect(states(exporting)).toMatchObject({ exporting: true, chrome: "none" });
+    // A toggle behind the modal changes nothing, so it costs no render.
+    expect(withPanelToggled(exporting, "issues")).toBe(exporting);
+    expect(withPanelToggled(exporting, "settings")).toBe(exporting);
+    expect(withExportDismissed(exporting).frame.states.exporting).toBe(false);
+    expect(withExportDismissed(model)).toBe(model);
+  });
+
+  it("flips the two toolbar flags, and changes nothing else", () => {
+    const dark = withModeToggled(model);
+    expect(states(dark).mode).toBe("dark");
+    expect(states(dark).chrome).toBe("none");
+    expect(states(withModeToggled(dark)).mode).toBe("light");
+    const numbers = withLineNumbersToggled(model);
+    expect(states(numbers).lineNumbers).toBe(true);
+    expect(states(withLineNumbersToggled(numbers)).lineNumbers).toBe(false);
+    // A no-op is the same object: a message that changes nothing paints nothing.
+    expect(withExportDismissed(model)).toBe(model);
+  });
+
+  it("opens the sheet idempotently", () => {
+    const exporting = withExportOpened(model);
+    expect(withExportOpened(exporting)).toBe(exporting);
+    expect(states(withExportOpened(withPanelToggled(model, "issues"))).chrome).toBe("none");
   });
 });
 

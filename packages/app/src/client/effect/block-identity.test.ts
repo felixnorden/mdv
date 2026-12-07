@@ -15,7 +15,17 @@ import { describe, expect, it } from "vitest";
 import { blockIdentity, identityOfBlock, sameBlock } from "./block-identity.ts";
 import { FrameMessage, PortModelSchema } from "./mount.ts";
 import { FramePropsSchema, type FrameProps } from "./model.ts";
-import { initPortModel, withMessage, type PortModel } from "./update.ts";
+import {
+  initPortModel,
+  withChromeClosed,
+  withExportDismissed,
+  withExportOpened,
+  withLineNumbersToggled,
+  withMessage,
+  withModeToggled,
+  withPanelToggled,
+  type PortModel,
+} from "./update.ts";
 import { blocksView, blockView } from "./view/blocks.ts";
 
 const level: DiagnosticsLevel = "summary";
@@ -49,7 +59,7 @@ const patch = (ops: {
   ...(ops.order === undefined ? {} : { order: ops.order as readonly WireBlock["id"][] }),
 });
 
-const props: FrameProps = { seed: null, session: null };
+const props: FrameProps = { seed: null, session: null, mode: "light" };
 
 /** The form the list paints: the real `blocksView`, with a counting renderer. */
 const calls: string[] = [];
@@ -68,6 +78,15 @@ const Probe = Html.component({
   update: {
     ConnectionOpened: ($) => $.set({ ...$.model, frame: $.model.frame }),
     Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
+    // The probe paints the list, not the chrome: each chrome message is a state
+    // transition the probe does not read.
+    InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
+    IssuesToggled: ($) => $.set(withPanelToggled($.model, "issues")),
+    ChromeClosed: ($) => $.set(withChromeClosed($.model)),
+    ExportOpened: ($) => $.set(withExportOpened($.model)),
+    ExportDismissed: ($) => $.set(withExportDismissed($.model)),
+    LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),
+    ModeToggled: ($) => $.set(withModeToggled($.model)),
   },
   view: (h, port: PortModel) => h.main.children(...blocksView(h, port.document, counter)),
 });

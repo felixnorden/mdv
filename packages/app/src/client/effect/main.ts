@@ -53,7 +53,14 @@ const mountPage = (target: HTMLElement): void => {
   const page = Effect.gen(function* () {
     const root = yield* mountFrame({
       container: target,
-      props: { seed: normalizeSeed(window.__mdvAppearance), session: null },
+      props: {
+        seed: normalizeSeed(window.__mdvAppearance),
+        session: null,
+        // The prepaint script resolved `system` and the stored choice, and wrote
+        // the scheme on the document element; the entry reads that one fact.
+        mode:
+          document.documentElement.getAttribute("data-color-mode") === "dark" ? "dark" : "light",
+      },
     });
     // The socket lives as long as the page does: it is not tied to the mount.
     return connectPort(root);

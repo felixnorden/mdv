@@ -16,6 +16,12 @@ import { fileNameLineOf, headingOf } from "../session.ts";
 /** `system` follows the reader's OS; it is never a painted theme. */
 const MODES = ["system", "light", "dark"] as const;
 
+/** One painted scheme. The entry resolves `system` before the model sees it. */
+const SCHEMES = ["light", "dark"] as const;
+
+/** One panel at a time: today's page keeps a single `chrome` slot. */
+const PANELS = ["none", "settings", "issues"] as const;
+
 /** One scheme's two configured theme names, as a session or a seed carries them. */
 const ThemePairSchema = Schema.Struct({
   light: Schema.NullOr(Schema.String),
@@ -41,11 +47,16 @@ export const FramePropsSchema = Schema.Struct({
   // The wire's own decoder owns the session's shape, so this arm never declares
   // a second one; the TypeScript contract below still names the real message.
   session: Schema.Any,
+  // The prepaint script already resolved `system` against the reader's OS and
+  // the stored choice, and wrote it on the document element; the entry reads
+  // that one fact, so the model never reads the environment.
+  mode: Schema.Literals(SCHEMES),
 });
 
 export type FrameProps = {
   readonly seed: AppearanceSeed | null;
   readonly session: SessionMessage | null;
+  readonly mode: "light" | "dark";
 };
 
 /** Everything the page paints from before a message changes it. */
@@ -66,8 +77,13 @@ export const ModelSchema = Schema.Struct({
     fileName: Schema.NullOr(Schema.String),
   }),
   states: Schema.Struct({
-    /** The shell's inspector: `closed` until the chrome slice moves it. */
-    inspector: Schema.Literals(["closed", "open"]),
+    /** The one open panel: today's page keeps `chrome` as a single slot. */
+    chrome: Schema.Literals(PANELS),
+    /** The modal sheet owns the page while it is open; the panels yield to it. */
+    exporting: Schema.Boolean,
+    /** The reader's scheme, resolved before mount and flipped by the toggle. */
+    mode: Schema.Literals(SCHEMES),
+    lineNumbers: Schema.Boolean,
     /** The rail's gutter: off while the frame renders no rail. */
     outline: Schema.Boolean,
   }),
@@ -125,5 +141,11 @@ export const identityOf = (
 export const initModel = (props: FrameProps): Model => ({
   appearance: appearanceOf(props),
   identity: identityOf(props.session, null),
-  states: { inspector: "closed", outline: false },
+  states: {
+    chrome: "none",
+    exporting: false,
+    mode: props.mode,
+    lineNumbers: false,
+    outline: false,
+  },
 });
