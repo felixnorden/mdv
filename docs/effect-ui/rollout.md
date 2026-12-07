@@ -95,18 +95,18 @@ add the assertion before it can claim parity:
 
 ## The sequence
 
-| step | deliverable                                                                                                                             | gate                                          |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 15a  | message edge and model states: mode, line numbers, inspector, issues, export                                                            | unit test over `update`                       |
-| 15b  | toolbar actions group and the four toggles                                                                                              | `chrome.test.ts`, `chrome.spec.ts`            |
-| 15c  | inspector panel, focus in/out, Escape, outside press                                                                                    | the same files                                |
-| 15d  | issues card                                                                                                                             | the same files                                |
-| 15e  | register entries and debts: copy-link, clusters, fallback, interception, tooltip reveal, fence, line numbers, shell style, theme sheets | each debt's assertion in `chrome.spec.ts`     |
-| 16   | outline rail with one roving tab stop                                                                                                   | `rail.spec.ts`                                |
-| 17   | export sheet, four intents, inert and scroll lock                                                                                       | `export.spec.ts`                              |
-| 18   | `check:effect` plus one axe smoke on the ported page                                                                                    | `bun run check:effect`                        |
-| 19   | the six behaviours above, each with a new assertion                                                                                     | `behaviour.spec.ts`                           |
-| 20   | React deleted; docs, contract and register updated                                                                                      | `bun run check`, `check:bundle`, `check:a11y` |
+| step | deliverable                                                                                                                                 | gate                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 15a  | message edge and model states: mode, line numbers, inspector, issues, export — **landed `7280aff`**                                         | unit test over `update`                       |
+| 15b  | toolbar actions group and the four toggles — **landed `892ab57`**                                                                           | `chrome.test.ts`, `chrome.spec.ts`            |
+| 15c  | the view state and its one write (`applyView`), then the panel: two groups, two dropdowns, two segmented controls, Escape and outside press | a panel fidelity case, `chrome.spec.ts`       |
+| 15d  | issues card                                                                                                                                 | the same files                                |
+| 15e  | register entries and debts: copy-link, clusters, fallback, interception, tooltip reveal, fence, line numbers, shell style, theme sheets     | each debt's assertion in `chrome.spec.ts`     |
+| 16   | outline rail with one roving tab stop                                                                                                       | `rail.spec.ts`                                |
+| 17   | export sheet, four intents, inert and scroll lock                                                                                           | `export.spec.ts`                              |
+| 18   | `check:effect` plus one axe smoke on the ported page                                                                                        | `bun run check:effect`                        |
+| 19   | the six behaviours above, each with a new assertion                                                                                         | `behaviour.spec.ts`                           |
+| 20   | React deleted; docs, contract and register updated                                                                                          | `bun run check`, `check:bundle`, `check:a11y` |
 
 Order is fixed by the dependency: the panels need the message edge, the sheet
 needs the export state, the rail needs the outline derivation the port already
@@ -119,3 +119,29 @@ implementation, so the register's cap must fall to 0 before React is deleted, an
 the seventh debt (`diagram-region`) is either paid or re-signed as out of scope.
 That is a signature from the human, not an author's decision; it is requested in
 `cleanup.md` and recorded in `decisions.md`.
+
+## What 15b settled, and what blocks 15c
+
+The toolbar is now the port's own module, and its fidelity is compared against
+React's `DocumentToolbar` for three page states: same tags, same attributes,
+same words. Two corrections came out of that work and belong to the record:
+
+- the line-number attribute sits on `#preview-document`, where today's page and
+  its stylesheet read it; the shell never carried it;
+- `diagnostics.ts` reads `hast-tree.ts` directly, so counting the reasons a
+  mention did not expand no longer drags React into the ported closure.
+
+The export button is deferred to slice 17 with its sheet. A control that opens
+nothing is a dead button, not parity, and the browser assertion for it belongs
+with the sheet it opens.
+
+Slice 15c cannot start from the panel alone. Its controls edit a state the port
+does not hold yet: `axes.ts` names the one write site, `applyView(view, root)`,
+four attributes on the document element (`data-theme`, `data-color-mode`,
+`data-width`, `data-scale`), and today's page calls it on boot and after each
+change. So 15c starts with the view state — `pageTheme`, `colorMode`, `width`,
+`scale` in the Model, a preset message, and one Command that runs `applyView` on
+the document element and persists the two presets — and only then paints the
+panel. The scheme toggle from 15a becomes real at that point, which is why
+`data-color-mode` is not painted on the shell today: an attribute that claims a
+scheme without applying one would be a lie the reader cannot see.
