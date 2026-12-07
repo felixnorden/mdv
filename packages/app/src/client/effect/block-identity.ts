@@ -1,8 +1,14 @@
 /**
- * The block list's identity rule, the same three facts the React comparator
- * reads: the block's id, its hash and the diagnostics level the page paints
- * with. A patch that changes none of them keeps the block's subtree; anything
- * else rebuilds it.
+ * The identity rule the block list must match, stated once: the same three
+ * facts the React comparator reads, the block's id, its hash and the diagnostics
+ * level the page paints with.
+ *
+ * The list itself enforces the rule through `h.lazy`, which compares its
+ * arguments with `===`, so it keeps a block whose stored object and level are
+ * unchanged. `store.ts`'s patch copies the map and only replaces the blocks an
+ * upsert names, which is what makes object identity and id + hash + level agree
+ * on the wire. A redundant upsert carrying a fresh, equal block is the one case
+ * where they differ: the list rebuilds that block. The tests pin both halves.
  */
 import type { BlockId, DiagnosticsLevel, WireBlock } from "@mdv/core/protocol";
 

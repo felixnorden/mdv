@@ -81,15 +81,22 @@ describe("engine", () => {
   });
 
   it("needs both arms in verdict mode", () => {
-    expect(() => engine({ mode: "verdict", runs: [run("react", [10], "verdict")] })).toThrow(
-      ModeViolation,
-    );
+    expect(() =>
+      engine({
+        mode: "verdict",
+        runs: [run("react", [10], "verdict")],
+        portable: () => true,
+        bundle: { reactKb: 114.5, flexKb: 115 },
+      }),
+    ).toThrow(ModeViolation);
   });
 
   it("leaves React standing on an inconclusive verdict and schedules nothing", () => {
     const report = engine({
       mode: "verdict",
       runs: [run("react", [100, 100, 100], "verdict"), run("flex", [95, 95, 95], "verdict")],
+      portable: () => true,
+      bundle: { reactKb: 114.5, flexKb: 115 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.outcome).toBe("inconclusive");
@@ -104,10 +111,46 @@ describe("engine", () => {
         run("flex", [70, 70, 70, 70], "verdict"),
       ],
       bundle: { reactKb: 114.5, flexKb: 118 },
+      portable: () => true,
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.outcome).toBe("win");
     expect(report.promotionInputs).toEqual({ runtime: "win", bundle: "ok" });
+  });
+
+  it("records a not-comparable run instead of judging an unselected path", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [
+        run("react", [100, 100, 100, 100], "verdict"),
+        run("flex", [70, 70, 70, 70], "verdict"),
+      ],
+      // The register gives this pair no surface, so it competes in nothing.
+      portable: () => false,
+      bundle: { reactKb: 114.5, flexKb: 115 },
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.outcome).toBe("not-comparable");
+    expect(report.verdict.compared).toEqual([]);
+    expect(report.verdict.notComparable).toEqual(["render-1mb/patch-latency"]);
+    // The rule's own reason for the absence, not a second sentence.
+    expect(report.verdict.reasons[0]).toContain("not comparable");
+  });
+
+  it("judges a comparable pair even when the hotspot shows no room", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [
+        run("react", [100, 100, 100, 100], "verdict"),
+        run("flex", [99, 99, 99, 99], "verdict"),
+      ],
+      // The pair is judged, so the rule decides even though no room is left.
+      portable: () => true,
+      bundle: { reactKb: 114.5, flexKb: 115 },
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.compared).toEqual(["render-1mb/patch-latency"]);
+    expect(report.verdict.outcome).not.toBe("not-comparable");
   });
 
   it("excludes a family whose register row cannot port", () => {

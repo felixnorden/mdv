@@ -15,7 +15,9 @@ export class ModeViolation extends Error {
   }
 }
 
-export type BundleFigures = { readonly reactKb: number; readonly flexKb: number };
+import type { BundleFigures } from "./bundle-figures.ts";
+
+export type { BundleFigures };
 
 export type CalibrationReport = {
   readonly mode: "calibration";
@@ -51,8 +53,12 @@ export type EngineInput =
   | {
       readonly mode: "verdict";
       readonly runs: readonly RunDirectory[];
-      readonly bundle?: BundleFigures;
-      readonly portable?: (pair: Hotspot) => boolean;
+      // Required, like `portable`: a verdict without a bundle figure would
+      // report a measurement nobody took.
+      readonly bundle: BundleFigures;
+      // Required: the register owns what competes, so a caller cannot forget
+      // the filter and let every measured pair be judged.
+      readonly portable: (pair: Hotspot) => boolean;
     };
 
 const armsIn = (runs: readonly RunDirectory[]): ReadonlySet<string> =>
@@ -150,43 +156,67 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
         { react: { median: number; mad: number }; flex: { median: number; mad: number } }
       >
     > = {};
-    let comparable = true;
+    // A pair the register does not judge competes in nothing: the rule's
+    // `compared` list is the register's decision, not every measured row.
+    // Judged means the register selects the pair *and* both arms measured it in
+    // both conditions: a pair with no reading is never labelled comparable.
+    let judged = input.portable({ fixtureFamily, metricFamily });
     for (const condition of CONDITIONS) {
       const react = summaryStat(summaries, fixtureFamily, metricFamily, "react", condition);
       const flex = summaryStat(summaries, fixtureFamily, metricFamily, "flex", condition);
-      if (react === null || flex === null) continue;
-      comparable &&= react.comparable && flex.comparable;
+      if (react === null || flex === null) {
+        judged = false;
+        continue;
+      }
+      judged &&= react.comparable && flex.comparable;
       conditions[condition] = {
         react: { median: react.median, mad: react.mad },
         flex: { median: flex.median, mad: flex.mad },
       };
     }
-    comparisons.push({ fixtureFamily, metricFamily, comparable, conditions });
+    comparisons.push({ fixtureFamily, metricFamily, comparable: judged, conditions });
   }
 
-  const families: readonly FamilyReading[] = portableOnly(
-    comparisons
-      .filter((comparison) => comparison.comparable)
-      .map((comparison) => ({
-        fixtureFamily: comparison.fixtureFamily,
-        metricFamily: comparison.metricFamily,
-        median: comparison.conditions.unthrottled?.react.median ?? Number.NaN,
-        mad: comparison.conditions.unthrottled?.react.mad ?? Number.NaN,
-      })),
-    input.portable,
-  );
+  const families: readonly FamilyReading[] = comparisons
+    .filter((comparison) => comparison.comparable)
+    .flatMap((comparison) => {
+      // A family with no unthrottled reading has no median to offer; it is
+      // left out rather than entered as NaN.
+      const stats = comparison.conditions.unthrottled;
+      return stats === undefined
+        ? []
+        : [
+            {
+              fixtureFamily: comparison.fixtureFamily,
+              metricFamily: comparison.metricFamily,
+              median: stats.react.median,
+              mad: stats.react.mad,
+            },
+          ];
+    });
   const hotspot = selectHotspot(families);
-  if (!hotspot.room) throw new ModeViolation("verdict mode has no comparable hotspot");
-
-  const bundle = input.bundle ?? { reactKb: 0, flexKb: 0 };
-  const verdict = applyRule({ hotspot: hotspot.hotspot, comparisons, bundle });
-  const bundleOk =
-    bundle.reactKb === 0 || bundle.flexKb <= bundle.reactKb * (1 + RULE.bundle.guardPercent);
+  // A bundle figure is a measurement. Absent, the gate reports that it was not
+  // taken rather than calling a zero-byte bundle "ok".
+  const bundleState =
+    input.bundle.flexKb <= input.bundle.reactKb * (1 + RULE.bundle.guardPercent)
+      ? ("ok" as const)
+      : ("fail" as const);
+  const compared = comparisons.filter((comparison) => comparison.comparable);
+  // The hotspot is the pair that decides: the selected one when it has room,
+  // else the first judged pair, else the first measured pair. The rule returns
+  // `not-comparable` when none of them is judged.
+  const decidingPair = hotspot.room ? hotspot.hotspot : (compared[0] ?? comparisons[0]);
+  if (decidingPair === undefined) throw new ModeViolation("verdict mode measured no pair at all");
+  const verdict = applyRule({
+    hotspot: { fixtureFamily: decidingPair.fixtureFamily, metricFamily: decidingPair.metricFamily },
+    comparisons,
+    bundle: input.bundle,
+  });
   return {
     mode: "verdict",
     summaries,
     verdict,
-    promotionInputs: { runtime: verdict.outcome, bundle: bundleOk ? "ok" : "fail" },
+    promotionInputs: { runtime: verdict.outcome, bundle: bundleState },
     nextRun: null,
   };
 };

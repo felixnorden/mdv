@@ -163,6 +163,52 @@ describe("the patched block list", () => {
     expect(order).toEqual(["b2", "b1"]);
   });
 
+  it("renders one block for a redundant upsert of a fresh, equal block", async () => {
+    // `h.lazy` compares its arguments with `===`, so a fresh object with the
+    // same id and hash rebuilds where React's comparator would keep the memo.
+    // The reducer never manufactures one for an untouched block (the test
+    // below pins that), so this costs one render only when the server re-sends
+    // a block it did not change.
+    calls.length = 0;
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const root = yield* TestHost.mount(Probe, props);
+        root.send(
+          FrameMessage.Received({
+            message: snapshot([wireBlock("b1", "h1"), wireBlock("b2", "h2")]),
+          }),
+        );
+        yield* TestHost.settle;
+
+        calls.length = 0;
+        root.send(FrameMessage.Received({ message: patch({ upserts: [wireBlock("b2", "h2")] }) }));
+        yield* TestHost.settle;
+      }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+    );
+
+    expect(calls).toEqual(["b2"]);
+  });
+
+  it("keeps an untouched block's object across a patch", async () => {
+    const first = {
+      ...initPortModel(props),
+      document: {
+        ...initPortModel(props).document,
+        order: ["b1" as never, "b2" as never],
+        blocks: new Map([
+          ["b1" as never, wireBlock("b1", "h1")],
+          ["b2" as never, wireBlock("b2", "h2")],
+        ]),
+      },
+    };
+    const before = first.document.blocks.get("b1" as never);
+    const after = withMessage(first, props, patch({ upserts: [wireBlock("b2", "h3")] }));
+
+    // The wire hands the list the same object, which is what makes `h.lazy`'s
+    // reference comparison agree with the comparator's id + hash + level.
+    expect(after.document.blocks.get("b1" as never)).toBe(before);
+  });
+
   it("renders every block again when the diagnostics level changes", async () => {
     calls.length = 0;
     await Effect.runPromise(
@@ -200,7 +246,7 @@ describe("the list's own shape", () => {
     const source = await import("node:fs").then((fs) =>
       fs.readFileSync(new URL("./view/blocks.ts", import.meta.url), "utf8"),
     );
-    expect(source).toContain(".key(block.id)");
+    expect(source).toContain("identityOfBlock(block, level)");
     expect(source).toContain("h.lazy(render, block, level)");
     expect(source).toContain("frontMatter");
   });

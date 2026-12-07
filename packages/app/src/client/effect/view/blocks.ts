@@ -22,6 +22,7 @@ import { readTree } from "../../hast-tree.ts";
 import { reasonOf } from "../../mention-reason.ts";
 import type { HastElement } from "../../hast-tree.ts";
 import type { PreviewState } from "../../store.ts";
+import { identityOfBlock } from "../block-identity.ts";
 import { nodeView, type Decoration } from "../mapper.ts";
 
 /**
@@ -58,13 +59,15 @@ export const blockView = <Msg>(
   level: DiagnosticsLevel,
 ): View.Content<Msg> => {
   const tree = readTree(block.hast);
+  const identity = identityOfBlock(block, level);
   const decorate: Decoration<Msg> = (node, element) => withMentionReason(h, node, element, level);
   return (
     h.div
-      // The key is the block's id, so a reorder moves this subtree and a patch
-      // with the same id keeps it.
-      .key(block.id)
-      .attr("data-block-id", block.id)
+      // The key is the block's identity, read once from the module that states
+      // the rule, so a reorder moves this subtree and a patch with the same
+      // id, hash and level keeps it.
+      .key(`${identity.id}:${identity.hash}:${identity.level}`)
+      .attr("data-block-id", identity.id)
       .children(...(tree ?? []).map((node) => nodeView(h, node, decorate)))
   );
 };

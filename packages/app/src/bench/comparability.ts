@@ -8,7 +8,27 @@ import {
   type Hotspot,
   type MetricFamily,
   type Register,
+  type Surface,
 } from "./mapping.ts";
+
+/**
+ * The surfaces the ported arm actually paints. It is a record, not a guess: a
+ * surface enters here in the slice that lands it, with that slice's verdict.
+ * Slice 13 landed the block list; slices 15–17 have not run.
+ */
+export const LANDED_SURFACES: readonly Surface[] = ["block-list"];
+
+/** The register row's own scope text; a port judgement always has a row. */
+const rowScope = (pair: Hotspot, register: Register): string => {
+  const row = register.rows.find(
+    (candidate) =>
+      candidate.fixtureFamily === pair.fixtureFamily &&
+      candidate.metricFamily === pair.metricFamily,
+  );
+  if (row === undefined)
+    throw new Error(`no register row for ${pair.fixtureFamily}/${pair.metricFamily}`);
+  return row.scope;
+};
 
 export type PathJudgement = {
   readonly fixtureFamily: FixtureFamily;
@@ -23,12 +43,28 @@ export type PathJudgement = {
 /** One pair, judged by the register and nothing else. */
 export const judgePath = (pair: Hotspot, register: Register): PathJudgement => {
   const scope = scopeFor(pair, register);
+  if (scope.kind !== "port") {
+    return {
+      fixtureFamily: pair.fixtureFamily,
+      metricFamily: pair.metricFamily,
+      comparable: false,
+      scope: "no-port",
+      reason: scope.detail,
+    };
+  }
+  const surface = scope.surfaces[0];
+  if (surface === undefined)
+    throw new Error(`row ${pair.fixtureFamily}/${pair.metricFamily} names no surface`);
+  const landed = LANDED_SURFACES.includes(surface);
   return {
     fixtureFamily: pair.fixtureFamily,
     metricFamily: pair.metricFamily,
-    comparable: scope.kind === "port",
-    scope: scope.kind === "port" ? `core + ${scope.surfaces[0]}` : "no-port",
-    reason: scope.kind === "port" ? "the register selects a ported surface" : scope.detail,
+    comparable: landed,
+    // The register's own spelling, not a second projection of it.
+    scope: rowScope(pair, register),
+    reason: landed
+      ? `the register selects ${surface} and that surface has landed`
+      : `the register selects ${surface}, which has not landed`,
   };
 };
 

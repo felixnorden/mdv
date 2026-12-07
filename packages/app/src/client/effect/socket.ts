@@ -25,5 +25,11 @@ export const connectPort = (
     // A connection is a fact, not a server frame: the reducer's own
     // `connectionOpened` scopes the stale-seq floor to this connection.
     onOpen: () => root.send(FrameMessage.ConnectionOpened()),
-    onMessage: (message: ServerMessage) => root.send(FrameMessage.Received({ message })),
+    onMessage: (message: ServerMessage) => {
+      root.send(FrameMessage.Received({ message }));
+      // The fold has run when `send` returns; this mark opens the paint window
+      // the shared edge closes with `preview:patch`, so a browser can order the
+      // fold against the paint instead of only against "some later frame".
+      performance.mark("preview:fold");
+    },
   });

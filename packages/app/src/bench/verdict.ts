@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { bundleFigures } from "./bundle-figures.ts";
 import { judgeRegister, portableByRegister } from "./comparability.ts";
 import { engine } from "./engine.ts";
 import { loadRegister } from "./mapping.ts";
@@ -33,12 +34,11 @@ if (runs.length === 0) {
 
 const bundle = (() => {
   if (!existsSync(closuresPath)) return undefined;
-  const recorded = JSON.parse(readFileSync(closuresPath, "utf8")) as {
-    reactKb?: number;
-    flexKb?: number;
-  };
-  if (recorded.reactKb === undefined || recorded.flexKb === undefined) return undefined;
-  return { reactKb: recorded.reactKb, flexKb: recorded.flexKb };
+  try {
+    return bundleFigures(JSON.parse(readFileSync(closuresPath, "utf8")));
+  } catch {
+    return undefined;
+  }
 })();
 
 const register = loadRegister(repo);
@@ -48,12 +48,14 @@ const portable = portableByRegister(register);
 const report =
   mode === "calibration"
     ? engine({ mode: "calibration", runs, portable })
-    : engine({
-        mode: "verdict",
-        runs,
-        portable,
-        ...(bundle === undefined ? {} : { bundle }),
-      });
+    : (() => {
+        // A verdict needs the bundle figures the promotion will be judged on.
+        if (bundle === undefined) {
+          process.stderr.write(`verdict:arms: ${closuresPath} has no recorded entry sizes\n`);
+          process.exit(2);
+        }
+        return engine({ mode: "verdict", runs, portable, bundle });
+      })();
 
 const summary = {
   mode: report.mode,
