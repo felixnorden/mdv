@@ -183,3 +183,30 @@ Both halves are now landed: the Appearance group's two dropdowns with the
 listbox's ids, keyboard model and placement (`72aacbf`), and the one dismissal
 the panel, both lists and the issues card share — focus in on open, focus back to
 the trigger, Escape, outside press, focus-out (`acbb8c7`, `2baa8ff`).
+
+## Spot check after rollouts 15–17
+
+The verdict run measured `e4ef36d`, before the chrome, rail and sheet landed. A
+raw spot check on the committed build (`07c4bcb`) re-measured the chrome-heavy
+fixture with both arms in one run, `kitchen-sink`, 256 windows, both conditions.
+It is not a rescoring: the pre-registered rule already decided, and
+`verdict:arms` was not run.
+
+| path              | condition   | React median ± MAD | port median ± MAD | ratio |
+| ----------------- | ----------- | ------------------ | ----------------- | ----- |
+| first-block-paint | unthrottled | 66.80 ± 3.35       | 66.65 ± 3.40      | 1.00  |
+| first-block-paint | 4× CPU      | 146.95 ± 12.35     | 139.55 ± 10.95    | 0.95  |
+| gesture-latency   | unthrottled | 35.95 ± 3.60       | 35.70 ± 4.20      | 0.99  |
+| gesture-latency   | 4× CPU      | 56.65 ± 10.25      | 56.00 ± 12.40     | 0.99  |
+| scroll-p95        | both        | 16.80              | 16.80             | 1.00  |
+
+React's own medians moved by 0.35 ms at most against the committed run
+(67.00 → 66.80, 147.30 → 146.95), so the machine was in a comparable state and
+the pair is directly readable. Every difference is inside one MAD; the
+first-block-paint guard (React × 1.10 = 161.6 ms at 4× CPU) clears by 22 ms.
+
+So the three slices cost nothing measurable, and the throttled first-block-paint
+is 7 ms lower than React's rather than higher. `pinned-document` did not finish
+inside the run's budget — 256 windows is about 27 minutes per fixture on this
+machine — and its heap path is document-bound (identical to the byte in the
+verdict run), so it was left unmeasured rather than reported from an assumption.
