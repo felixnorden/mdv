@@ -10,23 +10,38 @@ import { Effect, Schema, type Scope } from "effect";
 import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
-import { WriteAxes, WriteLineNumbers } from "./commands.ts";
+import {
+  ChooseCodeTheme,
+  ChoosePageTheme,
+  FocusTrigger,
+  PlaceMenu,
+  WriteAxes,
+  WriteLineNumbers,
+  WriteSheets,
+} from "./commands.ts";
 import { FrameMessage } from "./messages.ts";
 import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
 import {
   initPortModel,
   withChromeClosed,
+  withCodeThemeSet,
   withConnection,
   withExportDismissed,
   withExportOpened,
   withLineNumbersToggled,
+  withMenuClosed,
+  withMenuMoved,
+  withMenuOpened,
+  withMenuPlaced,
   withMessage,
   withModeToggled,
+  withPageThemeSet,
   withPanelToggled,
   withPresetChanged,
   type PortModel,
 } from "./update.ts";
 import { frameView } from "./view/frame.ts";
+import { menuTriggerSelector } from "./view/panel.ts";
 
 /**
  * The document holds the wire's blocks in a Map, so its Schema is the wire's
@@ -83,6 +98,75 @@ export const Frame = Html.component({
         ? $.set(next)
         : $.set(next).run(WriteAxes.make({ view: next.frame.view }));
     },
+    // A list opening is placed from its trigger's own rect, measured where the
+    // document lives; the focus and the row's scroll land when the list is
+    // committed, through the mount.
+    MenuOpened: ($, { menu, active }) => {
+      const next = withMenuOpened($.model, menu, active);
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(PlaceMenu.make({ trigger: menuTriggerSelector(menu) }));
+    },
+    // Escape and a choice return focus to the trigger; Tab and a press outside
+    // leave focus where the browser put it.
+    MenuClosed: ($, { returnFocus }) => {
+      const menu = $.model.frame.menu.open;
+      const next = withMenuClosed($.model);
+      if (next === $.model) return $.set(next);
+      return returnFocus
+        ? $.set(next).run(FocusTrigger.make({ selector: triggerOf(menu) }))
+        : $.set(next);
+    },
+    MenuMoved: ($, { index }) => $.set(withMenuMoved($.model, index)),
+    MenuPlaced: ($, { top, left, width }) => $.set(withMenuPlaced($.model, { top, left, width })),
+    // A choice closes the list back onto its trigger and answers with the
+    // page's own write, which the next message paints.
+    MenuChosen: ($, { value }) => {
+      const menu = $.model.frame.menu.open;
+      const next = withMenuClosed($.model);
+      if (next === $.model) return $.set(next);
+      const focus = FocusTrigger.make({ selector: triggerOf(menu) });
+      const view = $.model.frame.view;
+      if (menu === "pageTheme") {
+        if (value === view.pageTheme) return $.set(next).run(focus);
+        return $.set(next).run(
+          focus,
+          ChoosePageTheme.make({
+            slots: $.model.frame.slots,
+            mode: view.colorMode,
+            name: value,
+            configured: $.model.frame.appearance.page[view.colorMode],
+          }),
+        );
+      }
+      if (menu === "codeTheme") {
+        if (value === $.model.frame.code[view.colorMode]) return $.set(next).run(focus);
+        return $.set(next).run(
+          focus,
+          ChooseCodeTheme.make({
+            ids: $.model.frame.code,
+            mode: view.colorMode,
+            id: value,
+            configured: $.model.frame.appearance.code[view.colorMode],
+          }),
+        );
+      }
+      return $.set(next).run(focus);
+    },
+    PageThemeSet: ($, { slots }) => {
+      const next = withPageThemeSet($.model, slots);
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(WriteAxes.make({ view: next.frame.view }));
+    },
+    CodeThemeSet: ($, { light, dark }) => {
+      const next = withCodeThemeSet($.model, { light, dark });
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(
+            WriteSheets.make({ ids: next.frame.code, session: $.model.document.session }),
+          );
+    },
   },
   head: ({ model }) => [Head.title(model.frame.identity.title)],
   view: frameView,
@@ -117,6 +201,10 @@ export const mountFrame = (deps: {
  * A session, delivered rather than remounted: one message, one render, and the
  * container is never replaced. Other messages take the socket's own path.
  */
+/** The trigger a closed list returns focus to; a closed menu has none to name. */
+const triggerOf = (menu: PortModel["frame"]["menu"]["open"]): string =>
+  menu === null ? "" : menuTriggerSelector(menu);
+
 export const drive = (root: FrameRoot, session: FrameProps["session"]): void => {
   // Nothing to apply before a session arrives; mounting already returned the
   // Model for that case, so a null sends nothing rather than an empty message.

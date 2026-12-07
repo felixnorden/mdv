@@ -17,7 +17,15 @@ import {
   type PreviewState,
 } from "../store.ts";
 import { SCALE_PRESETS, WIDTH_PRESETS } from "../view-presets.ts";
-import { appearanceOf, identityOf, initModel, type FrameProps, type Model } from "./model.ts";
+import {
+  appearanceOf,
+  identityOf,
+  initModel,
+  type FrameProps,
+  type MenuName,
+  type Model,
+  type Placement,
+} from "./model.ts";
 
 /** The whole ported Model: the painted frame, and the document behind it. */
 export type PortModel = {
@@ -167,3 +175,71 @@ const sameView = (a: Model["view"], b: Model["view"]): boolean =>
 
 const withView = (model: PortModel, view: Model["view"]): PortModel =>
   sameView(model.frame.view, view) ? model : { ...model, frame: { ...model.frame, view } };
+
+/* The Appearance group's two lists. The rules are today's `Dropdown`: one list
+   at a time, an active row that stays inside the options, and a placement that
+   only an open list carries. */
+const samePlacement = (a: Model["menu"]["placement"], b: Model["menu"]["placement"]): boolean =>
+  a === b ||
+  (a !== null && b !== null && a.top === b.top && a.left === b.left && a.width === b.width);
+
+const sameMenu = (a: Model["menu"], b: Model["menu"]): boolean =>
+  a.open === b.open && a.active === b.active && samePlacement(a.placement, b.placement);
+
+const withMenu = (model: PortModel, menu: Model["menu"]): PortModel =>
+  sameMenu(model.frame.menu, menu) ? model : { ...model, frame: { ...model.frame, menu } };
+
+/** A trigger opens its list at the selected row, exactly as today's control. */
+export const withMenuOpened = (model: PortModel, menu: MenuName, active: number): PortModel => {
+  const current = model.frame.menu;
+  const index = Math.max(0, Math.trunc(active));
+  if (current.open === menu && current.active === index) return model;
+  return withMenu(model, {
+    open: menu,
+    active: index,
+    // A list that moves between triggers has no older placement to keep.
+    placement: current.open === menu ? current.placement : null,
+  });
+};
+
+/** Escape, a choice, Tab or a press outside: every close clears the placement. */
+export const withMenuClosed = (model: PortModel): PortModel =>
+  model.frame.menu.open === null
+    ? model
+    : withMenu(model, { ...model.frame.menu, open: null, placement: null });
+
+/** Arrow, Home and End move the active row; the view clamps it to the options. */
+export const withMenuMoved = (model: PortModel, index: number): PortModel => {
+  const menu = model.frame.menu;
+  if (menu.open === null || index < 0 || index === menu.active) return model;
+  return withMenu(model, { ...menu, active: index });
+};
+
+/** The measured rect is the open list's; a late measurement of a closed one is stale. */
+export const withMenuPlaced = (model: PortModel, placement: Placement): PortModel => {
+  const menu = model.frame.menu;
+  if (menu.open === null || samePlacement(menu.placement, placement)) return model;
+  return withMenu(model, { ...menu, placement });
+};
+
+/** The page theme's own answer: one remembered slot per scheme, unchanged when refused. */
+export const withPageThemeSet = (model: PortModel, slots: Model["slots"]): PortModel => {
+  const pageTheme = slots[model.frame.view.colorMode];
+  if (
+    slots.light === model.frame.slots.light &&
+    slots.dark === model.frame.slots.dark &&
+    pageTheme === model.frame.view.pageTheme
+  ) {
+    return model;
+  }
+  return withView(
+    { ...model, frame: { ...model.frame, slots } },
+    { ...model.frame.view, pageTheme },
+  );
+};
+
+/** The code sheets' own answer: the display's two ids, as `withTheme` returned them. */
+export const withCodeThemeSet = (model: PortModel, code: Model["code"]): PortModel =>
+  code.light === model.frame.code.light && code.dark === model.frame.code.dark
+    ? model
+    : { ...model, frame: { ...model.frame, code } };

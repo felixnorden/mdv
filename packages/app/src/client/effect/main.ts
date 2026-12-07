@@ -87,6 +87,9 @@ const mountPage = (target: HTMLElement): void => {
         session: null,
         view: booted.view,
         slots: booted.slots,
+        // The display the boot resolved is the code pair the panel paints, so
+        // the model takes its ids rather than reading storage again.
+        code: { light: display.light.id, dark: display.dark.id },
         lineNumbers: booted.display.lineNumbers,
       },
     });

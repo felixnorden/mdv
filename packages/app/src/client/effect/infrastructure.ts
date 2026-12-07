@@ -14,6 +14,7 @@ import { applyView } from "../axes.ts";
 import { LINE_NUMBERS_KEY } from "../display.ts";
 import { COLOR_MODE_KEY } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
+import type { Placement } from "./model.ts";
 
 /**
  * The roles this module owns. The rubric's four remaining roles — focus
@@ -67,6 +68,14 @@ export const infrastructureItems = () =>
     {
       role: "image-fallback",
       purpose: "swap a failed image for the placeholder that prints its reference",
+    },
+    {
+      role: "layer-placement",
+      purpose: "measure a trigger's rect and place its list there, following scroll and resize",
+    },
+    {
+      role: "layer-dismissal",
+      purpose: "close a list on a press outside it, and an open layer on Escape or focus leaving",
     },
   ] as const;
 
@@ -283,4 +292,203 @@ export const installTooltipReveal = (doc: Document, surface: HTMLElement): (() =
  */
 export const writeThemeSheets = (doc: Document, links: readonly SheetLink[]): void => {
   syncThemeSheets(doc, links);
+};
+
+/** The gap between a trigger and its list, matching `system/controls.tsx`'s `LIST_GAP`. */
+const LIST_GAP = 4;
+
+/** One measured placement, or null while the trigger is not in the page. */
+export const placeLayer = (doc: Document, trigger: string): Placement | null => {
+  const node = doc.querySelector<HTMLElement>(trigger);
+  if (node === null) return null;
+  const rect = node.getBoundingClientRect();
+  return { top: rect.bottom + LIST_GAP, left: rect.left, width: rect.width };
+};
+
+/** The move a dismissed layer may owe its trigger; never a read of the model. */
+export const focusSelector = (doc: Document, selector: string): void => {
+  doc.querySelector<HTMLElement>(selector)?.focus();
+};
+
+/** The kinds of layer the shared dismissal knows: two panels and a list. */
+export type LayerKind = "menu" | "panel" | "issues";
+
+/** The row a trigger's own value names, as today's control opens on it. */
+export const selectedOptionIndex = (trigger: HTMLElement): number => {
+  const value = trigger.getAttribute("data-value");
+  const list = trigger.parentElement?.querySelector(".mdv-dropdown__popup");
+  const options = [...(list?.querySelectorAll("[data-option-value]") ?? [])];
+  const index = options.findIndex((option) => option.getAttribute("data-option-value") === value);
+  return Math.max(0, index);
+};
+
+/** Focus enters a layer on open: the list itself, or the panel's close control. */
+export const focusLayer = (node: HTMLElement, kind: LayerKind): void => {
+  if (kind === "menu") {
+    node.querySelector<HTMLElement>(".mdv-dropdown__popup")?.focus();
+    return;
+  }
+  node.querySelector<HTMLElement>("[data-inspector-close]")?.focus();
+};
+
+/** The active row stays visible: today's list scrolls it into view, nearest edge. */
+export const scrollActiveOption = (node: HTMLElement): void => {
+  node.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+};
+
+/** One thing a watched layer asks its owner to do, as plain data. */
+export type LayerRequest =
+  | { readonly type: "dismiss"; readonly returnFocus: boolean }
+  | { readonly type: "place"; readonly placement: Placement }
+  | { readonly type: "open"; readonly active: number }
+  | { readonly type: "move"; readonly index: number }
+  | { readonly type: "choose"; readonly value: string }
+  | { readonly type: "close"; readonly returnFocus: boolean };
+
+/** Everything a watched layer's listeners read, captured when they are installed. */
+export type LayerWatch = {
+  readonly node: HTMLElement;
+  readonly kind: LayerKind;
+  /** The trigger: a press or a focus move onto it counts as inside the layer. */
+  readonly trigger: string;
+  readonly active: number;
+  /** How many options the open list offers; zero for a panel. */
+  readonly count: number;
+  /** The offered values, in row order, so a choice needs no DOM read. */
+  readonly values: readonly string[];
+  readonly onRequest: (request: LayerRequest) => void;
+};
+
+/** The closed trigger's own keys: an arrow opens the list at its selected row. */
+export const installMenuTrigger = (
+  node: HTMLElement,
+  onRequest: (request: LayerRequest) => void,
+): (() => void) => {
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    onRequest({ type: "open", active: selectedOptionIndex(node) });
+  };
+  node.addEventListener("keydown", onKeyDown);
+  return () => node.removeEventListener("keydown", onKeyDown);
+};
+
+/**
+ * The shared dismissal, and the list's own keyboard and placement rules, in one
+ * installation. The listener set is installed while a layer is open and removed
+ * when it closes: a press outside it, Escape, focus leaving, and the open list's
+ * arrows, Home, End, Enter, Space, Escape and Tab all become requests the caller
+ * maps to messages. The keyboard and pointer rules are today's `Dropdown` and
+ * `Inspector`, so neither arm invents a second one.
+ */
+export const installLayerWatch = (watch: LayerWatch): (() => void) => {
+  const { node, kind, trigger, count, values, onRequest } = watch;
+  const doc = node.ownerDocument;
+  const scope = doc.defaultView;
+
+  // The row the keyboard is on. It tracks the moves between renders, so two
+  // keys in one frame still land on the row a reader asked for; a published
+  // active row resets it when the mount restarts.
+  let active = watch.active;
+  const moveTo = (index: number): void => {
+    active = index;
+    onRequest({ type: "move", index });
+  };
+
+  const inside = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Node)) return false;
+    if (node.contains(target)) return true;
+    return target instanceof Element && target.closest(trigger) !== null;
+  };
+
+  const open = (target: EventTarget | null): boolean =>
+    target instanceof Element && target.closest(trigger) !== null;
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (kind !== "menu") {
+      // A key inside a field keeps its own meaning, as today's panel does.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("select, input, textarea") !== null) {
+        return;
+      }
+      onRequest({ type: "dismiss", returnFocus: node.contains(doc.activeElement) });
+      return;
+    }
+
+    // The trigger opens at its selected row; only the list moves the active one.
+    if (open(event.target)) {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      const button = event.target instanceof Element ? event.target.closest(trigger) : null;
+      onRequest({
+        type: "open",
+        active: button instanceof HTMLElement ? selectedOptionIndex(button) : 0,
+      });
+      return;
+    }
+
+    const last = Math.max(0, count - 1);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveTo(Math.min(active + 1, last));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveTo(Math.max(active - 1, 0));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      moveTo(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      moveTo(last);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      const value = values[active];
+      if (value !== undefined) onRequest({ type: "choose", value });
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      onRequest({ type: "close", returnFocus: true });
+    } else if (event.key === "Tab") {
+      onRequest({ type: "close", returnFocus: false });
+    }
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (inside(event.target)) return;
+    onRequest({ type: "dismiss", returnFocus: false });
+  };
+
+  const onFocusOut = (event: FocusEvent): void => {
+    const next = event.relatedTarget;
+    if (next === null) return;
+    if (inside(next)) return;
+    onRequest({ type: "dismiss", returnFocus: false });
+  };
+
+  const onFollow = (): void => {
+    if (kind !== "menu") return;
+    const placement = placeLayer(doc, trigger);
+    if (placement !== null) onRequest({ type: "place", placement });
+  };
+
+  // The panel hears Escape wherever focus is; the list hears it only inside.
+  if (kind === "menu") node.addEventListener("keydown", onKeyDown);
+  else scope?.addEventListener("keydown", onKeyDown);
+  node.addEventListener("focusout", onFocusOut);
+  doc.addEventListener("pointerdown", onPointerDown, true);
+  if (kind === "menu") {
+    scope?.addEventListener("scroll", onFollow, true);
+    scope?.addEventListener("resize", onFollow);
+  }
+
+  return () => {
+    if (kind === "menu") node.removeEventListener("keydown", onKeyDown);
+    else scope?.removeEventListener("keydown", onKeyDown);
+    node.removeEventListener("focusout", onFocusOut);
+    doc.removeEventListener("pointerdown", onPointerDown, true);
+    if (kind === "menu") {
+      scope?.removeEventListener("scroll", onFollow, true);
+      scope?.removeEventListener("resize", onFollow);
+    }
+  };
 };

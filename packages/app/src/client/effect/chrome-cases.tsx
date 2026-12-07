@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type { Display } from "../display.ts";
+import { InspectorPanel } from "../inspector.tsx";
 import type { PageThemeScheme } from "../page-theme.ts";
 import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../presets.ts";
 import { Inspector } from "../system/chrome.tsx";
-import { Group, Segmented } from "../system/controls.tsx";
+import { Dropdown, Group, Segmented } from "../system/controls.tsx";
 import { WidthGlyph } from "../system/icons.tsx";
 import { DocumentToolbar } from "../toolbar.tsx";
 import type { Presets } from "../view-presets.ts";
@@ -73,5 +75,43 @@ export const panelShellMarkup = (open: boolean): string =>
   renderToStaticMarkup(
     <Inspector open={open} onClose={noop}>
       {null}
+    </Inspector>,
+  );
+
+/** The React arm's own Dropdown, as its closed trigger and listbox. */
+export const dropdownMarkup = (testCase: {
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly data: Readonly<Record<string, string>>;
+}): string =>
+  renderToStaticMarkup(
+    <Dropdown
+      label={testCase.label}
+      value={testCase.value}
+      options={testCase.options}
+      dataAttributes={testCase.data}
+      onChange={noop}
+    />,
+  );
+
+/** The React arm's whole inspector, both groups, as the page draws it closed. */
+export const inspectorPanelMarkup = (testCase: {
+  readonly mode: PageThemeScheme;
+  readonly pageTheme: string;
+  readonly display: Display;
+  readonly presets: Presets;
+}): string =>
+  renderToStaticMarkup(
+    <Inspector open onClose={noop}>
+      <InspectorPanel
+        mode={testCase.mode}
+        pageTheme={testCase.pageTheme}
+        display={testCase.display}
+        presets={testCase.presets}
+        onPageThemeChange={noop}
+        onThemeChange={noop}
+        onPresetChange={noop}
+      />
     </Inspector>,
   );

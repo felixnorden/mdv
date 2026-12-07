@@ -24,6 +24,9 @@ const SCHEMES = ["light", "dark"] as const;
 /** One panel at a time: today's page keeps a single `chrome` slot. */
 const PANELS = ["none", "settings", "issues"] as const;
 
+/** The two lists the Appearance group can open; one at a time, as today. */
+const MENUS = ["pageTheme", "codeTheme"] as const;
+
 /** One scheme's two configured theme names, as a session or a seed carries them. */
 const ThemePairSchema = Schema.Struct({
   light: Schema.NullOr(Schema.String),
@@ -52,8 +55,28 @@ export const ViewSchema = Schema.Struct({
   scale: Schema.Literals(SCALE_PRESETS),
 });
 
-/** One remembered page theme per scheme; the painted name is `view.pageTheme`. */
-const SlotsSchema = Schema.Struct({ light: Schema.String, dark: Schema.String });
+/** One remembered theme id per scheme: the page pair, and the code pair. */
+export const SlotsSchema = Schema.Struct({ light: Schema.String, dark: Schema.String });
+
+/** Where an open list sits, measured from its trigger's rect. */
+export const PlacementSchema = Schema.Struct({
+  top: Schema.Finite,
+  left: Schema.Finite,
+  width: Schema.Finite,
+});
+
+/**
+ * The one open list, its active option and where it was placed. A closed list
+ * keeps no placement: today's control clears the position when it closes.
+ */
+const MenuSchema = Schema.Struct({
+  open: Schema.NullOr(Schema.Literals(MENUS)),
+  active: Schema.Finite,
+  placement: Schema.NullOr(PlacementSchema),
+});
+
+export type MenuName = (typeof MENUS)[number];
+export type Placement = typeof PlacementSchema.Type;
 
 /**
  * What the entry mounts and re-drives with: the seed the page was served with,
@@ -69,6 +92,9 @@ export const FramePropsSchema = Schema.Struct({
   // the same values, so the model never reads the environment itself.
   view: ViewSchema,
   slots: SlotsSchema,
+  // The code sheets' two ids, resolved by the same boot rule: the display the
+  // entry already read, so the code dropdown paints a name without a new read.
+  code: SlotsSchema,
   // The display's own flag: a stored choice starts the page, not `false`.
   lineNumbers: Schema.Boolean,
 });
@@ -83,6 +109,7 @@ export type FrameProps = {
     readonly scale: Presets["scale"];
   };
   readonly slots: PageThemeSlots;
+  readonly code: PageThemeSlots;
   readonly lineNumbers: boolean;
 };
 
@@ -97,7 +124,11 @@ export const ModelSchema = Schema.Struct({
   appearance: AppearanceSchema,
   /** The remembered page theme per scheme, and the one the page paints. */
   slots: SlotsSchema,
+  /** The two code-sheet ids the display paints, as the entry resolved them. */
+  code: SlotsSchema,
   view: ViewSchema,
+  /** The one open list, if any: which it is, its active row and its placement. */
+  menu: MenuSchema,
   identity: Schema.Struct({
     /** The tab's name: the session's heading, or the page's own name. */
     title: Schema.String,
@@ -169,7 +200,9 @@ export const identityOf = (
 export const initModel = (props: FrameProps): Model => ({
   appearance: appearanceOf(props),
   slots: props.slots,
+  code: props.code,
   view: props.view,
+  menu: { open: null, active: 0, placement: null },
   identity: identityOf(props.session, null),
   states: {
     chrome: "none",

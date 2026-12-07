@@ -19,11 +19,17 @@ import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
   withChromeClosed,
+  withCodeThemeSet,
   withExportDismissed,
   withExportOpened,
   withLineNumbersToggled,
+  withMenuClosed,
+  withMenuMoved,
+  withMenuOpened,
+  withMenuPlaced,
   withMessage,
   withModeToggled,
+  withPageThemeSet,
   withPresetChanged,
   withPanelToggled,
 } from "./update.ts";
@@ -277,6 +283,66 @@ describe("the chrome's states", () => {
     const exporting = withExportOpened(model);
     expect(withExportOpened(exporting)).toBe(exporting);
     expect(states(withExportOpened(withPanelToggled(model, "issues"))).chrome).toBe("none");
+  });
+});
+
+describe("the Appearance group's lists", () => {
+  const props = frameProps();
+  const model = initPortModel(props);
+
+  it("opens one list at the row its trigger names, and the same open is a no-op", () => {
+    const opened = withMenuOpened(model, "pageTheme", 2);
+    expect(opened.frame.menu).toEqual({ open: "pageTheme", active: 2, placement: null });
+    expect(withMenuOpened(opened, "pageTheme", 2)).toBe(opened);
+    // The other trigger replaces the open list; the old placement goes with it.
+    const other = withMenuOpened(opened, "codeTheme", 4);
+    expect(other.frame.menu).toEqual({ open: "codeTheme", active: 4, placement: null });
+  });
+
+  it("closes to no list, and a closed list is the same Model", () => {
+    const opened = withMenuOpened(model, "pageTheme", 1);
+    expect(withMenuClosed(opened).frame.menu).toEqual({ open: null, active: 1, placement: null });
+    expect(withMenuClosed(model)).toBe(model);
+  });
+
+  it("moves the active row only while open and only to a new row", () => {
+    const opened = withMenuOpened(model, "pageTheme", 1);
+    expect(withMenuMoved(opened, 3).frame.menu.active).toBe(3);
+    // The same row, a negative row and a closed list cost no render.
+    expect(withMenuMoved(opened, 1)).toBe(opened);
+    expect(withMenuMoved(opened, -1)).toBe(opened);
+    expect(withMenuMoved(model, 2)).toBe(model);
+  });
+
+  it("keeps a measured placement only while a list is open", () => {
+    const opened = withMenuOpened(model, "codeTheme", 0);
+    const placed = withMenuPlaced(opened, { top: 311, left: 929, width: 286 });
+    expect(placed.frame.menu.placement).toEqual({ top: 311, left: 929, width: 286 });
+    // The same rect, and any rect measured for a closed list, are no-ops.
+    expect(withMenuPlaced(placed, { top: 311, left: 929, width: 286 })).toBe(placed);
+    expect(withMenuPlaced(model, { top: 1, left: 2, width: 3 })).toBe(model);
+    // Closing clears the placement, as today's control does.
+    expect(withMenuClosed(placed).frame.menu.placement).toBeNull();
+  });
+
+  it("paints the page theme a write answered with, and refuses the same slots", () => {
+    const next = { ...model.frame.slots, light: "corporate" };
+    const painted = withPageThemeSet(model, next);
+    expect(painted.frame.slots).toEqual(next);
+    expect(painted.frame.view.pageTheme).toBe("corporate");
+    // The same two slots and the same painted name cost no render.
+    expect(withPageThemeSet(painted, { ...next })).toBe(painted);
+    expect(withPageThemeSet(model, model.frame.slots)).toBe(model);
+  });
+
+  it("adopts the code ids a write answered with, and refuses the same pair", () => {
+    const next = { light: "light-plus", dark: model.frame.code.dark };
+    const painted = withCodeThemeSet(model, next);
+    expect(painted.frame.code).toEqual(next);
+    // The same pair changes nothing; the other panel state is untouched.
+    expect(withCodeThemeSet(painted, { ...next })).toBe(painted);
+    expect(withCodeThemeSet(model, model.frame.code)).toBe(model);
+    expect(painted.frame.view).toBe(model.frame.view);
   });
 });
 

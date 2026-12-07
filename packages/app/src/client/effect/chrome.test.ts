@@ -51,6 +51,8 @@ const modelOf = (testCase: ToolbarCase): Model => ({
     code: { light: "github-light", dark: "github-dark-default" },
   },
   slots: { light: "mdv-light", dark: "mdv-dark" },
+  code: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
+  menu: { open: null, active: 0, placement: null },
   view: {
     pageTheme: testCase.mode === "dark" ? "mdv-dark" : "mdv-light",
     colorMode: testCase.mode,

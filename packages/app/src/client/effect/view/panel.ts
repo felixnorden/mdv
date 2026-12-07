@@ -18,16 +18,103 @@ import type { Html } from "effect/ui/html";
 
 import { FrameMessage } from "../messages.ts";
 import type { Model } from "../model.ts";
-import { ICON_BUTTON_CLASS, groupView, iconButton, segmentedView } from "../controls.ts";
+import {
+  ICON_BUTTON_CLASS,
+  dropdownView,
+  groupView,
+  iconButton,
+  segmentedView,
+} from "../controls.ts";
 import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../../presets.ts";
+import { optionsForMode } from "../../display.ts";
+import { pageThemesFor } from "../../page-theme.ts";
 import { SCALE_PRESETS, WIDTH_PRESETS } from "../../view-presets.ts";
 import { glyph, widthGlyph } from "./icons.ts";
+import { MenuLayer, MenuTrigger } from "./layers.ts";
 
 /** The panel's own ids: stable, and named after what they label. */
 export const PANEL_ID = "preview-panel";
 export const PANEL_TITLE_ID = "preview-panel-title";
 export const APPEARANCE_GROUP_ID = "preview-panel-appearance";
 export const READING_GROUP_ID = "preview-panel-reading";
+
+/** The two lists' stable ids: the list, each row and the trigger read from one. */
+export const PAGE_THEME_MENU_ID = "preview-page-theme";
+export const CODE_THEME_MENU_ID = "preview-code-theme";
+
+/** The trigger one list returns focus to, by the menu's own name. */
+export const menuTriggerSelector = (menu: "pageTheme" | "codeTheme"): string =>
+  `#${menu === "pageTheme" ? PAGE_THEME_MENU_ID : CODE_THEME_MENU_ID}-trigger`;
+
+/**
+ * The Appearance group: two dropdowns, the page pair and the code pair, over
+ * the mode the page paints. Each list opens under its trigger and closes back
+ * to it, as today's control does; the mount owns the page's own rules.
+ */
+export const appearanceGroup = (h: Html.H<FrameMessage>, model: Model) => {
+  const mode = model.view.colorMode;
+  const pageOptions = pageThemesFor(mode).map((theme) => ({
+    value: theme.name,
+    label: theme.label,
+  }));
+  const codeOptions = optionsForMode(mode).map((option) => ({
+    value: option.id,
+    label: option.label,
+  }));
+  const open = model.menu.open;
+  return groupView(h, {
+    id: APPEARANCE_GROUP_ID,
+    title: "Appearance",
+    children: [
+      dropdownView(h, {
+        label: "Page theme",
+        id: PAGE_THEME_MENU_ID,
+        value: model.view.pageTheme,
+        options: pageOptions,
+        data: { "data-page-theme-select": mode },
+        open: open === "pageTheme",
+        active: model.menu.active,
+        placement: open === "pageTheme" ? model.menu.placement : null,
+        onOpen: (active) => FrameMessage.MenuOpened({ menu: "pageTheme", active }),
+        onClose: (returnFocus) => FrameMessage.MenuClosed({ returnFocus }),
+        onMove: (index) => FrameMessage.MenuMoved({ index }),
+        onChoose: (value) => FrameMessage.MenuChosen({ value }),
+        triggerMount: MenuTrigger({ menu: "pageTheme", open: open === "pageTheme" }),
+        layerMount: MenuLayer({
+          menu: "pageTheme",
+          open: open === "pageTheme",
+          active: model.menu.active,
+          count: pageOptions.length,
+          values: pageOptions.map((option) => option.value),
+          trigger: menuTriggerSelector("pageTheme"),
+        }),
+      }),
+      dropdownView(h, {
+        label: "Code theme",
+        id: CODE_THEME_MENU_ID,
+        value: model.code[mode],
+        options: codeOptions,
+        data: { "data-theme-select": mode },
+        open: open === "codeTheme",
+        active: model.menu.active,
+        placement: open === "codeTheme" ? model.menu.placement : null,
+        onOpen: (active) => FrameMessage.MenuOpened({ menu: "codeTheme", active }),
+        onClose: (returnFocus) => FrameMessage.MenuClosed({ returnFocus }),
+        onMove: (index) => FrameMessage.MenuMoved({ index }),
+        onChoose: (value) => FrameMessage.MenuChosen({ value }),
+        triggerMount: MenuTrigger({ menu: "codeTheme", open: open === "codeTheme" }),
+        layerMount: MenuLayer({
+          menu: "codeTheme",
+          open: open === "codeTheme",
+          active: model.menu.active,
+          count: codeOptions.length,
+          values: codeOptions.map((option) => option.value),
+          trigger: menuTriggerSelector("codeTheme"),
+        }),
+      }),
+    ],
+  });
+};
 
 const scaleGlyph = (preset: "small" | "normal" | "large") =>
   `preview-scale-glyph preview-scale-glyph--${preset}`;
@@ -68,7 +155,10 @@ export const readingGroup = (h: Html.H<FrameMessage>, model: Model) =>
  * hears "Close" and the panel stays open until a message says otherwise.
  */
 export const panelView = (h: Html.H<FrameMessage>, input: { readonly model: Model }) =>
-  panelShell(h, { open: panelOpen(input.model), children: [readingGroup(h, input.model)] });
+  panelShell(h, {
+    open: panelOpen(input.model),
+    children: [appearanceGroup(h, input.model), readingGroup(h, input.model)],
+  });
 
 /**
  * The panel's frame alone: the dialog, its head and its close control. Split

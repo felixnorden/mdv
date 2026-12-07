@@ -11,9 +11,12 @@
  */
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import type * as Mount from "effect/ui/Mount";
 import { Button } from "effect/ui/kit";
 
 import type { BannerTone } from "../banner-tone.ts";
+import type { Placement } from "./model.ts";
+import { glyph } from "./view/icons.ts";
 
 /** The class tokens each control carries, as the React chrome spells them. */
 export const SKIP_LINK_CLASS = "mdv-skip-link";
@@ -154,6 +157,126 @@ export const segmentedView = <Msg>(
         ),
       ),
   );
+
+/** The class tokens today's dropdown carries. */
+export const DROPDOWN_CLASS = "mdv-field mdv-dropdown";
+export const DROPDOWN_TRIGGER_CLASS = "mdv-dropdown__trigger";
+export const DROPDOWN_VALUE_CLASS = "mdv-dropdown__value";
+export const DROPDOWN_POPUP_CLASS = "mdv-dropdown__popup";
+export const DROPDOWN_OPTION_CLASS = "mdv-dropdown__option";
+
+export type DropdownOption = {
+  readonly value: string;
+  readonly label: string;
+};
+
+export type DropdownOptions<Msg> = {
+  /** The visible field label; it names the trigger and the listbox. */
+  readonly label: string;
+  /** The caller's stable id: it names the list, its rows and its trigger. */
+  readonly id: string;
+  readonly value: string;
+  readonly options: readonly DropdownOption[];
+  /** The `data-*` hooks the browser assertions read; they sit on the trigger. */
+  readonly data: Readonly<Record<string, string>>;
+  readonly open: boolean;
+  readonly active: number;
+  /** Where the open list sits; absent while it is closed. */
+  readonly placement: Placement | null;
+  /** An arrow on the trigger opens the list at the row the message carries. */
+  readonly onOpen: (active: number) => Msg;
+  /** Escape, a choice or Tab close it; only Escape and a choice return focus. */
+  readonly onClose: (returnFocus: boolean) => Msg;
+  readonly onMove: (index: number) => Msg;
+  readonly onChoose: (value: string) => Msg;
+  /** The mount whose listeners the dropdown's own element runs. */
+  readonly triggerMount?: Mount.Issued<Msg, never, HTMLElement, never> | undefined;
+  readonly layerMount?: Mount.Issued<Msg, never, HTMLElement, never> | undefined;
+};
+
+/**
+ * One closed trigger and one listbox, always in the DOM, spelled as today's
+ * `system/controls.tsx` spells it: the same ids, the same ARIA relations and the
+ * same rows, so a comparison against React's own `Dropdown` is a comparison a
+ * reader could make. The open list carries the trigger's measured rect and no
+ * look of its own; every class goes through `attr("class", …)` so the design
+ * scan reads the ported spelling.
+ */
+export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>) => {
+  const { id } = options;
+  const labelId = `${id}-label`;
+  const valueId = `${id}-value`;
+  const selected = Math.max(
+    0,
+    options.options.findIndex((option) => option.value === options.value),
+  );
+  const current = options.options[selected];
+  const trigger = h.button
+    .attr("class", DROPDOWN_TRIGGER_CLASS)
+    .attrs({
+      type: "button",
+      id: `${id}-trigger`,
+      "aria-label": options.label,
+      "aria-haspopup": "listbox",
+      "aria-expanded": options.open ? "true" : "false",
+      "aria-controls": id,
+      "aria-describedby": valueId,
+      "data-value": options.value,
+      ...options.data,
+    })
+    .on("click", options.open ? options.onClose(true) : options.onOpen(selected))
+    .children(
+      h.span
+        .attr("class", DROPDOWN_VALUE_CLASS)
+        .attr("id", valueId)
+        .children(current?.label ?? ""),
+      glyph(h, "chevron"),
+    );
+  const popup = h.div
+    .attrs({
+      id,
+      role: "listbox",
+      "aria-labelledby": labelId,
+      "aria-activedescendant": `${id}-${String(options.active)}`,
+      tabindex: "-1",
+      hidden: options.open ? undefined : "",
+    })
+    .attr("class", DROPDOWN_POPUP_CLASS)
+    .children(
+      ...options.options.map((option, index) =>
+        h.div
+          .attrs({
+            id: `${id}-${String(index)}`,
+            role: "option",
+            "aria-selected": option.value === options.value ? "true" : "false",
+            ...(index === options.active ? { "data-active": "true" } : {}),
+            "data-option-value": option.value,
+          })
+          .attr("class", DROPDOWN_OPTION_CLASS)
+          .on("pointerenter", options.onMove(index))
+          .on("click", options.onChoose(option.value))
+          .children(option.label),
+      ),
+    );
+  const placed =
+    options.placement === null
+      ? popup
+      : popup.style({
+          top: `${String(options.placement.top)}px`,
+          left: `${String(options.placement.left)}px`,
+          width: `${String(options.placement.width)}px`,
+        });
+  // The layer's own watch runs on the container, so the trigger and the list
+  // are both inside it and one press test covers the pair.
+  const container = h.div.attr("class", DROPDOWN_CLASS).attr("data-dropdown", options.label);
+  return (
+    options.layerMount === undefined ? container : container.onMount(options.layerMount)
+  ).children(
+    h.span.attr("class", "mdv-field__label").attr("id", labelId).children(options.label),
+    options.triggerMount === undefined ? trigger : trigger.onMount(options.triggerMount),
+    placed,
+  );
+};
 
 /** A decorative count beside an accessible name, absent at zero. */
 export const countBadge = <Msg>(h: Html.H<Msg>, count: number) =>

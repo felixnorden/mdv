@@ -8,6 +8,8 @@
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 
+import { SlotsSchema } from "./model.ts";
+
 export const FrameMessage = UiSchema.TaggedEnum({
   ConnectionOpened: {},
   Received: { message: Schema.Any },
@@ -21,6 +23,17 @@ export const FrameMessage = UiSchema.TaggedEnum({
   ModeToggled: {},
   // One preset axis, carried by the control that moved it.
   PresetChanged: { axis: Schema.Literals(["width", "scale"]), value: Schema.String },
+  // The Appearance group's two lists: which one opened at what row, the active
+  // row the keyboard moved to, the measured placement, and a choice.
+  MenuOpened: { menu: Schema.Literals(["pageTheme", "codeTheme"]), active: Schema.Finite },
+  MenuClosed: { returnFocus: Schema.Boolean },
+  MenuMoved: { index: Schema.Finite },
+  MenuPlaced: { top: Schema.Finite, left: Schema.Finite, width: Schema.Finite },
+  MenuChosen: { value: Schema.String },
+  // What the page's own write functions answered with: the remembered slots and
+  // the display's two ids, fed back so the update can paint and persist them.
+  PageThemeSet: { slots: SlotsSchema },
+  CodeThemeSet: { light: Schema.String, dark: Schema.String },
 });
 
 export type FrameMessage = typeof FrameMessage.Type;

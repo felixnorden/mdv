@@ -86,7 +86,13 @@ export const markupTree = (markup: string): Tree => {
 };
 
 /** The attributes that carry an element id, by reference or by name. */
-const ID_ATTRS = ["id", "aria-labelledby", "aria-controls", "aria-describedby"] as const;
+const ID_ATTRS = [
+  "id",
+  "aria-labelledby",
+  "aria-controls",
+  "aria-describedby",
+  "aria-activedescendant",
+] as const;
 
 /**
  * Ids differ between the arms — React generates one per `useId()`, the port

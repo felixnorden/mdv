@@ -90,6 +90,14 @@ const Probe = Html.component({
     LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),
     ModeToggled: ($) => $.set(withModeToggled($.model)),
     PresetChanged: ($, { axis, value }) => $.set(withPresetChanged($.model, axis, value)),
+    // The Appearance group's lists do not change the block list the probe paints.
+    MenuOpened: ($) => $,
+    MenuClosed: ($) => $,
+    MenuMoved: ($) => $,
+    MenuPlaced: ($) => $,
+    MenuChosen: ($) => $,
+    PageThemeSet: ($) => $,
+    CodeThemeSet: ($) => $,
   },
   view: (h, port: PortModel) => h.main.children(...blocksView(h, port.document, counter)),
 });

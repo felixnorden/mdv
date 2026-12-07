@@ -2,12 +2,10 @@
 // effect/ui* is @stability unstable API: the panel's fidelity is the experiment.
 /**
  * The ported inspector against the React arm's own markup: the dialog frame with
- * its head and close control, and the Reading group with its two segmented
- * axes. Ids differ by construction — React generates one per `useId()`, the port
- * names its own — so the comparison renumbers them and keeps the relations.
- *
- * The Appearance group waits for its two dropdowns; until then the panel paints
- * one group, and this test says so rather than pretending otherwise.
+ * its head and close control, the Appearance group's two dropdowns and the
+ * Reading group's two segmented axes. Ids differ by construction — React
+ * generates one per `useId()`, the port names its own — so the comparison
+ * renumbers them and keeps the relations.
  */
 import { Effect, Schema } from "effect";
 import { Html } from "effect/ui/html";
@@ -16,13 +14,14 @@ import { describe, expect, it } from "vitest";
 
 import type * as View from "effect/ui/View";
 
+import { defaultDisplay } from "../display.ts";
 import { markupTree, normalizeIds, testNode, type Tree } from "./markup-token.ts";
 import { FrameMessage } from "./messages.ts";
 import type { Model } from "./model.ts";
 import { frameProps } from "./test-frame.ts";
 import { initModel } from "./model.ts";
-import { readingMarkup, panelShellMarkup } from "./chrome-cases.tsx";
-import { panelShell, readingGroup } from "./view/panel.ts";
+import { inspectorPanelMarkup, readingMarkup, panelShellMarkup } from "./chrome-cases.tsx";
+import { panelShell, panelView, readingGroup } from "./view/panel.ts";
 
 /** One probe per case: the input is closed over, so the model stays null. */
 const Probe = (view: (h: Html.H<FrameMessage>) => View.Content<FrameMessage>) =>
@@ -71,6 +70,28 @@ describe("the panel's frame", () => {
     equal(panelShellMarkup(true), ported);
     expect(ported.attrs["hidden"]).toBeUndefined();
     expect(ported.attrs["data-state"]).toBe("open");
+  });
+
+  it("paints both groups, in today's order, as React's own inspector", async () => {
+    const base = initModel(frameProps());
+    const model = { ...base, states: { ...base.states, chrome: "settings" as const } };
+    const ported = await portTree((h) => panelView(h, { model }));
+    const display = defaultDisplay();
+    equal(
+      inspectorPanelMarkup({
+        mode: model.view.colorMode,
+        pageTheme: model.view.pageTheme,
+        display,
+        presets: { width: model.view.width, scale: model.view.scale },
+      }),
+      ported,
+    );
+    // Appearance first, then Reading: today's inspector paints configuration
+    // above the reading axes.
+    const titles = ported.children
+      .slice(1)
+      .map((section) => section.children[0]?.children[0]?.attrs["text"]);
+    expect(titles).toEqual(["Appearance", "Reading"]);
   });
 
   it("names itself by its heading, and its close control by its word", async () => {

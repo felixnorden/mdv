@@ -100,7 +100,7 @@ add the assertion before it can claim parity:
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | 15a  | message edge and model states: mode, line numbers, inspector, issues, export — **landed `7280aff`**                                       | unit test over `update`                       |
 | 15b  | toolbar actions group and the four toggles — **landed `892ab57`**                                                                         | `chrome.test.ts`, `chrome.spec.ts`            |
-| 15c  | view state and panel landed `c90c131`, `3e1d85c`; dropdowns and dismissal are items 12 and 13                                             | a panel fidelity case, `chrome.spec.ts`       |
+| 15c  | view state and panel landed `c90c131`, `3e1d85c`; dropdowns landed `749a72a`; dismissal is item 13                                        | a panel fidelity case, `chrome.spec.ts`       |
 | 15d  | issues card, blocked by the shared dismissal                                                                                              | the same files                                |
 | 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; all seven paid | each assertion in its own suite               |
 | 16   | outline rail with one roving tab stop                                                                                                     | `rail.spec.ts`                                |

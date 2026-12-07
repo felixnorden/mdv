@@ -46,9 +46,11 @@ describe("the imperative-DOM role", () => {
       "tooltip",
       "scroll-box",
       "image-fallback",
+      "layer-placement",
+      "layer-dismissal",
     ]);
-    // Eleven roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(11);
+    // Thirteen roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(13);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -56,12 +58,14 @@ describe("the imperative-DOM role", () => {
   it("owns every direct DOM call in the ported sources", () => {
     const hits = imperativeCalls(portedSources());
 
-    // The citable count: a lookup, two writes in `showNotice`, the tooltip's
-    // two own attribute writes, and the two ends of the content-click listener.
-    // `writeAxes` calls the page's own `applyView`, the stored presets go
-    // through `Storage.setItem`, and `installLinkIntent` adds a listener rather
-    // than touching the tree, so none of them adds a pattern hit here.
-    expect(hits).toHaveLength(9);
+    // The citable count: a lookup, two writes in `showNotice`, the content
+    // click listener's status lookup, the tooltip's two attribute writes and
+    // its revealed-node lookup, the trigger's two row lookups, the layer's two
+    // focus lookups and its scroll lookup (two hits on one line), and the
+    // trigger a dismissal returns focus to. `writeAxes` calls the page's own
+    // `applyView`, the stored presets go through `Storage.setItem`, and every
+    // listener is added rather than touching the tree, so none adds a hit here.
+    expect(hits).toHaveLength(16);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }
