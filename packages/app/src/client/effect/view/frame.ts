@@ -14,8 +14,10 @@ import type { Html } from "effect/ui/html";
 import { diagnosticsView } from "../../diagnostics.ts";
 import { levelOf } from "../../diagnostics-level.ts";
 import { bannerSentence } from "../../export-copy.ts";
+import { layoutStyleOf } from "../../session.ts";
 import { bannerLandmark } from "../controls.ts";
 import { type FrameMessage } from "../messages.ts";
+import type { PreviewState } from "../../store.ts";
 import type { PortModel } from "../update.ts";
 import { blocksView } from "./blocks.ts";
 import { panelView } from "./panel.ts";
@@ -44,6 +46,9 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
         model.states.chrome === "settings" && !model.states.exporting ? "open" : "closed",
       "data-export": model.states.exporting ? "open" : undefined,
       "data-outline": model.states.outline ? "on" : undefined,
+      // The session's own measurements, in React's serialization: a custom
+      // property per axis and a space between them, so the two shells compare.
+      style: styleOf(document.session),
     })
     .children(
       toolbarView(h, {
@@ -80,4 +85,17 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
           ),
         ),
     );
+};
+
+/**
+ * The shell's custom properties, spelled as React writes them. `layoutStyleOf`
+ * is today's own reader, so the two arms take the values from one place; only
+ * the serialization is this function's, and a browser assertion compares it.
+ */
+const styleOf = (session: PreviewState["session"]): string | undefined => {
+  const style = layoutStyleOf(session);
+  if (style === undefined) return undefined;
+  return Object.entries(style)
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(" ");
 };

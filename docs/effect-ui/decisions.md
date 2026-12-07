@@ -371,13 +371,14 @@ its row in the same commit. This round records the payments as they land: the
 debt rows below, then the register entries that were the checkpoint's two
 agreed exceptions.
 
-| Payment                | What the change does                                                                                              | The price it replaces                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `markdown-link-click`  | One document listener cancels a `data-mdv-link="markdown"` click and carries the href on the page's socket        | `pathname.startsWith("/local/")`, which asserted the port navigated; now both pages hold still         |
-| `mention-tooltip`      | One listener pair on the reading surface sets and clears `data-shown` on the anchor's node, with Escape dismissal | `count()).toBe(0)`, which asserted the reason never showed; now both pages show and clear it           |
-| `scrollable-fence`     | The entry runs today's own `installScrollableBlocks` on the reading surface; a wide-fence fixture prices it       | `count()).toBe(0)`, which asserted no box was marked; now both pages mark, name and unmark alike       |
-| `theme-sheets`         | The entry syncs the head once at boot and after every session, with today's `syncThemeSheets`                     | `count()).toBe(0)`, which asserted no configured sheet was linked; now both heads carry the same links |
-| `block-action-cluster` | Every code, table and diagram block paints today's chip and runs today's `handleContentClick` from the entry      | `count()).toBe(0)`, which asserted no cluster was painted; now both pages answer a press alike         |
+| Payment                | What the change does                                                                                                 | The price it replaces                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `markdown-link-click`  | One document listener cancels a `data-mdv-link="markdown"` click and carries the href on the page's socket           | `pathname.startsWith("/local/")`, which asserted the port navigated; now both pages hold still                      |
+| `mention-tooltip`      | One listener pair on the reading surface sets and clears `data-shown` on the anchor's node, with Escape dismissal    | `count()).toBe(0)`, which asserted the reason never showed; now both pages show and clear it                        |
+| `scrollable-fence`     | The entry runs today's own `installScrollableBlocks` on the reading surface; a wide-fence fixture prices it          | `count()).toBe(0)`, which asserted no box was marked; now both pages mark, name and unmark alike                    |
+| `theme-sheets`         | The entry syncs the head once at boot and after every session, with today's `syncThemeSheets`                        | `count()).toBe(0)`, which asserted no configured sheet was linked; now both heads carry the same links              |
+| `block-action-cluster` | Every code, table and diagram block paints today's chip and runs today's `handleContentClick` from the entry         | `count()).toBe(0)`, which asserted no cluster was painted; now both pages answer a press alike                      |
+| `shell-layout-style`   | The shell paints `layoutStyleOf(session)` in React's serialization; an editor page with a width and a size prices it | `getAttribute("style")).toBe(null)`, which asserted no style existed; now both shells carry the same two properties |
 
 ### Register payments
 

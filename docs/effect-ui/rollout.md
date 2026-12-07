@@ -78,7 +78,7 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 | mention tooltip reveal (`data-shown`)                               | yes      | `document.spec.ts` (four questions)        | —                   |
 | scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll` | yes      | `document.spec.ts` on `wide-fence.md`      | —                   |
 | `data-line-numbers` on the surface                                  | yes      | `chrome.spec.ts` (read from today's page)  | —                   |
-| shell width/font custom properties                                  | no       | debt `shell-layout-style`                  | 15                  |
+| shell width/font custom properties                                  | yes      | `document.spec.ts` on an editor page       | —                   |
 | configured theme sheets (`link[data-slot]`)                         | yes      | `document.spec.ts` (slot by slot)          | —                   |
 | diagram regions                                                     | no       | scope line `diagram-region`                | re-sign or stay out |
 
@@ -96,18 +96,18 @@ add the assertion before it can claim parity:
 
 ## The sequence
 
-| step | deliverable                                                                                                                                                        | gate                                          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| 15a  | message edge and model states: mode, line numbers, inspector, issues, export — **landed `7280aff`**                                                                | unit test over `update`                       |
-| 15b  | toolbar actions group and the four toggles — **landed `892ab57`**                                                                                                  | `chrome.test.ts`, `chrome.spec.ts`            |
-| 15c  | view state and panel landed `c90c131`, `3e1d85c`; dropdowns and dismissal are items 12 and 13                                                                      | a panel fidelity case, `chrome.spec.ts`       |
-| 15d  | issues card, blocked by the shared dismissal                                                                                                                       | the same files                                |
-| 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; shell layout style stays open (item 22) | each assertion in its own suite               |
-| 16   | outline rail with one roving tab stop                                                                                                                              | `rail.spec.ts`                                |
-| 17   | export sheet, four intents, inert and scroll lock                                                                                                                  | `export.spec.ts`                              |
-| 18   | `check:effect` plus one axe smoke on the ported page                                                                                                               | `bun run check:effect`                        |
-| 19   | the six behaviours above, each with a new assertion                                                                                                                | `behaviour.spec.ts`                           |
-| 20   | React deleted; docs, contract and register updated                                                                                                                 | `bun run check`, `check:bundle`, `check:a11y` |
+| step | deliverable                                                                                                                               | gate                                          |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 15a  | message edge and model states: mode, line numbers, inspector, issues, export — **landed `7280aff`**                                       | unit test over `update`                       |
+| 15b  | toolbar actions group and the four toggles — **landed `892ab57`**                                                                         | `chrome.test.ts`, `chrome.spec.ts`            |
+| 15c  | view state and panel landed `c90c131`, `3e1d85c`; dropdowns and dismissal are items 12 and 13                                             | a panel fidelity case, `chrome.spec.ts`       |
+| 15d  | issues card, blocked by the shared dismissal                                                                                              | the same files                                |
+| 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; all seven paid | each assertion in its own suite               |
+| 16   | outline rail with one roving tab stop                                                                                                     | `rail.spec.ts`                                |
+| 17   | export sheet, four intents, inert and scroll lock                                                                                         | `export.spec.ts`                              |
+| 18   | `check:effect` plus one axe smoke on the ported page                                                                                      | `bun run check:effect`                        |
+| 19   | the six behaviours above, each with a new assertion                                                                                       | `behaviour.spec.ts`                           |
+| 20   | React deleted; docs, contract and register updated                                                                                        | `bun run check`, `check:bundle`, `check:a11y` |
 
 Order is fixed by the dependency: the panels need the message edge, the sheet
 needs the export state, the rail needs the outline derivation the port already

@@ -152,12 +152,10 @@ describe("the divergence register", () => {
   it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
     const debts = parseDebts(debtsSource());
 
-    // One debt and one scope line: the count is a record, not a description.
-    // `line-numbers`, `markdown-link-click`, `mention-tooltip`,
-    // `scrollable-fence`, `theme-sheets` and `block-action-cluster` left this
-    // table when slice 15e paid them; a row that returns without a decisions
-    // entry fails here.
-    expect(debts).toHaveLength(1);
+    // No debts and one scope line: the count is a record, not a description.
+    // All seven rows left this table when slice 15e paid them; a row that
+    // returns without a decisions entry fails here.
+    expect(debts).toHaveLength(0);
     expect(debtsValid(debts)).toEqual({ ok: true, entries: debts });
     // A debt names the slice that pays it; an unnamed owner is how a debt rots.
     for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);

@@ -365,3 +365,34 @@ test("the configured sheets land in the head, in today's order", async ({ page }
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the shell carries the session's own measurements", async ({ page }) => {
+  // A session that sets a width and a size is the case the kitchen-sink page
+  // cannot show: its session leaves both values to the stylesheet, so both
+  // shells have no style attribute and the comparison proves only absence.
+  const server = await startEditorPage({
+    configuration: [
+      { key: "preview.width", value: "700px", source: "setup:style" },
+      { key: "preview.font_size", value: "18px", source: "setup:style" },
+    ],
+  });
+
+  try {
+    const shellAt = async (url: string) => {
+      const reading = await page.context().newPage();
+      await reading.goto(url);
+      await reading.waitForSelector(".preview-title", { state: "attached" });
+      const style = await reading.locator(".preview-shell").getAttribute("style");
+      await reading.close();
+      return style;
+    };
+
+    const react = await shellAt(server.url);
+    const ported = await shellAt(new URL("effect/index.html?arm=effect", server.url).href);
+
+    expect(react).toBe("--preview-width: 700px; --preview-font-size: 18px;");
+    expect(ported).toBe(react);
+  } finally {
+    await server.stop();
+  }
+});

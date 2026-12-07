@@ -2,9 +2,12 @@
 
 `divergences.md` holds at most the two entries the signed checkpoint agreed
 (`docs/effect-ui/calibration.md`: "Agreed divergence exceptions: 2"). Every other
-absence is real and none of them is excused: the one debt below names the
-slice that pays them, the fixture they are priced on and the assertion they will
-gain, and the one scope line below them names the ruling that forbids payment.
+absence is real and none of them is excused: no debt remains below: every row that named an owner was paid by slice 15e. This
+prose is kept, so a new debt has a shape to follow.
+slice that paid it, the fixture it was priced on and the assertion that replaced
+its absence, and the one scope line below the table names the ruling that forbids
+payment. The table has no rows: slice 15e paid each one by implementing the
+difference, not by excusing it.
 
 A debt moves into the register only after a re-signature: the register is capped
 at the signed two, so paying the first debt raises the count and fails its test
@@ -23,12 +26,11 @@ chrome slice needs no new plumbing for them. The signed checkpoint selects `core
 and the plan runs at most one surface, so slice 15 does not run in this
 execution: the debts stay unpaid and visible. If a later checkpoint selects
 chrome, that slice pays them; until then the register under-reports the ported
-page by two absences — one that slice 15 can pay and one the scope forbids —
+page by one absence — the one that slice 15 could pay, now paid and one the scope forbids —
 which the verdict says in those words.
 
-| id                   | what differs                                                                            | owning slice                       | fixture to price it                                       | planned assertion                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `shell-layout-style` | Today's page writes the session's custom properties on the shell; the port paints none. | 15 — chrome regions (display only) | a fixture whose session sets a width, added with slice 15 | `expect(await portedPage.locator(".preview-shell").getAttribute("style")).toBe(null)` |
+| id  | what differs | owning slice | fixture to price it | planned assertion |
+| --- | ------------ | ------------ | ------------------- | ----------------- |
 
 ## Scope decisions, not debts
 
