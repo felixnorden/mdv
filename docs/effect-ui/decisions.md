@@ -535,3 +535,39 @@ a way to remember one. `preview` now takes `--arm`, and `bun run preview:effect
 - **`render` refuses the flag.** It writes HTML and has no page; ignoring a flag
   there would let a caller believe it had chosen a page. The parser also stops
   accepting a second file for `render` and an unknown `--flag` for `preview`/`dev`.
+
+## Round 20 — The ported subtree is at zero lint warnings
+
+`becc71c` cleared the repository's lint warnings. The port put 30 back —
+`bun run lint` reported 89 warnings and 0 errors, so the gate stayed green while
+the baseline quietly moved. All 30 are gone; the repository now reports 59, none
+of them in `src/client/effect`.
+
+What the 30 were, and what each became:
+
+| warning                                                | count | change                                                                                                                          |
+| ------------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `no-unnecessary-type-assertion`                        | 25    | the assertions on already-typed values are removed; 14 of them were `as string` on destructured table cells in `divergences.ts` |
+| `consistent-function-scoping` (`setShown`, `anchorAt`) | 2     | hoisted to module scope in `infrastructure.ts`: they captured nothing, so a fresh closure per install was pure cost             |
+| `consistent-return` (`messageOf`, `railMessageOf`)     | 2     | the two switches assign and return once, so the shape is a value rather than five exits                                         |
+| `no-shadow`                                            | 1     | the mapper test's loop local is `fileText`, not `text`                                                                          |
+
+Two lessons, both from doing it:
+
+- **An autofix can be wrong.** `oxlint --fix` removed `as Record<string, string>`
+  from the glyph frame and TypeScript then refused the call: the builder's typed
+  attribute list does not spell `focusable`, so the cast was widening on purpose.
+  The fix is a `frameOf` helper that names the record's own type — no cast, and
+  the reason is in a comment rather than in a rule's assumption.
+- **The `consistent-return` pair was not a defect.** Both switches are exhaustive
+  over a union, and TypeScript already refuses a missing case on an annotated
+  return type. The rule cannot prove it, so the code changed shape rather than
+  earning a suppression.
+
+The remaining 59 are outside this subtree: the measurement harness sequences
+`await` in loops on purpose (11), the browser collectors need their `__arms`
+globals (6), and 12 `missed-pipeable-opportunity` warnings sit in pre-existing
+app and core files. Three `missing-concurrency-option` warnings are the port's
+only trace — `Effect.all([fs.exists(a), fs.exists(b)])` runs two existence checks
+in sequence, which is one syscall of cost and not worth a concurrency option to
+say so.

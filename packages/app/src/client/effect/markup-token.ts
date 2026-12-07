@@ -24,7 +24,7 @@ export const testNode = (node: TestHost.TestNode): Tree | null => {
   return {
     tag: node.tag,
     attrs: Object.fromEntries(
-      Object.entries(node.attrs).filter(([, value]) => value !== undefined) as [string, string][],
+      Object.entries(node.attrs).filter(([, value]) => value !== undefined),
     ),
     children: node.children.map(testNode).filter((child): child is Tree => child !== null),
   };
@@ -35,7 +35,7 @@ const readAttrs = (source: string): Record<string, string> => {
   const pattern = /([a-zA-Z-:]+)="([^"]*)"/gu;
   let match = pattern.exec(source);
   while (match !== null) {
-    attrs[match[1] as string] = match[2] as string;
+    attrs[match[1]] = match[2];
     match = pattern.exec(source);
   }
   return attrs;

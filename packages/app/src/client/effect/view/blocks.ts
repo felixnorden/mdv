@@ -11,7 +11,6 @@
 import {
   MENTION_ATTR_REASON,
   reasonPhrase,
-  type BlockId,
   type DiagnosticsLevel,
   type WireBlock,
 } from "@mdv/core/protocol";
@@ -128,7 +127,7 @@ export const blocksView = <Msg>(
 ): readonly View.Content<Msg>[] => {
   const level = document.session?.diagnostics ?? "summary";
   const painted: View.Content<Msg>[] = [];
-  for (const id of document.order as readonly BlockId[]) {
+  for (const id of document.order) {
     const block = document.blocks.get(id);
     if (block === undefined) continue;
     if (block.kind === "frontMatter") continue;

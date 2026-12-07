@@ -37,21 +37,31 @@ const messageOf = (
   menu: MenuName | null,
   request: LayerRequest,
 ): FrameMessage | null => {
+  // One return, so the shape is a value rather than five exits: the switch
+  // assigns, and the type checker still refuses a request left unanswered.
+  let message: FrameMessage | null;
   switch (request.type) {
     case "dismiss":
     case "close":
-      return kind === "menu"
-        ? FrameMessage.MenuClosed({ returnFocus: request.returnFocus })
-        : FrameMessage.ChromeDismissed({ returnFocus: request.returnFocus });
+      message =
+        kind === "menu"
+          ? FrameMessage.MenuClosed({ returnFocus: request.returnFocus })
+          : FrameMessage.ChromeDismissed({ returnFocus: request.returnFocus });
+      break;
     case "open":
-      return menu === null ? null : FrameMessage.MenuOpened({ menu, active: request.active });
+      message = menu === null ? null : FrameMessage.MenuOpened({ menu, active: request.active });
+      break;
     case "move":
-      return FrameMessage.MenuMoved({ index: request.index });
+      message = FrameMessage.MenuMoved({ index: request.index });
+      break;
     case "choose":
-      return FrameMessage.MenuChosen({ value: request.value });
+      message = FrameMessage.MenuChosen({ value: request.value });
+      break;
     case "place":
-      return FrameMessage.MenuPlaced(request.placement);
+      message = FrameMessage.MenuPlaced(request.placement);
+      break;
   }
+  return message;
 };
 
 /** One request's message, offered into the mount's own queue. */
@@ -136,14 +146,19 @@ export const LayerWatch = Mount.makeStream(
 
 /** One rail request, as the message the frame's update answers. */
 const railMessageOf = (request: RailRequest): FrameMessage => {
+  let message: FrameMessage;
   switch (request.type) {
     case "key":
-      return FrameMessage.RailKeyPressed({ key: request.key });
+      message = FrameMessage.RailKeyPressed({ key: request.key });
+      break;
     case "focus":
-      return FrameMessage.RailFocused({ id: request.id });
+      message = FrameMessage.RailFocused({ id: request.id });
+      break;
     case "navigate":
-      return FrameMessage.RailNavigated({ id: request.id });
+      message = FrameMessage.RailNavigated({ id: request.id });
+      break;
   }
+  return message;
 };
 
 /**

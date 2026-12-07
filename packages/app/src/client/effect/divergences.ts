@@ -49,11 +49,11 @@ const rowsOf = (markdown: string, cells: number, name: string): readonly (readon
 /** The register's table, row by row. A header or a rule row carries no entry. */
 export const parseDivergences = (markdown: string): readonly Divergence[] =>
   rowsOf(markdown, CELLS, "divergence").map(([id, area, reason, assertion, source]) => ({
-    id: id as string,
-    area: area as string,
-    reason: reason as string,
-    assertion: assertion as string,
-    source: source as string,
+    id: id,
+    area: area,
+    reason: reason,
+    assertion: assertion,
+    source: source,
   }));
 
 /** Every entry needs both a reason and an assertion, or the check names it. */
@@ -92,11 +92,11 @@ export const parseDebts = (markdown: string): readonly DivergenceDebt[] =>
   // The scope lines below are a different table with a different shape.
   rowsOf(markdown.split(/^## Scope decisions/mu)[0] ?? "", CELLS, "debt").map(
     ([id, differs, owner, fixture, assertion]) => ({
-      id: id as string,
-      differs: differs as string,
-      owner: owner as string,
-      fixture: fixture as string,
-      assertion: assertion as string,
+      id: id,
+      differs: differs,
+      owner: owner,
+      fixture: fixture,
+      assertion: assertion,
     }),
   );
 
@@ -128,10 +128,10 @@ export type ScopeLine = {
 export const parseScopeLines = (markdown: string): readonly ScopeLine[] => {
   const tail = /^## Scope decisions[\s\S]*$/mu.exec(markdown)?.[0] ?? "";
   return rowsOf(tail, 4, "scope").map(([id, differs, scope, assertion]) => ({
-    id: id as string,
-    differs: differs as string,
-    scope: scope as string,
-    assertion: assertion as string,
+    id: id,
+    differs: differs,
+    scope: scope,
+    assertion: assertion,
   }));
 };
 

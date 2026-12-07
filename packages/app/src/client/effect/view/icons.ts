@@ -19,6 +19,13 @@ const FRAME = {
   "aria-hidden": "true",
 } as const;
 
+/** The frame plus the one SVG attribute the builder's typed list does not spell. */
+const frameOf = (extra: Readonly<Record<string, string>> | undefined): Record<string, string> => ({
+  ...FRAME,
+  focusable: "false",
+  ...extra,
+});
+
 /** One shape inside the frame. */
 type Shape =
   | { readonly tag: "path"; readonly d: string }
@@ -40,8 +47,9 @@ export const iconFrame = <Msg>(
 ) =>
   h.svg
     // The frame is a plain attribute record, as the mapper's own is: `focusable`
-    // is an SVG attribute the builder's typed list does not spell.
-    .attrs({ ...FRAME, focusable: "false", ...extra } as Record<string, string>)
+    // is an SVG attribute the builder's typed list does not spell, so the record
+    // is named by its own type rather than widened by a cast at the call.
+    .attrs(frameOf(extra))
     .children(
       ...shapes.map((shape) =>
         shape.tag === "path"

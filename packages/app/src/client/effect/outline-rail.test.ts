@@ -94,7 +94,7 @@ describe("the rail's markup", () => {
   });
 
   it("paints nothing for fewer than two rows, as React does", () => {
-    expect(railMarkup({ entries: [ENTRIES[0]!], activeId: null })).toBe("");
+    expect(railMarkup({ entries: [ENTRIES[0]], activeId: null })).toBe("");
   });
 
   it("has exactly one tab stop, on the roving row", async () => {

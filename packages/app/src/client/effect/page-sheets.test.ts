@@ -19,7 +19,7 @@ const client = join(here, "..");
 /** Every unassigned import, in source order, reduced to its file name. */
 const sheetsOf = (entry: string): readonly string[] =>
   [...readFileSync(join(client, entry), "utf8").matchAll(/^import\s+"([^"]+\.css)";$/gmu)].map(
-    (match) => basename(match[1] as string),
+    (match) => basename(match[1]),
   );
 
 describe("the page sheets", () => {

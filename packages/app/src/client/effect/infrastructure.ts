@@ -294,18 +294,18 @@ const SHOWN_ATTRIBUTE = "data-shown";
  * `pointerover`/`pointerout` bubble, unlike enter/leave, so a move between the
  * anchor's own children is not a leave; the related target says which it was.
  */
+const setShown = (anchor: Element, shown: boolean): void => {
+  const node = anchor.querySelector(TOOLTIP_NODE);
+  if (node === null) return;
+  if (shown) node.setAttribute(SHOWN_ATTRIBUTE, "true");
+  else node.removeAttribute(SHOWN_ATTRIBUTE);
+};
+
+const anchorAt = (target: EventTarget | null): Element | null =>
+  target instanceof Element ? target.closest(TOOLTIP_ANCHOR) : null;
+
 export const installTooltipReveal = (doc: Document, surface: HTMLElement): (() => void) => {
   let dismissed: Element | null = null;
-
-  const setShown = (anchor: Element, shown: boolean): void => {
-    const node = anchor.querySelector(TOOLTIP_NODE);
-    if (node === null) return;
-    if (shown) node.setAttribute(SHOWN_ATTRIBUTE, "true");
-    else node.removeAttribute(SHOWN_ATTRIBUTE);
-  };
-
-  const anchorAt = (target: EventTarget | null): Element | null =>
-    target instanceof Element ? target.closest(TOOLTIP_ANCHOR) : null;
 
   const onOver = (event: PointerEvent): void => {
     const anchor = anchorAt(event.target);

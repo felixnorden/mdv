@@ -86,7 +86,7 @@ const portTree = (node: HastNode): Promise<Tree> =>
       const mounted = root.container.children?.[0];
       if (mounted === undefined) throw new Error("the mapper painted nothing");
       return testNode(mounted) as Tree;
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())) as Effect.Effect<Tree>,
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 
 /** The React arm's own markup, read back as the same shape. */
@@ -98,7 +98,7 @@ const reactShape = (node: HastNode): Shape => {
     markup.replace(/^<link[^>]*>/u, ""),
   );
   if (open === null) throw new Error(`no open tag in ${markup}`);
-  const tag = open[1] as string;
+  const tag = open[1];
   const attrs: Record<string, string> = {};
   const pattern = /([a-zA-Z-:]+)="([^"]*)"/gu;
   let match = pattern.exec(open[2] ?? "");
@@ -251,9 +251,9 @@ describe("the mapper reads a tree, not Markdown", () => {
     // The view that guards the tree is covered too: it is the module that calls
     // `readTree`, so a second parser would arrive there first.
     for (const file of ["mapper.ts", "view/blocks.ts"]) {
-      const text = readFileSync(path.join(here, file), "utf8");
+      const fileText = readFileSync(path.join(here, file), "utf8");
       for (const forbidden of ["@mdv/core/render", "markdown-it", "MarkdownParser"]) {
-        expect(text, `${forbidden} in ${file}`).not.toContain(forbidden);
+        expect(fileText, `${forbidden} in ${file}`).not.toContain(forbidden);
       }
     }
   });

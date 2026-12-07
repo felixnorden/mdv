@@ -71,9 +71,7 @@ type Facts = {
 /** A node's attributes, with the framework's optionality flattened for a test. */
 const attrsOf = (node: TestHost.TestNode): Record<string, string> =>
   node._tag === "Element"
-    ? Object.fromEntries(
-        Object.entries(node.attrs).filter(([, value]) => value !== undefined) as [string, string][],
-      )
+    ? Object.fromEntries(Object.entries(node.attrs).filter(([, value]) => value !== undefined))
     : {};
 
 const factsOf = (count: number) =>
@@ -96,8 +94,7 @@ const factsOf = (count: number) =>
     };
   }).pipe(Effect.scoped, Effect.provide(TestHost.layer()));
 
-const run = (count: number): Promise<Facts> =>
-  Effect.runPromise(factsOf(count) as Effect.Effect<Facts>);
+const run = (count: number): Promise<Facts> => Effect.runPromise(factsOf(count));
 
 describe("the gap controls", () => {
   it("keeps the skip link first, pointing at the reading surface", async () => {
