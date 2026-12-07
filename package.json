@@ -48,6 +48,7 @@
     "skills:sync": "skills experimental_install -y",
     "skills:check": "bun scripts/check-skills.mjs",
     "preview": "bun packages/app/src/main.ts preview",
+    "preview:effect": "bun packages/app/src/main.ts preview --arm effect",
     "bench:browser": "bun run --filter '@mdv/preview' bench:browser",
     "check:a11y": "bun run --filter '@mdv/preview' check:a11y",
     "check:effect": "bun run --filter '@mdv/preview' check:effect",

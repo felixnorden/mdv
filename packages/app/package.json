@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "preview": "bun src/main.ts preview",
+    "preview:effect": "bun src/main.ts preview --arm effect",
     "bench:browser": "bun run build:client && playwright test",
     "check:a11y": "bun run build:client && playwright test -c playwright.a11y.config.ts",
     "check:effect": "bun run build:client && playwright test -c playwright.effect.config.ts"

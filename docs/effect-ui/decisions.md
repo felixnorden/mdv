@@ -516,3 +516,22 @@ difference.
 - **The bench's generated documents stay out.** `fixtures/generated/*` are
   script-generated bench inputs pinned by the bench's fixture check; reading them
   as examples would duplicate that pin and cost seconds per run.
+
+## Round 19 — The port is openable by its own command
+
+A reviewer asked how to look at the ported page by hand. The answer was a URL
+with a hand-written query flag, which is not a way to inspect a document: it is
+a way to remember one. `preview` now takes `--arm`, and `bun run preview:effect
+<file>` is the port's own preview.
+
+- **One module names the arm.** `src/page-arms.ts` holds the gate's parameter, the
+  two entry paths and the address builder; `gate.ts` imports the names, and
+  `main.ts` builds the address the reader opens. `page-arms.test.ts` asserts the
+  two halves agree — the URL `--arm effect` opens passes `portedArmRequested`,
+  today's URL does not.
+- **The default arm is `react`.** `preview` and `dev` keep their printed URL and
+  their behaviour when the flag is absent, so every existing script and the e2e
+  harness that parses that URL are unchanged.
+- **`render` refuses the flag.** It writes HTML and has no page; ignoring a flag
+  there would let a caller believe it had chosen a page. The parser also stops
+  accepting a second file for `render` and an unknown `--flag` for `preview`/`dev`.

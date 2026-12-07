@@ -1,9 +1,11 @@
 import { Schema } from "effect";
 
+import { isPageArm, PAGE_ARMS, type PageArm } from "./page-arms.ts";
+
 export type Command =
   | { readonly _tag: "render"; readonly file: string }
-  | { readonly _tag: "preview"; readonly file: string }
-  | { readonly _tag: "dev"; readonly file: string }
+  | { readonly _tag: "preview"; readonly file: string; readonly arm: PageArm }
+  | { readonly _tag: "dev"; readonly file: string; readonly arm: PageArm }
   | { readonly _tag: "export"; readonly file: string; readonly destination: string }
   | { readonly _tag: "version" }
   | {
@@ -116,7 +118,9 @@ export const parseArgs = (argv: readonly string[]): Command | UsageError => {
     return { _tag: "export", file, destination };
   }
 
-  if (command !== "render" && command !== "preview" && command !== "dev") {
+  if (command === "preview" || command === "dev") return pageArgs(command, args);
+
+  if (command !== "render") {
     return UsageError.make({
       message: `Unknown command ${command ?? "(none)"}; expected render, preview, dev, export, editor, or version`,
     });
@@ -124,8 +128,57 @@ export const parseArgs = (argv: readonly string[]): Command | UsageError => {
 
   const file = args[0];
   if (file === undefined || file === "") {
+    return UsageError.make({ message: "render needs a file argument" });
+  }
+  // A flag cannot change what `render` prints, so accepting one would let a
+  // caller believe it had chosen a page.
+  if (args.length > 1) {
+    return UsageError.make({ message: `render takes one file argument, received ${args[1]} too` });
+  }
+
+  return { _tag: "render", file };
+};
+
+/**
+ * `preview <file> [--arm react|effect]`. The arm is the page the server opens:
+ * today's entry, or the ported one behind its gate. `dev` takes the same flag
+ * for the fixed dev port the Vite proxy reaches.
+ */
+const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command | UsageError => {
+  let file: string | null = null;
+  let arm: PageArm = "react";
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+
+    if (arg === "--arm") {
+      const value = args[index + 1];
+      if (value === undefined || !isPageArm(value)) {
+        return UsageError.make({
+          message: `${command} --arm takes ${PAGE_ARMS.join(" or ")}, received ${value ?? "(nothing)"}`,
+        });
+      }
+      arm = value;
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith("--")) {
+      return UsageError.make({ message: `${command} does not take ${arg}` });
+    }
+
+    if (file !== null) {
+      return UsageError.make({
+        message: `${command} takes one file argument, received ${arg} too`,
+      });
+    }
+
+    file = arg;
+  }
+
+  if (file === null || file === "") {
     return UsageError.make({ message: `${command} needs a file argument` });
   }
 
-  return { _tag: command, file };
+  return { _tag: command, file, arm };
 };

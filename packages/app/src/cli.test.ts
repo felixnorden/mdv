@@ -8,12 +8,49 @@ describe("parseArgs", () => {
     expect(parseArgs(["render", "a.md"])).toEqual({ _tag: "render", file: "a.md" });
   });
 
-  it("returns the preview command", () => {
-    expect(parseArgs(["preview", "a.md"])).toEqual({ _tag: "preview", file: "a.md" });
+  it("returns the preview command, on today's page by default", () => {
+    expect(parseArgs(["preview", "a.md"])).toEqual({ _tag: "preview", file: "a.md", arm: "react" });
   });
 
-  it("returns the dev command", () => {
-    expect(parseArgs(["dev", "a.md"])).toEqual({ _tag: "dev", file: "a.md" });
+  it("returns the dev command, on today's page by default", () => {
+    expect(parseArgs(["dev", "a.md"])).toEqual({ _tag: "dev", file: "a.md", arm: "react" });
+  });
+
+  it("takes the ported page's arm, before or after the file", () => {
+    expect(parseArgs(["preview", "--arm", "effect", "a.md"])).toEqual({
+      _tag: "preview",
+      file: "a.md",
+      arm: "effect",
+    });
+    expect(parseArgs(["dev", "a.md", "--arm", "effect"])).toEqual({
+      _tag: "dev",
+      file: "a.md",
+      arm: "effect",
+    });
+    expect(parseArgs(["preview", "a.md", "--arm", "react"])).toEqual({
+      _tag: "preview",
+      file: "a.md",
+      arm: "react",
+    });
+  });
+
+  it("refuses an arm it cannot open, and says which it can", () => {
+    for (const args of [
+      ["preview", "a.md", "--arm"],
+      ["preview", "a.md", "--arm", "both"],
+      ["preview", "a.md", "--arm", ""],
+    ]) {
+      const result = parseArgs(args);
+      expect(result, args.join(" ")).toBeInstanceOf(UsageError);
+      expect((result as UsageError).message).toContain("react or effect");
+    }
+  });
+
+  it("refuses a flag it does not know, and a second file", () => {
+    expect(parseArgs(["preview", "a.md", "--open"])).toBeInstanceOf(UsageError);
+    expect(parseArgs(["preview", "a.md", "b.md"])).toBeInstanceOf(UsageError);
+    // `render` writes HTML and has no page to choose, so the flag is not its own.
+    expect(parseArgs(["render", "a.md", "--arm", "effect"])).toBeInstanceOf(UsageError);
   });
 
   it("returns the export command with its file and destination", () => {

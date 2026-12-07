@@ -48,6 +48,7 @@ import { homedir, tmpdir } from "node:os";
 import appPackage from "../package.json" with { type: "json" };
 
 import { openBrowser } from "./browser.ts";
+import { pageAddress, type PageArm } from "./page-arms.ts";
 import { platformLayer } from "./platform.ts";
 import { resolveAsset } from "./assets.ts";
 import { buildHtmlExport, ExportFailure } from "./export/build.ts";
@@ -253,7 +254,7 @@ const runExportCommand = (file: string, destination: string) =>
  * `preview` binds an OS-assigned port and opens a browser. `dev` binds the one
  * fixed dev-only port and opens nothing, so Vite's proxy can reach it.
  */
-const runServer = (file: string, open: boolean) =>
+const runServer = (file: string, open: boolean, arm: PageArm) =>
   Effect.gen(function* () {
     const renderer = yield* Renderer;
     const path = yield* Path.Path;
@@ -317,8 +318,12 @@ const runServer = (file: string, open: boolean) =>
             // Catch a save that landed between the startup render and the watch.
             yield* preview.readOnce;
 
-            console.log(handle.url);
-            if (open) yield* openBrowser(handle.url);
+            // The address a reader opens: today's page, or the ported entry
+            // behind its gate. `open` is the only thing the two commands differ
+            // by, so `preview --arm effect` is the port's own preview.
+            const address = pageAddress(handle.url, arm);
+            console.log(address);
+            if (open) yield* openBrowser(address);
             return yield* Effect.never;
           }).pipe(Effect.provide(previewLayer));
         }),
@@ -777,14 +782,14 @@ const run = async (): Promise<string | null> => {
     }),
     Match.tag("preview", (selected) =>
       failureMessage(
-        runServer(selected.file, true).pipe(
+        runServer(selected.file, true, selected.arm).pipe(
           Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
         ),
       ),
     ),
     Match.tag("dev", (selected) =>
       failureMessage(
-        runServer(selected.file, false).pipe(
+        runServer(selected.file, false, selected.arm).pipe(
           Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
         ),
       ),

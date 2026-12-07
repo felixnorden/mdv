@@ -4,8 +4,9 @@
  * The predicate is pure and the wiring fails closed, so a wrong address cannot
  * paint a second arm.
  */
-export const ARM_PARAM = "arm";
-export const ARM_VALUE = "effect";
+import { ARM_PARAM, ARM_VALUE } from "../../page-arms.ts";
+
+export { ARM_PARAM, ARM_VALUE };
 export const GATE_NOTICE = `arm=effect is a development gate: append ?${ARM_PARAM}=${ARM_VALUE}`;
 
 export type GateLocation = {
