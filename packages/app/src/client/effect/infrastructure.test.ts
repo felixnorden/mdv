@@ -137,9 +137,10 @@ describe("the divergence register", () => {
     const entries = parseDivergences(register());
 
     // Zero is the target, not a smell: slice 15e paid both signed entries. The
-    // cap still holds, so a new entry is a re-signature and never a quiet commit.
+    // cap is a comment rather than an assertion, because `toHaveLength(0)` above
+    // already refuses a new entry; the parsed cap would be a check that cannot
+    // fail. Raising it is still a decision in the diff, next to this sentence.
     expect(entries).toHaveLength(0);
-    expect(entries.length).toBeLessThanOrEqual(2);
     expect(divergencesValid(entries)).toEqual({ ok: true, entries });
     for (const entry of entries) {
       expect(entry.source).toMatch(/^e2e-effect\/[a-z-]+\.spec\.ts$/u);

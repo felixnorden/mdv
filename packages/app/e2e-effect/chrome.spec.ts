@@ -284,6 +284,108 @@ test("the Appearance group's two lists match today's page", async ({ page }) => 
   }
 });
 
+/**
+ * An open list's own markup. React's `Dropdown` opens only from its own events,
+ * so static markup cannot carry this state and the closed fixture in
+ * `dropdown.test.ts` cannot either: the browser is the only place the two arms
+ * can be compared row for row.
+ */
+type ListRow = {
+  readonly value: string | null;
+  readonly text: string;
+  readonly selected: string | null;
+};
+
+type OpenList = {
+  readonly rows: readonly ListRow[];
+  readonly active: string | null;
+  /** True when `aria-activedescendant` names the row carrying `data-active`. */
+  readonly namesActive: boolean | null;
+  /** The placement with its numbers replaced, so only the spelling compares. */
+  readonly spelling: string;
+};
+
+const openListOf = (target: Page, selector: string): Promise<OpenList> =>
+  dropdownOf(target, selector).list.evaluate((node) => {
+    const rows = [...node.querySelectorAll('[role="option"]')];
+    const active = node.querySelector('[data-active="true"]');
+    const descendant = node.getAttribute("aria-activedescendant");
+    const named = descendant === null ? null : node.ownerDocument.getElementById(descendant);
+    return {
+      rows: rows.map((row) => ({
+        value: row.getAttribute("data-option-value"),
+        text: row.textContent ?? "",
+        selected: row.getAttribute("aria-selected"),
+      })),
+      active: active?.getAttribute("data-option-value") ?? null,
+      namesActive: named === null ? null : named === active,
+      // Only the spelling compares: each arm measures its own rect.
+      spelling: (node.getAttribute("style") ?? "").replace(/-?[\d.]+/gu, "N"),
+    };
+  });
+
+test("an open list's rows and placement match today's page, row for row", async ({ page }) => {
+  const copy = copyFixture("fixtures/kitchen-sink.md");
+  const server = await startPreview(copy.file);
+  const today = await page.context().newPage();
+  const selector = '[data-page-theme-select="light"]';
+
+  try {
+    for (const [target, url] of [
+      [page, portedUrl(server.url)],
+      [today, new URL("index.html", server.url).href],
+    ] as const) {
+      await target.goto(url);
+      await target.waitForSelector(".preview-title", { state: "attached" });
+      await target.getByRole("button", { name: "Settings", exact: true }).click();
+      await target.locator(selector).focus();
+      await target.keyboard.press("ArrowDown");
+      await expect(dropdownOf(target, selector).list).toBeVisible();
+    }
+
+    const ported = await openListOf(page, selector);
+    const react = await openListOf(today, selector);
+
+    // The same rows, in the same order, offering the same values; one selected.
+    expect(ported.rows.length).toBeGreaterThan(1);
+    expect(ported.rows).toEqual(react.rows);
+    const selected = (rows: readonly ListRow[]): readonly string[] =>
+      rows.filter((row) => row.selected === "true").map((row) => row.value ?? "");
+    expect(selected(ported.rows)).toHaveLength(1);
+    expect(selected(ported.rows)).toEqual(selected(react.rows));
+    // The trigger's own value is the row the list opened on, on both arms.
+    expect(selected(ported.rows)).toEqual([
+      await page.locator(selector).getAttribute("data-value"),
+    ]);
+    expect(selected(react.rows)).toEqual([
+      await today.locator(selector).getAttribute("data-value"),
+    ]);
+
+    // The marker sits on that row, and the listbox names it.
+    expect(ported.active).toBe(selected(ported.rows)[0]);
+    expect(ported.active).toBe(react.active);
+    expect(ported.namesActive).toBe(true);
+    expect(react.namesActive).toBe(true);
+
+    // The placement is spelled as React writes it, and only the numbers differ.
+    expect(ported.spelling).toBe(react.spelling);
+    expect(ported.spelling).toBe("top: Npx; left: Npx; width: Npx;");
+
+    // One arrow moves the marker and the name on both arms.
+    for (const target of [page, today]) await target.keyboard.press("ArrowDown");
+    const portedMoved = await openListOf(page, selector);
+    const reactMoved = await openListOf(today, selector);
+    expect(portedMoved.active).not.toBe(ported.active);
+    expect(portedMoved.active).toBe(reactMoved.active);
+    expect(portedMoved.namesActive).toBe(true);
+    expect(reactMoved.namesActive).toBe(true);
+  } finally {
+    await today.close();
+    await server.stop();
+    copy.stop();
+  }
+});
+
 /** How a page names the element focus sits on: its word, its id or its class. */
 const focusKey = (target: Page): Promise<string> =>
   target.evaluate(() => {

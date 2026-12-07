@@ -188,6 +188,15 @@ export type DropdownOptions<Msg> = {
 };
 
 /**
+ * The open list's placement, spelled as the DOM spells `style.cssText` and as
+ * React therefore writes it: one declaration per pair, a space after each
+ * colon, and a trailing semicolon. The kit's style map writes the same
+ * declarations without the spaces, so the string is React's, not the map's.
+ */
+export const placementStyle = (placement: Placement): string =>
+  `top: ${String(placement.top)}px; left: ${String(placement.left)}px; width: ${String(placement.width)}px;`;
+
+/**
  * One closed trigger and one listbox, always in the DOM, spelled as today's
  * `system/controls.tsx` spells it: the same ids, the same ARIA relations and the
  * same rows, so a comparison against React's own `Dropdown` is a comparison a
@@ -252,13 +261,7 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
       ),
     );
   const placed =
-    options.placement === null
-      ? popup
-      : popup.style({
-          top: `${String(options.placement.top)}px`,
-          left: `${String(options.placement.left)}px`,
-          width: `${String(options.placement.width)}px`,
-        });
+    options.placement === null ? popup : popup.attr("style", placementStyle(options.placement));
   // The layer's own watch runs on the container, so the trigger and the list
   // are both inside it and one press test covers the pair.
   const container = h.div

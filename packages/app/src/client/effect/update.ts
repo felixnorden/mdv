@@ -65,6 +65,12 @@ const fold = (frame: Model, props: FrameProps, document: PreviewState): Model =>
 /**
  * A socket opened: the reducer's own connection rule clears the stale floor so
  * a replayed frame is never dropped, and the frame re-derives from what is left.
+ *
+ * This is the one transition that allocates unconditionally, and deliberately:
+ * `connectionOpened` returns a new state object even when the three fields it
+ * clears were already clear, so React's page renders once per connection too.
+ * Folding an identity check in here would be a render the other arm does not
+ * have, which is the divergence the no-op rule exists to prevent.
  */
 export const withConnection = (model: PortModel, props: FrameProps): PortModel => {
   const document = connectionOpened(model.document);

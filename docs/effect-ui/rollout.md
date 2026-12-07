@@ -106,7 +106,7 @@ add the assertion before it can claim parity:
 | 16   | outline rail with one roving tab stop — landed as `9bc84b5`                                                                               | `rail.spec.ts`                                |
 | 17   | export sheet, four intents, inert and scroll lock                                                                                         | `export.spec.ts`                              |
 | 18   | `check:effect` plus one axe smoke on the ported page                                                                                      | `bun run check:effect`                        |
-| 19   | the six behaviours above, each with a new assertion                                                                                       | `behaviour.spec.ts`                           |
+| 19   | the five open behaviours above, each with a new assertion                                                                                 | `behaviour.spec.ts`                           |
 | 20   | React deleted; docs, contract and register updated                                                                                        | `bun run check`, `check:bundle`, `check:a11y` |
 
 Order is fixed by the dependency: the panels need the message edge, the sheet

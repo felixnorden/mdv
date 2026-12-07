@@ -131,8 +131,11 @@ describe("the dropdown's open markup", () => {
     const popup = ported.children[2];
     expect(trigger?.attrs["aria-expanded"]).toBe("true");
     expect(popup?.attrs["hidden"]).toBeUndefined();
-    // Only the open list carries a placement, in the order React writes it.
-    expect(popup?.attrs["style"]).toBe("top:311px;left:929px;width:286px");
+    // Only the open list carries a placement, spelled as React's inline style
+    // spells it: a space after each colon and a trailing semicolon. The browser
+    // case compares the string against today's page, so this literal is the
+    // unit-level copy of that fact.
+    expect(popup?.attrs["style"]).toBe("top: 311px; left: 929px; width: 286px;");
     expect(popup?.attrs["aria-activedescendant"]).toBe(`${popup?.attrs["id"] ?? ""}-2`);
 
     const rows = popup?.children ?? [];

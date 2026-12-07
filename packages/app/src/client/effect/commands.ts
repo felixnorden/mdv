@@ -2,8 +2,9 @@
 // effect/ui is @stability unstable API: asking the runtime to run the write is the experiment.
 /**
  * The frame's side effects, as Commands: pure data the update returns, run after
- * the transition is applied. Both write through `infrastructure.ts`, which owns
- * the only direct document contact in the ported subtree, so no view grows one.
+ * the transition is applied. Every one of them calls a `…Here` wrapper in
+ * `infrastructure.ts`, which binds the page's storage and root itself, so this
+ * module names no global and the document contact stays countable in one file.
  *
  * The four writes are the page's own functions, run where the environment
  * lives: the root's axes and their stored presets, the display's flag, the two
@@ -14,43 +15,39 @@
 import { Effect, Schema } from "effect";
 import { Command, Component } from "effect/ui";
 
-import { optionsForMode, withTheme, type Display } from "../display.ts";
-import { setPageTheme } from "../page-theme.ts";
+import { optionsForMode, type Display } from "../display.ts";
 import { sheetLinks } from "../session.ts";
 import {
-  focusRailRow,
-  focusSelector,
-  placeLayer,
-  railElement,
-  scrollToHeading,
-  writeAxes,
-  writeLineNumbers,
-  writeThemeSheets,
+  codeThemeChosen,
+  focusRailRowHere,
+  focusSelectorHere,
+  pageThemeChosen,
+  placeLayerHere,
+  scrollHeadingHere,
+  writeAxesHere,
+  writeLineNumbersHere,
+  writeSheetsHere,
 } from "./infrastructure.ts";
 import { FrameMessage } from "./messages.ts";
 import { SlotsSchema, ViewSchema } from "./model.ts";
 
 /** The root's four axes and their two stored presets, in one write. */
 export const WriteAxes = Command.make("WriteAxes", { args: { view: ViewSchema } }, ({ view }) =>
-  Effect.sync(() =>
-    writeAxes(view, { storage: window.sessionStorage, root: document.documentElement }),
-  ).pipe(Effect.as(Component.noop)),
+  Effect.sync(() => writeAxesHere(view)).pipe(Effect.as(Component.noop)),
 );
 
 /** The display's one stored flag. */
 export const WriteLineNumbers = Command.make(
   "WriteLineNumbers",
   { args: { on: Schema.Boolean } },
-  ({ on }) =>
-    Effect.sync(() => writeLineNumbers(on, window.sessionStorage)).pipe(Effect.as(Component.noop)),
+  ({ on }) => Effect.sync(() => writeLineNumbersHere(on)).pipe(Effect.as(Component.noop)),
 );
 
 /** Back to the trigger a dismissed or chosen layer owes its focus. */
 export const FocusTrigger = Command.make(
   "FocusTrigger",
   { args: { selector: Schema.String } },
-  ({ selector }) =>
-    Effect.sync(() => focusSelector(document, selector)).pipe(Effect.as(Component.noop)),
+  ({ selector }) => Effect.sync(() => focusSelectorHere(selector)).pipe(Effect.as(Component.noop)),
 );
 
 /**
@@ -62,7 +59,7 @@ export const PlaceMenu = Command.make(
   "PlaceMenu",
   { args: { trigger: Schema.String } },
   ({ trigger }) =>
-    Effect.sync(() => placeLayer(document, trigger)).pipe(
+    Effect.sync(() => placeLayerHere(trigger)).pipe(
       Effect.map((placement) =>
         placement === null ? Component.noop : FrameMessage.MenuPlaced(placement),
       ),
@@ -81,9 +78,9 @@ export const ChoosePageTheme = Command.make(
     },
   },
   ({ slots, mode, name, configured }) =>
-    Effect.sync(() =>
-      setPageTheme(slots, mode, name, { storage: window.sessionStorage, configured }),
-    ).pipe(Effect.map((next) => FrameMessage.PageThemeSet({ slots: next }))),
+    Effect.sync(() => pageThemeChosen(slots, mode, name, configured)).pipe(
+      Effect.map((next) => FrameMessage.PageThemeSet({ slots: next })),
+    ),
 );
 
 /** The display from the model's two ids, or null if a stored id is not offered. */
@@ -108,10 +105,7 @@ export const ChooseCodeTheme = Command.make(
     Effect.sync(() => {
       const display = displayOf(ids);
       if (display === null) return ids;
-      const next = withTheme(display, mode, id, {
-        storage: window.sessionStorage,
-        configured,
-      });
+      const next = codeThemeChosen(display, mode, id, configured);
       return { light: next.light.id, dark: next.dark.id };
     }).pipe(Effect.map((next) => FrameMessage.CodeThemeSet(next))),
 );
@@ -123,7 +117,7 @@ export const WriteSheets = Command.make(
   ({ ids, session }) =>
     Effect.sync(() => {
       const display = displayOf(ids);
-      if (display !== null) writeThemeSheets(document, sheetLinks(display, session));
+      if (display !== null) writeSheetsHere(sheetLinks(display, session));
     }).pipe(Effect.as(Component.noop)),
 );
 
@@ -135,11 +129,7 @@ export const WriteSheets = Command.make(
 export const FocusRailRow = Command.make(
   "FocusRailRow",
   { args: { index: Schema.Finite } },
-  ({ index }) =>
-    Effect.sync(() => {
-      const rail = railElement(document);
-      if (rail !== null) focusRailRow(rail, index);
-    }).pipe(Effect.as(Component.noop)),
+  ({ index }) => Effect.sync(() => focusRailRowHere(index)).pipe(Effect.as(Component.noop)),
 );
 
 /** A row was activated: today's heading scroll, with the session's preference. */
@@ -147,5 +137,5 @@ export const ScrollHeading = Command.make(
   "ScrollHeading",
   { args: { id: Schema.String, smooth: Schema.Boolean } },
   ({ id, smooth }) =>
-    Effect.sync(() => scrollToHeading(id, smooth)).pipe(Effect.as(Component.noop)),
+    Effect.sync(() => scrollHeadingHere(id, smooth)).pipe(Effect.as(Component.noop)),
 );

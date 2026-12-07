@@ -11,15 +11,16 @@ import type { SheetLink } from "../session.ts";
 import { syncThemeSheets } from "../theme-sheets.ts";
 import type { View } from "../axes.ts";
 import { applyView } from "../axes.ts";
-import { LINE_NUMBERS_KEY } from "../display.ts";
+import { LINE_NUMBERS_KEY, withTheme, type Display } from "../display.ts";
 import type { OutlineEntry } from "../outline-derive.ts";
-import { watchOutline } from "../outline-live.ts";
-import { COLOR_MODE_KEY } from "../page-theme.ts";
+import { scrollToHeading, watchOutline } from "../outline-live.ts";
+import { COLOR_MODE_KEY, setPageTheme } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
+import type { PageThemeScheme } from "../page-theme.ts";
 import type { Placement } from "./model.ts";
 
 // The heading scroll is today's own function; the role below names its call.
-export { scrollToHeading } from "../outline-live.ts";
+export { scrollToHeading };
 
 /**
  * The roles this module owns. Every rubric role now has a call: focus movement,
@@ -92,7 +93,8 @@ export const infrastructureItems = () =>
     },
     {
       role: "layer-dismissal",
-      purpose: "close a list on a press outside it, and an open layer on Escape or focus leaving",
+      purpose:
+        "close a list on a press outside it or its own Escape, a panel on Escape or focus leaving",
     },
     {
       role: "rail-keys",
@@ -142,6 +144,34 @@ export const writeAxes = (
 export const writeLineNumbers = (on: boolean, storage: Storage): void => {
   storage.setItem(LINE_NUMBERS_KEY, on ? "on" : "off");
 };
+
+/**
+ * The same writes with the page's handles bound here, so a Command asks for the
+ * effect and never for the storage or the root: the command module carries pure
+ * data, and this module remains the only one that reads a global to reach the
+ * document. A test's scanner matches call shapes, so a handle passed in from
+ * outside would be a contact the count could not see.
+ */
+export const writeAxesHere = (view: View): void =>
+  writeAxes(view, { storage: window.sessionStorage, root: document.documentElement });
+
+export const writeLineNumbersHere = (on: boolean): void =>
+  writeLineNumbers(on, window.sessionStorage);
+
+/** The page's own slot writers, with the storage bound where the document is. */
+export const pageThemeChosen = (
+  slots: { readonly light: string; readonly dark: string },
+  mode: PageThemeScheme,
+  name: string,
+  configured: string | null,
+) => setPageTheme(slots, mode, name, { storage: window.sessionStorage, configured });
+
+export const codeThemeChosen = (
+  display: Display,
+  mode: PageThemeScheme,
+  id: string,
+  configured: string | null,
+) => withTheme(display, mode, id, { storage: window.sessionStorage, configured });
 
 export type ImperativeHit = { readonly file: string; readonly line: number; readonly call: string };
 
@@ -320,6 +350,16 @@ export const writeThemeSheets = (doc: Document, links: readonly SheetLink[]): vo
   syncThemeSheets(doc, links);
 };
 
+/** The theme sheets the display names, written where the head lives. */
+export const writeSheetsHere = (links: readonly SheetLink[]): void =>
+  writeThemeSheets(document, links);
+
+/** Back to a trigger or into the reading surface, with the document bound here. */
+export const focusSelectorHere = (selector: string): void => focusSelector(document, selector);
+
+/** One measured placement, from the page's own trigger. */
+export const placeLayerHere = (trigger: string): Placement | null => placeLayer(document, trigger);
+
 /** The gap between a trigger and its list, matching `system/controls.tsx`'s `LIST_GAP`. */
 const LIST_GAP = 4;
 
@@ -360,6 +400,15 @@ export const focusLayer = (node: HTMLElement, kind: LayerKind): void => {
 /** The active row stays visible: today's list scrolls it into view, nearest edge. */
 export const scrollActiveOption = (node: HTMLElement): void => {
   node.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+};
+
+/** The heading a rail row names, scrolled by today's own function. */
+export const scrollHeadingHere = (id: string, smooth: boolean): void => scrollToHeading(id, smooth);
+
+/** The rail row a key moved to, focused on the page's own rail. */
+export const focusRailRowHere = (index: number): void => {
+  const rail = railElement(document);
+  if (rail !== null) focusRailRow(rail, index);
 };
 
 /** One thing a watched layer asks its owner to do, as plain data. */
@@ -497,10 +546,14 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
     if (placement !== null) onRequest({ type: "place", placement });
   };
 
-  // The panel hears Escape wherever focus is; the list hears it only inside.
+  // The panel hears Escape wherever focus is and takes a focus-out dismissal;
+  // the list hears both keys only inside and closes on a press outside, as
+  // today's `Inspector` does and today's `Dropdown` does not.
   if (kind === "menu") node.addEventListener("keydown", onKeyDown);
-  else scope?.addEventListener("keydown", onKeyDown);
-  node.addEventListener("focusout", onFocusOut);
+  else {
+    scope?.addEventListener("keydown", onKeyDown);
+    node.addEventListener("focusout", onFocusOut);
+  }
   doc.addEventListener("pointerdown", onPointerDown, true);
   if (kind === "menu") {
     scope?.addEventListener("scroll", onFollow, true);
@@ -509,8 +562,10 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
 
   return () => {
     if (kind === "menu") node.removeEventListener("keydown", onKeyDown);
-    else scope?.removeEventListener("keydown", onKeyDown);
-    node.removeEventListener("focusout", onFocusOut);
+    else {
+      scope?.removeEventListener("keydown", onKeyDown);
+      node.removeEventListener("focusout", onFocusOut);
+    }
     doc.removeEventListener("pointerdown", onPointerDown, true);
     if (kind === "menu") {
       scope?.removeEventListener("scroll", onFollow, true);

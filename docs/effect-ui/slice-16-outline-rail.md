@@ -77,7 +77,8 @@ the only caller of `scrollToHeading`.
 ## The bundle record
 
 `check:bundle` measures React 115.6 KB gzip (limit 116.5, recorded 114.5) and
-the ported entry 97.1 KB (limit 131.7). The React-free split adds
+the ported closure 97.1 KB (limit 131.7; the shipped asset is 99.40 kB gzip,
+because the gate re-gzips the closure the entry reaches). The React-free split adds
 `outline-live.ts` to the React closure, which is the one module the gate names
 as moved; the record was re-recorded for that module and the measured ported
 figure. No size limit failed, and the React source is unchanged — the split only
