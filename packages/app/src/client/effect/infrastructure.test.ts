@@ -42,9 +42,10 @@ describe("the imperative-DOM role", () => {
       "clipboard",
       "gate-chrome",
       "root-axes",
+      "link-intent",
     ]);
-    // Seven roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(7);
+    // Eight roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(8);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -53,8 +54,9 @@ describe("the imperative-DOM role", () => {
     const hits = imperativeCalls(portedSources());
 
     // The citable count: a lookup and two writes, in `byId` and `showNotice`.
-    // `writeAxes` calls the page's own `applyView`, and the stored presets go
-    // through `Storage.setItem`, so neither adds a pattern hit here.
+    // `writeAxes` calls the page's own `applyView`, the stored presets go
+    // through `Storage.setItem`, and `installLinkIntent` adds a listener rather
+    // than touching the tree, so none of them adds a pattern hit here.
     expect(hits).toHaveLength(3);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
@@ -145,10 +147,10 @@ describe("the divergence register", () => {
   it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
     const debts = parseDebts(debtsSource());
 
-    // Six debts and one scope line: the count is a record, not a description.
-    // `line-numbers` left this table when slice 15e paid it; a row that returns
-    // without a decisions entry fails here.
-    expect(debts).toHaveLength(6);
+    // Five debts and one scope line: the count is a record, not a description.
+    // `line-numbers` and `markdown-link-click` left this table when slice 15e
+    // paid them; a row that returns without a decisions entry fails here.
+    expect(debts).toHaveLength(5);
     expect(debtsValid(debts)).toEqual({ ok: true, entries: debts });
     // A debt names the slice that pays it; an unnamed owner is how a debt rots.
     for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);

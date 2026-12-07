@@ -3,9 +3,10 @@
  * Slice 13's browser evidence: a replayed snapshot paints every block, in the
  * same order and with the same text as today's page, and the register's entries
  * price what the port does not paint yet. The affordance counts below carry the
- * register's two entries and the two debts whose assertion needs no new
- * fixture (`block-action-cluster`, `markdown-link-click`); the other five stay
- * in `divergence-debts.md` until their slice adds the fixture they price.
+ * register's two entries and the debts whose assertion needs no new fixture
+ * (`block-action-cluster`, and `markdown-link-click` until slice 15e paid it);
+ * the rest stay in `divergence-debts.md` until their slice adds the fixture
+ * they price.
  *
  * The ported arm is opened through its own config (`playwright.effect.config.ts`),
  * outside `bun run check`.
@@ -104,17 +105,20 @@ test("the register's affordance entries hold on both pages", async ({ page }) =>
     expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0);
     expect(await portedPage.locator("[data-mdv-placeholder]").count()).toBe(0);
 
-    // A mapped Markdown link: today's page intercepts the click and asks the
-    // editor to open it, so the preview tab stays where it is. The port paints
-    // the same attribute and lets the browser navigate.
+    // A mapped Markdown link is a route, not a navigation: today's page cancels
+    // the click and asks the socket to carry it, so the preview tab stays where
+    // the reader left it. The port carries the same intent, so neither page
+    // moves. The old price asserted the port navigated to `/local/`; a parity
+    // reading that both pages hold still replaces it.
     const reactUrl = reactPage.url();
     await reactPage.locator('[data-mdv-link="markdown"]').first().click();
     await reactPage.waitForTimeout(200);
     expect(reactPage.url()).toBe(reactUrl);
 
+    const portedUrl = portedPage.url();
     await portedPage.locator('[data-mdv-link="markdown"]').first().click();
-    await portedPage.waitForLoadState("domcontentloaded");
-    expect(new URL(portedPage.url()).pathname.startsWith("/local/")).toBe(true);
+    await portedPage.waitForTimeout(200);
+    expect(portedPage.url()).toBe(portedUrl);
   } finally {
     await server.stop();
     copy.stop();

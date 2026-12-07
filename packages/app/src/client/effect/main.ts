@@ -13,7 +13,7 @@ import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
 import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
-import { byId, showNotice } from "./infrastructure.ts";
+import { byId, installLinkIntent, showNotice } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
 import { connectPort } from "./socket.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
@@ -78,7 +78,11 @@ const mountPage = (target: HTMLElement): void => {
       },
     });
     // The socket lives as long as the page does: it is not tied to the mount.
-    return connectPort(root);
+    const socket = connectPort(root);
+    // A marked reference is a route: the click is cancelled here and carried by
+    // the same socket, exactly as today's page does it.
+    installLinkIntent(document, (href) => socket.send({ _tag: "link", href }));
+    return socket;
   });
   page.pipe(Scope.provide(pageScope), Effect.runFork);
 };

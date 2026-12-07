@@ -363,3 +363,13 @@ that one debt was already paid: `line-numbers` had been painted on
 | A price becomes parity       | The old price asserted the attribute was absent; the new assertion reads today's page's own value | `toBe(null)` proved the absence, and an absence cannot prove parity. `chrome.spec.ts` now opens today's page, presses its line-numbers control and compares the string it writes with the ported page's.                                                            |
 | An audit may find a gap      | `shell-layout-style` moves to its own step, with the fixture it says it needs                     | The debt says the fixture is "added with slice 15" and it never was, so `parity.spec.ts` compares two absent attributes and calls it parity. Recording that here keeps a passing test from standing in for a proof it does not make.                                |
 | The remaining nine are steps | 15e splits into ten items, one per absence, each with a positive assertion                        | Six of them need a new imperative role (interception, tooltip reveal, fence measurement, image error, clipboard, sheet sync). One item that adds six roles is not one step, and the register only falls to zero if each absence is closed by a check that names it. |
+
+## Round 12 — The debts close one region at a time
+
+Slice 15e pays the absences it inherits by implementing each one, then deleting
+its row in the same commit. This round records the payments as they land; its
+list grows with the slice.
+
+| Payment               | What the change does                                                                                       | The price it replaces                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `markdown-link-click` | One document listener cancels a `data-mdv-link="markdown"` click and carries the href on the page's socket | `pathname.startsWith("/local/")`, which asserted the port navigated; now both pages hold still |

@@ -43,6 +43,10 @@ export const infrastructureItems = () =>
       role: "root-axes",
       purpose: "write the four root attributes and the two stored presets a choice changes",
     },
+    {
+      role: "link-intent",
+      purpose: "a marked reference is a route the socket carries, not a navigation",
+    },
   ] as const;
 
 export type InfrastructureItem = ReturnType<typeof infrastructureItems>[number];
@@ -142,3 +146,25 @@ export const imperativeCalls = (
       }));
     }),
   );
+
+/**
+ * A `data-mdv-link="markdown"` anchor is an intent, not a navigation: today's
+ * page cancels the click and asks the socket to route it, so the preview tab
+ * stays where the reader left it. One listener on the document, installed once
+ * for the page's life; the caller owns nothing to clean up while the page lives.
+ */
+export const installLinkIntent = (
+  doc: Document,
+  onIntent: (href: string) => void,
+): (() => void) => {
+  const handler = (event: Event): void => {
+    const target = event.target;
+    const anchor = target instanceof Element ? target.closest("[data-mdv-link='markdown']") : null;
+    const href = anchor?.getAttribute("href") ?? null;
+    if (href === null) return;
+    event.preventDefault();
+    onIntent(href);
+  };
+  doc.addEventListener("click", handler);
+  return () => doc.removeEventListener("click", handler);
+};
