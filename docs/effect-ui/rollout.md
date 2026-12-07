@@ -29,7 +29,8 @@ the ported page or is covered by a signed register entry.
 
 1. Every row of `e2e-a11y/` that names the page runs against `/effect/index.html`
    and passes, except entries the register holds.
-2. The register is at most the re-signed count; every debt from
+2. The register is empty — both signed entries were paid by slice 15e, so the
+   re-signed count is 0; every debt from
    `divergence-debts.md` is paid or re-signed.
 3. The design scan reads the ported class spellings; `check:design` passes.
 4. `check:effect` exists and runs the ported page's own suite plus one axe smoke.
@@ -67,19 +68,19 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 
 ### Reading surface
 
-| what today's page has                                               | port has | proof today                          | owner               |
-| ------------------------------------------------------------------- | -------- | ------------------------------------ | ------------------- |
-| block list: ids, order, text, mapper rules                          | yes      | `document.spec.ts`, `mapper.test.ts` | —                   |
-| heading copy-link control                                           | no       | register `heading-copy-link`         | 15                  |
-| code/table/diagram copy clusters                                    | no       | debt `block-action-cluster`          | 15                  |
-| image fallback placeholder                                          | no       | register `image-fallback`            | 15                  |
-| markdown-link interception                                          | no       | debt `markdown-link-click`           | 15                  |
-| mention tooltip reveal (`data-shown`)                               | no       | debt `mention-tooltip`               | 15                  |
-| scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll` | no       | debt `scrollable-fence`              | 15                  |
-| `data-line-numbers` on the surface                                  | no       | debt `line-numbers`                  | 15                  |
-| shell width/font custom properties                                  | no       | debt `shell-layout-style`            | 15                  |
-| configured theme sheets (`link[data-slot]`)                         | no       | debt `theme-sheets`                  | 15                  |
-| diagram regions                                                     | no       | scope line `diagram-region`          | re-sign or stay out |
+| what today's page has                                               | port has | proof today                                | owner               |
+| ------------------------------------------------------------------- | -------- | ------------------------------------------ | ------------------- |
+| block list: ids, order, text, mapper rules                          | yes      | `document.spec.ts`, `mapper.test.ts`       | —                   |
+| heading copy-link control                                           | yes      | `document.spec.ts` (one per heading)       | —                   |
+| code/table/diagram copy clusters                                    | yes      | `document.spec.ts` (attributes and press)  | —                   |
+| image fallback placeholder                                          | yes      | `document.spec.ts` (nodes compared)        | —                   |
+| markdown-link interception                                          | yes      | `document.spec.ts` (both pages hold still) | —                   |
+| mention tooltip reveal (`data-shown`)                               | yes      | `document.spec.ts` (four questions)        | —                   |
+| scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll` | yes      | `document.spec.ts` on `wide-fence.md`      | —                   |
+| `data-line-numbers` on the surface                                  | yes      | `chrome.spec.ts` (read from today's page)  | —                   |
+| shell width/font custom properties                                  | no       | debt `shell-layout-style`                  | 15                  |
+| configured theme sheets (`link[data-slot]`)                         | yes      | `document.spec.ts` (slot by slot)          | —                   |
+| diagram regions                                                     | no       | scope line `diagram-region`                | re-sign or stay out |
 
 ### Behaviours no assertion names yet
 
@@ -95,18 +96,18 @@ add the assertion before it can claim parity:
 
 ## The sequence
 
-| step | deliverable                                                                                                                                 | gate                                          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 15a  | message edge and model states: mode, line numbers, inspector, issues, export — **landed `7280aff`**                                         | unit test over `update`                       |
-| 15b  | toolbar actions group and the four toggles — **landed `892ab57`**                                                                           | `chrome.test.ts`, `chrome.spec.ts`            |
-| 15c  | the view state and its one write (`applyView`), then the panel: two groups, two dropdowns, two segmented controls, Escape and outside press | a panel fidelity case, `chrome.spec.ts`       |
-| 15d  | issues card                                                                                                                                 | the same files                                |
-| 15e  | register entries and debts: copy-link, clusters, fallback, interception, tooltip reveal, fence, line numbers, shell style, theme sheets     | each debt's assertion in `chrome.spec.ts`     |
-| 16   | outline rail with one roving tab stop                                                                                                       | `rail.spec.ts`                                |
-| 17   | export sheet, four intents, inert and scroll lock                                                                                           | `export.spec.ts`                              |
-| 18   | `check:effect` plus one axe smoke on the ported page                                                                                        | `bun run check:effect`                        |
-| 19   | the six behaviours above, each with a new assertion                                                                                         | `behaviour.spec.ts`                           |
-| 20   | React deleted; docs, contract and register updated                                                                                          | `bun run check`, `check:bundle`, `check:a11y` |
+| step | deliverable                                                                                                                                                        | gate                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| 15a  | message edge and model states: mode, line numbers, inspector, issues, export — **landed `7280aff`**                                                                | unit test over `update`                       |
+| 15b  | toolbar actions group and the four toggles — **landed `892ab57`**                                                                                                  | `chrome.test.ts`, `chrome.spec.ts`            |
+| 15c  | view state and panel landed `c90c131`, `3e1d85c`; dropdowns and dismissal are items 12 and 13                                                                      | a panel fidelity case, `chrome.spec.ts`       |
+| 15d  | issues card, blocked by the shared dismissal                                                                                                                       | the same files                                |
+| 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; shell layout style stays open (item 22) | each assertion in its own suite               |
+| 16   | outline rail with one roving tab stop                                                                                                                              | `rail.spec.ts`                                |
+| 17   | export sheet, four intents, inert and scroll lock                                                                                                                  | `export.spec.ts`                              |
+| 18   | `check:effect` plus one axe smoke on the ported page                                                                                                               | `bun run check:effect`                        |
+| 19   | the six behaviours above, each with a new assertion                                                                                                                | `behaviour.spec.ts`                           |
+| 20   | React deleted; docs, contract and register updated                                                                                                                 | `bun run check`, `check:bundle`, `check:a11y` |
 
 Order is fixed by the dependency: the panels need the message edge, the sheet
 needs the export state, the rail needs the outline derivation the port already

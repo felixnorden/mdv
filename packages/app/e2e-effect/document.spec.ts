@@ -1,12 +1,11 @@
 // @effect-diagnostics asyncFunction:off
 /**
  * Slice 13's browser evidence: a replayed snapshot paints every block, in the
- * same order and with the same text as today's page, and the register's entries
- * price what the port does not paint yet. The affordance counts below carry the
- * register's two entries and the debts whose assertion needs no new fixture
- * (`block-action-cluster`, and `markdown-link-click` until slice 15e paid it);
- * the rest stay in `divergence-debts.md` until their slice adds the fixture
- * they price.
+ * same order and with the same text as today's page. Slice 15e paid the
+ * register's two entries and the reading surface's debts, so the affordance rows
+ * are parity readings now: both pages paint the same controls and answer the
+ * same presses. The one remainder is `shell-layout-style`, which needs a session
+ * that sets a width.
  *
  * The ported arm is opened through its own config (`playwright.effect.config.ts`),
  * outside `bun run check`.
