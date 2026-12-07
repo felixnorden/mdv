@@ -126,8 +126,65 @@ test("the register's affordance entries hold on both pages", async ({ page }) =>
     // parity reading that replaces it.
     expect(portedPlaceholders).toEqual(reactPlaceholders);
 
+    // The copy clusters: the same count, the same kinds, the same names, and the
+    // same payload copied when one is pressed. The register no longer records
+    // their absence, so the row is a parity reading.
+    const clustersAt = async (reading: Page) => {
+      await expect
+        .poll(async () => reading.locator("[data-mdv-actions]").count())
+        .toBeGreaterThan(0);
+      return reading.evaluate(() =>
+        [...document.querySelectorAll("[data-mdv-actions]")].map((cluster) => {
+          const button = cluster.querySelector("button");
+          return {
+            kind: [...(button?.attributes ?? [])]
+              .map((attribute) => attribute.name)
+              .filter((name) => name.startsWith("data-mdv-copy-"))
+              .join(","),
+            label: button?.getAttribute("aria-label") ?? null,
+            title: button?.getAttribute("title") ?? null,
+            className: button?.getAttribute("class") ?? null,
+            icons: [...(button?.querySelectorAll("[data-mdv-icon]") ?? [])].map((icon) =>
+              icon.getAttribute("data-mdv-icon"),
+            ),
+            chip: cluster.querySelector("button")?.outerHTML.includes("<svg") ?? false,
+          };
+        }),
+      );
+    };
+    const reactClusters = await clustersAt(reactPage);
+    const portedClusters = await clustersAt(portedPage);
+    expect(reactClusters.length).toBeGreaterThan(0);
+    expect(portedClusters).toEqual(reactClusters);
+
+    // A press copies the payload and swaps the glyph, on both pages alike.
+    const copyOutcome = async (reading: Page) => {
+      // The press is dispatched on the control rather than hit-tested: a chip
+      // can rest under the sticky toolbar, and what this row proves is the
+      // delegated handler both arms install, not the pointer's arithmetic.
+      const chip = reading.locator("[data-mdv-copy-code]").first();
+      await chip.evaluate((node) => {
+        node.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      await expect
+        .poll(async () => reading.locator('[data-mdv-copy-code][data-mdv-state="copied"]').count())
+        .toBe(1);
+      const status = await reading.locator(".preview-status").evaluate((node) => node.textContent);
+      const copied = await reading.evaluate(() => navigator.clipboard.readText());
+      // The flash clears itself, so the chip returns to its resting glyph.
+      await expect
+        .poll(async () => reading.locator("[data-mdv-copy-code][data-mdv-state]").count(), {
+          timeout: 5_000,
+        })
+        .toBe(0);
+      return { status, copied };
+    };
+    const reactCopy = await copyOutcome(reactPage);
+    const portedCopy = await copyOutcome(portedPage);
+    expect(reactCopy.status).toBe("Copied code");
+    expect(portedCopy).toEqual(reactCopy);
+
     expect(await portedPage.locator("[data-mdv-copy-link]").count()).toBe(0);
-    expect(await portedPage.locator("[data-mdv-actions]").count()).toBe(0);
 
     // A mapped Markdown link is a route, not a navigation: today's page cancels
     // the click and asks the socket to carry it, so the preview tab stays where

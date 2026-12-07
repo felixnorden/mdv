@@ -24,6 +24,7 @@ import type { HastElement } from "../../hast-tree.ts";
 import type { PreviewState } from "../../store.ts";
 import { identityOfBlock } from "../block-identity.ts";
 import { nodeView, type Decoration } from "../mapper.ts";
+import { actionCluster } from "./actions.ts";
 
 /**
  * The mention's tooltip anchor, with today's hidden node beside the occurrence.
@@ -68,7 +69,16 @@ export const blockView = <Msg>(
       // id, hash and level keeps it.
       .key(`${identity.id}:${identity.hash}:${identity.level}`)
       .attr("data-block-id", identity.id)
-      .children(...(tree ?? []).map((node) => nodeView(h, node, decorate)))
+      .children(
+        ...(tree ?? []).map((node) => nodeView(h, node, decorate)),
+        // The cluster follows the payload it copies, as today: one chip for a
+        // code or table block, and the diagram's own fence name for its source.
+        block.kind === "code" || block.kind === "table"
+          ? actionCluster(h, block.kind)
+          : block.kind === "diagram"
+            ? actionCluster(h, "diagram", block.diagram?.syntax)
+            : null,
+      )
   );
 };
 

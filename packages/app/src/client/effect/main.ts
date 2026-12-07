@@ -17,7 +17,7 @@ import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
 import {
   byId,
-  installLinkIntent,
+  installPageContentActions,
   installTooltipReveal,
   showNotice,
   writeThemeSheets,
@@ -95,13 +95,13 @@ const mountPage = (target: HTMLElement): void => {
       // A session names the configured sheets, so the head follows it.
       if (message._tag === "session") writeThemeSheets(document, sheetLinks(display, message));
     });
-    // A marked reference is a route: the click is cancelled here and carried by
-    // the same socket, exactly as today's page does it.
-    installLinkIntent(document, (href) => socket.send({ _tag: "link", href }));
     // The mention's reason is shown where the pointer rests, as today's page
     // shows it: a decoration on the reading surface, not a control.
     const surface = byId(document, "preview-document");
     if (surface !== null) {
+      // The copy chips and the marked references: today's own handler, with the
+      // page's deps bound where the imperative role lives.
+      installPageContentActions(window, surface, (href) => socket.send({ _tag: "link", href }));
       installTooltipReveal(document, surface);
       // A box that outgrows the column becomes a labelled tab stop, and gives
       // the stop back when it fits again: today's own rule, reused.

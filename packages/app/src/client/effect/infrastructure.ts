@@ -6,6 +6,7 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
+import { handleContentClick, type ControlDeps } from "../controls.ts";
 import type { SheetLink } from "../session.ts";
 import { syncThemeSheets } from "../theme-sheets.ts";
 import type { View } from "../axes.ts";
@@ -52,8 +53,8 @@ export const infrastructureItems = () =>
       purpose: "write the four root attributes and the two stored presets a choice changes",
     },
     {
-      role: "link-intent",
-      purpose: "a marked reference is a route the socket carries, not a navigation",
+      role: "content-clicks",
+      purpose: "answer a copy affordance and carry a marked reference, one delegated click",
     },
     {
       role: "tooltip",
@@ -168,26 +169,43 @@ export const imperativeCalls = (
   );
 
 /**
- * A `data-mdv-link="markdown"` anchor is an intent, not a navigation: today's
- * page cancels the click and asks the socket to route it, so the preview tab
- * stays where the reader left it. One listener on the document, installed once
- * for the page's life; the caller owns nothing to clean up while the page lives.
+ * The content's own click path, as today's page runs it: a copy affordance is
+ * answered from the DOM and flashed in place, and a `data-mdv-link="markdown"`
+ * anchor is a route the socket carries instead of a navigation. One delegated
+ * listener on the reading surface, installed once, so the port and the React arm
+ * read one implementation instead of two.
  */
-export const installLinkIntent = (
-  doc: Document,
-  onIntent: (href: string) => void,
-): (() => void) => {
-  const handler = (event: Event): void => {
-    const target = event.target;
-    const anchor = target instanceof Element ? target.closest("[data-mdv-link='markdown']") : null;
-    const href = anchor?.getAttribute("href") ?? null;
-    if (href === null) return;
-    event.preventDefault();
-    onIntent(href);
+export const installContentActions = (surface: HTMLElement, deps: ControlDeps): (() => void) => {
+  const onClick = (event: MouseEvent): void => {
+    handleContentClick(event, deps);
   };
-  doc.addEventListener("click", handler);
-  return () => doc.removeEventListener("click", handler);
+  surface.addEventListener("click", onClick);
+  return () => surface.removeEventListener("click", onClick);
 };
+
+/**
+ * The same path, with the page's own deps bound: the clipboard the browser
+ * offers, this location, the polite region the toolbar paints, and the two
+ * timers the flash and the announcement use. The entry hands over the window and
+ * the route, so no view and no entry touches the clipboard itself.
+ */
+export const installPageContentActions = (
+  scope: Window,
+  surface: HTMLElement,
+  sendLink: (href: string) => void,
+): (() => void) =>
+  installContentActions(surface, {
+    clipboard: scope.navigator.clipboard,
+    location: scope.location,
+    status: scope.document.querySelector(".preview-status") ?? { textContent: null },
+    timers: {
+      setTimeout: (callback, ms) => scope.setTimeout(callback, ms),
+      clearTimeout: (handle) => {
+        if (typeof handle === "number") scope.clearTimeout(handle);
+      },
+    },
+    sendLink,
+  });
 
 /** The anchor and the node inside it that carries the explanation. */
 const TOOLTIP_ANCHOR = ".mdv-tooltip-anchor";

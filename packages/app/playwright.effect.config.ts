@@ -8,6 +8,16 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 180_000,
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  // The copy chips are a browser assertion, so the clipboard is granted the way
+  // the a11y config grants it: read and write, per context.
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        browserName: "chromium",
+        permissions: ["clipboard-read", "clipboard-write"],
+      },
+    },
+  ],
   reporter: [["list"]],
 });

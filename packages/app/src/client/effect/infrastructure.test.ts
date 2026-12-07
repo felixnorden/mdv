@@ -42,7 +42,7 @@ describe("the imperative-DOM role", () => {
       "clipboard",
       "gate-chrome",
       "root-axes",
-      "link-intent",
+      "content-clicks",
       "tooltip",
       "scroll-box",
       "image-fallback",
@@ -56,12 +56,12 @@ describe("the imperative-DOM role", () => {
   it("owns every direct DOM call in the ported sources", () => {
     const hits = imperativeCalls(portedSources());
 
-    // The citable count: a lookup, two writes in `showNotice`, and the tooltip's
-    // two own attribute writes.
+    // The citable count: a lookup, two writes in `showNotice`, the tooltip's
+    // two own attribute writes, and the two ends of the content-click listener.
     // `writeAxes` calls the page's own `applyView`, the stored presets go
     // through `Storage.setItem`, and `installLinkIntent` adds a listener rather
     // than touching the tree, so none of them adds a pattern hit here.
-    expect(hits).toHaveLength(7);
+    expect(hits).toHaveLength(9);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }
@@ -151,11 +151,12 @@ describe("the divergence register", () => {
   it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
     const debts = parseDebts(debtsSource());
 
-    // Two debts and one scope line: the count is a record, not a description.
+    // One debt and one scope line: the count is a record, not a description.
     // `line-numbers`, `markdown-link-click`, `mention-tooltip`,
-    // `scrollable-fence` and `theme-sheets` left this table when slice 15e paid
-    // them; a row that returns without a decisions entry fails here.
-    expect(debts).toHaveLength(2);
+    // `scrollable-fence`, `theme-sheets` and `block-action-cluster` left this
+    // table when slice 15e paid them; a row that returns without a decisions
+    // entry fails here.
+    expect(debts).toHaveLength(1);
     expect(debtsValid(debts)).toEqual({ ok: true, entries: debts });
     // A debt names the slice that pays it; an unnamed owner is how a debt rots.
     for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);
