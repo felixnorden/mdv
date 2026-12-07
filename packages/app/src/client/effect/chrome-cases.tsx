@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { DiagnosticsView } from "../diagnostics.ts";
 import type { Display } from "../display.ts";
+import type { ExportFormat } from "../store.ts";
+import { ExportSheet } from "../export-sheet.tsx";
 import { InspectorPanel } from "../inspector.tsx";
 import type { PageThemeScheme } from "../page-theme.ts";
 import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../presets.ts";
@@ -21,6 +23,9 @@ export type ToolbarCase = {
   readonly inspectorOpen: boolean;
   readonly issues: number;
   readonly issuesOpen: boolean;
+  /** True while the session reports a destination; the sheet follows it. */
+  readonly canExport: boolean;
+  readonly exportOpen: boolean;
 };
 
 /** The React arm's own toolbar, with the state the ported case carries. */
@@ -33,6 +38,9 @@ export const toolbarMarkup = (testCase: ToolbarCase): string =>
       lineNumbers={testCase.lineNumbers}
       inspectorOpen={testCase.inspectorOpen}
       issues={{ count: testCase.issues, open: testCase.issuesOpen, onToggle: noop }}
+      {...(testCase.canExport
+        ? { exportAction: { expanded: testCase.exportOpen, onOpen: noop } }
+        : {})}
       onToggleMode={noop}
       onToggleLineNumbers={noop}
       onToggleInspector={noop}
@@ -129,4 +137,31 @@ export const railMarkup = (testCase: {
 }): string =>
   renderToStaticMarkup(
     <TableOfContents entries={testCase.entries} activeId={testCase.activeId} onNavigate={noop} />,
+  );
+
+/**
+ * The React arm's own export sheet, inside a wrapper so the scrim and the
+ * section compare in one tree: the sheet renders both, and a comparison of the
+ * section alone would never see that the open sheet has a scrim and the closed
+ * one does not.
+ */
+export const exportSheetMarkup = (testCase: {
+  readonly open: boolean;
+  readonly format: ExportFormat;
+  readonly fileName: string | null;
+}): string =>
+  renderToStaticMarkup(
+    <div>
+      <ExportSheet
+        open={testCase.open}
+        format={testCase.format}
+        fileName={testCase.fileName}
+        pending={false}
+        cancelling={false}
+        progress={null}
+        onFormatChange={noop}
+        onDone={noop}
+        onDismiss={noop}
+      />
+    </div>,
   );

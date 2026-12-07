@@ -15,11 +15,13 @@ import {
   applyServerMessage,
   connectionOpened,
   emptyPreviewState,
+  type ExportFormat,
   type PreviewState,
 } from "../store.ts";
 import { SCALE_PRESETS, WIDTH_PRESETS } from "../view-presets.ts";
 import {
   appearanceOf,
+  exportOf,
   identityOf,
   initModel,
   type FrameProps,
@@ -56,11 +58,17 @@ export const initPortModel = (props: FrameProps): PortModel => ({
  * The one fold: the appearance and the identity are functions of the seed, the
  * newest session and the document, exactly as the React page derives them.
  */
-const fold = (frame: Model, props: FrameProps, document: PreviewState): Model => ({
-  ...frame,
-  appearance: appearanceOf({ ...props, session: document.session }),
-  identity: identityOf(document.session, document),
-});
+const fold = (frame: Model, props: FrameProps, document: PreviewState): Model => {
+  // The region re-derives from the newest session, but the format a reader chose
+  // survives: today's page keeps `export.format` across every server message.
+  const region = exportOf(document.session);
+  return {
+    ...frame,
+    appearance: appearanceOf({ ...props, session: document.session }),
+    identity: identityOf(document.session, document),
+    export: { ...region, format: frame.export.format },
+  };
+};
 
 /**
  * A socket opened: the reducer's own connection rule clears the stale floor so
@@ -122,16 +130,50 @@ export const withChromeClosed = (model: PortModel): PortModel =>
     ? model
     : withStates(model, { ...model.frame.states, chrome: "none" });
 
-/** The sheet is the one modal task: it closes the panels and owns the page. */
-export const withExportOpened = (model: PortModel): PortModel =>
-  model.frame.states.exporting && model.frame.states.chrome === "none"
-    ? model
-    : withStates(model, { ...model.frame.states, exporting: true, chrome: "none" });
+/**
+ * Today's `openExport`: the sheet opens on a format, closes the panels and owns
+ * the page. The trigger opens it on the session's preference, so a reopen does
+ * not keep a choice the reader made last time; a format press reuses the same
+ * transition, which is why the two are one function.
+ */
+const openedOn = (model: PortModel, format: ExportFormat): PortModel => {
+  const before = model.frame.states;
+  const opened = { ...before, exporting: true, chrome: "none" as const };
+  // A format press inside the open sheet changes no state, so it keeps the same
+  // states object and only the region moves.
+  const states = sameStates(before, opened) ? before : opened;
+  if (states === before && model.frame.export.format === format) return model;
+  return {
+    ...model,
+    frame: {
+      ...model.frame,
+      states,
+      export: { ...model.frame.export, format },
+    },
+  };
+};
 
-export const withExportDismissed = (model: PortModel): PortModel =>
+export const withExportOpened = (model: PortModel): PortModel =>
+  openedOn(model, model.frame.export.preferred);
+
+/** One segment of the format pair: the Model changes, nothing else does. */
+export const withExportFormatChosen = (model: PortModel, format: ExportFormat): PortModel =>
+  openedOn(model, format);
+
+/**
+ * The sheet closes and the region settles. Every intent lands here: Cancel, the
+ * scrim, the close control and Escape dismiss it, and Done confirms an export
+ * this arm does not generate — so the four intents differ in what the reader
+ * asked for, not in what the page does with it.
+ */
+const closed = (model: PortModel): PortModel =>
   model.frame.states.exporting
     ? withStates(model, { ...model.frame.states, exporting: false })
     : model;
+
+export const withExportDismissed = (model: PortModel): PortModel => closed(model);
+
+export const withExportConfirmed = (model: PortModel): PortModel => closed(model);
 
 /* The two toggles change one flag each; neither is refused by the sheet, because
    today's page keeps them available behind the modal. */

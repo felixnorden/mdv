@@ -1,20 +1,15 @@
 import type { ExportStage } from "@mdv/core/protocol";
 
 import { stageSentence } from "./export-copy.ts";
+import { destinationLine } from "./export-destination.ts";
 import type { ExportFormat } from "./store.ts";
 import { Sheet } from "./system/chrome.tsx";
 import { Button, Segmented } from "./system/controls.tsx";
 import { Progress, percentageOf } from "./system/progress.tsx";
 
-/** The destination's base name: the displayed stem plus the chosen extension. */
-export const destinationLine = (input: {
-  readonly fileName: string;
-  readonly format: ExportFormat;
-}): string => {
-  const dot = input.fileName.lastIndexOf(".");
-  const stem = dot <= 0 ? input.fileName : input.fileName.slice(0, dot);
-  return `${stem}.${input.format}`;
-};
+// The name lives in its own React-free module so the ported arm derives it with
+// today's function; this re-export keeps the sheet's own readers unchanged.
+export { destinationLine };
 
 const STARTING = "Starting…";
 

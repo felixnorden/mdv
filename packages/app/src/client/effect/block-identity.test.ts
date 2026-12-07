@@ -19,7 +19,9 @@ import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
   withChromeClosed,
+  withExportConfirmed,
   withExportDismissed,
+  withExportFormatChosen,
   withExportOpened,
   withLineNumbersToggled,
   withMessage,
@@ -87,6 +89,8 @@ const Probe = Html.component({
     ChromeClosed: ($) => $.set(withChromeClosed($.model)),
     ChromeDismissed: ($) => $.set(withChromeClosed($.model)),
     ExportOpened: ($) => $.set(withExportOpened($.model)),
+    ExportFormatChosen: ($, { format }) => $.set(withExportFormatChosen($.model, format)),
+    ExportConfirmed: ($) => $.set(withExportConfirmed($.model)),
     ExportDismissed: ($) => $.set(withExportDismissed($.model)),
     LineNumbersToggled: ($) => $.set(withLineNumbersToggled($.model)),
     ModeToggled: ($) => $.set(withModeToggled($.model)),

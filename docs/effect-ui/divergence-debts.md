@@ -34,15 +34,22 @@ which the verdict says in those words.
 
 ## Scope decisions, not debts
 
-One absence is not a debt at all: the design and plan keep diagram rendering out
-of the ported arm ("diagram regions stay opaque content"), so no slice may pay
-it. It is recorded as a scope line rather than a row with a fictional owner:
+Two absences are not debts at all: the design and plan keep diagram rendering out
+of the ported arm ("diagram regions stay opaque content"), and slice 17 rules the
+export sheet's generation absent ("produces **no file**"), so no slice may pay
+either. Each is recorded as a scope line rather than a row with a fictional
+owner:
 
-| id               | what differs                                                                                                                                                                    | scope line                                            | assertion when the register is read                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `diagram-region` | The tree carries the diagram's pending stamp in both arms; today's page overwrites it with `drawn` or `failed` and paints the region or its failure, which the port never does. | Out of Scope — "Diagrams in the ported arm" (plan v3) | `expect(await portedPage.locator('[data-mdv-diagram-state="drawn"], [data-mdv-diagram-state="failed"], [data-mdv-diagram-rendered], [data-mdv-diagram-error]').count()).toBe(0)` |
+| id                  | what differs                                                                                                                                                                    | scope line                                                                                             | assertion when the register is read                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `diagram-region`    | The tree carries the diagram's pending stamp in both arms; today's page overwrites it with `drawn` or `failed` and paints the region or its failure, which the port never does. | Out of Scope — "Diagrams in the ported arm" (plan v3)                                                  | `expect(await portedPage.locator('[data-mdv-diagram-state="drawn"], [data-mdv-diagram-state="failed"], [data-mdv-diagram-rendered], [data-mdv-diagram-error]').count()).toBe(0)` |
+| `export-generation` | Today's Done press writes a file, shows a determinate bar and names the result; the port's Done settles the sheet and writes nothing, because it has no exporter.               | Out of Scope — "Slice 17 — the export trigger and a four-intent sheet … produce **no file**" (plan v3) | `expect(readdirSync(dir)).toEqual(before)`                                                                                                                                       |
 
-The price counts settled stamps only, so a ported page that dropped a diagram
+The export price is the directory beside the source, read before the press and
+compared after it: a written file changes the list, and no assertion about the
+page could see that.
+
+The diagram price counts settled stamps only, so a ported page that dropped a diagram
 block entirely would satisfy it too. The block's presence is pinned separately:
 `e2e-effect/document.spec.ts` compares the two pages' `data-block-id` lists and
 their text, so a lost region fails there.

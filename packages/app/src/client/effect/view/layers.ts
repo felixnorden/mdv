@@ -19,6 +19,7 @@ import {
   installLayerWatch,
   installMenuTrigger,
   installRailKeys,
+  installSheet,
   scrollActiveOption,
   watchRailActive,
   type LayerRequest,
@@ -180,6 +181,41 @@ export const RailWatch = Mount.makeStream(
             (release) => Effect.sync(release),
           ),
         ),
+      ),
+    ),
+);
+
+/**
+ * One modal sheet's own rules, installed while it is open: focus in, Escape,
+ * the tab order's two edges, and the trigger's focus back on release. The two
+ * requests are the sheet's only effects, and both are messages the frame's
+ * update answers.
+ */
+export const SheetWatch = Mount.makeStream(
+  "SheetWatch",
+  {
+    args: Schema.Struct({
+      open: Schema.Boolean,
+      trigger: Schema.String,
+    }),
+  },
+  (node: HTMLElement, args, changes) =>
+    Stream.concat(Stream.make(args), changes).pipe(
+      Stream.switchMap((current) =>
+        current.open
+          ? Stream.callback<FrameMessage>((queue) =>
+              Effect.acquireRelease(
+                Effect.sync(() =>
+                  installSheet({
+                    section: node,
+                    trigger: current.trigger,
+                    onDismiss: () => offer(queue, FrameMessage.ExportDismissed()),
+                  }),
+                ),
+                (release) => Effect.sync(release),
+              ),
+            )
+          : Stream.empty,
       ),
     ),
 );

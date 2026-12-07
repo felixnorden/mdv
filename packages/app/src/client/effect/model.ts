@@ -7,7 +7,7 @@
  * No view types escape this module. `mount.ts` composes these Schemas with the
  * frame's view, and `view/frame.ts` reads the Model defined here.
  */
-import type { SessionMessage } from "@mdv/core/protocol";
+import { EXPORT_FORMATS, type SessionMessage } from "@mdv/core/protocol";
 import { Schema } from "effect";
 
 import type { AppearanceSeed } from "../../appearance-seed.ts";
@@ -26,6 +26,24 @@ const PANELS = ["none", "settings", "issues"] as const;
 
 /** The two lists the Appearance group can open; one at a time, as today. */
 const MENUS = ["pageTheme", "codeTheme"] as const;
+
+/**
+ * The export sheet's region: the format on the pair, the format the session
+ * prefers, whether a destination can be derived at all, and the one negative
+ * fact this arm writes down — it generates nothing, so `generation` can only
+ * ever read `absent`. The field is a record, not a state machine: a state
+ * machine with one state is a lie about what the arm can do.
+ */
+const ExportSchema = Schema.Struct({
+  /** The sheet's chosen format; a close keeps it, an open resets it. */
+  format: Schema.Literals(EXPORT_FORMATS),
+  /** What the session prefers, so opening the sheet needs no prop. */
+  preferred: Schema.Literals(EXPORT_FORMATS),
+  /** True while the session reports that a destination can be derived. */
+  canExport: Schema.Boolean,
+  /** Written down where a reader of the Model looks for it: no file. */
+  generation: Schema.Literal("absent"),
+});
 
 /** One scheme's two configured theme names, as a session or a seed carries them. */
 const ThemePairSchema = Schema.Struct({
@@ -140,6 +158,8 @@ export const ModelSchema = Schema.Struct({
   view: ViewSchema,
   /** The one open list, if any: which it is, its active row and its placement. */
   menu: MenuSchema,
+  /** The export sheet's four facts; the sheet itself paints from them. */
+  export: ExportSchema,
   /** The rail's reading-line section and the row its roving tab stop sits on. */
   rail: RailSchema,
   identity: Schema.Struct({
@@ -178,6 +198,21 @@ export const appearanceOf = (props: FrameProps): Model["appearance"] => ({
   },
 });
 
+/**
+ * The export region from the newest session, as today's page reads it: the
+ * preferred format is the session's own, or `pdf` before a session arrives, and
+ * a destination exists only when the session says one can be derived.
+ */
+export const exportOf = (session: SessionMessage | null): Model["export"] => {
+  const preferred = session?.exportFormat ?? "pdf";
+  return {
+    format: preferred,
+    preferred,
+    canExport: session?.canExport === true,
+    generation: "absent",
+  };
+};
+
 /** The document facts the identity reads, or `null` before the first frame. */
 export type DocumentSummary = {
   readonly title: string | null;
@@ -214,6 +249,7 @@ export const initModel = (props: FrameProps): Model => ({
   code: props.code,
   view: props.view,
   menu: { open: null, active: 0, placement: null },
+  export: exportOf(props.session),
   rail: { active: null, focused: null },
   identity: identityOf(props.session, null),
   states: {

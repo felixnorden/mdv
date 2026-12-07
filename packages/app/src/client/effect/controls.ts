@@ -49,6 +49,38 @@ export type IconButtonOptions<Msg> = {
   readonly on: Msg;
 };
 
+export type ButtonOptions<Msg> = {
+  /** The recipe's role: one prominent button per view, style rather than size. */
+  readonly variant: "primary" | "secondary";
+  /** The visible words, which are also the accessible name. */
+  readonly children: string;
+  /** A disclosure states which dialog it opens and whether that one is open. */
+  readonly controls?: string | undefined;
+  readonly expanded?: boolean | undefined;
+  /** The relation a sheet's trigger carries beside its expanded state. */
+  readonly hasPopup?: "dialog" | undefined;
+  /** The `data-*` hooks the browser assertions read. */
+  readonly data?: Readonly<Record<string, string>> | undefined;
+  readonly on: Msg;
+};
+
+/**
+ * One text button with today's recipe. The kit's button owns the type and the
+ * press; the class is today's own spelling, so the two arms compare.
+ */
+export const buttonView = <Msg>(h: Html.H<Msg>, options: ButtonOptions<Msg>) =>
+  Button(h, { onPress: options.on })
+    .attr("class", `mdv-button mdv-button--${options.variant}`)
+    .attrs({
+      ...(options.controls === undefined ? {} : { "aria-controls": options.controls }),
+      ...(options.expanded === undefined
+        ? {}
+        : { "aria-expanded": options.expanded ? "true" : "false" }),
+      ...(options.hasPopup === undefined ? {} : { "aria-haspopup": options.hasPopup }),
+      ...options.data,
+    })
+    .children(options.children);
+
 /**
  * A kit button with today's recipe and an accessible name. The caller's icon is
  * the child, so the DOM matches the React control's, and no inline style is
@@ -118,7 +150,8 @@ export type SegmentOption<Msg> = {
   readonly value: string;
   /** The segment's accessible name; the glyph is what it shows. */
   readonly label: string;
-  readonly content: View.Content<Msg>;
+  /** The glyph the segment shows; a plain string is text, as today draws it. */
+  readonly content: View.Content<Msg> | string;
 };
 
 /**

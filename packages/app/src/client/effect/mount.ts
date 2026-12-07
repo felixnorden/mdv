@@ -29,7 +29,9 @@ import {
   withChromeClosed,
   withCodeThemeSet,
   withConnection,
+  withExportConfirmed,
   withExportDismissed,
+  withExportFormatChosen,
   withExportOpened,
   withLineNumbersToggled,
   withMenuClosed,
@@ -94,7 +96,11 @@ export const Frame = Html.component({
       if (next === $.model) return $.set(next);
       return returnFocus ? $.set(next).run(FocusTrigger.make({ selector })) : $.set(next);
     },
+    // The sheet's four intents. A format press and both ways out are pure Model
+    // changes; Done is the same close, because this arm has nothing to write.
     ExportOpened: ($) => $.set(withExportOpened($.model)),
+    ExportFormatChosen: ($, { format }) => $.set(withExportFormatChosen($.model, format)),
+    ExportConfirmed: ($) => $.set(withExportConfirmed($.model)),
     ExportDismissed: ($) => $.set(withExportDismissed($.model)),
     // The choices a reload remembers write beside their transition, and only
     // when the transition moved: a refused toggle costs neither a render nor a

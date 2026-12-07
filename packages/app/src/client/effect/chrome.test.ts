@@ -53,6 +53,12 @@ const modelOf = (testCase: ToolbarCase): Model => ({
   slots: { light: "mdv-light", dark: "mdv-dark" },
   code: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
   menu: { open: null, active: 0, placement: null },
+  export: {
+    format: "pdf",
+    preferred: "pdf",
+    canExport: testCase.canExport,
+    generation: "absent",
+  },
   rail: { active: null, focused: null },
   view: {
     pageTheme: testCase.mode === "dark" ? "mdv-dark" : "mdv-light",
@@ -63,7 +69,7 @@ const modelOf = (testCase: ToolbarCase): Model => ({
   identity: { title: "Reading", heading: "Reading", fileName: "notes.md" },
   states: {
     chrome: testCase.inspectorOpen ? "settings" : testCase.issuesOpen ? "issues" : "none",
-    exporting: false,
+    exporting: testCase.exportOpen,
     lineNumbers: testCase.lineNumbers,
   },
 });
@@ -74,6 +80,8 @@ const DARK: ToolbarCase = {
   inspectorOpen: true,
   issues: 3,
   issuesOpen: false,
+  canExport: false,
+  exportOpen: false,
 };
 const LIGHT: ToolbarCase = {
   mode: "light",
@@ -81,6 +89,8 @@ const LIGHT: ToolbarCase = {
   inspectorOpen: false,
   issues: 0,
   issuesOpen: false,
+  canExport: false,
+  exportOpen: false,
 };
 const ISSUES: ToolbarCase = {
   mode: "light",
@@ -88,8 +98,20 @@ const ISSUES: ToolbarCase = {
   inspectorOpen: false,
   issues: 2,
   issuesOpen: true,
+  canExport: false,
+  exportOpen: false,
 };
-const CASES = [DARK, LIGHT, ISSUES] as const;
+/** The sheet's trigger, absent on the three cases above and present here. */
+const EXPORTING: ToolbarCase = {
+  mode: "light",
+  lineNumbers: false,
+  inspectorOpen: false,
+  issues: 0,
+  issuesOpen: false,
+  canExport: true,
+  exportOpen: true,
+};
+const CASES = [DARK, LIGHT, ISSUES, EXPORTING] as const;
 
 describe("the ported toolbar against the React arm", () => {
   for (const testCase of CASES) {

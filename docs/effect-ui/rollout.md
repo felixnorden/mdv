@@ -46,25 +46,26 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 
 ### Toolbar (`mdv-toolbar`)
 
-| what today's page has                                                               | port has | proof today                            | owner |
-| ----------------------------------------------------------------------------------- | -------- | -------------------------------------- | ----- |
-| identity group, `h1.preview-title`, `.preview-file-name`                            | yes      | `parity.spec.ts`                       | —     |
-| `.mdv-toolbar__group.mdv-toolbar__actions`                                          | no       | `.mdv-toolbar .mdv-button--icon`       | 15    |
-| dark-mode toggle, `[data-mode-icon]`, `aria-pressed`, persisted mode                | no       | `[data-mode-icon]`                     | 15    |
-| line-numbers toggle, persisted flag                                                 | no       | `#preview-document[data-line-numbers]` | 15    |
-| issues toggle `[data-issues-toggle]`, count badge, `aria-controls="preview-issues"` | no       | `[data-issues-toggle]`                 | 15    |
-| settings toggle `[data-inspector-toggle]`, `aria-controls="preview-panel"`          | no       | `#preview-panel`                       | 15    |
-| export primary `[data-export-toggle]`, `aria-haspopup="dialog"`, `canExport` gate   | no       | `#preview-export`                      | 17    |
-| status region `[aria-live="polite"]`                                                | yes      | `parity.spec.ts`                       | —     |
+| what today's page has                                                               | port has | proof today                                  | owner |
+| ----------------------------------------------------------------------------------- | -------- | -------------------------------------------- | ----- |
+| identity group, `h1.preview-title`, `.preview-file-name`                            | yes      | `parity.spec.ts`                             | —     |
+| `.mdv-toolbar__group.mdv-toolbar__actions`                                          | no       | `.mdv-toolbar .mdv-button--icon`             | 15    |
+| dark-mode toggle, `[data-mode-icon]`, `aria-pressed`, persisted mode                | no       | `[data-mode-icon]`                           | 15    |
+| line-numbers toggle, persisted flag                                                 | no       | `#preview-document[data-line-numbers]`       | 15    |
+| issues toggle `[data-issues-toggle]`, count badge, `aria-controls="preview-issues"` | no       | `[data-issues-toggle]`                       | 15    |
+| settings toggle `[data-inspector-toggle]`, `aria-controls="preview-panel"`          | no       | `#preview-panel`                             | 15    |
+| export primary `[data-export-toggle]`, `aria-haspopup="dialog"`, `canExport` gate   | yes      | `export.spec.ts` (trigger read on both arms) | —     |
+| status region `[aria-live="polite"]`                                                | yes      | `parity.spec.ts`                             | —     |
 
 ### Panels
 
-| what today's page has                                                                 | port has | proof today                               | owner |
-| ------------------------------------------------------------------------------------- | -------- | ----------------------------------------- | ----- |
-| inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press  | yes      | `chrome.spec.ts` (both arms, same fields) | —     |
-| issues card `#preview-issues`, same panel recipe, reason list                         | yes      | `chrome.spec.ts`, `issues.test.ts`        | —     |
-| export sheet `#preview-export`, four intents, destination, scrim, inert + scroll lock | no       | `#preview-export`                         | 17    |
-| outline rail `.mdv-toc`, roving tab stop, one link per heading                        | yes      | `rail.spec.ts` (both arms, one run)       | —     |
+| what today's page has                                                                | port has | proof today                                          | owner               |
+| ------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------- | ------------------- |
+| inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press | yes      | `chrome.spec.ts` (both arms, same fields)            | —                   |
+| issues card `#preview-issues`, same panel recipe, reason list                        | yes      | `chrome.spec.ts`, `issues.test.ts`                   | —                   |
+| export sheet `#preview-export`, four intents, destination, scrim, inert              | yes      | `export.spec.ts` (open markup, three ways out, Done) | —                   |
+| the sheet's generated file and its running bar                                       | no       | scope line `export-generation`                       | re-sign or stay out |
+| outline rail `.mdv-toc`, roving tab stop, one link per heading                       | yes      | `rail.spec.ts` (both arms, one run)                  | —                   |
 
 ### Reading surface
 
@@ -104,7 +105,7 @@ add the assertion before it can claim parity:
 | 15d  | issues card, blocked by the shared dismissal — landed `2baa8ff`                                                                           | the same files                                |
 | 15e  | register entries and debts — paid: `00f396e`, `1032323`, `6156e69`, `77f0f21`, `de6e549`, `2d9600a`, `d4e9a12`, `14263f0`; all seven paid | each assertion in its own suite               |
 | 16   | outline rail with one roving tab stop — landed as `9bc84b5`                                                                               | `rail.spec.ts`                                |
-| 17   | export sheet, four intents, inert and scroll lock                                                                                         | `export.spec.ts`                              |
+| 17   | export sheet, four intents, inert — landed in the slice's own commit                                                                      | `export.spec.ts`                              |
 | 18   | `check:effect` plus one axe smoke on the ported page                                                                                      | `bun run check:effect`                        |
 | 19   | the five open behaviours above, each with a new assertion                                                                                 | `behaviour.spec.ts`                           |
 | 20   | React deleted; docs, contract and register updated                                                                                        | `bun run check`, `check:bundle`, `check:a11y` |
@@ -133,9 +134,10 @@ same words. Two corrections came out of that work and belong to the record:
 - `diagnostics.ts` reads `hast-tree.ts` directly, so counting the reasons a
   mention did not expand no longer drags React into the ported closure.
 
-The export button is deferred to slice 17 with its sheet. A control that opens
-nothing is a dead button, not parity, and the browser assertion for it belongs
-with the sheet it opens.
+The export button was deferred to slice 17 with its sheet. A control that opens
+nothing is a dead button, not parity, and the browser assertion for it belonged
+with the sheet it opens — it landed there, and the button is now the toolbar's
+one primary wherever the session reports a destination.
 
 Slice 15c cannot start from the panel alone. Its controls edit a state the port
 does not hold yet: `axes.ts` names the one write site, `applyView(view, root)`,

@@ -93,7 +93,9 @@ test("the outline rail matches today's page, key for key", async ({ page }) => {
     expect(react.shell).toBe("on");
 
     // Tab enters the rail once: from the last toolbar control focus lands on
-    // its one stop, and the next Tab leaves the rail.
+    // its one stop, and the next Tab leaves the rail. This fixture's page is
+    // served with no session, so the toolbar's last control is Settings: the
+    // export trigger exists only while a session reports a destination.
     for (const target of [page, today]) {
       await target.getByRole("button", { name: "Settings", exact: true }).focus();
       await target.keyboard.press("Tab");

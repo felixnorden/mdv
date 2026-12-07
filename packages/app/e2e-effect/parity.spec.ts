@@ -148,8 +148,8 @@ test("the core paths match today's page, divergences excepted", async ({ page })
     expect(fileNameOf(ported)).toBe(fileNameOf(react));
 
     // The precondition every conditional slice reads, from this page's own tree.
-    // The chrome landed in slices 15a-15c and the rail in slice 16, so both
-    // surfaces are part of the core now.
+    // The chrome landed in slices 15a-15c, the rail in slice 16 and the export
+    // sheet in slice 17, so all three surfaces are part of the core now.
     expect(
       coreComplete({
         shell: ported.shellClass !== null,
@@ -159,7 +159,10 @@ test("the core paths match today's page, divergences excepted", async ({ page })
         chrome: ported.inspector,
         exportSheet: ported.exportSheet,
       }),
-    ).toEqual({ complete: true, surfaces: ["block-list", "outline-rail", "chrome"] });
+    ).toEqual({
+      complete: true,
+      surfaces: ["block-list", "outline-rail", "chrome", "export-sheet"],
+    });
   } finally {
     await server.stop();
     copy.stop();

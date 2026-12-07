@@ -5,6 +5,7 @@
  * importing the component that owns the update. Two carry a fact from the
  * socket; the rest are the chrome's own.
  */
+import { EXPORT_FORMATS } from "@mdv/core/protocol";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 
@@ -20,7 +21,11 @@ export const FrameMessage = UiSchema.TaggedEnum({
   // A shared dismissal: Escape, a press outside or focus leaving the layer,
   // with the focus decision the page's own rule made at the event.
   ChromeDismissed: { returnFocus: Schema.Boolean },
+  // The sheet: the trigger opens it, a segment picks a format, and the two ways
+  // out. Confirm carries nothing because this arm generates nothing.
   ExportOpened: {},
+  ExportFormatChosen: { format: Schema.Literals(EXPORT_FORMATS) },
+  ExportConfirmed: {},
   ExportDismissed: {},
   LineNumbersToggled: {},
   ModeToggled: {},

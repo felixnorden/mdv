@@ -51,9 +51,10 @@ describe("the imperative-DOM role", () => {
       "layer-dismissal",
       "rail-keys",
       "rail-active",
+      "sheet",
     ]);
-    // Sixteen roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(16);
+    // Seventeen roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(17);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -65,12 +66,14 @@ describe("the imperative-DOM role", () => {
     // click listener's status lookup, the tooltip's two attribute writes and
     // its revealed-node lookup, the trigger's two row lookups, the layer's two
     // focus lookups and its scroll lookup (two hits on one line), the trigger a
-    // dismissal returns focus to, and the rail row's focus. `writeAxes` calls
-    // the page's own `applyView`, the stored presets go through
-    // `Storage.setItem`, the heading scroll reuses today's `scrollToHeading`,
-    // and every listener is added rather than touching the tree, so none adds a
+    // dismissal returns focus to, and the rail row's focus. The modal sheet
+    // adds three: its close control's focus on open, the tab order's two edges
+    // and their wrap. `writeAxes` calls the page's own `applyView`, the stored
+    // presets go through `Storage.setItem`, the heading scroll reuses today's
+    // `scrollToHeading`, the sheet's return focus reuses `focusSelector`, and
+    // every listener is added rather than touching the tree, so none adds a
     // hit here.
-    expect(hits).toHaveLength(17);
+    expect(hits).toHaveLength(20);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }
@@ -162,7 +165,7 @@ describe("the divergence register", () => {
   it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
     const debts = parseDebts(debtsSource());
 
-    // No debts and one scope line: the count is a record, not a description.
+    // No debts and two scope lines: the count is a record, not a description.
     // All seven rows left this table when slice 15e paid them; a row that
     // returns without a decisions entry fails here.
     expect(debts).toHaveLength(0);
@@ -175,10 +178,15 @@ describe("the divergence register", () => {
     for (const debt of debts) expect(registered.has(debt.id)).toBe(false);
 
     const scope = parseScopeLines(debtsSource());
-    expect(scope).toHaveLength(1);
+    // Two rulings outside the register: the diagram region, and the export
+    // sheet's generation. Each names its plan line and prices its own absence.
+    expect(scope).toHaveLength(2);
     expect(scopeLinesValid(scope)).toEqual({ ok: true, entries: scope });
-    expect(scope[0]?.scope).toContain("Out of Scope");
-    expect(scope[0]?.scope).toContain("plan v3");
+    for (const line of scope) {
+      expect(line.scope).toContain("Out of Scope");
+      expect(line.scope).toContain("plan v3");
+    }
+    expect(scope.map((line) => line.id)).toEqual(["diagram-region", "export-generation"]);
     // A scope line already in the register would record the same absence twice.
     for (const line of scope) expect(registered.has(line.id)).toBe(false);
     expect(new Set([...debts.map((debt) => debt.id), ...scope.map((line) => line.id)]).size).toBe(

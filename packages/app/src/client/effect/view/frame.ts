@@ -22,6 +22,7 @@ import type { PreviewState } from "../../store.ts";
 import type { PortModel } from "../update.ts";
 import { blocksView } from "./blocks.ts";
 import { railView } from "./outline.ts";
+import { exportView } from "./export.ts";
 import { issuesCardView, panelView } from "./panel.ts";
 import { toolbarView } from "./toolbar.ts";
 
@@ -73,7 +74,9 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
         focusedId: model.rail.focused,
       }),
       h.main
-        .attrs({ id: "preview-main" })
+        // The sheet owns the page while it is open, so the reading surface
+        // leaves the tab order beside the toolbar.
+        .attrs({ id: "preview-main", inert: model.states.exporting ? "" : undefined })
         .attr("class", "preview-main")
         .children(
           h.div.attr("class", "preview-document").children(
@@ -98,6 +101,14 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
               .children(...blocksView(h, document)),
           ),
         ),
+      // The sheet is the page's one modal task: the scrim and the dialog sit
+      // last, as today, over everything the frame paints.
+      ...exportView(h, {
+        open: model.states.exporting,
+        format: model.export.format,
+        // The displayed name only: the session's, or the document's own.
+        fileName: document.session?.fileName ?? document.fileName,
+      }),
     );
 };
 

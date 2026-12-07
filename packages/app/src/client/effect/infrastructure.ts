@@ -105,6 +105,11 @@ export const infrastructureItems = () =>
       role: "rail-active",
       purpose: "the section at the reading line, measured on scroll and resize",
     },
+    {
+      role: "sheet",
+      purpose:
+        "move focus into an open modal sheet, wrap its tab order, close it on Escape, and give the trigger back its focus",
+    },
   ] as const;
 
 export type InfrastructureItem = ReturnType<typeof infrastructureItems>[number];
@@ -571,6 +576,63 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
       scope?.removeEventListener("scroll", onFollow, true);
       scope?.removeEventListener("resize", onFollow);
     }
+  };
+};
+
+/** The tab stops a modal sheet contains, in document order, as today's sheet reads them. */
+const SHEET_STOPS =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * The modal sheet's own page rules, as today's `Sheet` runs them: focus enters
+ * on open, Escape asks its owner to dismiss (a field's own Escape keeps its
+ * meaning), Tab wraps only at the two edges, and the trigger takes focus back
+ * when the sheet closes. The scrim and the close control are the view's, so no
+ * listener is added for either. Releasing the installation is the close: it
+ * removes the listeners and returns focus, which is why a mounted-open sheet and
+ * a sheet that opened later behave the same way.
+ */
+export const installSheet = (sheet: {
+  readonly section: HTMLElement;
+  readonly trigger: string;
+  readonly onDismiss: () => void;
+}): (() => void) => {
+  const doc = sheet.section.ownerDocument;
+  const scope = doc.defaultView;
+
+  sheet.section.querySelector<HTMLElement>("[data-sheet-close]")?.focus();
+
+  const onEscape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("select, input, textarea") !== null) {
+      return;
+    }
+    sheet.onDismiss();
+  };
+
+  const onTab = (event: KeyboardEvent): void => {
+    if (event.key !== "Tab") return;
+    const stops = [...sheet.section.querySelectorAll<HTMLElement>(SHEET_STOPS)];
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (first === undefined || last === undefined) return;
+    const active = doc.activeElement;
+    if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    }
+  };
+
+  scope?.addEventListener("keydown", onEscape);
+  sheet.section.addEventListener("keydown", onTab);
+  return () => {
+    scope?.removeEventListener("keydown", onEscape);
+    sheet.section.removeEventListener("keydown", onTab);
+    focusSelector(doc, sheet.trigger);
   };
 };
 
