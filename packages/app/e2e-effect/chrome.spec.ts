@@ -81,11 +81,35 @@ test("the toolbar carries today's controls, and the toggles act on the page", as
       "off",
     );
 
-    // The settings trigger opens and closes the shell's one panel slot.
+    // The settings trigger opens the panel: a dialog, named by its own heading,
+    // with the close control a keyboard reader lands on first.
+    const panel = page.locator("#preview-panel");
+    await expect(panel).toBeHidden();
     await settings.click();
     await expect(settings).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator(".preview-shell")).toHaveAttribute("data-inspector", "open");
-    await settings.click();
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute("data-state", "open");
+    await expect(panel).toHaveAttribute("role", "dialog");
+    const namedBy = await panel.getAttribute("aria-labelledby");
+    expect(namedBy).toBeTruthy();
+    await expect(page.locator(`#${namedBy ?? ""}`)).toHaveText("Settings");
+
+    // The Reading group is two pressed axes of three segments each, and a press
+    // moves the root's width and remembers it.
+    const axes = panel.locator("[data-preset-axis]");
+    await expect(axes).toHaveCount(2);
+    await expect(panel.locator(".mdv-segment")).toHaveCount(6);
+    await expect(panel.locator('.mdv-segment[aria-pressed="true"]')).toHaveCount(2);
+    const width = panel.locator('[data-preset-axis="width"] [aria-label="Wide"]');
+    await width.click();
+    await expect(width).toHaveAttribute("aria-pressed", "true");
+    await expect(root).toHaveAttribute("data-width", "wide");
+    expect(await page.evaluate(() => window.sessionStorage.getItem("preview-width"))).toBe("wide");
+
+    // The close control closes it, and the panel stays in the DOM, hidden.
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toBeHidden();
     await expect(settings).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator(".preview-shell")).toHaveAttribute("data-inspector", "closed");
   } finally {

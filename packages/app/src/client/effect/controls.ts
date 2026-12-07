@@ -35,6 +35,8 @@ export type IconButtonOptions<Msg> = {
   readonly pressed?: boolean | undefined;
   /** The native tooltip pointer users see. */
   readonly title?: string | undefined;
+  /** The button's class, when today's control adds one to the recipe. */
+  readonly class?: string | undefined;
   /** The panel this trigger opens, so the relation survives a closed panel. */
   readonly controls?: string | undefined;
   /** A disclosure states whether its panel is open. */
@@ -51,7 +53,7 @@ export type IconButtonOptions<Msg> = {
  */
 export const iconButton = <Msg>(h: Html.H<Msg>, options: IconButtonOptions<Msg>) =>
   Button(h, { onPress: options.on })
-    .attr("class", ICON_BUTTON_CLASS)
+    .attr("class", options.class ?? ICON_BUTTON_CLASS)
     .attr("aria-label", options.label)
     .attrs({
       ...(options.title === undefined ? {} : { title: options.title }),
@@ -81,6 +83,77 @@ export const skipLink = <Msg>(h: Html.H<Msg>) =>
  */
 export const statusRegion = <Msg>(h: Html.H<Msg>) =>
   h.p.attr("class", STATUS_CLASS).attr("aria-live", "polite");
+
+export const GROUP_CLASS = "mdv-inspector__group";
+export const GROUP_TITLE_CLASS = "mdv-inspector__group-title";
+export const SEGMENTED_CLASS = "mdv-segmented";
+export const SEGMENT_CLASS = "mdv-segment";
+export const SEGMENT_GLYPH_CLASS = "preview-preset-glyph";
+
+/**
+ * One titled area of effect. The section names itself by its heading, so a
+ * reader hears "Reading, group" once and every control inside keeps its own
+ * name; `id` is the caller's, because a generated one would differ per render.
+ */
+export const groupView = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly id: string;
+    readonly title: string;
+    readonly children: readonly (View.Content<Msg> | null)[];
+  },
+) =>
+  h.section
+    .attr("class", GROUP_CLASS)
+    .attr("aria-labelledby", options.id)
+    .children(
+      h.h3.attr("class", GROUP_TITLE_CLASS).attr("id", options.id).children(options.title),
+      ...options.children,
+    );
+
+export type SegmentOption<Msg> = {
+  readonly value: string;
+  /** The segment's accessible name; the glyph is what it shows. */
+  readonly label: string;
+  readonly content: View.Content<Msg>;
+};
+
+/**
+ * One choice among closely related values, all visible. The fieldset names the
+ * group and each segment is a pressed button, exactly as today's control: no
+ * radio group, so no keyboard model is invented for it.
+ */
+export const segmentedView = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly label: string;
+    readonly value: string;
+    readonly options: readonly SegmentOption<Msg>[];
+    readonly data: Readonly<Record<string, string>>;
+    /** One message per press: the control does not name it, the caller does. */
+    readonly on: (value: string) => Msg;
+  },
+) =>
+  h.fieldset.attr("class", "mdv-field").children(
+    h.legend.attr("class", "mdv-field__label").children(options.label),
+    h.div
+      .attr("class", SEGMENTED_CLASS)
+      .attrs(options.data)
+      .children(
+        ...options.options.map((option) =>
+          Button(h, { onPress: options.on(option.value) })
+            .attr("class", SEGMENT_CLASS)
+            .attr("aria-label", option.label)
+            .attr("aria-pressed", options.value === option.value ? "true" : "false")
+            .children(
+              h.span
+                .attr("class", SEGMENT_GLYPH_CLASS)
+                .attr("aria-hidden", "true")
+                .children(option.content),
+            ),
+        ),
+      ),
+  );
 
 /** A decorative count beside an accessible name, absent at zero. */
 export const countBadge = <Msg>(h: Html.H<Msg>, count: number) =>

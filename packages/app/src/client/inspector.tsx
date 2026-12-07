@@ -1,41 +1,10 @@
 import type { Display, ThemeSlot } from "./display.ts";
 import { optionsForMode } from "./display.ts";
 import { pageThemesFor, type PageThemeScheme } from "./page-theme.ts";
-import {
-  SCALE_PRESETS,
-  WIDTH_PRESETS,
-  type PresetAxis,
-  type Presets,
-  type ScalePreset,
-  type WidthPreset,
-} from "./view-presets.ts";
+import { SCALE_PRESETS, WIDTH_PRESETS, type PresetAxis, type Presets } from "./view-presets.ts";
+import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "./presets";
 import { Dropdown, Group, Segmented } from "./system/controls";
 import { WidthGlyph } from "./system/icons";
-
-const WIDTH_LABELS: Record<WidthPreset, string> = {
-  narrow: "Narrow",
-  normal: "Normal",
-  wide: "Wide",
-};
-
-const SCALE_LABELS: Record<ScalePreset, string> = {
-  small: "Small",
-  normal: "Normal",
-  large: "Large",
-};
-
-/** Three rules whose middle grows with the preset: a width as a picture. */
-const WIDTH_GLYPHS: Record<WidthPreset, readonly [number, number, number]> = {
-  narrow: [9, 12, 9],
-  normal: [13, 17, 13],
-  wide: [17, 21, 17],
-};
-
-const SCALE_GLYPHS: Record<ScalePreset, string> = {
-  small: "A−",
-  normal: "A",
-  large: "A+",
-};
 
 export type InspectorPanelProps = {
   readonly mode: PageThemeScheme;

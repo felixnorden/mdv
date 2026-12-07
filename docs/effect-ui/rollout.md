@@ -145,3 +145,34 @@ the document element and persists the two presets — and only then paints the
 panel. The scheme toggle from 15a becomes real at that point, which is why
 `data-color-mode` is not painted on the shell today: an attribute that claims a
 scheme without applying one would be a lie the reader cannot see.
+
+## 15c in two landings
+
+The view state landed first (`c90c131`), because the panel's controls edit it. The
+Model now holds what the page paints (`view`: the four axes) and what it
+remembers (`slots`: one page theme per scheme), `states.mode` is gone, and the
+entry runs the page's own boot rule instead of guessing from one attribute. The
+write is a role, `root-axes`, in `infrastructure.ts`, and it delegates to today's
+`applyView`, so both arms paint from one implementation. Two silent Commands
+carry it, and neither is issued when the transition returned the same Model.
+
+The panel's frame and its Reading group landed second (`h` below). Two things
+came out of it and belong here:
+
+- the panel is a dialog that is `hidden`, not unmounted, so the trigger's
+  `aria-controls` relation survives every render;
+- ids differ between the arms by construction. React generates one per `useId()`
+  and the port names its own, so `panel.test.ts` renumbers ids in both trees
+  before comparing, and a reference to an id no element carries still fails.
+
+The React arm's own label and glyph tables moved to `presets.ts` so both arms
+read one spelling. That module is inside the React entry's closure, so
+`entry-closures.json` was re-recorded (`--record`): the React size did not move
+(115.6 KB gzip), and the ported entry now records 82.1 KB after the boot-rule and
+panel pull-in, up from 70.1. The growth is the slice's own work — `boot.ts`,
+`display.ts`, the panel, the two controls and the tables — not a dependency.
+
+Still open in 15c, and the reason the item stays open: the Appearance group's two
+dropdowns (with the listbox's ids, keyboard model and placement), and the
+dismissal the panel shares with them — focus in on open, focus back to the
+trigger, Escape, outside press, focus-out.

@@ -120,7 +120,8 @@ const IMPERATIVE = [
   /\.scrollBy\s*\(/u,
   /\.scrollTop\s*=/u,
   /\.outerHTML\s*=/u,
-  /\.value\s*=/u,
+  // A comparison is not a write: `===` after a property is not an assignment.
+  /\.value\s*=(?!=)/u,
   /\.scrollIntoView\s*\(/u,
   /\.inert\s*=/u,
   /navigator\.clipboard/u,

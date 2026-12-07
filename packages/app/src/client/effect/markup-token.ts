@@ -84,3 +84,38 @@ export const markupTree = (markup: string): Tree => {
 
   return readNode();
 };
+
+/** The attributes that carry an element id, by reference or by name. */
+const ID_ATTRS = ["id", "aria-labelledby", "aria-controls", "aria-describedby"] as const;
+
+/**
+ * Ids differ between the arms — React generates one per `useId()`, the port
+ * names its own — and an id is not something a reader sees. Each distinct value
+ * becomes `#<order>`, numbered in document order from the `id` attributes, so a
+ * broken relation still shows: a reference to an id no element carries stays
+ * unmatched in one arm and matched in the other.
+ */
+export const normalizeIds = (node: Tree): Tree => {
+  const order = new Map<string, string>();
+  const collect = (current: Tree): void => {
+    const id = current.attrs["id"];
+    if (id !== undefined && !order.has(id)) order.set(id, `#${String(order.size + 1)}`);
+    current.children.forEach(collect);
+  };
+  collect(node);
+  const rename = (value: string): string =>
+    value
+      .split(" ")
+      .map((part) => order.get(part) ?? part)
+      .join(" ");
+  const rewrite = (current: Tree): Tree => ({
+    tag: current.tag,
+    attrs: Object.fromEntries(
+      Object.entries(current.attrs).map(([name, value]) =>
+        (ID_ATTRS as readonly string[]).includes(name) ? [name, rename(value)] : [name, value],
+      ),
+    ),
+    children: current.children.map(rewrite),
+  });
+  return rewrite(node);
+};

@@ -119,6 +119,7 @@
       "packages/app/src/client/export-sheet.tsx",
       "packages/app/src/client/page-theme.ts",
       "packages/app/src/client/view-presets.ts",
+      "packages/app/src/client/presets.ts",
       "packages/app/src/client/inspector.tsx",
       "packages/app/src/client/outline-derive.ts",
       "packages/app/src/client/outline.ts",
@@ -146,7 +147,7 @@
   },
   "effect": {
     "arm": "flex",
-    "recordedKb": 70.0849609375,
+    "recordedKb": 82.115234375,
     "growthFactor": 1.15
   }
 }

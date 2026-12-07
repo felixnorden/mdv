@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { PageThemeScheme } from "../page-theme.ts";
+import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../presets.ts";
+import { Inspector } from "../system/chrome.tsx";
+import { Group, Segmented } from "../system/controls.tsx";
+import { WidthGlyph } from "../system/icons.tsx";
 import { DocumentToolbar } from "../toolbar.tsx";
+import type { Presets } from "../view-presets.ts";
+import { SCALE_PRESETS, WIDTH_PRESETS } from "../view-presets.ts";
 
 const noop = () => undefined;
 
@@ -27,4 +33,45 @@ export const toolbarMarkup = (testCase: ToolbarCase): string =>
       onToggleLineNumbers={noop}
       onToggleInspector={noop}
     />,
+  );
+
+/** The React arm's own Reading group: the two preset axes, as it draws them. */
+export const readingMarkup = (presets: Presets): string =>
+  renderToStaticMarkup(
+    <Group title="Reading">
+      <Segmented
+        label="Reading width"
+        value={presets.width}
+        dataAttributes={{ "data-preset-axis": "width" }}
+        options={WIDTH_PRESETS.map((preset) => ({
+          value: preset,
+          label: WIDTH_LABELS[preset],
+          content: <WidthGlyph lines={WIDTH_GLYPHS[preset]} />,
+        }))}
+        onChange={noop}
+      />
+      <Segmented
+        label="Font scale"
+        value={presets.scale}
+        dataAttributes={{ "data-preset-axis": "scale" }}
+        options={SCALE_PRESETS.map((preset) => ({
+          value: preset,
+          label: SCALE_LABELS[preset],
+          content: (
+            <span className={`preview-scale-glyph preview-scale-glyph--${preset}`}>
+              {SCALE_GLYPHS[preset]}
+            </span>
+          ),
+        }))}
+        onChange={noop}
+      />
+    </Group>,
+  );
+
+/** The React arm's own panel shell, with no groups: the frame alone. */
+export const panelShellMarkup = (open: boolean): string =>
+  renderToStaticMarkup(
+    <Inspector open={open} onClose={noop}>
+      {null}
+    </Inspector>,
   );

@@ -18,6 +18,7 @@ import { bannerLandmark } from "../controls.ts";
 import { type FrameMessage } from "../messages.ts";
 import type { PortModel } from "../update.ts";
 import { blocksView } from "./blocks.ts";
+import { panelView } from "./panel.ts";
 import { toolbarView } from "./toolbar.ts";
 
 /**
@@ -50,6 +51,8 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
         issues: issues.total,
         inactive: model.states.exporting,
       }),
+      // The panel sits under the toolbar in today's DOM, hidden while closed.
+      panelView(h, { model }),
       h.main
         .attrs({ id: "preview-main" })
         .attr("class", "preview-main")
