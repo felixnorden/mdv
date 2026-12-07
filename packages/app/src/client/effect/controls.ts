@@ -158,13 +158,6 @@ export const segmentedView = <Msg>(
       ),
   );
 
-/** The class tokens today's dropdown carries. */
-export const DROPDOWN_CLASS = "mdv-field mdv-dropdown";
-export const DROPDOWN_TRIGGER_CLASS = "mdv-dropdown__trigger";
-export const DROPDOWN_VALUE_CLASS = "mdv-dropdown__value";
-export const DROPDOWN_POPUP_CLASS = "mdv-dropdown__popup";
-export const DROPDOWN_OPTION_CLASS = "mdv-dropdown__option";
-
 export type DropdownOption = {
   readonly value: string;
   readonly label: string;
@@ -212,7 +205,7 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
   );
   const current = options.options[selected];
   const trigger = h.button
-    .attr("class", DROPDOWN_TRIGGER_CLASS)
+    .attr("class", "mdv-dropdown__trigger")
     .attrs({
       type: "button",
       id: `${id}-trigger`,
@@ -227,7 +220,7 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
     .on("click", options.open ? options.onClose(true) : options.onOpen(selected))
     .children(
       h.span
-        .attr("class", DROPDOWN_VALUE_CLASS)
+        .attr("class", "mdv-dropdown__value")
         .attr("id", valueId)
         .children(current?.label ?? ""),
       glyph(h, "chevron"),
@@ -241,7 +234,7 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
       tabindex: "-1",
       hidden: options.open ? undefined : "",
     })
-    .attr("class", DROPDOWN_POPUP_CLASS)
+    .attr("class", "mdv-dropdown__popup")
     .children(
       ...options.options.map((option, index) =>
         h.div
@@ -252,7 +245,7 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
             ...(index === options.active ? { "data-active": "true" } : {}),
             "data-option-value": option.value,
           })
-          .attr("class", DROPDOWN_OPTION_CLASS)
+          .attr("class", "mdv-dropdown__option")
           .on("pointerenter", options.onMove(index))
           .on("click", options.onChoose(option.value))
           .children(option.label),
@@ -268,7 +261,9 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
         });
   // The layer's own watch runs on the container, so the trigger and the list
   // are both inside it and one press test covers the pair.
-  const container = h.div.attr("class", DROPDOWN_CLASS).attr("data-dropdown", options.label);
+  const container = h.div
+    .attr("class", "mdv-field mdv-dropdown")
+    .attr("data-dropdown", options.label);
   return (
     options.layerMount === undefined ? container : container.onMount(options.layerMount)
   ).children(

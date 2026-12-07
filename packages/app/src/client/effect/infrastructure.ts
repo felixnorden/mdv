@@ -74,6 +74,10 @@ export const infrastructureItems = () =>
       purpose: "measure a trigger's rect and place its list there, following scroll and resize",
     },
     {
+      role: "layer-trigger",
+      purpose: "open a closed list at its selected row from the trigger's own arrow keys",
+    },
+    {
       role: "layer-dismissal",
       purpose: "close a list on a press outside it, and an open layer on Escape or focus leaving",
     },

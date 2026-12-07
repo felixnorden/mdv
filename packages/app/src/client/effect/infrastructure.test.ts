@@ -47,10 +47,11 @@ describe("the imperative-DOM role", () => {
       "scroll-box",
       "image-fallback",
       "layer-placement",
+      "layer-trigger",
       "layer-dismissal",
     ]);
-    // Thirteen roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(13);
+    // Fourteen roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(14);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
