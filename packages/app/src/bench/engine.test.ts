@@ -48,6 +48,12 @@ const run = (
   ),
 });
 
+/** One run with its throttled windows removed: a condition the session never measured. */
+const unthrottledOnly = (directory: RunDirectory): RunDirectory => ({
+  ...directory,
+  windows: directory.windows.filter((window) => window.window.condition === "unthrottled"),
+});
+
 describe("engine", () => {
   it("refuses a second arm in calibration mode and names it", () => {
     expect(() =>
@@ -133,8 +139,45 @@ describe("engine", () => {
     expect(report.verdict.outcome).toBe("not-comparable");
     expect(report.verdict.compared).toEqual([]);
     expect(report.verdict.notComparable).toEqual(["render-1mb/patch-latency"]);
-    // The rule's own reason for the absence, not a second sentence.
-    expect(report.verdict.reasons[0]).toContain("not comparable");
+    // No pair took part, so none is named as the hotspot: the rule says so in
+    // its own words, and the second sentence names each unselected path.
+    expect(report.verdict.hotspot).toBeNull();
+    expect(report.verdict.reasons).toEqual([
+      "no judged path in this run",
+      "not comparable: render-1mb/patch-latency",
+    ]);
+  });
+
+  it("does not judge a pair one condition never measured", () => {
+    const report = engine({
+      mode: "verdict",
+      runs: [
+        unthrottledOnly(run("react", [100, 100, 100, 100], "verdict")),
+        unthrottledOnly(run("flex", [70, 70, 70, 70], "verdict")),
+      ],
+      // The register selects the pair, but half its evidence is missing.
+      portable: () => true,
+      bundle: { reactKb: 114.5, flexKb: 120 },
+    });
+    if (report.mode !== "verdict") return;
+    expect(report.verdict.compared).toEqual([]);
+    expect(report.verdict.outcome).toBe("not-comparable");
+    expect(report.verdict.hotspot).toBeNull();
+    expect(report.verdict.reasons[0]).toBe("no judged path in this run");
+  });
+
+  it("refuses a bundle figure that is not a measurement", () => {
+    expect(() =>
+      engine({
+        mode: "verdict",
+        runs: [
+          run("react", [100, 100, 100, 100], "verdict"),
+          run("flex", [70, 70, 70, 70], "verdict"),
+        ],
+        portable: () => true,
+        bundle: { reactKb: 0, flexKb: 0 },
+      }),
+    ).toThrow(ModeViolation);
   });
 
   it("judges a comparable pair even when the hotspot shows no room", () => {

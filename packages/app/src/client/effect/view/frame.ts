@@ -3,8 +3,7 @@
 /**
  * The page frame the browser assertions pin: the shell, the toolbar's skip
  * link, identity and status region, the document frame with its banner, and the
- * reading surface's identities. The selected region inside it stays absent, so
- * the page paints no `[data-block-id]` at all.
+ * reading surface, which holds the replayed document's block list.
  *
  * Classes are set with `attr("class", …)` rather than the builder's `class`,
  * so the design scan's class reader sees the ported sources and the daisyUI

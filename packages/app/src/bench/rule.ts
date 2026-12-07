@@ -32,7 +32,9 @@ export type ContextComparison = {
 };
 
 export type RuleInput = {
-  readonly hotspot: Hotspot;
+  // Absent when the run judged no path at all: the verdict is then
+  // `not-comparable`, and no pair is named as the hotspot.
+  readonly hotspot: Hotspot | null;
   readonly comparisons: readonly Comparison[];
   readonly context?: Partial<Readonly<Record<"fcp" | "lcp", ContextComparison>>>;
   readonly bundle: { readonly reactKb: number; readonly flexKb: number };
@@ -41,7 +43,7 @@ export type RuleInput = {
 
 export type Verdict = {
   readonly outcome: Outcome;
-  readonly hotspot: Hotspot;
+  readonly hotspot: Hotspot | null;
   readonly reasons: readonly string[];
   readonly compared: readonly string[];
   readonly notComparable: readonly string[];
@@ -75,17 +77,23 @@ export const applyRule = (input: RuleInput): Verdict => {
     context[name] = { ...value, breach };
   }
 
-  const deciding = compared.find(
-    (comparison) =>
-      comparison.fixtureFamily === input.hotspot.fixtureFamily &&
-      comparison.metricFamily === input.hotspot.metricFamily,
-  );
+  const hotspot = input.hotspot;
+  const deciding =
+    hotspot === null
+      ? undefined
+      : compared.find(
+          (comparison) =>
+            comparison.fixtureFamily === hotspot.fixtureFamily &&
+            comparison.metricFamily === hotspot.metricFamily,
+        );
   if (deciding === undefined) {
     return {
       outcome: "not-comparable",
-      hotspot: input.hotspot,
+      hotspot,
       reasons: [
-        `the hotspot's own path is not comparable: ${input.hotspot.fixtureFamily}/${input.hotspot.metricFamily}`,
+        hotspot === null
+          ? "no judged path in this run"
+          : `the hotspot's own path is not comparable: ${hotspot.fixtureFamily}/${hotspot.metricFamily}`,
         ...(notComparable.length === 0 ? [] : [`not comparable: ${notComparable.join(", ")}`]),
       ],
       compared: compared.map(label),

@@ -165,10 +165,11 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
       const react = summaryStat(summaries, fixtureFamily, metricFamily, "react", condition);
       const flex = summaryStat(summaries, fixtureFamily, metricFamily, "flex", condition);
       if (react === null || flex === null) {
+        // A judged pair with no reading in one condition has nothing to compare
+        // in that condition, so it is not comparable at all.
         judged = false;
         continue;
       }
-      judged &&= react.comparable && flex.comparable;
       conditions[condition] = {
         react: { median: react.median, mad: react.mad },
         flex: { median: flex.median, mad: flex.mad },
@@ -197,18 +198,27 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
   const hotspot = selectHotspot(families);
   // A bundle figure is a measurement. Absent, the gate reports that it was not
   // taken rather than calling a zero-byte bundle "ok".
+  if (!(input.bundle.reactKb > 0) || !(input.bundle.flexKb > 0)) {
+    throw new ModeViolation(
+      `verdict mode needs two positive bundle figures; found ${String(input.bundle.reactKb)} and ${String(input.bundle.flexKb)}`,
+    );
+  }
   const bundleState =
     input.bundle.flexKb <= input.bundle.reactKb * (1 + RULE.bundle.guardPercent)
       ? ("ok" as const)
       : ("fail" as const);
   const compared = comparisons.filter((comparison) => comparison.comparable);
+  if (comparisons.length === 0) throw new ModeViolation("verdict mode measured no pair at all");
   // The hotspot is the pair that decides: the selected one when it has room,
-  // else the first judged pair, else the first measured pair. The rule returns
-  // `not-comparable` when none of them is judged.
-  const decidingPair = hotspot.room ? hotspot.hotspot : (compared[0] ?? comparisons[0]);
-  if (decidingPair === undefined) throw new ModeViolation("verdict mode measured no pair at all");
+  // else the first judged pair. When nothing is judged the input carries no
+  // hotspot, so the rule records `not-comparable` without naming a pair that
+  // took no part in the contest.
+  const decidingPair = hotspot.room ? hotspot.hotspot : (compared[0] ?? null);
   const verdict = applyRule({
-    hotspot: { fixtureFamily: decidingPair.fixtureFamily, metricFamily: decidingPair.metricFamily },
+    hotspot:
+      decidingPair === null
+        ? null
+        : { fixtureFamily: decidingPair.fixtureFamily, metricFamily: decidingPair.metricFamily },
     comparisons,
     bundle: input.bundle,
   });

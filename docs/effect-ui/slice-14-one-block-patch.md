@@ -79,15 +79,16 @@ Escape-hatch count: **3**, all in `infrastructure.ts`. No hard zero.
 Conditions on the pass, all carried:
 
 - this verdict committed with the corrected smoke line (**114.5**),
-- the `paintAt` tautology recorded and not cited,
+- the `paintAt` tautology removed, not merely recorded (round 8),
 - the `idsOf` throw replaced by an assertion that can fire,
 - `verdict.ts`'s I/O path named as the last untested piece.
 
 ## Changes after this verdict
 
-- The `paintAt > patchAt` assertion is replaced by `patchAt <= paintAt` plus the
-  text-presence assertion, with a comment saying why the strict comparison would
-  be vacuous.
+- The `paintAt > patchAt` assertion is removed outright (round 8): no comparison
+  between a mark and `performance.now()` in the same tick can fail. The
+  text-presence resolution is the paint evidence, and `patchAt >= foldAt`
+  orders the marks for this message.
 - `idsOf` now reads the surface's children rather than an attribute selector, so
   a wrapper without its id fails instead of being skipped.
 - `engine.ts` imports `BundleFigures` from `bundle-figures.ts`; one type.

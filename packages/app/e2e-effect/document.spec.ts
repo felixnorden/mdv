@@ -2,8 +2,10 @@
 /**
  * Slice 13's browser evidence: a replayed snapshot paints every block, in the
  * same order and with the same text as today's page, and the register's entries
- * price what the port does not paint yet. The affordance counts below also
- * carry `divergence-debts.md`'s entries, so the debt stays visible.
+ * price what the port does not paint yet. The affordance counts below carry the
+ * register's two entries and the two debts whose assertion needs no new
+ * fixture (`block-action-cluster`, `markdown-link-click`); the other five stay
+ * in `divergence-debts.md` until their slice adds the fixture they price.
  *
  * The ported arm is opened through its own config (`playwright.effect.config.ts`),
  * outside `bun run check`.

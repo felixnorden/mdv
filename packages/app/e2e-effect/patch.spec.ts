@@ -49,12 +49,12 @@ test("a one-paragraph edit repaints the document and marks the patch", async ({ 
           requestAnimationFrame(() => resolve(true));
         }),
     );
-    // The observer runs before the edit, so the frame it reports is the frame
-    // that first paints the patched text: the mark window then brackets the
-    // paint instead of being read after it.
+    // The observer runs before the edit, so the frame it reports is the first
+    // one that shows the patched text: the text assertion is the paint evidence,
+    // and the marks are ordered inside it rather than read after it.
     const painted = page.evaluate(
       (previous: number) =>
-        new Promise<{ foldAt: number; patchAt: number; paintAt: number }>((resolve, reject) => {
+        new Promise<{ foldAt: number; patchAt: number }>((resolve, reject) => {
           const deadline = performance.now() + 15_000;
           const tick = (): void => {
             const text = document.querySelector("#preview-document")?.textContent ?? "";
@@ -66,7 +66,6 @@ test("a one-paragraph edit repaints the document and marks the patch", async ({ 
               resolve({
                 foldAt: folds.at(-1)?.startTime ?? -1,
                 patchAt: patches[previous]?.startTime ?? -1,
-                paintAt: performance.now(),
               });
               return;
             }
@@ -88,12 +87,12 @@ test("a one-paragraph edit repaints the document and marks the patch", async ({ 
 
     const measured = await painted;
     expect(measured.foldAt).toBeGreaterThan(0);
-    // The fold's mark precedes the edge's mark for this message; the paint is
-    // the frame that resolution observed, which the text assertion above pins.
-    // A `paintAt > patchAt` check would be true of any mark ever read and is
-    // deliberately not asserted.
+    // The fold's mark precedes the edge's mark for this message. No paint
+    // comparison is asserted: a mark's `startTime` can never exceed
+    // `performance.now()` in the tick that reads it, and such a check would
+    // pass for any mark ever read. The text assertion above is the paint
+    // evidence.
     expect(measured.patchAt).toBeGreaterThanOrEqual(measured.foldAt);
-    expect(measured.patchAt).toBeLessThanOrEqual(measured.paintAt);
 
     const after = await idsOf(page);
     // The document grew by one block and kept every earlier block in place.

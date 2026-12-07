@@ -11,8 +11,9 @@ cannot drift away from the browser suites, and no row can be invented here: an e
 behind an existing assertion first. Whitespace carries no meaning in a quote.
 
 A row is a target for both arms. A row that needs a session — the heading, the file line, the tab's
-name — is met on the ported page when the session arrives; the frame this slice mounts owns the
-regions and states below, and the selected region inside it stays empty until a surface lands.
+name — is met on the ported page when the session arrives; the frame owns the regions and states
+below, and the selected region inside it paints the block list from the replayed document (slice
+13).
 
 | region              | selector                      | expectation                                                                  | assertion                                                                                         | source                    |
 | ------------------- | ----------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------- |

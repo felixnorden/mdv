@@ -14,11 +14,13 @@ import { bootPorted } from "./gate.ts";
 import { byId, showNotice } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
 import { connectPort } from "./socket.ts";
-// The frame is the page, so it paints from the page's own sheets: the framework
-// layer first, then the app rules that alias it. Math's sheet arrives with the
-// document it belongs to.
+// The frame is the page, so it paints from the page's own sheets, in today's
+// order: the framework layer, the math sheet the markup needs, then the app
+// rules that alias both. `page-sheets.test.ts` holds the two entries to it.
 // oxlint-disable-next-line import/no-unassigned-import
 import "../daisyui.css";
+// oxlint-disable-next-line import/no-unassigned-import
+import "katex/dist/katex.min.css";
 // oxlint-disable-next-line import/no-unassigned-import
 import "../styles.css";
 
