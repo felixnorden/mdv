@@ -161,3 +161,46 @@ test("an unexpanded mention prints its reason while the pointer rests on it", as
     copy.stop();
   }
 });
+
+test("a box that outgrows the column becomes a labelled tab stop", async ({ page }) => {
+  const copy = copyFixture("fixtures/wide-fence.md");
+  const server = await startPreview(copy.file);
+
+  try {
+    // The facts a keyboard reader depends on: whether the box can take focus,
+    // what it is called, and that the name is the same in both arms.
+    const boxesAt = async (url: string) => {
+      const reading = await page.context().newPage();
+      await reading.goto(url);
+      await reading.waitForSelector("#preview-document pre");
+      // The measurement runs after the first paint, so the marker is awaited.
+      await reading.waitForSelector("pre[data-mdv-scroll]");
+      const facts = await reading.evaluate(() =>
+        [...document.querySelectorAll("#preview-document pre")].map((node) => ({
+          scroll: node.getAttribute("data-mdv-scroll"),
+          tabIndex: node.getAttribute("tabindex"),
+          role: node.getAttribute("role"),
+          label: node.getAttribute("aria-label"),
+          wide: node.scrollWidth > node.clientWidth + 1,
+        })),
+      );
+      await reading.close();
+      return facts;
+    };
+
+    const react = await boxesAt(server.url);
+    const ported = await boxesAt(new URL("effect/index.html?arm=effect", server.url).href);
+
+    // The wide fence justifies the stop; the short one keeps none.
+    expect(react).toEqual([
+      { scroll: "true", tabIndex: "0", role: "group", label: "Code block", wide: true },
+      // The renderer already gives a fence a programmatic stop; the marker adds
+      // the name and the role, and leaves the authored attribute alone.
+      { scroll: null, tabIndex: "0", role: null, label: null, wide: false },
+    ]);
+    expect(ported).toEqual(react);
+  } finally {
+    await server.stop();
+    copy.stop();
+  }
+});

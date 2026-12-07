@@ -44,9 +44,10 @@ describe("the imperative-DOM role", () => {
       "root-axes",
       "link-intent",
       "tooltip",
+      "scroll-box",
     ]);
-    // Nine roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(9);
+    // Ten roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(10);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -149,11 +150,11 @@ describe("the divergence register", () => {
   it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
     const debts = parseDebts(debtsSource());
 
-    // Four debts and one scope line: the count is a record, not a description.
-    // `line-numbers`, `markdown-link-click` and `mention-tooltip` left this
-    // table when slice 15e paid them; a row that returns without a decisions
-    // entry fails here.
-    expect(debts).toHaveLength(4);
+    // Three debts and one scope line: the count is a record, not a description.
+    // `line-numbers`, `markdown-link-click`, `mention-tooltip` and
+    // `scrollable-fence` left this table when slice 15e paid them; a row that
+    // returns without a decisions entry fails here.
+    expect(debts).toHaveLength(3);
     expect(debtsValid(debts)).toEqual({ ok: true, entries: debts });
     // A debt names the slice that pays it; an unnamed owner is how a debt rots.
     for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);

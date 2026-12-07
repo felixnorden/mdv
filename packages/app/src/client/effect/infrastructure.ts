@@ -51,6 +51,10 @@ export const infrastructureItems = () =>
       role: "tooltip",
       purpose: "reveal an unexpanded mention's reason while the pointer rests on it",
     },
+    {
+      role: "scroll-box",
+      purpose: "a box that outgrows the column becomes a labelled tab stop, and gives it back",
+    },
   ] as const;
 
 export type InfrastructureItem = ReturnType<typeof infrastructureItems>[number];

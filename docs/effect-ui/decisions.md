@@ -370,6 +370,8 @@ Slice 15e pays the absences it inherits by implementing each one, then deleting
 its row in the same commit. This round records the payments as they land; its
 list grows with the slice.
 
-| Payment               | What the change does                                                                                       | The price it replaces                                                                          |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `markdown-link-click` | One document listener cancels a `data-mdv-link="markdown"` click and carries the href on the page's socket | `pathname.startsWith("/local/")`, which asserted the port navigated; now both pages hold still |
+| Payment               | What the change does                                                                                              | The price it replaces                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `markdown-link-click` | One document listener cancels a `data-mdv-link="markdown"` click and carries the href on the page's socket        | `pathname.startsWith("/local/")`, which asserted the port navigated; now both pages hold still   |
+| `mention-tooltip`     | One listener pair on the reading surface sets and clears `data-shown` on the anchor's node, with Escape dismissal | `count()).toBe(0)`, which asserted the reason never showed; now both pages show and clear it     |
+| `scrollable-fence`    | The entry runs today's own `installScrollableBlocks` on the reading surface; a wide-fence fixture prices it       | `count()).toBe(0)`, which asserted no box was marked; now both pages mark, name and unmark alike |

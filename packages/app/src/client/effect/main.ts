@@ -11,6 +11,7 @@ import { Effect, Scope } from "effect";
 
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
+import { installScrollableBlocks } from "../controls.ts";
 import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
 import { byId, installLinkIntent, installTooltipReveal, showNotice } from "./infrastructure.ts";
@@ -85,7 +86,12 @@ const mountPage = (target: HTMLElement): void => {
     // The mention's reason is shown where the pointer rests, as today's page
     // shows it: a decoration on the reading surface, not a control.
     const surface = byId(document, "preview-document");
-    if (surface !== null) installTooltipReveal(document, surface);
+    if (surface !== null) {
+      installTooltipReveal(document, surface);
+      // A box that outgrows the column becomes a labelled tab stop, and gives
+      // the stop back when it fits again: today's own rule, reused.
+      installScrollableBlocks(surface);
+    }
     return socket;
   });
   page.pipe(Scope.provide(pageScope), Effect.runFork);
