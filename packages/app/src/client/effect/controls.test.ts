@@ -46,14 +46,14 @@ const Probe = Html.component({
       iconButton(h, {
         label: "Settings",
         title: "Settings",
-        children: h.span.attr("data-icon", "settings").children("⚙"),
+        children: [h.span.attr("data-icon", "settings").children("⚙")],
         on: Pressed.Settings(),
       }),
       // A toggle states its state; a plain action has no attribute at all.
       iconButton(h, {
         label: "Line numbers",
         pressed: true,
-        children: h.span.attr("data-icon", "numbers").children("#"),
+        children: [h.span.attr("data-icon", "numbers").children("#")],
         on: Pressed.Settings(),
       }),
     ),

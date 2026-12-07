@@ -7,9 +7,10 @@
  * exactly never.
  */
 import { Effect, Schema, type Scope } from "effect";
-import { Head, Renderer, UiSchema } from "effect/ui";
+import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
+import { FrameMessage } from "./messages.ts";
 import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
 import {
   initPortModel,
@@ -34,24 +35,8 @@ export const PortModelSchema = Schema.Struct({
   document: Schema.Any,
 });
 
-/**
- * One decoded server message, or the connection that carries it. A session is
- * one of the messages, so it has no second path.
- */
-export const FrameMessage = UiSchema.TaggedEnum({
-  ConnectionOpened: {},
-  Received: { message: Schema.Any },
-  // The chrome's own messages: one panel slot, one modal sheet, two toggles.
-  InspectorToggled: {},
-  IssuesToggled: {},
-  ChromeClosed: {},
-  ExportOpened: {},
-  ExportDismissed: {},
-  LineNumbersToggled: {},
-  ModeToggled: {},
-});
-
-export type FrameMessage = typeof FrameMessage.Type;
+/** The message enum lives in its own module so a view can name one. */
+export { FrameMessage };
 
 export const Frame = Html.component({
   name: "PreviewFrame",

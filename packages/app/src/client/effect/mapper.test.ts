@@ -20,6 +20,7 @@ import type { HastElement, HastNode } from "../hast-tree.ts";
 import { nodeView } from "./mapper.ts";
 import { blockView } from "./view/blocks.ts";
 import { reactMarkup, tooltipMarkup } from "./mapper-cases.tsx";
+import { markupTree, testNode, type Tree } from "./markup-token.ts";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const Nothing = UiSchema.TaggedEnum({ Nothing: {} });
@@ -74,27 +75,6 @@ const mountShape = (
 const portShape = async (node: HastNode): Promise<Shape> =>
   (await mountShape((h) => nodeView(h, node))).shape;
 
-/** One node of either arm, flattened to the same shape for comparison. */
-type Tree = {
-  readonly tag: string;
-  readonly attrs: Record<string, string>;
-  readonly children: readonly Tree[];
-};
-
-const testNode = (node: TestHost.TestNode): Tree | null => {
-  if (node._tag === "Text")
-    return node.text.trim() === ""
-      ? null
-      : { tag: "#text", attrs: { text: node.text }, children: [] };
-  return {
-    tag: node.tag,
-    attrs: Object.fromEntries(
-      Object.entries(node.attrs).filter(([, value]) => value !== undefined) as [string, string][],
-    ),
-    children: node.children.map(testNode).filter((child): child is Tree => child !== null),
-  };
-};
-
 /** The whole ported subtree, as the host paints it. */
 const portTree = (node: HastNode): Promise<Tree> =>
   Effect.runPromise(
@@ -108,60 +88,6 @@ const portTree = (node: HastNode): Promise<Tree> =>
       return testNode(mounted) as Tree;
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())) as Effect.Effect<Tree>,
   );
-
-/** The same subtree, read from React's own markup with a small tokenizer. */
-const reactTree = (node: HastNode): Tree => {
-  const markup = reactMarkup(node);
-  let index = 0;
-
-  // No entity decoding: the cases below carry no escaped `&`, `<` or `"`.
-  const readAttrs = (source: string): Record<string, string> => {
-    const attrs: Record<string, string> = {};
-    const pattern = /([a-zA-Z-:]+)="([^"]*)"/gu;
-    let match = pattern.exec(source);
-    while (match !== null) {
-      attrs[match[1]] = match[2];
-      match = pattern.exec(source);
-    }
-    return attrs;
-  };
-
-  const readNode = (): Tree => {
-    if (markup.startsWith("<!--", index)) {
-      index = markup.indexOf("-->", index) + 3;
-      return readNode();
-    }
-    if (markup[index] !== "<") {
-      const end = markup.indexOf("<", index);
-      const value = markup.slice(index, end === -1 ? undefined : end);
-      index = end === -1 ? markup.length : end;
-      return { tag: "#text", attrs: { text: value }, children: [] };
-    }
-    const close = markup.indexOf(">", index);
-    const open = markup.slice(index + 1, close);
-    index = close + 1;
-    const selfClosing = open.endsWith("/");
-    const space = open.search(/\s/u);
-    const tag = (space === -1 ? open : open.slice(0, space)).replace(/\/$/u, "");
-    const attrs = readAttrs(space === -1 ? "" : open.slice(space));
-    // React 19's image preload is not part of the element under test.
-    if (tag === "link") return readNode();
-    const children: Tree[] = [];
-    if (!selfClosing) {
-      while (index < markup.length && !markup.startsWith(`</${tag}>`, index)) {
-        children.push(readNode());
-      }
-      index += `</${tag}>`.length;
-    }
-    return {
-      tag,
-      attrs,
-      children: children.filter((child) => child.tag !== "#text" || child.attrs.text.trim() !== ""),
-    };
-  };
-
-  return readNode();
-};
 
 /** The React arm's own markup, read back as the same shape. */
 const reactShape = (node: HastNode): Shape => {
@@ -207,7 +133,7 @@ describe("the mapper against the React arm", () => {
     ]);
 
     const port = await portTree(node);
-    const react = reactTree(node);
+    const react = markupTree(reactMarkup(node));
     expect(port).toEqual(react);
     expect(port.tag).toBe("p");
     expect(port.children.map((child) => child.tag)).toEqual([
@@ -240,7 +166,7 @@ describe("the mapper against the React arm", () => {
     const link = element("a", { href: "notes/other.md", rel: "noreferrer" }, [text("other")]);
 
     const headingPort = await portTree(heading);
-    const headingReact = reactTree(heading);
+    const headingReact = markupTree(reactMarkup(heading));
     expect(headingReact.tag).toBe("h2");
     expect(headingPort).toEqual(headingReact);
 
@@ -258,7 +184,7 @@ describe("the mapper against the React arm", () => {
     ]);
 
     const port = await portTree(node);
-    const react = reactTree(node);
+    const react = markupTree(reactMarkup(node));
     expect(port).toEqual(react);
     expect(port.attrs["class"]).toBe("shiki mdv-code");
     expect(port.attrs["class"]).toBe(react.attrs["class"]);
@@ -276,11 +202,11 @@ describe("the mapper against the React arm", () => {
     ]);
     const image = element("img", { src: "images/pixel.png", alt: "a pixel" });
 
-    expect(await portTree(math)).toEqual(reactTree(math));
+    expect(await portTree(math)).toEqual(markupTree(reactMarkup(math)));
     const mathPort = await portTree(math);
     expect(mathPort.attrs["aria-hidden"]).toBe("true");
 
-    expect(await portTree(image)).toEqual(reactTree(image));
+    expect(await portTree(image)).toEqual(markupTree(reactMarkup(image)));
     const imagePort = await portTree(image);
     expect(imagePort.attrs["src"]).toBe("/local/images/pixel.png");
   });

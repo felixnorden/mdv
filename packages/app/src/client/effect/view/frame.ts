@@ -1,9 +1,9 @@
 // @effect-diagnostics unstableApiUsage:off
 // effect/ui is @stability unstable API: the frame is the ported arm's first markup.
 /**
- * The page frame the browser assertions pin: the shell, the toolbar's skip
- * link, identity and status region, the document frame with its banner, and the
- * reading surface, which holds the replayed document's block list.
+ * The page frame the browser assertions pin: the shell, the toolbar (its own
+ * module), the document frame with its banner, and the reading surface, which
+ * holds the replayed document's block list.
  *
  * Classes are set with `attr("class", …)` rather than the builder's `class`,
  * so the design scan's class reader sees the ported sources and the daisyUI
@@ -11,51 +11,45 @@
  */
 import type { Html } from "effect/ui/html";
 
+import { diagnosticsView } from "../../diagnostics.ts";
+import { levelOf } from "../../diagnostics-level.ts";
 import { bannerSentence } from "../../export-copy.ts";
-import { bannerLandmark, skipLink, statusRegion } from "../controls.ts";
+import { bannerLandmark } from "../controls.ts";
+import { type FrameMessage } from "../messages.ts";
 import type { PortModel } from "../update.ts";
 import { blocksView } from "./blocks.ts";
+import { toolbarView } from "./toolbar.ts";
 
 /**
- * Generic over the message so one view fits the component that composes it: the
- * frame sends nothing yet, so nothing here names a message.
+ * The frame names the message because the toolbar sends one; the document half
+ * still paints from the replay alone.
  */
-export const frameView = <Msg>(h: Html.H<Msg>, port: PortModel) => {
+export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
   const { frame: model, document } = port;
+  // The issues trigger and, later, the card read one derivation: the reasons
+  // that did not expand, over the replayed order and the session's level.
+  const issues = diagnosticsView({
+    order: document.order,
+    blocks: document.blocks,
+    level: levelOf(document.session),
+  });
   return h.div
     .attr("class", "preview-shell")
     .attrs({
       // The shell's states, in today's spelling: the settings panel is the
       // inspector, the sheet yields to the page, and the rail's gutter stays off
-      // while no rail renders. The scheme is the prepaint script's attribute.
+      // while no rail renders.
       "data-inspector":
         model.states.chrome === "settings" && !model.states.exporting ? "open" : "closed",
       "data-export": model.states.exporting ? "open" : undefined,
       "data-outline": model.states.outline ? "on" : undefined,
-      "data-line-numbers": model.states.lineNumbers ? "on" : undefined,
-      "data-color-mode": model.states.mode,
     })
     .children(
-      // The page's one h1 is the toolbar's, and it is absent until a session
-      // names the document: today's page renders no empty heading slot.
-      h.header
-        .attr("class", "mdv-toolbar")
-        .attr("role", "banner")
-        .children(
-          skipLink(h),
-          h.div
-            .attr("class", "mdv-toolbar__group mdv-toolbar__identity")
-            .children(
-              model.identity.heading === null
-                ? null
-                : h.h1.attr("class", "preview-title").children(model.identity.heading),
-              model.identity.fileName === null
-                ? null
-                : h.span.attr("class", "preview-file-name").children(model.identity.fileName),
-            ),
-          // Inside the banner landmark, as today: the page's one live region.
-          statusRegion(h),
-        ),
+      toolbarView(h, {
+        model,
+        issues: issues.total,
+        inactive: model.states.exporting,
+      }),
       h.main
         .attrs({ id: "preview-main" })
         .attr("class", "preview-main")
@@ -71,7 +65,13 @@ export const frameView = <Msg>(h: Html.H<Msg>, port: PortModel) => {
             // programmatic focus stop; the blocks it holds paint from the
             // replayed document.
             h.article
-              .attrs({ id: "preview-document", tabindex: "-1" })
+              .attrs({
+                id: "preview-document",
+                tabindex: "-1",
+                // The sheet reads this attribute, so it sits on the surface as
+                // today, not on the shell.
+                "data-line-numbers": model.states.lineNumbers ? "on" : undefined,
+              })
               .attr("class", "preview-body")
               .children(...blocksView(h, document)),
           ),

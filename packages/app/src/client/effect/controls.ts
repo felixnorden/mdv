@@ -29,12 +29,18 @@ export const READING_SURFACE = "#preview-document";
 export type IconButtonOptions<Msg> = {
   /** The accessible name: an icon-only button has no text name. */
   readonly label: string;
-  /** The visible node, an icon the caller owns: the adapter never draws one. */
-  readonly children: View.Content<Msg>;
+  /** The visible nodes, icons the caller owns: the adapter never draws one. */
+  readonly children: readonly (View.Content<Msg> | null)[];
   /** Absent for a plain action; a toggle states its state. */
   readonly pressed?: boolean | undefined;
   /** The native tooltip pointer users see. */
   readonly title?: string | undefined;
+  /** The panel this trigger opens, so the relation survives a closed panel. */
+  readonly controls?: string | undefined;
+  /** A disclosure states whether its panel is open. */
+  readonly expanded?: boolean | undefined;
+  /** The `data-*` hooks the browser assertions read. */
+  readonly data?: Readonly<Record<string, string>> | undefined;
   readonly on: Msg;
 };
 
@@ -52,8 +58,13 @@ export const iconButton = <Msg>(h: Html.H<Msg>, options: IconButtonOptions<Msg>)
       ...(options.pressed === undefined
         ? {}
         : { "aria-pressed": options.pressed ? "true" : "false" }),
+      ...(options.controls === undefined ? {} : { "aria-controls": options.controls }),
+      ...(options.expanded === undefined
+        ? {}
+        : { "aria-expanded": options.expanded ? "true" : "false" }),
+      ...options.data,
     })
-    .children(options.children);
+    .children(...options.children);
 
 /**
  * The first tab stop: a keyboard reader leaves the chrome without tabbing it.

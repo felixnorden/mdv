@@ -11,7 +11,7 @@ import {
   reasonScope,
 } from "@mdv/core/protocol";
 
-import { readTree, type HastChildren, type HastElement } from "./hast.tsx";
+import { readTree, type HastChildren, type HastElement } from "./hast-tree.ts";
 
 /** One reason line: every occurrence of that reason in the document. */
 export type DiagnosticsLine = {

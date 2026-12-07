@@ -15,13 +15,13 @@ export type ToolbarProps = {
   /** The file name line, when the session shows it. */
   readonly fileName: string | null;
   /** The polite live region; `controls.ts` writes to this node. */
-  readonly statusRef?: RefObject<HTMLParagraphElement | null>;
+  readonly statusRef?: RefObject<HTMLParagraphElement | null> | undefined;
   /** Trailing-edge actions: the quick toggles and the inspector toggle. */
   readonly actions: ReactNode;
   /** The surface's one primary, shown only when the shell has something to open. */
-  readonly exportAction?: { readonly expanded: boolean; readonly onOpen: () => void };
+  readonly exportAction?: { readonly expanded: boolean; readonly onOpen: () => void } | undefined;
   /** True while a modal sheet owns the page, so the bar leaves the tab order. */
-  readonly inactive?: boolean;
+  readonly inactive?: boolean | undefined;
 };
 
 /**
