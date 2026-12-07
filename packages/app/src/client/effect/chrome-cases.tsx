@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type { DiagnosticsView } from "../diagnostics.ts";
 import type { Display } from "../display.ts";
 import { InspectorPanel } from "../inspector.tsx";
 import type { PageThemeScheme } from "../page-theme.ts";
 import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../presets.ts";
-import { Inspector } from "../system/chrome.tsx";
+import { Inspector, IssuesCard } from "../system/chrome.tsx";
 import { Dropdown, Group, Segmented } from "../system/controls.tsx";
 import { WidthGlyph } from "../system/icons.tsx";
 import { DocumentToolbar } from "../toolbar.tsx";
@@ -94,6 +95,10 @@ export const dropdownMarkup = (testCase: {
       onChange={noop}
     />,
   );
+
+/** The React arm's own issues card, over the reasons the port derives. */
+export const issuesCardMarkup = (view: DiagnosticsView): string =>
+  renderToStaticMarkup(<IssuesCard open onDismiss={noop} view={view} />);
 
 /** The React arm's whole inspector, both groups, as the page draws it closed. */
 export const inspectorPanelMarkup = (testCase: {

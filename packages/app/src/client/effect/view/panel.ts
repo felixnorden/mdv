@@ -29,6 +29,9 @@ import { SCALE_GLYPHS, SCALE_LABELS, WIDTH_GLYPHS, WIDTH_LABELS } from "../../pr
 import { optionsForMode } from "../../display.ts";
 import { pageThemesFor } from "../../page-theme.ts";
 import { SCALE_PRESETS, WIDTH_PRESETS } from "../../view-presets.ts";
+import { reasonPhrase } from "@mdv/core/protocol";
+
+import type { DiagnosticsView } from "../../diagnostics.ts";
 import { glyph, widthGlyph } from "./icons.ts";
 import { LayerWatch, MenuTrigger } from "./layers.ts";
 
@@ -37,6 +40,11 @@ export const PANEL_ID = "preview-panel";
 export const PANEL_TITLE_ID = "preview-panel-title";
 export const APPEARANCE_GROUP_ID = "preview-panel-appearance";
 export const READING_GROUP_ID = "preview-panel-reading";
+
+/** The issues card's own ids, and the trigger that dismisses back to it. */
+export const ISSUES_ID = "preview-issues";
+export const ISSUES_TITLE_ID = "preview-issues-title";
+export const ISSUES_TOGGLE = "[data-issues-toggle]";
 
 /** The trigger a dismissed settings panel returns focus to. */
 export const INSPECTOR_TOGGLE = "[data-inspector-toggle]";
@@ -165,6 +173,38 @@ export const panelView = (h: Html.H<FrameMessage>, input: { readonly model: Mode
     children: [appearanceGroup(h, input.model), readingGroup(h, input.model)],
   });
 
+/** The issues card's lines, in today's order and words, from one derivation. */
+const issueLines = (h: Html.H<FrameMessage>, view: DiagnosticsView) => [
+  ...view.documentLines.map((line) =>
+    h.p.attr("class", "mdv-issues__line").children(`${reasonPhrase(line.reason, line.known)}.`),
+  ),
+  ...view.lines.map((line) =>
+    h.p
+      .attr("class", "mdv-issues__line")
+      .children(`${reasonPhrase(line.reason)} (${String(line.count)})`),
+  ),
+  ...view.identityLines.map((line) =>
+    h.p
+      .attr("class", "mdv-issues__line")
+      .children(`${line.raw} (${line.kind}): ${reasonPhrase(line.reason)}.`),
+  ),
+];
+
+/** The issues card: the same panel recipe under its own heading and trigger. */
+export const issuesCardView = (
+  h: Html.H<FrameMessage>,
+  input: { readonly model: Model; readonly view: DiagnosticsView },
+) =>
+  panelShell(h, {
+    open: issuesOpen(input.model),
+    kind: "issues",
+    id: ISSUES_ID,
+    title: "Issues",
+    titleId: ISSUES_TITLE_ID,
+    trigger: ISSUES_TOGGLE,
+    children: issueLines(h, input.view),
+  });
+
 /**
  * The panel's frame alone: the dialog, its head and its close control. Split
  * from the groups so a test can compare the frame against React's own with no
@@ -228,3 +268,7 @@ export const panelShell = (
 /** What the panel reads, so the frame paints it in today's order: last child. */
 export const panelOpen = (model: Model): boolean =>
   model.states.chrome === "settings" && !model.states.exporting;
+
+/** The issues card is open under the same one-slot rule as the panel. */
+export const issuesOpen = (model: Model): boolean =>
+  model.states.chrome === "issues" && !model.states.exporting;

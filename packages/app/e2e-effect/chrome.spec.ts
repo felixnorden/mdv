@@ -400,3 +400,101 @@ test("the panel's one dismissal closes it the same way on both pages", async ({ 
     copy.stop();
   }
 });
+
+/** One page's issues card: its trigger, its structure and where Escape leaves focus. */
+type IssuesFacts = {
+  readonly triggerName: string | null;
+  readonly controls: string | null;
+  readonly expandedBefore: string | null;
+  readonly expandedAfter: string | null;
+  readonly cardId: string | null;
+  readonly role: string | null;
+  readonly heading: string | null;
+  readonly labelledBy: string | null;
+  readonly lineClass: string | null;
+  readonly lines: readonly string[];
+  readonly count: number;
+  readonly focusAfterEscape: string;
+};
+
+const issuesFactsOf = async (target: Page, url: string): Promise<IssuesFacts> => {
+  await target.goto(url);
+  await target.waitForSelector("[data-block-id]");
+
+  const trigger = target.getByRole("button", { name: "Issues, 3", exact: true });
+  await expect(trigger).toHaveAttribute("aria-controls", "preview-issues");
+  const expandedBefore = await trigger.getAttribute("aria-expanded");
+  await trigger.focus();
+  await target.keyboard.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const expandedAfter = await trigger.getAttribute("aria-expanded");
+
+  const card = target.locator("#preview-issues");
+  await expect(card).toBeVisible();
+  const facts = await card.evaluate((node) => {
+    const named = node.getAttribute("aria-labelledby");
+    const label = named === null ? null : node.ownerDocument.getElementById(named);
+    const lines = [...node.querySelectorAll(".mdv-issues__line")];
+    return {
+      cardId: node.getAttribute("id"),
+      role: node.getAttribute("role"),
+      heading: label?.textContent ?? null,
+      labelledBy: named,
+      lineClass: lines[0]?.getAttribute("class") ?? null,
+      lines: lines.map((line) => line.textContent ?? ""),
+    };
+  });
+
+  await target.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  const focusAfterEscape = await focusKey(target);
+
+  return {
+    triggerName: await trigger.getAttribute("aria-label"),
+    controls: await trigger.getAttribute("aria-controls"),
+    expandedBefore,
+    expandedAfter,
+    ...facts,
+    count: facts.lines.reduce((total, line) => {
+      const match = /\((\d+)\)/u.exec(line);
+      return total + (match?.[1] === undefined ? 0 : Number(match[1]));
+    }, 0),
+    focusAfterEscape,
+  };
+};
+
+test("the issues card matches today's card, count and focus included", async ({ page }) => {
+  const fixture = copyFixture("fixtures/mentions-issues.md");
+  const server = await startPreview(fixture.file, { env: { DISCORD_TOKEN: "" } });
+  const today = await page.context().newPage();
+
+  try {
+    const ported = await issuesFactsOf(page, portedUrl(server.url));
+    const react = await issuesFactsOf(today, new URL("index.html", server.url).href);
+
+    // The same trigger, the same card, the same words and the same return.
+    expect(ported.triggerName).toBe(react.triggerName);
+    expect(ported.triggerName).toBe("Issues, 3");
+    expect(ported.controls).toBe(react.controls);
+    expect(ported.expandedBefore).toBe(react.expandedBefore);
+    expect(ported.expandedAfter).toBe("true");
+    expect(ported.cardId).toBe(react.cardId);
+    expect(ported.role).toBe("dialog");
+    expect(ported.heading).toBe(react.heading);
+    expect(ported.heading).toBe("Issues");
+    // The heading names the card, in both trees.
+    expect(ported.labelledBy).not.toBeNull();
+    expect(ported.lineClass).toBe(react.lineClass);
+    expect(ported.lines).toEqual(react.lines);
+    expect(ported.lines).toEqual(["DISCORD_TOKEN is not set (3)"]);
+    expect(ported.count).toBe(react.count);
+    expect(ported.count).toBe(3);
+    expect(ported.focusAfterEscape).toBe(react.focusAfterEscape);
+    expect(ported.focusAfterEscape.startsWith("Issues, 3")).toBe(true);
+  } finally {
+    await today.close();
+    await server.stop();
+    fixture.stop();
+  }
+});

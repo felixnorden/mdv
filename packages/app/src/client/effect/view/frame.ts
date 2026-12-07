@@ -20,7 +20,7 @@ import { type FrameMessage } from "../messages.ts";
 import type { PreviewState } from "../../store.ts";
 import type { PortModel } from "../update.ts";
 import { blocksView } from "./blocks.ts";
-import { panelView } from "./panel.ts";
+import { issuesCardView, panelView } from "./panel.ts";
 import { toolbarView } from "./toolbar.ts";
 
 /**
@@ -56,8 +56,10 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
         issues: issues.total,
         inactive: model.states.exporting,
       }),
-      // The panel sits under the toolbar in today's DOM, hidden while closed.
+      // The panel sits under the toolbar in today's DOM, hidden while closed;
+      // the issues card follows it, under the same one-slot rule.
       panelView(h, { model }),
+      issuesCardView(h, { model, view: issues }),
       h.main
         .attrs({ id: "preview-main" })
         .attr("class", "preview-main")
