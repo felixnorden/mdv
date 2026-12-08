@@ -14,6 +14,7 @@ import { applyView } from "../axes.ts";
 import { LINE_NUMBERS_KEY, withTheme, type Display } from "../display.ts";
 import type { OutlineEntry } from "../outline-derive.ts";
 import { scrollToHeading, watchOutline } from "../outline-live.ts";
+import { CHROME_KEY, type ChromeState } from "../inspector-state.ts";
 import { THEME_MODE_KEY } from "../session.ts";
 import { COLOR_MODE_KEY, setPageTheme } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
@@ -163,6 +164,14 @@ export const writeAxesHere = (view: View): void =>
 
 export const writeLineNumbersHere = (on: boolean): void =>
   writeLineNumbers(on, window.sessionStorage);
+
+/** The page's vocabulary and this arm's, mapped once in each direction. */
+export const portChromeOf = (stored: ChromeState): "none" | "settings" | "issues" =>
+  stored === "nothing" ? "none" : stored;
+
+/** Today's page stores the open card; `none` is its `nothing`. */
+export const chromeChosenHere = (chrome: "none" | "settings" | "issues"): void =>
+  window.sessionStorage.setItem(CHROME_KEY, chrome === "none" ? "nothing" : chrome);
 
 /**
  * A mode toggle's two stored facts, as today's page writes them: the mode the

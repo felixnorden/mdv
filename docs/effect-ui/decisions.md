@@ -633,3 +633,30 @@ updated deliberately, not silenced.
 
 Measured after the fix: `themes.spec.ts` **5 of 5 pass** on the ported page, and
 the theme group's four rows are closed.
+
+## Round 23 — The stored card, and the measuring method's own bug
+
+Four rows and a fifth closed by two small changes, and one lesson about the
+method I measure with.
+
+- **The open card is stored.** Today's page writes `preview-chrome` on every
+  toggle and every close, and reopens that card on a reload. The port wrote
+  nothing and always started closed, so `a11y.spec.ts:189` and `:412` (which
+  reload and expect the card back), `:547` (which asserts the stored value) and
+  `design-system.spec.ts:972` (which seeds the value before the document runs)
+  all failed. The port now reads the shared `readChromeState` at boot, takes the
+  value as a prop, and writes it from `WriteChrome` / `ChromeSettled`, mapping
+  the Model's `none` to the page's `nothing`.
+- **The measuring method kept a query in the address.** `a11y.spec.ts:405`
+  copies the heading's link and compares it with `new URL("#section-heading", url)`
+  built from the page's own address. The swap that serves the ported build at `/`
+  appended `?arm=effect` with `history.replaceState`, which is honest for the gate
+  and wrong for the copied link: the payload read
+  `…/?arm=effect#section-heading`. The swap now sets the flag **before** the
+  module script and clears it on `DOMContentLoaded`, which fires after the
+  deferred module has run: the gate still reads exactly `arm=effect`, and the page
+  under test sits at `/` with a clean address, as it will once React is deleted.
+
+Measured with the corrected swap, over `a11y.spec.ts`, `design-system.spec.ts`,
+`contrast.spec.ts`: **49 passed, 1 failed** — the remaining row is the design
+system's `?specimen` page.

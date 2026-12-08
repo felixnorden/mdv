@@ -17,5 +17,7 @@ export const frameProps = (overrides: Partial<FrameProps> = {}): FrameProps => (
   slots: { light: "mdv-light", dark: "mdv-dark" },
   code: { light: shippedDisplay.light.id, dark: shippedDisplay.dark.id },
   lineNumbers: false,
+  // A first visit has no card open; today's page stores the one it opens.
+  chrome: "none",
   ...overrides,
 });

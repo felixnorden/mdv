@@ -14,12 +14,14 @@ import { outlineOf } from "../outline-derive.ts";
 import {
   ApplySessionAppearance,
   ChooseCodeTheme,
+  ChromeSettled,
   ChoosePageTheme,
   FocusRailRow,
   FocusTrigger,
   PlaceMenu,
   ScrollHeading,
   WriteAxes,
+  WriteChrome,
   WriteLineNumbers,
   WriteMode,
   WriteSheets,
@@ -97,15 +99,27 @@ export const Frame = Html.component({
         }),
       );
     },
-    // The panel transitions are pure: a slot opens, and nothing outside the
-    // rendered tree changes, so there is no Command to issue.
-    InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
-    IssuesToggled: ($) => $.set(withPanelToggled($.model, "issues")),
+    // A slot opens, and today's page stores it: the write is the whole act, so
+    // a refused toggle costs neither a render nor a write.
+    InspectorToggled: ($) => {
+      const next = withPanelToggled($.model, "settings");
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(WriteChrome.make({ chrome: next.frame.states.chrome }));
+    },
+    IssuesToggled: ($) => {
+      const next = withPanelToggled($.model, "issues");
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(WriteChrome.make({ chrome: next.frame.states.chrome }));
+    },
     // Close returns focus to the panel's own trigger, as today's card does.
     ChromeClosed: ($) => {
       const selector = chromeTriggerOf($.model.frame.states.chrome);
       const next = withChromeClosed($.model);
-      return next === $.model ? $.set(next) : $.set(next).run(FocusTrigger.make({ selector }));
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(ChromeSettled.make({ chrome: next.frame.states.chrome, selector }));
     },
     // Escape, a press outside and focus leaving land here; the event decided
     // whether the layer still held focus, so that decision travels with it.
@@ -113,7 +127,12 @@ export const Frame = Html.component({
       const selector = chromeTriggerOf($.model.frame.states.chrome);
       const next = withChromeClosed($.model);
       if (next === $.model) return $.set(next);
-      return returnFocus ? $.set(next).run(FocusTrigger.make({ selector })) : $.set(next);
+      return $.set(next).run(
+        ChromeSettled.make({
+          chrome: next.frame.states.chrome,
+          selector: returnFocus ? selector : null,
+        }),
+      );
     },
     // The sheet's four intents. A format press and both ways out are pure Model
     // changes; Done is the same close, because this arm has nothing to write.

@@ -15,6 +15,8 @@ import { sheetLinks } from "../session.ts";
 import { sessionAppearance } from "../session-appearance.ts";
 import { installImageFallback, installScrollableBlocks } from "../controls.ts";
 import { readDisplay } from "../display.ts";
+import { readChromeState } from "../inspector-state.ts";
+import { portChromeOf } from "./infrastructure.ts";
 import { bootPorted } from "./gate.ts";
 import {
   byId,
@@ -92,6 +94,8 @@ const mountPage = (target: HTMLElement): void => {
         // the model takes its ids rather than reading storage again.
         code: { light: display.light.id, dark: display.dark.id },
         lineNumbers: booted.display.lineNumbers,
+        // The stored card is what a reload reopens, so the Model starts on it.
+        chrome: portChromeOf(readChromeState({ storage: window.sessionStorage })),
       },
     });
     // The socket lives as long as the page does: it is not tied to the mount.

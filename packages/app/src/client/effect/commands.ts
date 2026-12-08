@@ -26,6 +26,7 @@ import {
   scrollHeadingHere,
   writeAxesHere,
   writeLineNumbersHere,
+  chromeChosenHere,
   modeChosenHere,
   writeSheetsHere,
 } from "./infrastructure.ts";
@@ -70,6 +71,35 @@ export const WriteMode = Command.make(
     Effect.sync(() => {
       modeChosenHere(mode, configured);
       writeAxesHere(view);
+    }).pipe(Effect.as(Component.noop)),
+);
+
+/**
+ * The card a reader left open, stored under today's key so a reload reopens it.
+ * The Model's `none` is the page's `nothing`; the two cards keep their names.
+ */
+export const WriteChrome = Command.make(
+  "WriteChrome",
+  { args: { chrome: Schema.Literals(["none", "settings", "issues"]) } },
+  ({ chrome }) => Effect.sync(() => chromeChosenHere(chrome)).pipe(Effect.as(Component.noop)),
+);
+
+/**
+ * A card closed: the stored slot follows it, and focus returns to the trigger
+ * that owns it when the event asked. One act, as today's page performs it.
+ */
+export const ChromeSettled = Command.make(
+  "ChromeSettled",
+  {
+    args: {
+      chrome: Schema.Literals(["none", "settings", "issues"]),
+      selector: Schema.NullOr(Schema.String),
+    },
+  },
+  ({ chrome, selector }) =>
+    Effect.sync(() => {
+      chromeChosenHere(chrome);
+      if (selector !== null) focusSelectorHere(selector);
     }).pipe(Effect.as(Component.noop)),
 );
 

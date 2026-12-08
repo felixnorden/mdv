@@ -147,6 +147,8 @@ export const FramePropsSchema = Schema.Struct({
   code: SlotsSchema,
   // The display's own flag: a stored choice starts the page, not `false`.
   lineNumbers: Schema.Boolean,
+  // The card a reader left open: today's page reopens the same one on a reload.
+  chrome: Schema.Literals(PANELS),
 });
 
 export type FrameProps = {
@@ -161,6 +163,7 @@ export type FrameProps = {
   readonly slots: PageThemeSlots;
   readonly code: PageThemeSlots;
   readonly lineNumbers: boolean;
+  readonly chrome: "none" | "settings" | "issues";
 };
 
 /** Everything the page paints from before a message changes it. */
@@ -277,7 +280,7 @@ export const initModel = (props: FrameProps): Model => ({
   rail: { active: null, focused: null },
   identity: identityOf(props.session, null),
   states: {
-    chrome: "none",
+    chrome: props.chrome,
     exporting: false,
     lineNumbers: props.lineNumbers,
   },
