@@ -5,9 +5,9 @@ port could be measured (`docs/effect-ui/divergence-debts.md`), and the human has
 now asked for both to be built instead of recorded as losses. This slice plans
 them, and the design-system page at `?specimen` that the same instruction keeps.
 
-The gate is unchanged: `bun run check:a11y` on the ported page. Today it measures
-**108 of 131**; the 23 red rows are 19 diagram rows, 3 export rows and the
-specimen row.
+The gate is unchanged: today's `e2e-a11y` suite on the ported page, now run by the
+committed `bun run check:a11y:port` (see round 25). Today it measures **108 of
+131**; the 23 red rows are 19 diagram rows, 3 export rows and the specimen row.
 
 ## What the server already gives both arms
 

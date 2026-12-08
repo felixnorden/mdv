@@ -28,6 +28,32 @@ const rootScripts = scriptsOf(path.join(repoRoot, "package.json"));
 const appScripts = scriptsOf(path.join(appDir, "package.json"));
 const workflow = readFileSync(path.join(repoRoot, ".github/workflows/ci.yml"), "utf8");
 
+describe("the ported arm's a11y gate", () => {
+  it("is one committed script, and the root gate never reaches it", () => {
+    expect(rootScripts["check:a11y:port"]).toBe("bun scripts/check-a11y-port.ts");
+    expect(rootScripts.check).not.toContain("check:a11y:port");
+    for (const [name, script] of Object.entries(rootScripts)) {
+      if (name === "check:a11y:port") continue;
+      expect(script, name).not.toContain("check:a11y:port");
+    }
+  });
+
+  it("adds no CI job: it measures a decision, it does not gate a merge", () => {
+    expect(workflow).not.toContain("check:a11y:port");
+  });
+
+  it("serves the ported page at / behind the gate's own flag", () => {
+    // The rows compare the page's address and its stored state, so the swap must
+    // keep the address clean and still satisfy the gate exactly.
+    const script = readFileSync(path.join(repoRoot, "scripts/check-a11y-port.ts"), "utf8");
+    expect(script).toContain("location.pathname + ");
+    expect(script).toContain("DOMContentLoaded");
+    expect(script).toContain("playwright.a11y.config.ts");
+    // A run that throws must put the React page back.
+    expect(script).toContain("finally {");
+  });
+});
+
 describe("the ported arm's gate", () => {
   it("is its own script on both sides, so it can be run alone", () => {
     expect(appScripts["check:effect"]).toBe(

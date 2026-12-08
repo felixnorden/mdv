@@ -51,6 +51,7 @@
     "preview:effect": "bun packages/app/src/main.ts preview --arm effect",
     "bench:browser": "bun run --filter '@mdv/preview' bench:browser",
     "check:a11y": "bun run --filter '@mdv/preview' check:a11y",
+    "check:a11y:port": "bun scripts/check-a11y-port.ts",
     "check:effect": "bun run --filter '@mdv/preview' check:effect",
     "themes:generate": "bun scripts/generate-theme-sheets.ts",
     "editor:health": "bun scripts/editor-health.ts",

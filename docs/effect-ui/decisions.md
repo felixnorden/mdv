@@ -691,3 +691,33 @@ placement — and the port did the first two. `Received` now issues one command,
 Measured: `issues`, `restore`, `reconnect`, `scroll` and `scroll-sync` pass in
 full on the ported page; `reconnect` needed the cursor placement before its
 restart row could even scroll.
+
+## Round 25 — Two rulings: the anchor's frame, and a measurement anyone can repeat
+
+Both were the reviewer's to place, not mine, so both were asked and both were
+answered. They are recorded here with the numbers that justify them.
+
+**The patch anchor corrects one frame after the flush that paints the blocks.**
+Today's page corrects in a layout effect of the same commit. The port cannot: its
+Command runs after the root's flush, and the block list lands in the flush after
+that, so a measurement taken inside the command reads the old layout and finds a
+delta of zero. Measured both ways: correcting inside the command left 67.6 px of
+drift on a prepended paragraph; correcting on the next animation frame left 0.4 px,
+inside the page's own two-pixel budget. The rule is therefore part of the contract
+of this port — **same result, one frame later** — and the reason is the runtime's
+flush order, not a shortcut. A future runtime that can run a step after the child
+flush would let the port match the frame exactly; nothing else would change.
+
+**The deletion measurement is a committed script.** `scripts/check-a11y-port.ts`
+builds both pages, swaps the ported one in at `/`, sets the gate's flag before the
+module script, clears the address on `DOMContentLoaded`, runs today's `e2e-a11y`
+suite, and restores `dist/client/index.html` in a `finally`. `bun run
+check:a11y:port` reproduces the 108-of-131 figure, and later the 131 of 131.
+
+The two arrangements that make the number meaningful are both in the script, and
+both were learned the hard way: the ported page must sit at the address it will
+really have (a copied heading link reads `location.href`, and the stored card is
+keyed by origin), and the gate must see exactly `arm=effect` at the instant the
+module script evaluates. `check-effect.test.ts` now pins the script: it exists on
+both sides, the root `check` never chains it, no CI job runs it, and the script
+keeps the clean-address arrangement and the restore.
