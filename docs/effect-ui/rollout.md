@@ -210,3 +210,37 @@ is 7 ms lower than React's rather than higher. `pinned-document` did not finish
 inside the run's budget — 256 windows is about 27 minutes per fixture on this
 machine — and its heap path is document-bound (identical to the byte in the
 verdict run), so it was left unmeasured rather than reported from an assumption.
+
+## The deletion gate, measured
+
+Deleting React means the shipped page must pass the suite that describes it.
+Today's `e2e-a11y` was run against the ported entry — the built page swapped in
+as the default for the run, `dist/` only, restored afterwards — with a 15 s
+per-test timeout so the failures fail instead of waiting out 180 s:
+
+| suite target    | result                             |
+| --------------- | ---------------------------------- |
+| React's page    | 131 passed (1.4 min)               |
+| the ported page | **87 passed, 44 failed** (9.1 min) |
+
+The 44 rows, grouped, and what each group is:
+
+| rows | group                                                    | what it is                                                                       |
+| ---- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 19   | `diagrams.spec` 13, `diagram-theming.spec` 6             | the ruled-out `diagram-region` line: today's page draws SVG, the port never does |
+| 3    | `export-sheet.spec` 2, `export-comparison.spec` 1        | the ruled-out `export-generation` line: no file, no download, no print           |
+| 7    | `scroll-sync.spec`                                       | cursor placement and the editor's scroll protocol                                |
+| 7    | `a11y.spec` 4, `design-system.spec` 2, `contrast.spec` 1 | chrome a11y metadata, focus rings, composed colours                              |
+| 4    | `themes.spec` 2, `session-display.spec` 2                | a session frame's theme change does not repaint                                  |
+| 2    | `scroll.spec` 1, `restore.spec` 1                        | the scroll anchor and the restore handshake                                      |
+| 2    | `reconnect.spec` 1, `issues.spec` 1                      | recovery after a restart, the issues action                                      |
+
+**22 of the 44 are the two features the plan ruled out of scope**; the other 22
+are behaviour gaps, and they are the gate for the deletion. The target is 109 of
+131 — everything but the diagram and export rows.
+
+One gap is diagnosed to the assertion: with the ported page served, a session
+frame that changes the configured page theme leaves `html[data-theme]` at
+`mdv-dark` where today's page writes `catppuccin-mocha`. The port writes the axes
+on a reader's pick and at boot, and today's page re-derives them on every
+session; that single omission is four rows.
