@@ -26,6 +26,7 @@ import {
   scrollHeadingHere,
   writeAxesHere,
   writeLineNumbersHere,
+  modeChosenHere,
   writeSheetsHere,
 } from "./infrastructure.ts";
 import { FrameMessage } from "./messages.ts";
@@ -34,6 +35,42 @@ import { SlotsSchema, ViewSchema } from "./model.ts";
 /** The root's four axes and their two stored presets, in one write. */
 export const WriteAxes = Command.make("WriteAxes", { args: { view: ViewSchema } }, ({ view }) =>
   Effect.sync(() => writeAxesHere(view)).pipe(Effect.as(Component.noop)),
+);
+
+/**
+ * A session frame's appearance, written once: the four root axes move and the
+ * head's two code sheets follow the same answer. Today's page does both in the
+ * same effect, so one command keeps the order the page had.
+ */
+export const ApplySessionAppearance = Command.make(
+  "ApplySessionAppearance",
+  { args: { view: ViewSchema, ids: SlotsSchema, session: Schema.Any } },
+  ({ view, ids, session }) =>
+    Effect.sync(() => {
+      writeAxesHere(view);
+      const display = displayOf(ids);
+      if (display !== null) writeSheetsHere(sheetLinks(display, session));
+    }).pipe(Effect.as(Component.noop)),
+);
+
+/**
+ * The reader's mode toggle: the choice and its stamp are stored, and the root's
+ * axes follow in the same write, as today's page does in one handler.
+ */
+export const WriteMode = Command.make(
+  "WriteMode",
+  {
+    args: {
+      view: ViewSchema,
+      mode: Schema.Literals(["light", "dark"]),
+      configured: Schema.NullOr(Schema.String),
+    },
+  },
+  ({ view, mode, configured }) =>
+    Effect.sync(() => {
+      modeChosenHere(mode, configured);
+      writeAxesHere(view);
+    }).pipe(Effect.as(Component.noop)),
 );
 
 /** The display's one stored flag. */

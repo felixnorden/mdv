@@ -29,6 +29,7 @@ import {
   type MenuName,
   type Model,
   type Placement,
+  type SessionAppearance,
 } from "./model.ts";
 
 /** The whole ported Model: the painted frame, and the document behind it. */
@@ -122,13 +123,40 @@ export const withMessage = (
   model: PortModel,
   props: FrameProps,
   message: ServerMessage,
+  appearance: SessionAppearance | null = null,
 ): PortModel => {
   const document = applyServerMessage(model.document, message);
-  const frame = withAttempts(
+  const folded = withAttempts(
     document === model.document ? model.frame : fold(model.frame, props, document),
     null,
   );
+  // A session frame carries the appearance the entry resolved from it. Today's
+  // page re-derives the four axes on every session, so the fold applies the same
+  // answer here: one render, and the handler writes the root and the head.
+  const frame = appearance === null ? folded : withAppearance(folded, appearance);
   return document === model.document && frame === model.frame ? model : { document, frame };
+};
+
+/**
+ * The session's appearance, applied to the frame. It returns the frame it was
+ * given when all four facts already read that way, so a session frame that
+ * changed only the document costs no axis write.
+ */
+export const withAppearance = (frame: Model, appearance: SessionAppearance): Model => {
+  const unchanged =
+    frame.slots.light === appearance.slots.light &&
+    frame.slots.dark === appearance.slots.dark &&
+    frame.code.light === appearance.code.light &&
+    frame.code.dark === appearance.code.dark &&
+    frame.view.colorMode === appearance.colorMode &&
+    frame.view.pageTheme === appearance.pageTheme;
+  if (unchanged) return frame;
+  return {
+    ...frame,
+    slots: appearance.slots,
+    code: appearance.code,
+    view: { ...frame.view, colorMode: appearance.colorMode, pageTheme: appearance.pageTheme },
+  };
 };
 
 /**

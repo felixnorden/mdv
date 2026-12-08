@@ -288,6 +288,42 @@ describe("the chrome's states", () => {
   });
 });
 
+describe("a session frame's appearance", () => {
+  const props = frameProps();
+  const model = initPortModel(props);
+  const stale = { _tag: "patch", seq: 0, title: "Doc", upserts: [], removed: [] } as const;
+  const appearance = {
+    slots: { light: "catppuccin-latte", dark: "catppuccin-mocha" },
+    code: { light: "github-light", dark: "github-dark" },
+    colorMode: "dark",
+    pageTheme: "catppuccin-mocha",
+  } as const;
+
+  it("lands in the same render as the frame it came with", () => {
+    const next = withMessage(model, props, frameOf(stale), appearance);
+    expect(next.frame.slots).toEqual(appearance.slots);
+    expect(next.frame.code).toEqual(appearance.code);
+    expect(next.frame.view).toEqual({
+      ...model.frame.view,
+      colorMode: "dark",
+      pageTheme: "catppuccin-mocha",
+    });
+  });
+
+  it("costs no render when all four already read that way", () => {
+    const first = withMessage(model, props, frameOf(stale), appearance);
+    // A second frame with the same appearance returns the same Model, so the
+    // axes are not written again.
+    expect(withMessage(first, props, frameOf(stale), appearance)).toBe(first);
+  });
+
+  it("keeps the width and scale the reader chose", () => {
+    const wide = withMessage(model, props, frameOf(stale), appearance);
+    expect(wide.frame.view.width).toBe(model.frame.view.width);
+    expect(wide.frame.view.scale).toBe(model.frame.view.scale);
+  });
+});
+
 describe("the connection's two edges", () => {
   const props = frameProps();
   const model = initPortModel(props);

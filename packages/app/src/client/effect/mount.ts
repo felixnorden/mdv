@@ -12,6 +12,7 @@ import { BrowserHost, Html } from "effect/ui/html";
 
 import { outlineOf } from "../outline-derive.ts";
 import {
+  ApplySessionAppearance,
   ChooseCodeTheme,
   ChoosePageTheme,
   FocusRailRow,
@@ -20,6 +21,7 @@ import {
   ScrollHeading,
   WriteAxes,
   WriteLineNumbers,
+  WriteMode,
   WriteSheets,
 } from "./commands.ts";
 import { FrameMessage } from "./messages.ts";
@@ -80,7 +82,21 @@ export const Frame = Html.component({
     ConnectionClosed: ($) => $.set(withConnectionClosed($.model)),
     // The fold returns the previous Model object when the reducer kept the
     // document; the renderer decides what to do with that identity.
-    Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
+    // A session frame also carries the appearance the entry resolved from it.
+    // The fold applies it, and the root and the head follow in one write when
+    // either actually moved; a patch carries none and costs no write.
+    Received: ($, { message, appearance = null }) => {
+      const next = withMessage($.model, $.props, message, appearance);
+      if (next === $.model) return $.set(next);
+      if (appearance === null || next.frame === $.model.frame) return $.set(next);
+      return $.set(next).run(
+        ApplySessionAppearance.make({
+          view: next.frame.view,
+          ids: next.frame.code,
+          session: next.document.session,
+        }),
+      );
+    },
     // The panel transitions are pure: a slot opens, and nothing outside the
     // rendered tree changes, so there is no Command to issue.
     InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
@@ -116,9 +132,16 @@ export const Frame = Html.component({
     },
     ModeToggled: ($) => {
       const next = withModeToggled($.model);
-      return next === $.model
-        ? $.set(next)
-        : $.set(next).run(WriteAxes.make({ view: next.frame.view }));
+      if (next === $.model) return $.set(next);
+      // The choice is stored with the session mode it was made under, so the
+      // next load keeps it; today's page writes the same pair in its handler.
+      return $.set(next).run(
+        WriteMode.make({
+          view: next.frame.view,
+          mode: next.frame.view.colorMode,
+          configured: next.document.session?.themeMode ?? "system",
+        }),
+      );
     },
     PresetChanged: ($, { axis, value }) => {
       const next = withPresetChanged($.model, axis, value);

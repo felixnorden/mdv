@@ -12,6 +12,7 @@ import { Effect, Scope } from "effect";
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
 import { sheetLinks } from "../session.ts";
+import { sessionAppearance } from "../session-appearance.ts";
 import { installImageFallback, installScrollableBlocks } from "../controls.ts";
 import { readDisplay } from "../display.ts";
 import { bootPorted } from "./gate.ts";
@@ -94,10 +95,18 @@ const mountPage = (target: HTMLElement): void => {
       },
     });
     // The socket lives as long as the page does: it is not tied to the mount.
-    const socket = connectPort(root, {}, (message) => {
-      // A session names the configured sheets, so the head follows it.
-      if (message._tag === "session") writeThemeSheets(document, sheetLinks(display, message));
-    });
+    // A session names the configured themes, and today's page re-derives the
+    // four axes from it on every session frame: the appearance is resolved here,
+    // where storage and the media query live, and the fold takes it as data.
+    const socket = connectPort(root, {}, undefined, (message) =>
+      message._tag === "session"
+        ? sessionAppearance({
+            session: message,
+            storage: window.sessionStorage,
+            matchMedia: (query) => window.matchMedia(query),
+          })
+        : null,
+    );
     // The mention's reason is shown where the pointer rests, as today's page
     // shows it: a decoration on the reading surface, not a control.
     const surface = byId(document, "preview-document");

@@ -9,6 +9,7 @@
  */
 import type { ServerMessage } from "@mdv/core/protocol";
 
+import type { SessionAppearance } from "./model.ts";
 import { connectClient, type ClientSocket, type ConnectOptions } from "../socket.ts";
 import { FrameMessage, type FrameRoot } from "./mount.ts";
 
@@ -20,6 +21,12 @@ export const connectPort = (
   root: FrameRoot,
   options: Omit<ConnectOptions, "onClose" | "onMessage" | "onOpen"> = {},
   afterMessage?: (frame: ServerMessage) => void,
+  /**
+   * The appearance a frame resolves, if any. Read before the fold so the model
+   * takes it in the same render: a session that changed a theme must not paint
+   * once with the old one.
+   */
+  resolveAppearance?: (frame: ServerMessage) => SessionAppearance | null,
 ): ClientSocket =>
   connectClient({
     ...options,
@@ -30,7 +37,13 @@ export const connectPort = (
     onOpen: () => root.send(FrameMessage.ConnectionOpened()),
     onClose: () => root.send(FrameMessage.ConnectionClosed()),
     onMessage: (message: ServerMessage) => {
-      root.send(FrameMessage.Received({ message }));
+      const appearance = resolveAppearance?.(message) ?? null;
+      root.send(
+        FrameMessage.Received({
+          message,
+          ...(appearance === null ? {} : { appearance }),
+        }),
+      );
       // The frame is not the whole page: the head's sheets follow the session,
       // and the reading surface's own measurement follows the blocks.
       afterMessage?.(message);

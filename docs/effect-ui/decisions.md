@@ -571,3 +571,37 @@ app and core files. Three `missing-concurrency-option` warnings are the port's
 only trace — `Effect.all([fs.exists(a), fs.exists(b)])` runs two existence checks
 in sequence, which is one syscall of cost and not worth a concurrency option to
 say so.
+
+## Round 21 — A session frame repaints, and a mode toggle is remembered
+
+Two rows of the deletion gate are closed, found by running today's `e2e-a11y`
+against the ported page: a session frame that changes a theme left
+`html[data-theme]` at the old theme, and a mode toggle was never stored, so the
+pick did not survive a reload.
+
+- **The appearance rides with the frame.** `session-appearance.ts` is the rule
+  today's page applies in its session effect, written once: a configured member
+  of the session wins over a pick stamped under another default, the mode axis
+  resolves beside the pairs, and the code display follows the code pair. The
+  entry resolves it (storage and the media query live there), `Received` carries
+  it, and the fold applies it — one render, not two, because a frame that painted
+  with the old theme first would be a flash today's page does not have. When the
+  answer changes, `Received` runs `ApplySessionAppearance`, which writes the four
+  root axes and the head's two code sheets in the order today's page writes them.
+- **A mode toggle stores both facts.** Today's page writes the chosen mode and
+  the session mode it was chosen under; the port wrote neither. `WriteMode` now
+  writes the pair and the axes in one command. Without the stamp a pick made under
+  `theme.mode = light` is rejected by the next load's resolution, which is exactly
+  the reload row that failed.
+
+Measured: `session-display.spec.ts` passes entirely on the ported page (including
+the reload row); `themes.spec.ts` passes 4 of 5, and the remaining one is a
+different defect, recorded below.
+
+**Still open, diagnosed:** `themes.spec.ts:51` — choosing `light-plus` swaps the
+`light` sheet link to `/theme-sheets/light-plus.css` but the fences keep their
+computed background, and after a mode switch to dark the dark slot's option click
+does not land. The link swap is visible in the DOM, so the defect is in how the
+Sheet link's update reaches the cascade, and in the dropdown's dark-slot
+interaction. Next step, not a guess: reproduce both against React's page with the
+same probe and compare the DOM the two arms build.

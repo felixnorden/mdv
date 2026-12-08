@@ -9,7 +9,7 @@ import { EXPORT_FORMATS } from "@mdv/core/protocol";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 
-import { SlotsSchema } from "./model.ts";
+import { SessionAppearanceSchema, SlotsSchema } from "./model.ts";
 
 export const FrameMessage = UiSchema.TaggedEnum({
   ConnectionOpened: {},
@@ -17,7 +17,14 @@ export const FrameMessage = UiSchema.TaggedEnum({
   // and clears the count on the next frame. The counter is the arm's own state,
   // so the message carries nothing.
   ConnectionClosed: {},
-  Received: { message: Schema.Any },
+  // A session frame also carries the appearance the entry resolved from it:
+  // today's page re-derives the four axes on every session, and this is the
+  // same answer arriving as data so the fold needs no second render.
+  Received: {
+    message: Schema.Any,
+    // Absent when the entry had no session to resolve (a patch, a ready frame).
+    appearance: Schema.NullOr(SessionAppearanceSchema).pipe(Schema.optionalKey),
+  },
   // The chrome's own messages: one panel slot, one modal sheet, three toggles.
   InspectorToggled: {},
   IssuesToggled: {},

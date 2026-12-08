@@ -14,6 +14,7 @@ import { applyView } from "../axes.ts";
 import { LINE_NUMBERS_KEY, withTheme, type Display } from "../display.ts";
 import type { OutlineEntry } from "../outline-derive.ts";
 import { scrollToHeading, watchOutline } from "../outline-live.ts";
+import { THEME_MODE_KEY } from "../session.ts";
 import { COLOR_MODE_KEY, setPageTheme } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 import type { PageThemeScheme } from "../page-theme.ts";
@@ -162,6 +163,17 @@ export const writeAxesHere = (view: View): void =>
 
 export const writeLineNumbersHere = (on: boolean): void =>
   writeLineNumbers(on, window.sessionStorage);
+
+/**
+ * A mode toggle's two stored facts, as today's page writes them: the mode the
+ * reader chose, and the session mode it was chosen under. The second is the
+ * stamp the next load compares against, so a pick made under one configured
+ * default does not survive a session that sets another.
+ */
+export const modeChosenHere = (mode: PageThemeScheme, configured: string | null): void => {
+  window.sessionStorage.setItem(COLOR_MODE_KEY, mode);
+  window.sessionStorage.setItem(THEME_MODE_KEY, configured ?? "system");
+};
 
 /** The page's own slot writers, with the storage bound where the document is. */
 export const pageThemeChosen = (

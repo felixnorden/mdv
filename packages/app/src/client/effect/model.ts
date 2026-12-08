@@ -83,6 +83,20 @@ export const ViewSchema = Schema.Struct({
 /** One remembered theme id per scheme: the page pair, and the code pair. */
 export const SlotsSchema = Schema.Struct({ light: Schema.String, dark: Schema.String });
 
+/**
+ * The four facts a session frame re-resolves: the page pair, the code pair, the
+ * mode axis and the theme it names. The entry resolves them (it owns storage and
+ * the media query) and hands them over with the frame, so the fold stays pure.
+ */
+export const SessionAppearanceSchema = Schema.Struct({
+  slots: SlotsSchema,
+  code: SlotsSchema,
+  colorMode: Schema.Literals(SCHEMES),
+  pageTheme: Schema.String,
+});
+
+export type SessionAppearance = typeof SessionAppearanceSchema.Type;
+
 /** Where an open list sits, measured from its trigger's rect. */
 export const PlacementSchema = Schema.Struct({
   top: Schema.Finite,
