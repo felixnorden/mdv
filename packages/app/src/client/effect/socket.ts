@@ -27,6 +27,11 @@ export const connectPort = (
    * once with the old one.
    */
   resolveAppearance?: (frame: ServerMessage) => SessionAppearance | null,
+  /**
+   * Runs before the frame folds: a patch is measured here, so the correction
+   * after the paint compares the reader's block against where it now sits.
+   */
+  beforeMessage?: (frame: ServerMessage) => void,
 ): ClientSocket =>
   connectClient({
     ...options,
@@ -37,6 +42,7 @@ export const connectPort = (
     onOpen: () => root.send(FrameMessage.ConnectionOpened()),
     onClose: () => root.send(FrameMessage.ConnectionClosed()),
     onMessage: (message: ServerMessage) => {
+      beforeMessage?.(message);
       const appearance = resolveAppearance?.(message) ?? null;
       root.send(
         FrameMessage.Received({

@@ -660,3 +660,34 @@ method I measure with.
 Measured with the corrected swap, over `a11y.spec.ts`, `design-system.spec.ts`,
 `contrast.spec.ts`: **49 passed, 1 failed** — the remaining row is the design
 system's `?specimen` page.
+
+## Round 24 — The frame settles in one pass: card, anchor, cursor
+
+The remaining behaviour rows were not one feature but one missing _settle_ step.
+Today's page does five things when a frame arrives — the appearance, the head's
+sheets, the card that cannot stay open, the anchor correction, the cursor
+placement — and the port did the first two. `Received` now issues one command,
+`SettleFrame`, that writes all five, in the order the page paints them.
+
+- **The card cannot outlive its trigger.** When a patch clears the last reason,
+  today's page closes the issues card in an effect and focuses `.preview-body`,
+  because the trigger that would take focus back is gone. The fold does the same
+  and the command stores the closed card and moves focus.
+- **The patch anchor.** The socket measures the reader's block _before_ the frame
+  folds (`beforeMessage`), and the settle corrects the scroll after the paint.
+  The correction waits one frame on purpose: the Command runs after the root's
+  flush, and the block list lands in the next one, so measuring immediately reads
+  the old layout and finds a delta of zero. Measured: a prepended paragraph moved
+  the focused link 67.6 px before the fix, 0.4 px after — inside the page's own
+  two-pixel budget.
+- **The cursor placement.** `placeCursorHere` uses the shared `placement`,
+  `shouldPlace`, `isRestore` and `noteCursor` rules unchanged, with the page's own
+  measurements and its `prefers-reduced-motion` answer; a hand scroll pauses
+  placement until the next cursor, as today's page does.
+- **A restored page re-handshakes.** `pageshow` with `persisted` re-runs the
+  socket's handshake, so a back-forward restore re-reads the document instead of
+  keeping a dead connection.
+
+Measured: `issues`, `restore`, `reconnect`, `scroll` and `scroll-sync` pass in
+full on the ported page; `reconnect` needed the cursor placement before its
+restart row could even scroll.

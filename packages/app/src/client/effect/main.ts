@@ -16,7 +16,7 @@ import { sessionAppearance } from "../session-appearance.ts";
 import { installImageFallback, installScrollableBlocks } from "../controls.ts";
 import { readDisplay } from "../display.ts";
 import { readChromeState } from "../inspector-state.ts";
-import { portChromeOf } from "./infrastructure.ts";
+import { captureAnchorHere, installScrollWatching, portChromeOf } from "./infrastructure.ts";
 import { bootPorted } from "./gate.ts";
 import {
   byId,
@@ -102,15 +102,31 @@ const mountPage = (target: HTMLElement): void => {
     // A session names the configured themes, and today's page re-derives the
     // four axes from it on every session frame: the appearance is resolved here,
     // where storage and the media query live, and the fold takes it as data.
-    const socket = connectPort(root, {}, undefined, (message) =>
-      message._tag === "session"
-        ? sessionAppearance({
-            session: message,
-            storage: window.sessionStorage,
-            matchMedia: (query) => window.matchMedia(query),
-          })
-        : null,
+    installScrollWatching();
+    const socket = connectPort(
+      root,
+      {},
+      undefined,
+      (message) =>
+        message._tag === "session"
+          ? sessionAppearance({
+              session: message,
+              storage: window.sessionStorage,
+              matchMedia: (query) => window.matchMedia(query),
+            })
+          : null,
+      // A patch is measured before it folds, so the correction after the paint
+      // compares the reader's block against where it now sits.
+      (message) => {
+        if (message._tag === "patch") captureAnchorHere();
+      },
     );
+    // A page restored from the back-forward cache never re-mounts, so its
+    // socket runs the handshake again; today's page ignores the first,
+    // unreported `pageshow` and rehandshakes only on a reported restore.
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) socket.rehandshake();
+    });
     // The mention's reason is shown where the pointer rests, as today's page
     // shows it: a decoration on the reading surface, not a control.
     const surface = byId(document, "preview-document");

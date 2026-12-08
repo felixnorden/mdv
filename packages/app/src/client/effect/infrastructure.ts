@@ -13,6 +13,16 @@ import type { View } from "../axes.ts";
 import { applyView } from "../axes.ts";
 import { LINE_NUMBERS_KEY, withTheme, type Display } from "../display.ts";
 import type { OutlineEntry } from "../outline-derive.ts";
+import { captureAnchor, offsetsOf, restoreDelta, type ScrollAnchor } from "../scroll-anchor.ts";
+import {
+  handScroll,
+  idleSync,
+  isRestore,
+  noteCursor,
+  placement,
+  shouldPlace,
+  type ScrollMode,
+} from "../sync-scroll.ts";
 import { scrollToHeading, watchOutline } from "../outline-live.ts";
 import { CHROME_KEY, type ChromeState } from "../inspector-state.ts";
 import { THEME_MODE_KEY } from "../session.ts";
@@ -168,6 +178,97 @@ export const writeLineNumbersHere = (on: boolean): void =>
 /** The page's vocabulary and this arm's, mapped once in each direction. */
 export const portChromeOf = (stored: ChromeState): "none" | "settings" | "issues" =>
   stored === "nothing" ? "none" : stored;
+
+/**
+ * The patch anchor and the cursor sync, held exactly where today's page holds
+ * its refs: a patch is measured before it lands and corrected after, and a
+ * reader's own scroll pauses the cursor until the next one. Nothing here is
+ * Model state, because none of it is rendered.
+ */
+let pendingAnchor: ScrollAnchor | null = null;
+let syncState = idleSync;
+let quietUntil = 0;
+
+/** The reading surface the anchor and the cursor both measure. */
+const readingSurface = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>(".preview-body");
+
+/** One passive listener for the page's life: a hand scroll is not our scroll. */
+export const installScrollWatching = (): void => {
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (Date.now() < quietUntil) return;
+      syncState = handScroll(syncState);
+    },
+    { passive: true },
+  );
+};
+
+/** Before a patch folds: where every block sits, so the visible text holds. */
+export const captureAnchorHere = (): void => {
+  const element = readingSurface();
+  if (element === null) return;
+  const offsets = offsetsOf(element);
+  pendingAnchor = captureAnchor({ order: [...offsets.keys()], offsets });
+};
+
+/**
+ * The correction waits for the frame that paints the new blocks: today's page
+ * runs it in a layout effect of the same commit, and this arm's Command runs
+ * after the root's flush but the block list lands in the one after it. A frame
+ * later is still before the reader sees the shift.
+ */
+export const afterFrame = (run: () => void): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      run();
+      resolve();
+    });
+  });
+
+/** After the patch painted: the one correction native anchoring cannot make. */
+export const restoreAnchorHere = (): void => {
+  const anchor = pendingAnchor;
+  pendingAnchor = null;
+  const element = readingSurface();
+  if (anchor === null || element === null) return;
+  const delta = restoreDelta(anchor, offsetsOf(element));
+  if (delta === null || delta === 0) return;
+  window.scrollBy(0, delta);
+};
+
+/** The page's own placement rule, measured here and decided by the shared one. */
+export const placeCursorHere = (input: {
+  readonly blockId: string;
+  readonly fraction: number;
+  readonly seq: number;
+  readonly appliedSeq: number;
+  readonly mode: ScrollMode;
+  readonly smooth: boolean;
+}): void => {
+  if (!shouldPlace(syncState)) return;
+  const target = document.querySelector<HTMLElement>(`[data-block-id="${input.blockId}"]`);
+  if (target === null) return;
+  const rect = target.getBoundingClientRect();
+  const result = placement({
+    mode: input.mode,
+    blockTop: rect.top + window.scrollY,
+    blockHeight: rect.height,
+    viewportHeight: window.innerHeight,
+    fraction: input.fraction,
+    smooth: input.smooth,
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    seq: input.seq,
+    appliedSeq: input.appliedSeq,
+    restore: isRestore(syncState, input.seq),
+  });
+  syncState = noteCursor(syncState, input.seq);
+  if (result === null) return;
+  // Our own scroll events must not look like a hand scroll.
+  quietUntil = Date.now() + 600;
+  window.scrollTo({ top: result.top, behavior: result.behavior });
+};
 
 /** Today's page stores the open card; `none` is its `nothing`. */
 export const chromeChosenHere = (chrome: "none" | "settings" | "issues"): void =>

@@ -10,6 +10,8 @@
  */
 import type { ServerMessage } from "@mdv/core/protocol";
 
+import { diagnosticsView } from "../diagnostics.ts";
+import { levelOf } from "../diagnostics-level.ts";
 import { outlineOf } from "../outline-derive.ts";
 import {
   applyServerMessage,
@@ -180,6 +182,24 @@ export const withPanelToggled = (model: PortModel, panel: "settings" | "issues")
   if (states.exporting) return model;
   const chrome = states.chrome === panel ? "none" : panel;
   return chrome === states.chrome ? model : withStates(model, { ...states, chrome });
+};
+
+/**
+ * When the last reason clears, the issues action disappears and the card cannot
+ * stay: today's page closes it in an effect and focuses the reading surface,
+ * because the trigger that would take focus back is gone with it.
+ */
+export const withClearedIssues = (
+  model: PortModel,
+): { readonly model: PortModel; readonly cleared: boolean } => {
+  if (model.frame.states.chrome !== "issues") return { model, cleared: false };
+  const total = diagnosticsView({
+    order: model.document.order,
+    blocks: model.document.blocks,
+    level: levelOf(model.document.session),
+  }).total;
+  if (total > 0) return { model, cleared: false };
+  return { model: withChromeClosed(model), cleared: true };
 };
 
 /** Escape, the scrim or a close control: every one of them lands here. */

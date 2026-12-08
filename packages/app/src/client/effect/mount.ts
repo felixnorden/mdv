@@ -11,8 +11,10 @@ import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
 import { outlineOf } from "../outline-derive.ts";
+import type { ServerMessage } from "@mdv/core/protocol";
+import type { PreviewState } from "../store.ts";
 import {
-  ApplySessionAppearance,
+  SettleFrame,
   ChooseCodeTheme,
   ChromeSettled,
   ChoosePageTheme,
@@ -31,6 +33,7 @@ import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
 import {
   initPortModel,
   withChromeClosed,
+  withClearedIssues,
   withCodeThemeSet,
   withConnection,
   withConnectionClosed,
@@ -88,14 +91,24 @@ export const Frame = Html.component({
     // The fold applies it, and the root and the head follow in one write when
     // either actually moved; a patch carries none and costs no write.
     Received: ($, { message, appearance = null }) => {
-      const next = withMessage($.model, $.props, message, appearance);
-      if (next === $.model) return $.set(next);
-      if (appearance === null || next.frame === $.model.frame) return $.set(next);
+      const folded = withMessage($.model, $.props, message, appearance);
+      // A frame that cleared the last issue cannot leave the card open: its
+      // trigger is gone, so the card closes and focus falls to the reading.
+      const settled = withClearedIssues(folded);
+      const next = settled.model;
+      if (next === $.model && appearance === null) return $.set(next);
       return $.set(next).run(
-        ApplySessionAppearance.make({
+        SettleFrame.make({
           view: next.frame.view,
           ids: next.frame.code,
           session: next.document.session,
+          // Today's page only stores the card when its own rule closed it.
+          chrome: settled.cleared ? next.frame.states.chrome : null,
+          focus: settled.cleared ? ".preview-body" : null,
+          // A patch moved blocks above the reader, so the anchor corrects what
+          // native anchoring cannot; a cursor asks for one placement.
+          anchor: message._tag === "patch",
+          cursor: cursorPlacement(message, next.document),
         }),
       );
     },
@@ -290,6 +303,33 @@ export const mountFrame = (deps: {
  * A session, delivered rather than remounted: one message, one render, and the
  * container is never replaced. Other messages take the socket's own path.
  */
+/**
+ * The cursor a frame asks the page to place, as the shared rule's own inputs:
+ * the message's block and fraction, the document it was written against, and
+ * the session's preferences. Anything else is no placement at all.
+ */
+const cursorPlacement = (
+  message: ServerMessage,
+  document: PreviewState,
+): {
+  readonly blockId: string;
+  readonly fraction: number;
+  readonly seq: number;
+  readonly appliedSeq: number;
+  readonly mode: "middle" | "top" | "relative";
+  readonly smooth: boolean;
+} | null => {
+  if (message._tag !== "cursor") return null;
+  return {
+    blockId: message.blockId,
+    fraction: message.fraction,
+    seq: message.seq,
+    appliedSeq: document.lastSeq,
+    mode: document.session?.scrollMode ?? "middle",
+    smooth: document.session?.smoothScroll ?? true,
+  };
+};
+
 /** The toolbar trigger a panel returns focus to, by the slot it occupies. */
 const chromeTriggerOf = (chrome: PortModel["frame"]["states"]["chrome"]): string =>
   chrome === "issues" ? "[data-issues-toggle]" : INSPECTOR_TOGGLE;

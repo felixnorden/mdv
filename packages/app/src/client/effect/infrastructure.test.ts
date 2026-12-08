@@ -74,7 +74,7 @@ describe("the imperative-DOM role", () => {
     // today's `scrollToHeading`, the sheet's return focus reuses
     // `focusSelector`, and every listener is added rather than touching the
     // tree, so none adds a hit here.
-    expect(hits).toHaveLength(26);
+    expect(hits).toHaveLength(28);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }

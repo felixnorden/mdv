@@ -27,7 +27,10 @@ import {
   writeAxesHere,
   writeLineNumbersHere,
   chromeChosenHere,
+  afterFrame,
   modeChosenHere,
+  placeCursorHere,
+  restoreAnchorHere,
   writeSheetsHere,
 } from "./infrastructure.ts";
 import { FrameMessage } from "./messages.ts";
@@ -39,18 +42,46 @@ export const WriteAxes = Command.make("WriteAxes", { args: { view: ViewSchema } 
 );
 
 /**
- * A session frame's appearance, written once: the four root axes move and the
- * head's two code sheets follow the same answer. Today's page does both in the
- * same effect, so one command keeps the order the page had.
+ * A frame settled: the four root axes move, the head's two code sheets follow
+ * the same answer, and — when the frame cleared the last issue — the stored card
+ * closes and focus falls to the reading surface, because the trigger that owned
+ * it is gone. Today's page does all three in one pass over the new state.
  */
-export const ApplySessionAppearance = Command.make(
-  "ApplySessionAppearance",
-  { args: { view: ViewSchema, ids: SlotsSchema, session: Schema.Any } },
-  ({ view, ids, session }) =>
-    Effect.sync(() => {
+export const SettleFrame = Command.make(
+  "SettleFrame",
+  {
+    args: {
+      view: ViewSchema,
+      ids: SlotsSchema,
+      session: Schema.Any,
+      chrome: Schema.NullOr(Schema.Literals(["none", "settings", "issues"])),
+      focus: Schema.NullOr(Schema.String),
+      /** A patch: the visible text is corrected where it moved. */
+      anchor: Schema.Boolean,
+      /** A cursor: one placement, decided by the page's own rule. */
+      cursor: Schema.NullOr(
+        Schema.Struct({
+          blockId: Schema.String,
+          fraction: Schema.Finite,
+          seq: Schema.Finite,
+          appliedSeq: Schema.Finite,
+          mode: Schema.Literals(["middle", "top", "relative"]),
+          smooth: Schema.Boolean,
+        }),
+      ),
+    },
+  },
+  ({ view, ids, session, chrome, focus, anchor, cursor }) =>
+    Effect.gen(function* () {
       writeAxesHere(view);
       const display = displayOf(ids);
       if (display !== null) writeSheetsHere(sheetLinks(display, session));
+      if (chrome !== null) chromeChosenHere(chrome);
+      if (focus !== null) focusSelectorHere(focus);
+      // The blocks land in the flush after this one, so the measurement waits
+      // for the frame that paints them.
+      if (anchor) yield* Effect.promise(() => afterFrame(restoreAnchorHere));
+      if (cursor !== null) placeCursorHere(cursor);
     }).pipe(Effect.as(Component.noop)),
 );
 
