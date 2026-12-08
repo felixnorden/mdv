@@ -605,3 +605,31 @@ does not land. The link swap is visible in the DOM, so the defect is in how the
 Sheet link's update reaches the cascade, and in the dropdown's dark-slot
 interaction. Next step, not a guess: reproduce both against React's page with the
 same probe and compare the DOM the two arms build.
+
+## Round 22 — The press that closes the card closes it now
+
+`themes.spec.ts:51` failed because of a race no earlier probe could see, and the
+race is a real difference between the arms.
+
+Today's page writes the card's closed state **inside the press event**, so by the
+time a caller's click resolves, `html[…data-state]`, the panel's `hidden`
+attribute and the trigger's `aria-expanded` all read closed. The port folds the
+dismissal message and renders on the next flush, so the same caller reads the
+**open** state a few milliseconds after the press and then acts on it: the a11y
+helper `openPanel` sees `aria-expanded="true"`, skips its own click, and the card
+closes underneath it. The trigger it wanted was gone, and Playwright reported
+"element is not visible" for the rest of the test.
+
+Measured, with a sampler inside the page: the reopen window reads
+`exp=true state=open` at 7 ms and `exp=false state=closed` at 24 ms. The React arm
+reads closed at 0 ms.
+
+The fix is one write, in the place that already owns the dismissal: an outside
+press (and a focus move out of the card) closes the card's own attributes before
+the request is sent. The fold agrees on the next flush, so the write covers the
+gap and never disagrees with the Model for longer than one flush. A list is left
+to its owner, which unmounts it. `imperativeCalls` moves 23 → 26 and the pin is
+updated deliberately, not silenced.
+
+Measured after the fix: `themes.spec.ts` **5 of 5 pass** on the ported page, and
+the theme group's four rows are closed.

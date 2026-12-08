@@ -545,8 +545,22 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
     }
   };
 
+  /**
+   * The press that dismisses a card also closes it, here, inside the event:
+   * today's page writes the closed state as part of the press, while the port's
+   * render lands a frame later. The fold agrees on the next flush, so the write
+   * only covers the gap; a list is left to its owner, which unmounts it.
+   */
+  const closeNow = (): void => {
+    if (kind === "menu") return;
+    node.hidden = true;
+    node.setAttribute("data-state", "closed");
+    doc.querySelector<HTMLElement>(trigger)?.setAttribute("aria-expanded", "false");
+  };
+
   const onPointerDown = (event: PointerEvent): void => {
     if (inside(event.target)) return;
+    closeNow();
     onRequest({ type: "dismiss", returnFocus: false });
   };
 
@@ -554,6 +568,7 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
     const next = event.relatedTarget;
     if (next === null) return;
     if (inside(next)) return;
+    closeNow();
     onRequest({ type: "dismiss", returnFocus: false });
   };
 
