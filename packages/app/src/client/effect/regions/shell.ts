@@ -17,7 +17,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { CancelExport, WriteAxes, WriteSheets } from "../commands.ts";
+import { FollowLink, StartExport, WriteAxes, WriteSheets } from "../commands.ts";
 import { scrimView } from "../view/export.ts";
 import { shellView } from "../view/page.ts";
 import { dismissExport, ExportSheet } from "./export-sheet.ts";
@@ -46,6 +46,8 @@ export const ShellMessage = UiSchema.TaggedEnum({
   CodeArrived: {},
   // The tab's name follows the identity the toolbar paints.
   IdentityArrived: { title: Schema.String },
+  // A content action leaves the page; the Shell is the page's dispatcher.
+  LinkRequested: { href: Schema.String },
 });
 
 export type ShellMessage = typeof ShellMessage.Type;
@@ -88,6 +90,7 @@ export const Shell = Html.component({
   init: () => ({ title: "Preview" }),
   update: {
     IdentityArrived: ($, { title }) => $.set({ ...$.model, title }),
+    LinkRequested: ($, { href }) => $.set($.model).run(FollowLink.make({ href })),
     // A session re-resolves the four axes through the environment: the ingest
     // edge wrote that answer, and the page paints it in one pass, as today's
     // page does on every frame that names them.
@@ -109,12 +112,13 @@ export const Shell = Html.component({
     },
     CodeArrived: ($) =>
       $.set($.model).run(WriteSheets.make({ ids: $.reads.code, session: $.reads.session })),
-    // The scrim's press is the sheet's own dismissal rule, run by the page.
+    // The scrim's press is the sheet's own dismissal rule, run by the page: the
+    // job's `cancelling` flag is the request, and the sheet interrupts its run.
     ScrimDismissed: ($) => {
       const next = dismissExport($.reads.job);
       return $.set($.model).run(
         ExportJobKey.set(next.job),
-        ...(next.close ? [ExportSheetKey.set(false)] : [CancelExport.make({})]),
+        ...(next.close ? [ExportSheetKey.set(false)] : []),
       );
     },
   },
@@ -135,6 +139,9 @@ export const Shell = Html.component({
         ReadingSurface(h, {}),
         scrimView(h, { open: h.reads.sheet, on: onScrim }),
         ExportSheet(h, {}),
-      ] satisfies readonly (View.Content<ShellMessage, AtomRegistry.AtomRegistry> | null)[],
+      ] satisfies readonly (View.Content<
+        ShellMessage,
+        AtomRegistry.AtomRegistry | StartExport | FollowLink
+      > | null)[],
     }),
 });

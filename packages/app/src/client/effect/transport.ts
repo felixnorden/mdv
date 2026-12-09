@@ -11,7 +11,7 @@
  * with Done enabled. A version mismatch is a typed failure and the end of the
  * subscription, never a retry.
  */
-import { Context, Duration, Effect, Layer, Schedule, Stream } from "effect";
+import { Context, Duration, Effect, Layer, Match, Schedule, Stream } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
@@ -70,6 +70,11 @@ export const retrySchedule = Schedule.exponential(Duration.millis(250)).pipe(
   ),
 );
 
+/** The page's one client, as a service so two layers can share it. */
+class PageClientService extends Context.Service<PageClientService, PageClient>()(
+  "mdv/PageClient",
+) {}
+
 /** The page's transport, one method per member. */
 export class Transport extends Context.Service<
   Transport,
@@ -126,26 +131,92 @@ export const transportOf = (
 });
 
 /**
- * The production layer: one socket-backed protocol, one client, one scope. The
- * protocol's retry is the explicit ladder; a typed RPC failure is not a socket
- * error, so a mismatch never resubscribes.
+ * The one export conversation the sheet may run at a time. Its body is the
+ * export's stream read to the end, so the Command's own run is the lifetime: a
+ * cancel interrupts that run, and the RPC protocol cancels the request with it.
+ */
+export class ExportRun extends Context.Service<
+  ExportRun,
+  {
+    readonly start: (input: ExportInput) => Effect.Effect<void>;
+  }
+>()("mdv/ExportRun") {}
+
+/** The page's socket address: the same scheme rule the shared client applies. */
+export const transportUrl = (): string => {
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${location.host}/rpc`;
+};
+
+/**
+ * The frames the export stream carries are the page's own: a progress and one
+ * result fold like any other frame. A page error ends the stream as a typed
+ * failure, and the page prints its sentence. A transport failure is the edge's
+ * own write, so the run ends quietly.
+ */
+const foldExport = (
+  error: ErrorMessage | RpcClientError,
+  read: (message: ServerMessage) => void,
+): Effect.Effect<void> =>
+  Match.value(error).pipe(
+    Match.tag("error", (pageError: ErrorMessage) => Effect.sync(() => read(pageError))),
+    Match.orElse(() => Effect.void),
+  );
+
+/** The one export run from a client and the page's fold: the sheet's own Command. */
+export const exportRunOf = (
+  client: PageClient,
+  read: (message: ServerMessage) => void,
+): ExportRun["Service"] => ({
+  start: (input) =>
+    client.exportDocument(input).pipe(
+      Stream.runForEach((message) => Effect.sync(() => read(message))),
+      Effect.matchEffect({
+        onFailure: (error) => foldExport(error, read),
+        onSuccess: () => Effect.void,
+      }),
+    ),
+});
+
+/**
+ * The production layer: one socket-backed protocol, one client, and the page's
+ * one export run. A typed RPC failure is not a socket error, so a mismatch never
+ * resubscribes.
  */
 export const layerTransport = (options: {
   readonly url: string;
   readonly registry: AtomRegistry.AtomRegistry;
-}): Layer.Layer<Transport> =>
-  Layer.effect(
-    Transport,
-    Effect.gen(function* () {
-      const client = yield* makeClient();
-      return transportOf(client, { registry: options.registry });
-    }).pipe(
-      Effect.provide(
-        RpcClient.layerProtocolSocket({ retryPolicy: retrySchedule }).pipe(
-          Layer.provide(Socket.layerWebSocket(options.url)),
-          Layer.provide(RpcSerialization.layerJson),
-          Layer.provide(Socket.layerWebSocketConstructorGlobal),
-        ),
+  /** The ingest edge: export frames fold through it like any other frame. */
+  readonly read: (message: ServerMessage) => void;
+}): Layer.Layer<Transport | ExportRun> => {
+  // The two edges are the protocol's hooks: a connect and a close are the
+  // transport's, not a message's.
+  const edges = edgesFor(options.registry);
+  const hooks = Layer.succeed(RpcClient.ConnectionHooks, {
+    onConnect: Effect.sync(edges.onConnect),
+    onDisconnect: Effect.sync(edges.onDisconnect),
+  });
+
+  const client = Layer.effect(PageClientService, makeClient()).pipe(
+    Layer.provide(
+      RpcClient.layerProtocolSocket({ retryPolicy: retrySchedule }).pipe(
+        Layer.provide(Socket.layerWebSocket(options.url)),
+        Layer.provide(RpcSerialization.layerJson),
+        Layer.provide(Socket.layerWebSocketConstructorGlobal),
+        Layer.provide(hooks),
       ),
     ),
   );
+
+  const transport = Layer.effect(
+    Transport,
+    Effect.map(PageClientService, (page) => transportOf(page, { registry: options.registry })),
+  );
+
+  const exportRun = Layer.effect(
+    ExportRun,
+    Effect.map(PageClientService, (page) => exportRunOf(page, options.read)),
+  );
+
+  return Layer.merge(transport, exportRun).pipe(Layer.provide(client));
+};

@@ -77,8 +77,9 @@ describe("the imperative-DOM role", () => {
     // tree, so none adds a hit here. The diagram region adds one: the element
     // constructor a painted line needs, because the source's `hidden` write is
     // the shared `paint.ts`'s and the scan only reads this subtree. The
-    // export's announcement adds one: the polite region it clears again.
-    expect(hits).toHaveLength(30);
+    // export's announcement is the page's polite region now, written through
+    // the atom, so it adds no call here.
+    expect(hits).toHaveLength(29);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }

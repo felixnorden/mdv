@@ -34,6 +34,8 @@ const sentTags = (page: Page): string[] => {
   page.on("websocket", (socket) => {
     socket.on("framesent", (frame) => {
       const payload = JSON.parse(String(frame.payload)) as { readonly _tag?: unknown };
+      // The RPC protocol's keep-alive is not part of a handshake.
+      if (payload._tag === "Ping" || payload._tag === "Pong") return;
       if (typeof payload._tag === "string") tags.push(payload._tag);
     });
   });
@@ -55,16 +57,24 @@ test("SS-8: a reported restore re-runs the page's one handshake", async ({ page 
   try {
     await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
-    await expect.poll(() => tags).toEqual(["hello", "ack", "requestSnapshot"]);
+    // The two wires name the handshake differently: today's page sends its
+    // three frames, and the ported page opens one `document` request whose ack
+    // the protocol answers with. The contract is that the page runs it again on
+    // a reported restore, and not on an unreported one.
+    await expect.poll(() => tags.length).toBeGreaterThan(0);
+    const baseline = [...tags];
+    expect(baseline[0] === "hello" || baseline[0] === "Request").toBe(true);
+    expect(baseline.some((tag) => tag === "ack" || tag === "Ack")).toBe(true);
 
     await dispatchPageShow(page, false);
     await page.waitForTimeout(200);
-    expect(tags).toEqual(["hello", "ack", "requestSnapshot"]);
+    expect(tags).toEqual(baseline);
 
     await dispatchPageShow(page, true);
-    await expect
-      .poll(() => tags)
-      .toEqual(["hello", "ack", "requestSnapshot", "hello", "ack", "requestSnapshot"]);
+    // The port closes its old subscription with an interrupt before opening the
+    // next one; today's page says the same thing with a second hello.
+    const replay = baseline[0] === "Request" ? ["Interrupt", "Request", "Ack"] : baseline;
+    await expect.poll(() => tags).toEqual([...baseline, ...replay]);
   } finally {
     await server.stop();
     fixture.stop();

@@ -20,14 +20,12 @@ import { EXPORT_FORMATS, SessionSchema } from "@mdv/core/protocol";
 import { optionsForMode, type Display } from "../display.ts";
 import { sheetLinks } from "../session.ts";
 import {
-  cancelExportHere,
   codeThemeChosen,
   focusRailRowHere,
   focusSelectorHere,
   pageThemeChosen,
   placeLayerHere,
   scrollHeadingHere,
-  startExportHere,
   writeAxesHere,
   writeLineNumbersHere,
   chromeChosenHere,
@@ -40,6 +38,7 @@ import {
 import { settleDiagrams } from "./diagram-watch.ts";
 import { SlotsSchema, ViewSchema } from "./model.ts";
 import { SettleSchema } from "./atoms.ts";
+import { ExportRun, Transport } from "./transport.ts";
 
 /**
  * The reading surface's settlements, as one Command: a patch corrects the anchor
@@ -227,18 +226,44 @@ export const ScrollHeading = Command.make(
 );
 
 /**
- * Done: the page's one export request, with the two code slots it shows, sent
- * where the socket lives. The Model already records the request, so a second
- * press before the result is refused by the reducer instead of racing it.
+ * Done: the page's one export request. The transport resolves from this
+ * Command's service layer, so no view and no atom names a socket. The run lasts
+ * as long as the export stream: a second request interrupts the first, and
+ * Cancel interrupts the run, which cancels the request on the server.
  */
-export const StartExport = Command.make(
-  "StartExport",
-  { args: { format: Schema.Literals(EXPORT_FORMATS), code: SlotsSchema } },
-  ({ format, code }) =>
-    Effect.sync(() => startExportHere(format, code)).pipe(Effect.as(Component.noop)),
-);
+export class StartExport extends Command.Service<StartExport>()("mdv/StartExport", {
+  args: { format: Schema.Literals(EXPORT_FORMATS), code: SlotsSchema },
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const run = yield* ExportRun;
+      return ({
+        format,
+        code,
+      }: {
+        readonly format: (typeof EXPORT_FORMATS)[number];
+        readonly code: { readonly light: string; readonly dark: string };
+      }) => run.start({ format, codeThemeLight: code.light, codeThemeDark: code.dark });
+    }),
+  );
+}
 
-/** Cancel: the request in flight is cancelled, and the server's frame answers it. */
-export const CancelExport = Command.make("CancelExport", { args: {} }, () =>
-  Effect.sync(cancelExportHere).pipe(Effect.as(Component.noop)),
-);
+/** Cancel: the request in flight is interrupted, and the server answers it. */
+export const CancelExport = Command.interrupt(StartExport);
+
+/**
+ * One content action that leaves the page: the only caller of the transport's
+ * `followLink` member. The page dispatches it as a message, so no view sends.
+ */
+export class FollowLink extends Command.Service<FollowLink>()("mdv/FollowLink", {
+  args: { href: Schema.String },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const transport = yield* Transport;
+      return ({ href }: { readonly href: string }) =>
+        transport.followLink({ href }).pipe(Effect.ignore, Effect.as(Component.noop));
+    }),
+  );
+}

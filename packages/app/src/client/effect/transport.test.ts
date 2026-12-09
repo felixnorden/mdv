@@ -9,7 +9,7 @@
  * The client is the in-memory one, so the assertions are about the transport,
  * not about a socket: `RpcTest` connects the same group and the same handlers.
  */
-import { Effect, Stream } from "effect";
+import { Effect, Fiber, Layer, Stream } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { RpcTest } from "effect/rpc";
 import { describe, expect, it, vi } from "vitest";
@@ -33,6 +33,7 @@ import {
 } from "./atoms.ts";
 import {
   edgesFor,
+  exportRunOf,
   retrySchedule,
   transportOf,
   type PageClient,
@@ -158,5 +159,79 @@ describe("the typed mismatch", () => {
   it("is the page's own error, not a generic transport failure", () => {
     const mismatch = new PageVersionMismatch({ clientVersion: 2, serverVersion: 1 });
     expect(mismatch.message).toBe("protocol version mismatch: client 2, server 1");
+  });
+});
+
+describe("the export run", () => {
+  /** The page's face of the export slot: two frames, then Done. */
+  const exportSlot = {
+    request: ({
+      send,
+    }: {
+      readonly send: (message: import("@mdv/core/protocol").ServerMessage) => void;
+    }) =>
+      Effect.sync(() => {
+        send({ _tag: "exportProgress", stage: "print", fraction: 0.5 });
+        send({
+          _tag: "exportResult",
+          outcome: "written",
+          fileName: "notes.pdf",
+          format: "pdf",
+        });
+      }),
+    cancel: () => Effect.void,
+  };
+
+  it("folds the stream's progress and result through the page's one edge", async () => {
+    const read: string[] = [];
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const client = yield* RpcTest.makeClient(PageRpc);
+        yield* exportRunOf(client, (message) => {
+          read.push(message._tag);
+        }).start({ format: "pdf", codeThemeLight: null, codeThemeDark: null });
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          PageRpc.toLayer(
+            pageRpcHandlers({ ...deps, pageExport: Effect.succeed(exportSlot) }),
+          ).pipe(Layer.provideMerge(testPlatform)),
+        ),
+      ),
+    );
+
+    // The export's frames arrive in order, and the run ends with the stream.
+    expect(read).toEqual(["exportProgress", "exportResult"]);
+  });
+});
+
+describe("the export's cancel", () => {
+  it("runs the exporter's cancel when the stream is interrupted", async () => {
+    let cancelled = false;
+    const handlers = pageRpcHandlers({
+      ...deps,
+      pageExport: Effect.succeed({
+        request: () => Effect.never,
+        cancel: () =>
+          Effect.sync(() => {
+            cancelled = true;
+          }),
+      }),
+    });
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const fiber = yield* handlers
+          .exportDocument({ format: "pdf", codeThemeLight: null, codeThemeDark: null })
+          .pipe(Stream.runDrain, Effect.forkScoped);
+        // The handler's own pull starts the export; a cancel arrives after it.
+        yield* Effect.sleep("10 millis");
+        yield* Fiber.interrupt(fiber);
+      }).pipe(Effect.scoped, Effect.provide(testPlatform)),
+    );
+
+    // The page's Escape interrupts the run, and the server stops the job.
+    expect(cancelled).toBe(true);
   });
 });

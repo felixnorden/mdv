@@ -11,10 +11,17 @@ import { TestHost } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
 import { chromeAtom, issuesAtom, outlineAtom } from "../atoms.ts";
+import { FollowLink, StartExport } from "../commands.ts";
 import { Shell } from "./shell.ts";
 
+/** The two Commands the shell's children issue, as fakes. */
 const layers = (registry: AtomRegistry.AtomRegistry) =>
-  Layer.merge(TestHost.layer(), Layer.succeed(AtomRegistry.AtomRegistry, registry));
+  Layer.mergeAll(
+    TestHost.layer(),
+    Layer.succeed(AtomRegistry.AtomRegistry, registry),
+    StartExport.toLayer(() => Effect.void),
+    FollowLink.toLayer(() => Effect.void),
+  );
 
 type Node = TestHost.TestNode;
 

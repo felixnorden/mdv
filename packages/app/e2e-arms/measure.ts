@@ -244,7 +244,8 @@ const runFixture = async (input: {
   readonly browser: Browser;
   readonly url: string;
   readonly identity: RunDirectory["identity"];
-  readonly capture: Capture;
+  /** Each arm's own capture: frames for the React page, envelopes for the port. */
+  readonly captures: Readonly<Partial<Record<Arm, Capture>>>;
 }): Promise<RunDirectory> => {
   const windows = schedule(
     input.options.iterations === null ? {} : { iterations: input.options.iterations },
@@ -253,11 +254,13 @@ const runFixture = async (input: {
   for (const window of windows) {
     if (window.kind === "capture") continue;
     if (window.arm === null) continue;
+    const capture = input.captures[window.arm];
+    if (capture === undefined) throw new Error(`no capture for the ${window.arm} arm`);
     const session = await openReplayed({
       browser: input.browser,
       url: armAddress(input.url, window.arm),
       arm: window.arm,
-      capture: input.capture,
+      capture,
     });
     try {
       const readings = await readingsFor({
@@ -298,17 +301,25 @@ export const measure = async (options: Options): Promise<readonly RunDirectory[]
     const server = await startPreview(copy.file);
     const browser = await chromium.launch();
     try {
-      const capture = await captureWindow({
-        browser,
-        url: armAddress(server.url, "react"),
-        arm: "react",
-        poke: async () => {
-          appendFileSync(copy.file, "\n\nReplayed patch paragraph.\n");
-        },
-      });
-      if (capture.frames.length === 0) throw new Error("capture recorded no frames");
-      if (capture.protocolVersion !== PROTOCOL_VERSION) {
-        throw new Error(`capture protocol ${capture.protocolVersion} != ${PROTOCOL_VERSION}`);
+      // One capture per measured arm, at that arm's own address and on its own
+      // wire: the pages do not speak the same protocol, so neither can replay
+      // the other's recording.
+      const captures: Partial<Record<Arm, Capture>> = {};
+      for (const arm of options.arms) {
+        const capture = await captureWindow({
+          browser,
+          url: armAddress(server.url, arm),
+          arm,
+          poke: async () => {
+            appendFileSync(copy.file, "\n\nReplayed patch paragraph.\n");
+          },
+        });
+        const count = capture.kind === "frames" ? capture.frames.length : capture.envelopes.length;
+        if (count === 0) throw new Error(`capture recorded nothing for the ${arm} arm`);
+        if (capture.protocolVersion !== PROTOCOL_VERSION) {
+          throw new Error(`capture protocol ${capture.protocolVersion} != ${PROTOCOL_VERSION}`);
+        }
+        captures[arm] = capture;
       }
       const identity: RunDirectory["identity"] = {
         ...identityBase,
@@ -322,22 +333,42 @@ export const measure = async (options: Options): Promise<readonly RunDirectory[]
         browser,
         url: server.url,
         identity,
-        capture,
+        captures,
       });
       const dir = join(armsDir, `${fixture.family}-${options.mode}`);
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "capture.json"), JSON.stringify(capture));
+      writeFileSync(join(dir, "capture.json"), JSON.stringify(captures));
       writeFileSync(join(dir, "run.json"), JSON.stringify(run, null, 2));
       const summary = summarise(run);
       writeFileSync(join(dir, "summary.json"), JSON.stringify(summary, null, 2));
       writeFileSync(
         join(dir, "run-meta.json"),
-        JSON.stringify({ captureFrames: capture.frames.length, tmp: tmpdir(), dir }, null, 2),
+        JSON.stringify(
+          {
+            captures: Object.fromEntries(
+              Object.entries(captures).map(([arm, capture]) => [
+                arm,
+                capture.kind === "frames" ? capture.frames.length : capture.envelopes.length,
+              ]),
+            ),
+            tmp: tmpdir(),
+            dir,
+          },
+          null,
+          2,
+        ),
       );
       outputs.push(run);
       index.push({ family: fixture.family, mode: options.mode, dir, counts: summary.counts });
       process.stdout.write(
-        `measured ${fixture.family}: ${String(summary.counts.measured)} samples, ${String(capture.frames.length)} frames\n`,
+        `measured ${fixture.family}: ${String(summary.counts.measured)} samples, ${Object.entries(
+          captures,
+        )
+          .map(
+            ([arm, capture]) =>
+              `${arm} ${String(capture.kind === "frames" ? capture.frames.length : capture.envelopes.length)}`,
+          )
+          .join(", ")}\n`,
       );
     } finally {
       await browser.close();

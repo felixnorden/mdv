@@ -35,6 +35,9 @@ export const SheetMessage = UiSchema.TaggedEnum({
   FormatChosen: { format: Schema.Literals(FORMATS) },
   Confirmed: {},
   Dismissed: {},
+  // A cancel press, from this sheet or from the page's scrim: the run is
+  // interrupted and the job goes idle, as today's page does on its cancel frame.
+  Cancelled: {},
   // A written file: the one announcement, and the sheet closes.
   Written: { fileName: Schema.String },
 });
@@ -65,7 +68,13 @@ export const ExportSheet = Html.component({
   reads: {
     sheet: ExportSheetKey,
     intent: ExportIntentKey,
-    job: ExportJobKey,
+    // The request in flight is cancelled by a flag, and this sheet owns the
+    // interrupt: the accessor interrupt a run of the instance that issued it.
+    job: {
+      owner: ExportJobKey,
+      onChange: (job: ExportJob) =>
+        job.pending !== null && job.cancelling ? SheetMessage.Cancelled() : undefined,
+    },
     code: CodeKey,
     session: SessionKey,
     announcement: AnnouncementKey,
@@ -91,14 +100,22 @@ export const ExportSheet = Html.component({
         StartExport.make({ format, code: $.reads.code }),
       );
     },
-    // Both ways out cancel a request in flight, or close an idle sheet.
+    // Both ways out cancel a request in flight, or close an idle sheet. The
+    // `cancelling` flag is the request, and the read above answers it.
     Dismissed: ($) => {
       const next = dismissExport($.reads.job);
       return $.set($.model).run(
         ExportJobKey.set(next.job),
-        ...(next.close ? [ExportSheetKey.set(false)] : [CancelExport.make({})]),
+        ...(next.close ? [ExportSheetKey.set(false)] : []),
       );
     },
+    // The interrupt cancels the request on the server; the job is idle at once,
+    // so Done is available and the sheet stays open on its cancelled body.
+    Cancelled: ($) =>
+      $.set($.model).run(
+        ExportJobKey.set({ pending: null, cancelling: false, progress: null, failure: null }),
+        CancelExport,
+      ),
     // A written file speaks once through the page's polite region, and closes
     // the sheet; the job is idle again, so Done is available on the next open.
     Written: ($, { fileName }) =>

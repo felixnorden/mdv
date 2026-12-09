@@ -355,7 +355,19 @@ test("a configured code theme repaints the fences in place", async ({ page }) =>
         super(...args);
         this.addEventListener("message", (event) => {
           try {
-            tags.push((JSON.parse(String(event.data)) as { _tag: string })._tag);
+            // A frame carries its own tag; the ported page's envelopes carry the
+            // page's messages inside a chunk, so the tags are the same either way.
+            const parsed = JSON.parse(String(event.data)) as {
+              readonly _tag: string;
+              readonly values?: readonly { readonly _tag?: string }[];
+            };
+            if (parsed._tag === "Chunk" && Array.isArray(parsed.values)) {
+              for (const value of parsed.values) {
+                if (typeof value._tag === "string") tags.push(value._tag);
+              }
+            } else {
+              tags.push(parsed._tag);
+            }
           } catch {
             // A frame the page cannot read is the protocol's problem, not this case's.
           }

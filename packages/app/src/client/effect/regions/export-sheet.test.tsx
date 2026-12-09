@@ -11,10 +11,16 @@ import { TestHost } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
 import { announcementAtom, exportOutcomeAtom, writeExportOutcome } from "../atoms.ts";
+import { StartExport } from "../commands.ts";
 import { ExportSheet } from "./export-sheet.ts";
 
+/** The sheet's one Command, as a fake: the test asserts the announcement only. */
 const layers = (registry: AtomRegistry.AtomRegistry) =>
-  Layer.merge(TestHost.layer(), Layer.succeed(AtomRegistry.AtomRegistry, registry));
+  Layer.mergeAll(
+    TestHost.layer(),
+    Layer.succeed(AtomRegistry.AtomRegistry, registry),
+    StartExport.toLayer(() => Effect.void),
+  );
 
 describe("the export sheet region", () => {
   it("announces one written export once", async () => {

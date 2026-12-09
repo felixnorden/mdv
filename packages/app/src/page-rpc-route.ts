@@ -15,7 +15,7 @@ import {
   type SessionMessage,
 } from "@mdv/core/protocol";
 import { LinkRejected, PageRpc, PageVersionMismatch } from "@mdv/core/page-rpc";
-import { Effect, Exit, Match, Queue, Stream } from "effect";
+import { Deferred, Effect, Exit, Match, Queue, Stream } from "effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 
@@ -50,6 +50,13 @@ const pageError = (message: string): ServerMessage => ({
   stage: "protocol",
   message,
 });
+
+/**
+ * The wire's JSON boundary: a block's `hast` is opaque to the page and may hold
+ * an `undefined` member, which the serializer refuses; one round trip per frame
+ * makes every frame plain JSON, at the arm's own boundary.
+ */
+const jsonFrame = (message: ServerMessage): ServerMessage => JSON.parse(JSON.stringify(message));
 
 /** One queued connection: the stream reads what the hub writes. */
 const sinkOf = (hub: ClientHub, queue: Queue.Queue<ServerMessage>): Client => ({
@@ -96,12 +103,23 @@ const firstFrames = (
     return frames;
   });
 
+/** A frame after which no further frame of the same export can arrive. */
+const isTerminal = (message: ServerMessage): boolean =>
+  Match.value(message).pipe(
+    Match.tag("exportResult", () => true),
+    Match.tag("error", () => true),
+    Match.orElse(() => false),
+  );
+
 /**
  * One export's frames, narrowed to the two the member declares: a progress and
  * its one result are the successes, and the page's error frame is the failure.
  */
 const exportStream = (queue: Queue.Queue<ServerMessage>) =>
   Stream.fromQueue(queue).pipe(
+    // The request returns before its job does: the stream ends at the frame the
+    // export answers with, not when the request effect completes.
+    Stream.takeUntil(isTerminal),
     Stream.mapEffect((message) =>
       Match.value(message).pipe(
         Match.tag("error", (error) => Effect.fail(error)),
@@ -123,23 +141,30 @@ const exportFrames = (
   queue: Queue.Queue<ServerMessage>,
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
-    let answered = false;
+    // The request starts the job and returns; its frames arrive later, on the
+    // connection that asked. The exporter forks its job as a child of the
+    // caller, so this fiber stays alive until the export's terminal frame, and
+    // the stream ends at that same frame.
+    const done = yield* Deferred.make<void>();
     const send = (message: ServerMessage): void => {
-      answered = true;
       Queue.offerUnsafe(queue, message);
+      if (isTerminal(message)) Deferred.doneUnsafe(done, Exit.void);
     };
-    const exit = yield* Effect.exit(
-      handlers.request({
+    yield* handlers
+      .request({
         format: input.format,
         codeThemeLight: input.codeThemeLight,
         codeThemeDark: input.codeThemeDark,
         send,
-      }),
-    );
-    if (Exit.isFailure(exit) && !answered) {
-      Queue.offerUnsafe(queue, pageError(exportFailed));
-    }
-    Queue.shutdownUnsafe(queue);
+      })
+      .pipe(
+        // The stream's cancellation is the page's Cancel: the job stops, and its
+        // own result answers a requester that is already gone.
+        Effect.onInterrupt(() => handlers.cancel(send).pipe(Effect.ignore, Effect.asVoid)),
+        // A defect is the export's failure: the page prints its sentence.
+        Effect.catchCause(() => Effect.sync(() => send(pageError(exportFailed)))),
+      );
+    yield* Deferred.await(done);
   });
 
 /**
@@ -163,6 +188,7 @@ export const pageRpcHandlers = (deps: PageRpcDeps) =>
           deps.hub.add(client);
           for (const frame of yield* firstFrames(deps)) Queue.offerUnsafe(queue, frame);
           return Stream.fromQueue(queue).pipe(
+            Stream.map(jsonFrame),
             Stream.ensuring(Effect.sync(() => deps.hub.remove(client))),
           );
         }),
@@ -175,7 +201,6 @@ export const pageRpcHandlers = (deps: PageRpcDeps) =>
           const handlers = deps.pageExport === undefined ? null : yield* deps.pageExport;
           if (handlers === null) {
             Queue.offerUnsafe(queue, pageError(notAttached));
-            Queue.shutdownUnsafe(queue);
             return exportStream(queue);
           }
           yield* Effect.forkScoped(exportFrames(handlers, input, queue));

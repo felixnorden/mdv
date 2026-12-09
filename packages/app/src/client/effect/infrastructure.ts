@@ -6,13 +6,11 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
-import { handleContentClick, announceStatus, type ControlDeps } from "../controls.ts";
+import { handleContentClick, type ControlDeps } from "../controls.ts";
 import type { SheetLink } from "../session.ts";
 import { syncThemeSheets } from "../theme-sheets.ts";
 import type { View } from "../axes.ts";
 import { applyView } from "../axes.ts";
-import type { ClientMessage } from "@mdv/core/protocol";
-import type { ExportFormat } from "../store.ts";
 import {
   applyState,
   clearSettled,
@@ -36,7 +34,6 @@ import {
 import { scrollToHeading, watchOutline } from "../outline-live.ts";
 import { CHROME_KEY, type ChromeState } from "../inspector-state.ts";
 import { THEME_MODE_KEY } from "../session.ts";
-import { exportedSentence } from "../export-copy.ts";
 import { COLOR_MODE_KEY, setPageTheme } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 import type { PageThemeScheme } from "../page-theme.ts";
@@ -938,53 +935,3 @@ export const installDiagram = (
   state: DiagramState,
   markup?: string,
 ): void => applyState(elements, state, markup);
-
-/**
- * The page's one outgoing frame, bound once the socket exists. A Command runs
- * where the effect lives and cannot name the socket, so the entry hands the
- * send over here: the same seam the content actions use for their link frame.
- */
-let sendFrame: ((message: ClientMessage) => void) | null = null;
-
-/** The entry's one binding: every frame a Command sends leaves through here. */
-export const connectPageFrames = (send: (message: ClientMessage) => void): void => {
-  sendFrame = send;
-};
-
-/** Done: one page export, with the two code slots the page shows. */
-export const startExportHere = (
-  format: ExportFormat,
-  code: { readonly light: string; readonly dark: string },
-): void => {
-  sendFrame?.({
-    _tag: "export",
-    format,
-    codeThemeLight: code.light,
-    codeThemeDark: code.dark,
-  });
-};
-
-/** Escape or Cancel while a request is in flight: the page's one cancel frame. */
-export const cancelExportHere = (): void => {
-  sendFrame?.({ _tag: "exportCancel" });
-};
-
-/**
- * A written result is announced: the banner is a glyph and a sentence on the
- * page, and the polite region is what a reader hears. Today's page announces
- * the same frame through the same function.
- */
-export const announceExportHere = (fileName: string): void => {
-  announceStatus(
-    {
-      status: document.querySelector(".preview-status") ?? { textContent: null },
-      timers: {
-        setTimeout: (callback, ms) => window.setTimeout(callback, ms),
-        clearTimeout: (handle) => {
-          if (typeof handle === "number") window.clearTimeout(handle);
-        },
-      },
-    },
-    exportedSentence(fileName),
-  );
-};
