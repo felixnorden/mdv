@@ -15,8 +15,12 @@ import { Schema, type Effect, type Scope } from "effect";
 import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
-import { FocusRailRow, FocusTrigger, PlaceMenu, ScrollHeading } from "./commands.ts";
-import { FrameMessage } from "./messages.ts";
+import { FocusRailRow, FocusTrigger, ScrollHeading, placeMenu } from "./commands.ts";
+import { ViewEventSchema, type ViewEvent } from "./view/events.ts";
+
+/** The specimen page answers the views' own events: its union is theirs. */
+const FrameMessage = ViewEventSchema;
+type FrameMessage = ViewEvent;
 import {
   SPECIMEN_OUTLINE,
   SpecimenModelSchema,
@@ -121,6 +125,8 @@ export const Specimen = Html.component({
 });
 
 /** The mounted specimen, as the entry reads it. */
+const PlaceMenu = placeMenu(FrameMessage.MenuPlaced);
+
 export type SpecimenRoot = Renderer.Root<SpecimenModel, FrameMessage, Record<string, never>>;
 
 /** Mounts the specimen for the caller's Scope, exactly as the frame mounts. */

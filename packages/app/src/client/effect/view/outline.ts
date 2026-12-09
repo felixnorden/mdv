@@ -14,21 +14,23 @@
 import type { Html } from "effect/ui/html";
 
 import type { OutlineEntry } from "../../outline-derive.ts";
-import { FrameMessage } from "../messages.ts";
+import type { RailEvent } from "./events.ts";
 import { glyph } from "./icons.ts";
-import { RailWatch } from "./layers.ts";
+import type { RailWatchMount } from "./layers.ts";
 
-export type RailInput = {
+export type RailInput<Msg> = {
   readonly entries: readonly OutlineEntry[];
   /** The section at the reading line; `aria-current="location"` marks it. */
   readonly activeId: string | null;
   /** The row the roving tab stop sits on while the rail holds focus. */
   readonly focusedId: string | null;
+  readonly on: (event: RailEvent) => Msg;
+  /** The rail's own mount, made for the region's messages. */
+  readonly railWatch: RailWatchMount<Msg>;
 };
 
-export const railView = (h: Html.H<FrameMessage>, input: RailInput) => {
-  if (input.entries.length < 2) return null;
-
+export const railView = <Msg>(h: Html.H<Msg>, input: RailInput<Msg>) => {
+  // The shell paints the rail only with two rows or more; fewer is no outline.
   // Today's tab stop: the focused row, else the reading line, else the first
   // row; an empty outline never reaches this view.
   const tabStop = input.focusedId ?? input.activeId ?? input.entries[0]?.id ?? null;
@@ -36,7 +38,7 @@ export const railView = (h: Html.H<FrameMessage>, input: RailInput) => {
   return h.nav
     .attr("class", "mdv-toc")
     .attr("aria-label", "On this page")
-    .onMount(RailWatch({ entries: input.entries }))
+    .onMount(input.railWatch({ entries: input.entries }))
     .children(
       h.span
         .attr("class", "mdv-toc__eyebrow")

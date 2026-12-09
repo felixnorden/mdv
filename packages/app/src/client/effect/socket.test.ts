@@ -1,18 +1,20 @@
 // @effect-diagnostics asyncFunction:off
 /**
- * The ported socket edge's order: one message to the root per decoded frame, and
- * the reader — the ingest edge plus the atom read — runs before that send, so the
- * frame paints the document the fold produced. The marks belong to the edge and
- * `ingest.test.ts` asserts them there.
+ * The ported socket edge's order: one decoded frame reaches the ingest edge,
+ * and both connection edges run before any frame of that connection is folded.
+ * The marks belong to the edge and `ingest.test.ts` asserts them there.
  */
 import { encodeServerMessage, type ServerMessage } from "@mdv/core/protocol";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { emptyPreviewState, type PreviewState } from "../store.ts";
-import type { FrameRoot } from "./mount.ts";
 import { connectPort } from "./socket.ts";
 
 type Listener = (event: { readonly data?: string }) => void;
+
+/** The browser timers the shared client schedules its retry with. */
+beforeAll(() => {
+  vi.stubGlobal("window", { setTimeout, clearTimeout });
+});
 
 /** The smallest socket double: it records listeners and fires them on demand. */
 const fakeSocket = () => {
@@ -46,34 +48,29 @@ const message: ServerMessage = {
 };
 
 describe("the ported socket edge", () => {
-  it("sends one message per decoded frame, carrying what the reader folded", () => {
+  it("hands each decoded frame to the ingest edge, and both edges to the page", () => {
     const socket = fakeSocket();
-    const sent: unknown[] = [];
     const read: ServerMessage[] = [];
-    const folded: PreviewState = { ...emptyPreviewState, order: [], blocks: new Map() };
-    const root = {
-      send: (outgoing: unknown): void => {
-        sent.push(outgoing);
-      },
-    } as unknown as FrameRoot;
+    const edges: string[] = [];
 
     connectPort(
-      root,
       (frame) => {
         read.push(frame);
-        return { message: frame, document: folded };
       },
       { url: "ws://test/ws", factory: () => socket as unknown as WebSocket },
+      {
+        onOpen: () => edges.push("open"),
+        onClose: () => edges.push("close"),
+      },
     );
 
     socket.fire("open");
-    expect(sent).toHaveLength(1); // the connection is its own message
+    expect(edges).toEqual(["open"]);
 
     socket.fire("message", { data: encodeServerMessage(message) });
-
-    // The reader ran for the frame, and the root paints the document it returned.
     expect(read).toEqual([message]);
-    expect(sent).toHaveLength(2);
-    expect(sent[1]).toMatchObject({ _tag: "Received", message, document: folded });
+
+    socket.fire("close");
+    expect(edges).toEqual(["open", "close"]);
   });
 });

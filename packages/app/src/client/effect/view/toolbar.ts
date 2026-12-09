@@ -13,21 +13,35 @@
 import type { Html } from "effect/ui/html";
 
 import { buttonView, countBadge, iconButton, skipLink, statusRegion } from "../controls.ts";
-import { FrameMessage } from "../messages.ts";
 import type { Model } from "../model.ts";
+import { ViewEventSchema, type ToolbarEvent } from "./events.ts";
 import { glyph } from "./icons.ts";
 
-export type ToolbarInput = {
-  /** The panel the toolbar's settings trigger reflects. */
-  readonly model: Model;
+/** The toolbar's own facts, as its region reads them. */
+export type ToolbarState = {
+  readonly identity: Model["identity"];
+  readonly view: Pick<Model["view"], "colorMode">;
+  readonly states: Pick<Model["states"], "chrome" | "lineNumbers" | "exporting">;
+  readonly export: Pick<Model["export"], "canExport">;
+};
+
+/** The toolbar sends the intent a control names; the region owns the message. */
+export type ToolbarOn<Msg> = (event: ToolbarEvent) => Msg;
+
+export type ToolbarInput<Msg> = {
+  /** The state the bar paints, from its region's atoms. */
+  readonly model: ToolbarState;
   /** How many reasons did not expand; the trigger is absent at zero. */
   readonly issues: number;
   /** True while a modal sheet owns the page, so the bar leaves the tab order. */
   readonly inactive: boolean;
+  readonly on: ToolbarOn<Msg>;
+  /** The page's one polite sentence, painted inside the banner landmark. */
+  readonly status: string | null;
 };
 
 /** The dark-mode glyph: both stay mounted, so the exchange turns in place. */
-const modeIcon = (h: Html.H<FrameMessage>, mode: "light" | "dark") =>
+const modeIcon = <Msg>(h: Html.H<Msg>, mode: "light" | "dark") =>
   h.span
     .attr("class", "mdv-mode-icon")
     .attr("data-mode-icon", mode === "dark" ? "moon" : "sun")
@@ -36,7 +50,7 @@ const modeIcon = (h: Html.H<FrameMessage>, mode: "light" | "dark") =>
       glyph(h, "moon", { "data-mode-glyph": "moon" }),
     );
 
-export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
+export const toolbarView = <Msg>(h: Html.H<Msg>, input: ToolbarInput<Msg>) => {
   const { model } = input;
   const panelOpen = model.states.chrome === "settings" && !input.inactive;
   const dark = model.view.colorMode === "dark";
@@ -66,14 +80,14 @@ export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
             title: dark ? "Use light appearance" : "Use dark appearance",
             pressed: dark,
             children: [modeIcon(h, model.view.colorMode)],
-            on: FrameMessage.ModeToggled(),
+            on: input.on(ViewEventSchema.ModeToggled()),
           }),
           iconButton(h, {
             label: "Line numbers",
             title: "Line numbers",
             pressed: model.states.lineNumbers,
             children: [glyph(h, "hash")],
-            on: FrameMessage.LineNumbersToggled(),
+            on: input.on(ViewEventSchema.LineNumbersToggled()),
           }),
           input.issues === 0
             ? null
@@ -84,7 +98,7 @@ export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
                 expanded: model.states.chrome === "issues" && !input.inactive,
                 data: { "data-issues-toggle": "true" },
                 children: [glyph(h, "alert"), countBadge(h, input.issues)],
-                on: FrameMessage.IssuesToggled(),
+                on: input.on(ViewEventSchema.IssuesToggled()),
               }),
           iconButton(h, {
             label: "Settings",
@@ -93,7 +107,7 @@ export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
             expanded: panelOpen,
             data: { "data-inspector-toggle": "true" },
             children: [glyph(h, "panel")],
-            on: FrameMessage.InspectorToggled(),
+            on: input.on(ViewEventSchema.InspectorToggled()),
           }),
           // The one primary: a sheet opens over the page, so it says so.
           model.export.canExport
@@ -104,12 +118,12 @@ export const toolbarView = (h: Html.H<FrameMessage>, input: ToolbarInput) => {
                 controls: "preview-export",
                 expanded: model.states.exporting,
                 data: { "data-export-toggle": "true" },
-                on: FrameMessage.ExportOpened(),
+                on: input.on(ViewEventSchema.ExportOpened()),
               })
             : null,
         ),
         // The page's one live region: inside the banner landmark, as today.
-        statusRegion(h),
+        statusRegion(h, input.status),
       )
   );
 };

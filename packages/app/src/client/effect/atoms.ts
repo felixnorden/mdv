@@ -23,7 +23,8 @@ import {
   type PreviewState,
 } from "../store.ts";
 import type { InspectorCard, ChromeState } from "../inspector-state.ts";
-import { identityOf, type DocumentSummary, type Model } from "./model.ts";
+import { Schema } from "effect";
+import { DiagramRegionSchema, identityOf, type DocumentSummary, type Model } from "./model.ts";
 import type { SessionAppearance } from "../session-appearance.ts";
 
 /** The one export slice field the page paints while a request runs. */
@@ -147,6 +148,62 @@ export const exportJobAtom = Atom.make<ExportJob>({
   progress: null,
 }).pipe(Atom.keepAlive);
 
+/** The sheet is open: the shell yields the page and the reading surface leaves the tab order. */
+export const exportSheetAtom = Atom.make(false).pipe(Atom.keepAlive);
+
+/** The four axes the page paints: the seed and every later chooser write them. */
+export const viewAtom = Atom.make<Model["view"]>({
+  pageTheme: "",
+  colorMode: "light",
+  width: "normal",
+  scale: "normal",
+}).pipe(Atom.keepAlive);
+
+/** The remembered page theme per scheme. */
+export const slotsAtom = Atom.make<Model["slots"]>({ light: "", dark: "" }).pipe(Atom.keepAlive);
+
+/** The two code-sheet ids the display paints. */
+export const codeAtom = Atom.make<Model["code"]>({ light: "", dark: "" }).pipe(Atom.keepAlive);
+
+/** The display's line-number choice, remembered by the session. */
+export const lineNumbersAtom = Atom.make(false).pipe(Atom.keepAlive);
+
+/** The newest frame's settle facts, computed at the ingest edge, not settled there. */
+export const SettleSchema = Schema.Struct({
+  /** A patch moved blocks above the reader: the anchor is corrected after paint. */
+  anchor: Schema.Boolean,
+  /** A cursor, as the page's own placement rule reads it. */
+  cursor: Schema.NullOr(
+    Schema.Struct({
+      blockId: Schema.String,
+      fraction: Schema.Finite,
+      seq: Schema.Finite,
+      appliedSeq: Schema.Finite,
+      mode: Schema.Literals(["middle", "top", "relative"]),
+      smooth: Schema.Boolean,
+    }),
+  ),
+  /** The covered diagram regions a frame asks for. */
+  diagrams: Schema.Array(DiagramRegionSchema),
+});
+
+export type Settle = typeof SettleSchema.Type;
+
+/** The newest frame's settle facts; the reading surface runs them as Commands. */
+export const frameAtom = Atom.make<Settle | null>(null).pipe(Atom.keepAlive);
+
+/** The last written export, so one announcement follows one written file. */
+export const exportOutcomeAtom = Atom.make<{ readonly fileName: string } | null>(null).pipe(
+  Atom.withEquality(
+    (left: { readonly fileName: string } | null, right: { readonly fileName: string } | null) =>
+      left === right || (left !== null && right !== null && left.fileName === right.fileName),
+  ),
+  Atom.keepAlive,
+);
+
+/** The page's one polite sentence: the export announcement writes it once. */
+export const announcementAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
+
 /** The reconnect notice's attempt count. */
 export const reconnectAtom = Atom.make<Reconnect>({ attempts: null }).pipe(Atom.keepAlive);
 
@@ -173,9 +230,38 @@ export const togglePanel = (
   registry: AtomRegistry.AtomRegistry,
   card: InspectorCard,
 ): ChromeState => {
-  const next = registry.get(chromeAtom) === card ? "nothing" : card;
+  const next = toggledChrome(registry.get(chromeAtom), card);
   writeChrome(registry, next);
   return next;
+};
+
+/** The one card a press leaves open: the same card closes, any other opens. */
+export const toggledChrome = (current: ChromeState, card: InspectorCard): ChromeState =>
+  current === card ? "nothing" : card;
+
+/** The four axes' one writer: the seed and the panel's choices. */
+export const writeView = (registry: AtomRegistry.AtomRegistry, value: Model["view"]): void => {
+  registry.set(viewAtom, value);
+};
+
+/** The remembered page pair's one writer. */
+export const writeSlots = (registry: AtomRegistry.AtomRegistry, value: Model["slots"]): void => {
+  registry.set(slotsAtom, value);
+};
+
+/** The code pair's one writer. */
+export const writeCode = (registry: AtomRegistry.AtomRegistry, value: Model["code"]): void => {
+  registry.set(codeAtom, value);
+};
+
+/** The display's choice's one writer. */
+export const writeLineNumbers = (registry: AtomRegistry.AtomRegistry, value: boolean): void => {
+  registry.set(lineNumbersAtom, value);
+};
+
+/** The sheet's open state's one writer: the trigger and the two ways out. */
+export const writeExportSheet = (registry: AtomRegistry.AtomRegistry, value: boolean): void => {
+  registry.set(exportSheetAtom, value);
 };
 
 /** The rail's one writer. */
@@ -199,4 +285,25 @@ export const writeExportJob = (registry: AtomRegistry.AtomRegistry, value: Expor
 /** The reconnect count's one writer: the transport's two edges. */
 export const writeReconnect = (registry: AtomRegistry.AtomRegistry, value: Reconnect): void => {
   registry.set(reconnectAtom, value);
+};
+
+/** The newest frame's one writer: the ingest edge, in the same batch. */
+export const writeFrame = (registry: AtomRegistry.AtomRegistry, value: Settle | null): void => {
+  registry.set(frameAtom, value);
+};
+
+/** The written export's one writer: the ingest edge, from the result frame. */
+export const writeExportOutcome = (
+  registry: AtomRegistry.AtomRegistry,
+  value: { readonly fileName: string } | null,
+): void => {
+  registry.set(exportOutcomeAtom, value);
+};
+
+/** The polite sentence's one writer: the announcement Command, and its clear. */
+export const writeAnnouncement = (
+  registry: AtomRegistry.AtomRegistry,
+  value: string | null,
+): void => {
+  registry.set(announcementAtom, value);
 };

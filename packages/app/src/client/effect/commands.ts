@@ -37,58 +37,20 @@ import {
   restoreAnchorHere,
   writeSheetsHere,
 } from "./infrastructure.ts";
-import { FrameMessage } from "./messages.ts";
 import { settleDiagrams } from "./diagram-watch.ts";
-import { DiagramRegionSchema, SlotsSchema, ViewSchema } from "./model.ts";
-
-/** The root's four axes and their two stored presets, in one write. */
-export const WriteAxes = Command.make("WriteAxes", { args: { view: ViewSchema } }, ({ view }) =>
-  Effect.sync(() => writeAxesHere(view)).pipe(Effect.as(Component.noop)),
-);
+import { SlotsSchema, ViewSchema } from "./model.ts";
+import { SettleSchema } from "./atoms.ts";
 
 /**
- * A frame settled: the four root axes move, the head's two code sheets follow
- * the same answer, and — when the frame cleared the last issue — the stored card
- * closes and focus falls to the reading surface, because the trigger that owned
- * it is gone. Today's page does all three in one pass over the new state.
+ * The reading surface's settlements, as one Command: a patch corrects the anchor
+ * after the paint, a cursor is placed once, and the covered diagrams draw. The
+ * ingest edge computed the facts; this is where they are performed.
  */
-export const SettleFrame = Command.make(
-  "SettleFrame",
-  {
-    args: {
-      view: ViewSchema,
-      ids: SlotsSchema,
-      session: Schema.Any,
-      chrome: Schema.NullOr(Schema.Literals(["none", "settings", "issues"])),
-      focus: Schema.NullOr(Schema.String),
-      /** A patch: the visible text is corrected where it moved. */
-      anchor: Schema.Boolean,
-      /** A cursor: one placement, decided by the page's own rule. */
-      cursor: Schema.NullOr(
-        Schema.Struct({
-          blockId: Schema.String,
-          fraction: Schema.Finite,
-          seq: Schema.Finite,
-          appliedSeq: Schema.Finite,
-          mode: Schema.Literals(["middle", "top", "relative"]),
-          smooth: Schema.Boolean,
-        }),
-      ),
-      /**
-       * The covered diagram regions: a frame whose blocks changed asks for the
-       * pending ones to be drawn. The watch skips a hash it already drew, so a
-       * patch to a paragraph costs no import and replaces no drawing.
-       */
-      diagrams: Schema.Array(DiagramRegionSchema),
-    },
-  },
-  ({ view, ids, session, chrome, focus, anchor, cursor, diagrams }) =>
+export const SettleReading = Command.make(
+  "SettleReading",
+  { args: SettleSchema.fields },
+  ({ anchor, cursor, diagrams }) =>
     Effect.gen(function* () {
-      writeAxesHere(view);
-      const display = displayOf(ids);
-      if (display !== null) writeSheetsHere(sheetLinks(display, session));
-      if (chrome !== null) chromeChosenHere(chrome);
-      if (focus !== null) focusSelectorHere(focus);
       // The blocks land in the flush after this one, so the measurement waits
       // for the frame that paints them.
       if (anchor) yield* Effect.promise(() => afterFrame(restoreAnchorHere));
@@ -97,6 +59,11 @@ export const SettleFrame = Command.make(
       // after the paint barrier, and a held chunk leaves a silent skeleton.
       if (diagrams.length > 0) yield* Effect.promise(() => settleDiagrams(diagrams));
     }).pipe(Effect.as(Component.noop)),
+);
+
+/** The root's four axes and their two stored presets, in one write. */
+export const WriteAxes = Command.make("WriteAxes", { args: { view: ViewSchema } }, ({ view }) =>
+  Effect.sync(() => writeAxesHere(view)).pipe(Effect.as(Component.noop)),
 );
 
 /**
@@ -165,35 +132,39 @@ export const FocusTrigger = Command.make(
 /**
  * Open must place the list: the trigger's own rect, measured where the document
  * lives, answered as the placement the view draws. A trigger that is not in the
- * page answers nothing.
+ * page answers nothing. The caller names the message its region owns, so the
+ * command carries no page-wide union.
  */
-export const PlaceMenu = Command.make(
-  "PlaceMenu",
-  { args: { trigger: Schema.String } },
-  ({ trigger }) =>
+export const placeMenu = <Msg>(
+  placed: (placement: {
+    readonly top: number;
+    readonly left: number;
+    readonly width: number;
+  }) => Msg,
+) =>
+  Command.make("PlaceMenu", { args: { trigger: Schema.String } }, ({ trigger }) =>
     Effect.sync(() => placeLayerHere(trigger)).pipe(
-      Effect.map((placement) =>
-        placement === null ? Component.noop : FrameMessage.MenuPlaced(placement),
-      ),
+      Effect.map((placement) => (placement === null ? Component.noop : placed(placement))),
     ),
-);
+  );
 
 /** The page's own slot write: a stored choice and its stamp, or the same slots. */
-export const ChoosePageTheme = Command.make(
-  "ChoosePageTheme",
-  {
-    args: {
-      slots: SlotsSchema,
-      mode: Schema.Literals(["light", "dark"]),
-      name: Schema.String,
-      configured: Schema.NullOr(Schema.String),
+export const choosePageTheme = <Msg>(
+  chosen: (slots: { readonly light: string; readonly dark: string }) => Msg,
+) =>
+  Command.make(
+    "ChoosePageTheme",
+    {
+      args: {
+        slots: SlotsSchema,
+        mode: Schema.Literals(["light", "dark"]),
+        name: Schema.String,
+        configured: Schema.NullOr(Schema.String),
+      },
     },
-  },
-  ({ slots, mode, name, configured }) =>
-    Effect.sync(() => pageThemeChosen(slots, mode, name, configured)).pipe(
-      Effect.map((next) => FrameMessage.PageThemeSet({ slots: next })),
-    ),
-);
+    ({ slots, mode, name, configured }) =>
+      Effect.sync(() => pageThemeChosen(slots, mode, name, configured)).pipe(Effect.map(chosen)),
+  );
 
 /** The display from the model's two ids, or null if a stored id is not offered. */
 const displayOf = (ids: { readonly light: string; readonly dark: string }): Display | null => {
@@ -203,24 +174,27 @@ const displayOf = (ids: { readonly light: string; readonly dark: string }): Disp
 };
 
 /** The display's own write: one code slot, its pick and its stamp, or the same ids. */
-export const ChooseCodeTheme = Command.make(
-  "ChooseCodeTheme",
-  {
-    args: {
-      ids: SlotsSchema,
-      mode: Schema.Literals(["light", "dark"]),
-      id: Schema.String,
-      configured: Schema.NullOr(Schema.String),
+export const chooseCodeTheme = <Msg>(
+  chosen: (ids: { readonly light: string; readonly dark: string }) => Msg,
+) =>
+  Command.make(
+    "ChooseCodeTheme",
+    {
+      args: {
+        ids: SlotsSchema,
+        mode: Schema.Literals(["light", "dark"]),
+        id: Schema.String,
+        configured: Schema.NullOr(Schema.String),
+      },
     },
-  },
-  ({ ids, mode, id, configured }) =>
-    Effect.sync(() => {
-      const display = displayOf(ids);
-      if (display === null) return ids;
-      const next = codeThemeChosen(display, mode, id, configured);
-      return { light: next.light.id, dark: next.dark.id };
-    }).pipe(Effect.map((next) => FrameMessage.CodeThemeSet(next))),
-);
+    ({ ids, mode, id, configured }) =>
+      Effect.sync(() => {
+        const display = displayOf(ids);
+        if (display === null) return ids;
+        const next = codeThemeChosen(display, mode, id, configured);
+        return { light: next.light.id, dark: next.dark.id };
+      }).pipe(Effect.map(chosen)),
+  );
 
 /** The head's two code sheets follow the display, in today's slot order. */
 export const WriteSheets = Command.make(

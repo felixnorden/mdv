@@ -12,14 +12,17 @@
  * The ids are the port's own. A generated id per render would break the
  * relation between `aria-labelledby` and the heading across a re-render, which
  * is the one thing the browser assertion checks.
+ *
+ * The markup is generic over the message: a region passes its own message type
+ * and one `on` function, so this module names no page-wide union.
  */
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { FrameMessage } from "../messages.ts";
-import type { Model } from "../model.ts";
+import type { Model, MenuName } from "../model.ts";
 import {
   ICON_BUTTON_CLASS,
+  type DropdownOption,
   dropdownView,
   groupView,
   iconButton,
@@ -33,7 +36,9 @@ import { reasonPhrase } from "@mdv/core/protocol";
 
 import type { DiagnosticsView } from "../../diagnostics.ts";
 import { glyph, widthGlyph } from "./icons.ts";
-import { LayerWatch, MenuTrigger } from "./layers.ts";
+import type { IssuesEvent, PanelEvent, ViewEvent } from "./events.ts";
+import { ViewEventSchema } from "./events.ts";
+import type { LayerWatchMount, MenuTriggerMount } from "./layers.ts";
 
 /** The panel's own ids: stable, and named after what they label. */
 export const PANEL_ID = "preview-panel";
@@ -57,12 +62,36 @@ export const CODE_THEME_MENU_ID = "preview-code-theme";
 export const menuTriggerSelector = (menu: "pageTheme" | "codeTheme"): string =>
   `#${menu === "pageTheme" ? PAGE_THEME_MENU_ID : CODE_THEME_MENU_ID}-trigger`;
 
+/** What the panel paints, from its region's atoms. */
+export type PanelState = {
+  readonly view: Pick<Model["view"], "colorMode" | "pageTheme" | "width" | "scale">;
+  readonly menu: Model["menu"];
+  readonly code: Model["code"];
+  readonly states: Pick<Model["states"], "chrome" | "exporting">;
+};
+
+/** The two mounts the panel's lists install, made for the region's messages. */
+export type PanelMounts<Msg> = {
+  readonly menuTrigger: MenuTriggerMount<Msg>;
+  readonly layer: LayerWatchMount<Msg>;
+};
+
+/** One card installs the layer watch only: it paints no list. */
+export type CardMounts<Msg> = {
+  readonly layer: LayerWatchMount<Msg>;
+};
+
 /**
  * The Appearance group: two dropdowns, the page pair and the code pair, over
  * the mode the page paints. Each list opens under its trigger and closes back
  * to it, as today's control does; the mount owns the page's own rules.
  */
-export const appearanceGroup = (h: Html.H<FrameMessage>, model: Model) => {
+export const appearanceGroup = <Msg>(
+  h: Html.H<Msg>,
+  model: PanelState,
+  on: (event: PanelEvent) => Msg,
+  mounts: PanelMounts<Msg>,
+) => {
   const mode = model.view.colorMode;
   const pageOptions = pageThemesFor(mode).map((theme) => ({
     value: theme.name,
@@ -73,59 +102,36 @@ export const appearanceGroup = (h: Html.H<FrameMessage>, model: Model) => {
     label: option.label,
   }));
   const open = model.menu.open;
+  const menu = (name: MenuName, options: readonly DropdownOption[]) =>
+    dropdownView(h, {
+      label: name === "pageTheme" ? "Page theme" : "Code theme",
+      id: name === "pageTheme" ? PAGE_THEME_MENU_ID : CODE_THEME_MENU_ID,
+      value: name === "pageTheme" ? model.view.pageTheme : model.code[mode],
+      options,
+      data:
+        name === "pageTheme" ? { "data-page-theme-select": mode } : { "data-theme-select": mode },
+      open: open === name,
+      active: model.menu.active,
+      placement: open === name ? model.menu.placement : null,
+      onOpen: (active) => on(ViewEventSchema.MenuOpened({ menu: name, active })),
+      onClose: (returnFocus) => on(ViewEventSchema.MenuClosed({ returnFocus })),
+      onMove: (index) => on(ViewEventSchema.MenuMoved({ index })),
+      onChoose: (value) => on(ViewEventSchema.MenuChosen({ value })),
+      triggerMount: mounts.menuTrigger({ menu: name, open: open === name }),
+      layerMount: mounts.layer({
+        kind: "menu",
+        menu: name,
+        open: open === name,
+        active: model.menu.active,
+        count: options.length,
+        values: options.map((option) => option.value),
+        trigger: menuTriggerSelector(name),
+      }),
+    });
   return groupView(h, {
     id: APPEARANCE_GROUP_ID,
     title: "Appearance",
-    children: [
-      dropdownView(h, {
-        label: "Page theme",
-        id: PAGE_THEME_MENU_ID,
-        value: model.view.pageTheme,
-        options: pageOptions,
-        data: { "data-page-theme-select": mode },
-        open: open === "pageTheme",
-        active: model.menu.active,
-        placement: open === "pageTheme" ? model.menu.placement : null,
-        onOpen: (active) => FrameMessage.MenuOpened({ menu: "pageTheme", active }),
-        onClose: (returnFocus) => FrameMessage.MenuClosed({ returnFocus }),
-        onMove: (index) => FrameMessage.MenuMoved({ index }),
-        onChoose: (value) => FrameMessage.MenuChosen({ value }),
-        triggerMount: MenuTrigger({ menu: "pageTheme", open: open === "pageTheme" }),
-        layerMount: LayerWatch({
-          kind: "menu",
-          menu: "pageTheme",
-          open: open === "pageTheme",
-          active: model.menu.active,
-          count: pageOptions.length,
-          values: pageOptions.map((option) => option.value),
-          trigger: menuTriggerSelector("pageTheme"),
-        }),
-      }),
-      dropdownView(h, {
-        label: "Code theme",
-        id: CODE_THEME_MENU_ID,
-        value: model.code[mode],
-        options: codeOptions,
-        data: { "data-theme-select": mode },
-        open: open === "codeTheme",
-        active: model.menu.active,
-        placement: open === "codeTheme" ? model.menu.placement : null,
-        onOpen: (active) => FrameMessage.MenuOpened({ menu: "codeTheme", active }),
-        onClose: (returnFocus) => FrameMessage.MenuClosed({ returnFocus }),
-        onMove: (index) => FrameMessage.MenuMoved({ index }),
-        onChoose: (value) => FrameMessage.MenuChosen({ value }),
-        triggerMount: MenuTrigger({ menu: "codeTheme", open: open === "codeTheme" }),
-        layerMount: LayerWatch({
-          kind: "menu",
-          menu: "codeTheme",
-          open: open === "codeTheme",
-          active: model.menu.active,
-          count: codeOptions.length,
-          values: codeOptions.map((option) => option.value),
-          trigger: menuTriggerSelector("codeTheme"),
-        }),
-      }),
-    ],
+    children: [menu("pageTheme", pageOptions), menu("codeTheme", codeOptions)],
   });
 };
 
@@ -133,7 +139,11 @@ const scaleGlyph = (preset: "small" | "normal" | "large") =>
   `preview-scale-glyph preview-scale-glyph--${preset}`;
 
 /** The Reading group: the two preset axes, each one pressed segment. */
-export const readingGroup = (h: Html.H<FrameMessage>, model: Model) =>
+export const readingGroup = <Msg>(
+  h: Html.H<Msg>,
+  model: PanelState,
+  on: (event: PanelEvent) => Msg,
+) =>
   groupView(h, {
     id: READING_GROUP_ID,
     title: "Reading",
@@ -147,7 +157,7 @@ export const readingGroup = (h: Html.H<FrameMessage>, model: Model) =>
           label: WIDTH_LABELS[preset],
           content: widthGlyph(h, WIDTH_GLYPHS[preset]),
         })),
-        on: (value) => FrameMessage.PresetChanged({ axis: "width", value }),
+        on: (value) => on(ViewEventSchema.PresetChanged({ axis: "width", value })),
       }),
       segmentedView(h, {
         label: "Font scale",
@@ -158,7 +168,7 @@ export const readingGroup = (h: Html.H<FrameMessage>, model: Model) =>
           label: SCALE_LABELS[preset],
           content: h.span.attr("class", scaleGlyph(preset)).children(SCALE_GLYPHS[preset]),
         })),
-        on: (value) => FrameMessage.PresetChanged({ axis: "scale", value }),
+        on: (value) => on(ViewEventSchema.PresetChanged({ axis: "scale", value })),
       }),
     ],
   });
@@ -167,14 +177,27 @@ export const readingGroup = (h: Html.H<FrameMessage>, model: Model) =>
  * The panel. The head's close control is an icon button by recipe, so a reader
  * hears "Close" and the panel stays open until a message says otherwise.
  */
-export const panelView = (h: Html.H<FrameMessage>, input: { readonly model: Model }) =>
+export const panelView = <Msg>(
+  h: Html.H<Msg>,
+  input: {
+    readonly model: PanelState;
+    readonly on: (event: PanelEvent) => Msg;
+    readonly mounts: PanelMounts<Msg>;
+  },
+) =>
   panelShell(h, {
     open: panelOpen(input.model),
-    children: [appearanceGroup(h, input.model), readingGroup(h, input.model)],
+    on: input.on,
+    onChromeClosed: input.on(ViewEventSchema.ChromeClosed()),
+    mounts: input.mounts,
+    children: [
+      appearanceGroup(h, input.model, input.on, input.mounts),
+      readingGroup(h, input.model, input.on),
+    ],
   });
 
 /** The issues card's lines, in today's order and words, from one derivation. */
-const issueLines = (h: Html.H<FrameMessage>, view: DiagnosticsView) => [
+const issueLines = <Msg>(h: Html.H<Msg>, view: DiagnosticsView) => [
   ...view.documentLines.map((line) =>
     h.p.attr("class", "mdv-issues__line").children(`${reasonPhrase(line.reason, line.known)}.`),
   ),
@@ -190,18 +213,31 @@ const issueLines = (h: Html.H<FrameMessage>, view: DiagnosticsView) => [
   ),
 ];
 
+export type CardState = {
+  readonly chrome: Model["states"]["chrome"];
+  readonly exporting: boolean;
+};
+
 /** The issues card: the same panel recipe under its own heading and trigger. */
-export const issuesCardView = (
-  h: Html.H<FrameMessage>,
-  input: { readonly model: Model; readonly view: DiagnosticsView },
+export const issuesCardView = <Msg>(
+  h: Html.H<Msg>,
+  input: {
+    readonly states: CardState;
+    readonly view: DiagnosticsView;
+    readonly on: (event: IssuesEvent) => Msg;
+    readonly mounts: CardMounts<Msg>;
+  },
 ) =>
   panelShell(h, {
-    open: issuesOpen(input.model),
+    open: issuesOpen(input.states),
     kind: "issues",
     id: ISSUES_ID,
     title: "Issues",
     titleId: ISSUES_TITLE_ID,
     trigger: ISSUES_TOGGLE,
+    on: input.on,
+    onChromeClosed: input.on(ViewEventSchema.ChromeClosed()),
+    mounts: input.mounts,
     children: issueLines(h, input.view),
   });
 
@@ -210,11 +246,15 @@ export const issuesCardView = (
  * from the groups so a test can compare the frame against React's own with no
  * children in either arm.
  */
-export const panelShell = (
-  h: Html.H<FrameMessage>,
+export const panelShell = <Msg, Event extends ViewEvent>(
+  h: Html.H<Msg>,
   input: {
     readonly open: boolean;
-    readonly children: readonly (View.Content<FrameMessage> | null)[];
+    readonly children: readonly (View.Content<Msg> | null)[];
+    readonly on: (event: Event) => Msg;
+    /** The head's close control, as the caller's own message. */
+    readonly onChromeClosed: Msg;
+    readonly mounts: CardMounts<Msg>;
     readonly kind?: "panel" | "issues";
     readonly id?: string;
     readonly title?: string;
@@ -239,7 +279,7 @@ export const panelShell = (
     })
     .attr("class", "mdv-inspector")
     .onMount(
-      LayerWatch({
+      input.mounts.layer({
         kind: input.kind ?? "panel",
         menu: null,
         open,
@@ -258,7 +298,7 @@ export const panelShell = (
         class: `${ICON_BUTTON_CLASS} mdv-inspector__close`,
         data: { "data-inspector-close": "true" },
         children: [glyph(h, "close")],
-        on: FrameMessage.ChromeClosed(),
+        on: input.onChromeClosed,
       }),
     ),
     ...input.children,
@@ -266,9 +306,9 @@ export const panelShell = (
 };
 
 /** What the panel reads, so the frame paints it in today's order: last child. */
-export const panelOpen = (model: Model): boolean =>
+export const panelOpen = (model: PanelState): boolean =>
   model.states.chrome === "settings" && !model.states.exporting;
 
 /** The issues card is open under the same one-slot rule as the panel. */
-export const issuesOpen = (model: Model): boolean =>
-  model.states.chrome === "issues" && !model.states.exporting;
+export const issuesOpen = (state: CardState): boolean =>
+  state.chrome === "issues" && !state.exporting;

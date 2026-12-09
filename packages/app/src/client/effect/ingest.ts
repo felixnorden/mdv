@@ -15,9 +15,11 @@ import { Atom } from "effect/reactivity";
 import type { ServerMessage } from "@mdv/core/protocol";
 
 import { applyServerMessage, type PreviewState } from "../store.ts";
-import { writeAppearance, writeDocument, documentAtom } from "./atoms.ts";
+import { writeAppearance, writeDocument, documentAtom, type Settle } from "./atoms.ts";
 import { sessionAppearanceOf, type Environment } from "./environment.ts";
 import { captureAnchorHere } from "./infrastructure.ts";
+import { diagramRegions } from "./diagram-watch.ts";
+import { exportJobAtom, writeExportJob, writeExportOutcome, writeFrame } from "./atoms.ts";
 
 export type IngestDeps = {
   readonly registry: AtomRegistry.AtomRegistry;
@@ -49,8 +51,47 @@ export const ingest = (
     if (message._tag === "session") {
       writeAppearance(deps.registry, sessionAppearanceOf(deps.environment, message));
     }
+    // The settle facts travel with the fold they belong to; running them is the
+    // reading surface's work, never the edge's.
+    writeFrame(deps.registry, settleOf(message, after));
+    // The job the sheet paints mirrors the wire slice: a progress and a
+    // result both arrive through the document the edge just wrote.
+    if (message._tag === "exportProgress") {
+      // A progress carries the bar, not the request: the sheet's own press
+      // recorded that, and the wire's document has no pending of its own.
+      const job = deps.registry.get(exportJobAtom);
+      writeExportJob(deps.registry, {
+        pending: job.pending,
+        cancelling: false,
+        progress: after.export.progress,
+      });
+    }
+    if (message._tag === "exportResult") {
+      writeExportJob(deps.registry, { pending: null, cancelling: false, progress: null });
+    }
+    // A written result is the one announcement the page makes.
+    if (message._tag === "exportResult" && message.outcome === "written") {
+      writeExportOutcome(deps.registry, { fileName: message.fileName });
+    }
   });
   performance.mark("preview:fold");
   performance.mark("preview:patch");
   return after;
 };
+
+/** One frame's settle facts, as the reading surface's own inputs. */
+const settleOf = (message: ServerMessage, document: PreviewState): Settle => ({
+  anchor: message._tag === "patch",
+  cursor:
+    message._tag === "cursor"
+      ? {
+          blockId: message.blockId,
+          fraction: message.fraction,
+          seq: message.seq,
+          appliedSeq: document.lastSeq,
+          mode: document.session?.scrollMode ?? "middle",
+          smooth: document.session?.smoothScroll ?? true,
+        }
+      : null,
+  diagrams: diagramRegions(document),
+});

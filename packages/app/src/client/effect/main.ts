@@ -11,28 +11,40 @@
  */
 import { Effect, Scope } from "effect";
 import { AtomRegistry } from "effect/reactivity";
+import { BrowserHost } from "effect/ui/html";
 import type { ServerMessage } from "@mdv/core/protocol";
 
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
 import { sheetLinks } from "../session.ts";
+import { connectionClosed, connectionOpened } from "../store.ts";
 import { installImageFallback, installScrollableBlocks } from "../controls.ts";
-import { writeChrome } from "./atoms.ts";
+import {
+  documentAtom,
+  writeChrome,
+  writeCode,
+  writeDocument,
+  writeExportJob,
+  writeExportSheet,
+  writeLineNumbers,
+  reconnectAtom,
+  writeReconnect,
+  writeSlots,
+  writeView,
+} from "./atoms.ts";
 import { bootOf, environmentOf } from "./environment.ts";
 import { bootPorted, specimenRequested } from "./gate.ts";
 import {
-  announceExportHere,
   byId,
   connectPageFrames,
   installPageContentActions,
   installScrollWatching,
   installTooltipReveal,
-  portChromeOf,
   showNotice,
   writeThemeSheets,
 } from "./infrastructure.ts";
-import { mountFrame } from "./mount.ts";
-import { readFrame } from "./reader.ts";
+import { ingest } from "./ingest.ts";
+import { Shell } from "./regions/shell.ts";
 import { mountSpecimen } from "./specimen.ts";
 import { connectPort } from "./socket.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
@@ -96,52 +108,51 @@ const mountPage = (target: HTMLElement): void => {
       root: document.documentElement,
       seed,
     });
-    // The atom graph starts where the page does: the stored card, the same
-    // value the frame is mounted with.
+    // The atom graph starts where the page does: the seed, the stored card and
+    // the display the boot resolved. Every value below is what a reload keeps.
     const registry = AtomRegistry.make();
     writeChrome(registry, booted.chrome);
+    writeView(registry, boot.view);
+    writeSlots(registry, boot.slots);
+    writeCode(registry, { light: booted.display.light.id, dark: booted.display.dark.id });
+    writeLineNumbers(registry, booted.display.lineNumbers);
     // The sheets are set before the first block paints, as today's page sets
     // them: the configured page and code sheets arrive with the session, and
     // an unconfigured slot starts with only the mode sheets.
     writeThemeSheets(document, sheetLinks(booted.display, null));
-    const root = yield* mountFrame({
-      container: target,
-      props: {
-        seed,
-        session: null,
-        view: boot.view,
-        slots: boot.slots,
-        // The display the boot resolved is the code pair the panel paints, so
-        // the model takes its ids rather than reading storage again.
-        code: { light: booted.display.light.id, dark: booted.display.dark.id },
-        lineNumbers: booted.display.lineNumbers,
-        // The stored card is what a reload reopens, so the Model starts on it.
-        chrome: portChromeOf(booted.chrome),
-      },
-    });
+    // The page is one component: the shell, with its six regions mounted as
+    // children. The registry is provided at this entrypoint, once, and every
+    // region reads the one graph.
+    yield* BrowserHost.mountEffect(Shell, {}, target).pipe(
+      Effect.provideService(AtomRegistry.AtomRegistry, registry),
+    );
     // The socket lives as long as the page does: it is not tied to the mount.
     // A session names the configured themes; the ingest edge resolves them
     // through the environment and writes the answer in the same batch as the
     // document, so the entry no longer resolves an appearance.
     installScrollWatching();
     const socket = connectPort(
-      root,
-      // The ingest edge folds each frame and writes the atoms; the anchor and
-      // the two marks are its own duties, so the entry names none of them. The
-      // reader hands the frame what the graph now holds.
-      readFrame({
-        registry,
-        environment,
-        current: () => root.model()?.document,
-      }),
-      {},
-      // The export's success is announced after the fold, as today's page does
-      // it: the banner is the visible copy and the polite region is the heard
-      // one, and the same sentence serves both.
+      // One message in, one fold, one batch of atom writes; the regions paint
+      // what the graph holds, so nothing is sent to a root.
       (message: ServerMessage) => {
-        if (message._tag === "exportResult" && message.outcome === "written") {
-          announceExportHere(message.fileName);
-        }
+        ingest({ registry, environment }, message);
+      },
+      {},
+      {
+        // A connection scopes the stale-seq floor and closes a sheet a previous
+        // connection left running; the count and the notice follow the edge.
+        onOpen: () => {
+          writeDocument(registry, connectionOpened(registry.get(documentAtom)));
+          writeReconnect(registry, { attempts: null });
+        },
+        onClose: () => {
+          writeDocument(registry, connectionClosed(registry.get(documentAtom)));
+          writeExportSheet(registry, false);
+          writeExportJob(registry, { pending: null, cancelling: false, progress: null });
+          writeReconnect(registry, {
+            attempts: (registry.get(reconnectAtom).attempts ?? 0) + 1,
+          });
+        },
       },
     );
     // A page restored from the back-forward cache never re-mounts, so its

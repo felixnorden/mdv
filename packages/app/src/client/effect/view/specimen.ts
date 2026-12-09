@@ -38,11 +38,29 @@ import {
   switchView,
   type DropdownOption,
 } from "../controls.ts";
-import { FrameMessage } from "../messages.ts";
+import { ViewEventSchema, type ViewEvent } from "./events.ts";
+
+/** The specimen paints the views' own events, so its union is theirs. */
+const FrameMessage = ViewEventSchema;
+type FrameMessage = ViewEvent;
 import { PlacementSchema, type MenuName } from "../model.ts";
 import { exportView } from "./export.ts";
 import { glyph, widthGlyph } from "./icons.ts";
-import { LayerWatch, MenuTrigger } from "./layers.ts";
+import {
+  layerWatchFor,
+  menuTriggerFor,
+  railWatchFor,
+  sheetWatchFor,
+  type LayerEvent,
+} from "./layers.ts";
+import type { RailEvent } from "./events.ts";
+import type { SheetEvent } from "./events.ts";
+
+/** One mount per view, each handing back the event it raised. */
+const menuTrigger = menuTriggerFor((event: LayerEvent) => event);
+const layerWatch = layerWatchFor((event: LayerEvent) => event);
+const railWatch = railWatchFor((event: RailEvent): ViewEvent => event);
+const sheetWatch = sheetWatchFor((event: SheetEvent): ViewEvent => event);
 import { railView } from "./outline.ts";
 
 /**
@@ -193,8 +211,8 @@ const listView = (
     onClose: (returnFocus) => FrameMessage.MenuClosed({ returnFocus }),
     onMove: (index) => FrameMessage.MenuMoved({ index }),
     onChoose: (value) => FrameMessage.MenuChosen({ value }),
-    triggerMount: MenuTrigger({ menu: input.menu, open, slot: input.id }),
-    layerMount: LayerWatch({
+    triggerMount: menuTrigger({ menu: input.menu, open, slot: input.id }),
+    layerMount: layerWatch({
       kind: "menu",
       menu: input.menu,
       open,
@@ -537,6 +555,8 @@ const outlineSection = (h: Html.H<FrameMessage>, model: SpecimenModel) =>
           entries: SPECIMEN_OUTLINE,
           activeId: "specimen-chrome",
           focusedId: model.focused,
+          on: (event: RailEvent) => event,
+          railWatch,
         }),
       ),
     ],
@@ -656,6 +676,8 @@ const exportSection = (h: Html.H<FrameMessage>) =>
           scrim: false,
           format: "pdf",
           fileName: "notes.md",
+          on: (event: SheetEvent) => event,
+          sheetWatch,
           running: false,
           cancelling: false,
           progress: null,
@@ -666,6 +688,8 @@ const exportSection = (h: Html.H<FrameMessage>) =>
           scrim: false,
           format: "pdf",
           fileName: "notes.md",
+          on: (event: SheetEvent) => event,
+          sheetWatch,
           running: true,
           cancelling: false,
           progress: { stage: "print", fraction: 3 / 7 },

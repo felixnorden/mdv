@@ -131,8 +131,11 @@ export const skipLink = <Msg>(h: Html.H<Msg>) =>
  * banner landmark and empty at mount. Announcing a patch is a later slice's
  * Command, not this module's write.
  */
-export const statusRegion = <Msg>(h: Html.H<Msg>) =>
-  h.p.attr("class", STATUS_CLASS).attr("aria-live", "polite");
+export const statusRegion = <Msg>(h: Html.H<Msg>, sentence: string | null = null) =>
+  h.p
+    .attr("class", STATUS_CLASS)
+    .attr("aria-live", "polite")
+    .children(sentence ?? "");
 
 export const GROUP_CLASS = "mdv-inspector__group";
 export const GROUP_TITLE_CLASS = "mdv-inspector__group-title";
