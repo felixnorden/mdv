@@ -17,12 +17,14 @@ export const FrameMessage = UiSchema.TaggedEnum({
   // and clears the count on the next frame. The counter is the arm's own state,
   // so the message carries nothing.
   ConnectionClosed: {},
-  // A session frame also carries the appearance the entry resolved from it:
-  // today's page re-derives the four axes on every session, and this is the
-  // same answer arriving as data so the fold needs no second render.
+  // A wire frame arrives already folded: the ingest edge ran the shared reducer
+  // once and the reader hands the document it produced, so the frame paints
+  // what the edge wrote instead of folding a second time. A session's axes were
+  // resolved by the environment into `appearanceAtom`, and the reader hands
+  // that answer on so the frame paints it in the same render.
   Received: {
     message: Schema.Any,
-    // Absent when the entry had no session to resolve (a patch, a ready frame).
+    document: Schema.Any,
     appearance: Schema.NullOr(SessionAppearanceSchema).pipe(Schema.optionalKey),
   },
   // The chrome's own messages: one panel slot, one modal sheet, three toggles.

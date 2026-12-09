@@ -1,0 +1,202 @@
+// @effect-diagnostics unstableApiUsage:off
+// effect/reactivity is @stability unstable API: the atom graph is the page's state.
+/**
+ * The page's state as one atom graph: the wire's document, the facts derived
+ * from it, and the chrome's own values. Every atom is `keepAlive`, because its
+ * value outlives the region that paints it, and every writable atom has exactly
+ * one mutation function — no view sets the registry.
+ *
+ * A derived atom carries an equality function, so a patch that changes no
+ * heading and no issue keeps the previous value object: a region reading it is
+ * not re-rendered for a change it cannot paint.
+ */
+import type { AtomRegistry } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
+
+import { diagnosticsView, type DiagnosticsView } from "../diagnostics.ts";
+import { levelOf } from "../diagnostics-level.ts";
+import { outlineOf, type OutlineEntry } from "../outline-derive.ts";
+import {
+  emptyPreviewState,
+  type ExportFormat,
+  type ExportSlice,
+  type PreviewState,
+} from "../store.ts";
+import type { InspectorCard, ChromeState } from "../inspector-state.ts";
+import { identityOf, type DocumentSummary, type Model } from "./model.ts";
+import type { SessionAppearance } from "../session-appearance.ts";
+
+/** The one export slice field the page paints while a request runs. */
+export type ExportJob = Pick<ExportSlice, "pending" | "cancelling" | "progress">;
+
+/** The rail's two identities: the section at the reading line, the focused row. */
+export type Rail = { readonly active: string | null; readonly focused: string | null };
+
+/** The reconnect notice's one fact: the attempt a reader is looking at. */
+export type Reconnect = { readonly attempts: number | null };
+
+/**
+ * A page before its first frame. Fresh collections, because `emptyPreviewState`
+ * is a module singleton and a shared Map would leak a write across pages.
+ */
+const emptyDocument = (): PreviewState => ({ ...emptyPreviewState, order: [], blocks: new Map() });
+
+/** The wire's document, folded once at the ingest edge. */
+export const documentAtom = Atom.make<PreviewState>(emptyDocument()).pipe(Atom.keepAlive);
+
+/** The newest session, read from the document that holds it. */
+export const sessionAtom = Atom.make((get) => get(documentAtom).session).pipe(Atom.keepAlive);
+
+const sameLines = (left: DiagnosticsView["lines"], right: DiagnosticsView["lines"]): boolean =>
+  left.length === right.length &&
+  left.every(
+    (line, index) => line.reason === right[index]?.reason && line.count === right[index]?.count,
+  );
+
+const sameIdentityLines = (
+  left: DiagnosticsView["identityLines"],
+  right: DiagnosticsView["identityLines"],
+): boolean =>
+  left.length === right.length &&
+  left.every(
+    (line, index) =>
+      line.raw === right[index]?.raw &&
+      line.kind === right[index]?.kind &&
+      line.reason === right[index]?.reason,
+  );
+
+const sameDocumentLines = (
+  left: DiagnosticsView["documentLines"],
+  right: DiagnosticsView["documentLines"],
+): boolean =>
+  left.length === right.length &&
+  left.every(
+    (line, index) =>
+      line.reason === right[index]?.reason &&
+      line.known.length === (right[index]?.known.length ?? -1) &&
+      line.known.every((name, at) => name === right[index]?.known[at]),
+  );
+
+/** One issue view moves only when a count, a line or a known name moves. */
+const sameIssues = (left: DiagnosticsView, right: DiagnosticsView): boolean =>
+  left === right ||
+  (left.total === right.total &&
+    sameLines(left.lines, right.lines) &&
+    sameIdentityLines(left.identityLines, right.identityLines) &&
+    sameDocumentLines(left.documentLines, right.documentLines));
+
+/** The issue card's derivation, re-derived only when the session's level or a block moves it. */
+export const issuesAtom = Atom.make((get) => {
+  const document = get(documentAtom);
+  return diagnosticsView({
+    order: document.order,
+    blocks: document.blocks,
+    level: levelOf(document.session),
+  });
+}).pipe(Atom.withEquality(sameIssues), Atom.keepAlive);
+
+const sameOutline = (left: readonly OutlineEntry[], right: readonly OutlineEntry[]): boolean =>
+  left === right ||
+  (left.length === right.length &&
+    left.every(
+      (entry, index) =>
+        entry.id === right[index]?.id &&
+        entry.text === right[index]?.text &&
+        entry.level === right[index]?.level,
+    ));
+
+/** The rail's rows: a paragraph patch keeps the previous row objects. */
+export const outlineAtom = Atom.make((get) => {
+  const document = get(documentAtom);
+  return outlineOf(document.order, document.blocks);
+}).pipe(Atom.withEquality(sameOutline), Atom.keepAlive);
+
+/** The document facts the identity reads. */
+export const summaryOf = (document: PreviewState): DocumentSummary => ({
+  title: document.title,
+  fileName: document.fileName,
+});
+
+const sameIdentity = (left: Model["identity"], right: Model["identity"]): boolean =>
+  left === right ||
+  (left.title === right.title &&
+    left.heading === right.heading &&
+    left.fileName === right.fileName);
+
+/** The toolbar's heading: a session and the document's title both feed it. */
+export const identityAtom = Atom.make((get) =>
+  identityOf(get(sessionAtom), summaryOf(get(documentAtom))),
+).pipe(Atom.withEquality(sameIdentity), Atom.keepAlive);
+
+/** The one open card; the toolbar writes it through the shared key. */
+export const chromeAtom = Atom.make<ChromeState>("nothing").pipe(Atom.keepAlive);
+
+/** The rail's two identities. */
+export const railAtom = Atom.make<Rail>({ active: null, focused: null }).pipe(Atom.keepAlive);
+
+/** The session's four resolved axes, resolved by the environment service. */
+export const appearanceAtom = Atom.make<SessionAppearance | null>(null).pipe(Atom.keepAlive);
+
+/** The sheet's chosen format, kept across a close. */
+export const exportIntentAtom = Atom.make<ExportFormat>("pdf").pipe(Atom.keepAlive);
+
+/** The export request the sheet paints: pending, cancelling, progress. */
+export const exportJobAtom = Atom.make<ExportJob>({
+  pending: null,
+  cancelling: false,
+  progress: null,
+}).pipe(Atom.keepAlive);
+
+/** The reconnect notice's attempt count. */
+export const reconnectAtom = Atom.make<Reconnect>({ attempts: null }).pipe(Atom.keepAlive);
+
+/** The document's one writer: the ingest edge. */
+export const writeDocument = (registry: AtomRegistry.AtomRegistry, value: PreviewState): void => {
+  registry.set(documentAtom, value);
+};
+
+/** The appearance's one writer: the ingest edge, on a session. */
+export const writeAppearance = (
+  registry: AtomRegistry.AtomRegistry,
+  value: SessionAppearance | null,
+): void => {
+  registry.set(appearanceAtom, value);
+};
+
+/** The card's one writer: the toolbar, through the shared key. */
+export const writeChrome = (registry: AtomRegistry.AtomRegistry, value: ChromeState): void => {
+  registry.set(chromeAtom, value);
+};
+
+/** The card's one toggle: a press on the trigger that owns it. */
+export const togglePanel = (
+  registry: AtomRegistry.AtomRegistry,
+  card: InspectorCard,
+): ChromeState => {
+  const next = registry.get(chromeAtom) === card ? "nothing" : card;
+  writeChrome(registry, next);
+  return next;
+};
+
+/** The rail's one writer. */
+export const writeRail = (registry: AtomRegistry.AtomRegistry, value: Rail): void => {
+  registry.set(railAtom, value);
+};
+
+/** The sheet's format writer. */
+export const writeExportIntent = (
+  registry: AtomRegistry.AtomRegistry,
+  value: ExportFormat,
+): void => {
+  registry.set(exportIntentAtom, value);
+};
+
+/** The export job's one writer: the sheet and the transport. */
+export const writeExportJob = (registry: AtomRegistry.AtomRegistry, value: ExportJob): void => {
+  registry.set(exportJobAtom, value);
+};
+
+/** The reconnect count's one writer: the transport's two edges. */
+export const writeReconnect = (registry: AtomRegistry.AtomRegistry, value: Reconnect): void => {
+  registry.set(reconnectAtom, value);
+};

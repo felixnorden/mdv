@@ -1,3 +1,5 @@
+// @effect-diagnostics unstableApiUsage:off
+// effect/reactivity is @stability unstable API: the page owns one AtomRegistry.
 /**
  * The ported arm's entry. It is built into production and mounts only when the
  * dev gate is open, so a wrong address paints nothing and says why.
@@ -8,20 +10,19 @@
  * container's own document.
  */
 import { Effect, Scope } from "effect";
+import { AtomRegistry } from "effect/reactivity";
 import type { ServerMessage } from "@mdv/core/protocol";
 
 import { normalizeSeed } from "../../appearance-seed.ts";
 import { bootView } from "../boot.ts";
 import { sheetLinks } from "../session.ts";
-import { sessionAppearance } from "../session-appearance.ts";
 import { installImageFallback, installScrollableBlocks } from "../controls.ts";
-import { readDisplay } from "../display.ts";
-import { readChromeState } from "../inspector-state.ts";
+import { writeChrome } from "./atoms.ts";
+import { bootOf, environmentOf } from "./environment.ts";
 import { bootPorted, specimenRequested } from "./gate.ts";
 import {
   announceExportHere,
   byId,
-  captureAnchorHere,
   connectPageFrames,
   installPageContentActions,
   installScrollWatching,
@@ -31,6 +32,7 @@ import {
   writeThemeSheets,
 } from "./infrastructure.ts";
 import { mountFrame } from "./mount.ts";
+import { readFrame } from "./reader.ts";
 import { mountSpecimen } from "./specimen.ts";
 import { connectPort } from "./socket.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
@@ -83,43 +85,55 @@ const mountPage = (target: HTMLElement): void => {
     // the boot rule resolves the same values, so the Model starts equal to the
     // document and the model itself reads no environment.
     const seed = normalizeSeed(window.__mdvAppearance);
-    const display = readDisplay({
-      storage: window.sessionStorage,
-      ...(seed === null ? {} : { configured: seed.code }),
-    });
-    const booted = bootView({
-      matchMedia: (query) => window.matchMedia(query),
-      storage: window.sessionStorage,
-      display,
+    // One reader of the two storages and the query, taken as fields: nothing
+    // below this line reads a global for a stored or system answer.
+    const environment = environmentOf(window);
+    const booted = bootOf(environment, seed);
+    const boot = bootView({
+      matchMedia: environment.matchMedia,
+      storage: environment.storage,
+      display: booted.display,
       root: document.documentElement,
       seed,
     });
+    // The atom graph starts where the page does: the stored card, the same
+    // value the frame is mounted with.
+    const registry = AtomRegistry.make();
+    writeChrome(registry, booted.chrome);
     // The sheets are set before the first block paints, as today's page sets
     // them: the configured page and code sheets arrive with the session, and
     // an unconfigured slot starts with only the mode sheets.
-    writeThemeSheets(document, sheetLinks(display, null));
+    writeThemeSheets(document, sheetLinks(booted.display, null));
     const root = yield* mountFrame({
       container: target,
       props: {
         seed,
         session: null,
-        view: booted.view,
-        slots: booted.slots,
+        view: boot.view,
+        slots: boot.slots,
         // The display the boot resolved is the code pair the panel paints, so
         // the model takes its ids rather than reading storage again.
-        code: { light: display.light.id, dark: display.dark.id },
+        code: { light: booted.display.light.id, dark: booted.display.dark.id },
         lineNumbers: booted.display.lineNumbers,
         // The stored card is what a reload reopens, so the Model starts on it.
-        chrome: portChromeOf(readChromeState({ storage: window.sessionStorage })),
+        chrome: portChromeOf(booted.chrome),
       },
     });
     // The socket lives as long as the page does: it is not tied to the mount.
-    // A session names the configured themes, and today's page re-derives the
-    // four axes from it on every session frame: the appearance is resolved here,
-    // where storage and the media query live, and the fold takes it as data.
+    // A session names the configured themes; the ingest edge resolves them
+    // through the environment and writes the answer in the same batch as the
+    // document, so the entry no longer resolves an appearance.
     installScrollWatching();
     const socket = connectPort(
       root,
+      // The ingest edge folds each frame and writes the atoms; the anchor and
+      // the two marks are its own duties, so the entry names none of them. The
+      // reader hands the frame what the graph now holds.
+      readFrame({
+        registry,
+        environment,
+        current: () => root.model()?.document,
+      }),
       {},
       // The export's success is announced after the fold, as today's page does
       // it: the banner is the visible copy and the polite region is the heard
@@ -128,19 +142,6 @@ const mountPage = (target: HTMLElement): void => {
         if (message._tag === "exportResult" && message.outcome === "written") {
           announceExportHere(message.fileName);
         }
-      },
-      (message) =>
-        message._tag === "session"
-          ? sessionAppearance({
-              session: message,
-              storage: window.sessionStorage,
-              matchMedia: (query) => window.matchMedia(query),
-            })
-          : null,
-      // A patch is measured before it folds, so the correction after the paint
-      // compares the reader's block against where it now sits.
-      (message) => {
-        if (message._tag === "patch") captureAnchorHere();
       },
     );
     // A page restored from the back-forward cache never re-mounts, so its

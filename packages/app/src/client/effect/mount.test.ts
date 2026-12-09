@@ -9,13 +9,15 @@ import { Effect, Exit, Scope } from "effect";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { AppearanceSeed } from "../../appearance-seed.ts";
+import { applyServerMessage } from "../store.ts";
 import { initModel, type FrameProps } from "./model.ts";
 import { FrameMessage, drive, mountFrame, type FrameRoot } from "./mount.ts";
+import { withoutAmbient } from "./test-ambient.ts";
 import { frameProps } from "./test-frame.ts";
-import { initPortModel, withMessage } from "./update.ts";
+import { initPortModel, withIngested } from "./update.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = path.resolve(here, "../../../../..");
@@ -41,39 +43,6 @@ const sessionOf = (title: string | null): SessionMessage => ({
   smoothScroll: true,
   themeMode: "dark",
 });
-
-/**
- * Makes the page's ambient surfaces throw while `run` runs: a Model that read
- * the clock, the DOM or a storage would fail here instead of drifting silently.
- */
-const withoutAmbient = <A>(run: () => A): A => {
-  const names = ["document", "sessionStorage", "localStorage"] as const;
-  const saved = names.map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
-  const clock = vi.spyOn(Date, "now").mockImplementation(() => {
-    throw new Error("the Model read Date.now");
-  });
-
-  for (const name of names) {
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      get: () => {
-        throw new Error(`the Model read ${name}`);
-      },
-    });
-  }
-
-  try {
-    return run();
-  } finally {
-    clock.mockRestore();
-    for (const [name, descriptor] of saved) {
-      if (descriptor === undefined) delete (globalThis as Record<string, unknown>)[name];
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
-  }
-};
 
 /** A container that records any write, so a remount could not pass unseen. */
 const containerDouble = (): { readonly container: Element; readonly writes: string[] } => {
@@ -166,7 +135,7 @@ describe("drive", () => {
       },
     }).pipe(Scope.provide(scope), Effect.runSync);
 
-    drive(root, next.session);
+    drive(root, next.session, initPortModel(next).document);
     Effect.runSync(Scope.close(scope, Exit.void));
 
     expect(mounts).toHaveLength(1);
@@ -176,7 +145,12 @@ describe("drive", () => {
     // No `setProps`: the props never change after mount, so the session travels
     // in the message and no second render is spent on the same fact.
     expect(recorder.props).toEqual([]);
-    expect(recorder.sent).toEqual([FrameMessage.Received({ message: next.session })]);
+    expect(recorder.sent).toEqual([
+      FrameMessage.Received({
+        message: next.session,
+        document: initPortModel(next).document,
+      }),
+    ]);
     expect(container.writes).toEqual([]);
   });
 });
@@ -256,13 +230,12 @@ describe("the page contract", () => {
   });
 });
 
-describe("withMessage", () => {
+describe("withIngested", () => {
   it("derives the identity a session names, without a host", () => {
     const props: FrameProps = frameProps({ seed: seedServed });
+    const document = applyServerMessage(initPortModel(props).document, sessionOf("Reading"));
 
-    const model = withoutAmbient(() =>
-      withMessage(initPortModel(props), props, sessionOf("Reading")),
-    );
+    const model = withoutAmbient(() => withIngested(initPortModel(props), props, document));
 
     // The seed still wins the appearance; the session names the heading.
     expect(model.frame.appearance).toEqual(seedServed);

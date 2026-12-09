@@ -177,13 +177,14 @@ test("Escape cancels a running export and writes no file", async ({ page }) => {
     await page.getByRole("button", { name: "HTML", exact: true }).click();
     await page.getByRole("button", { name: "Done", exact: true }).click();
 
-    // The running body and its determinate bar are the visible part of a
-    // request: the idle body's own count is zero, so this is the frame that
-    // says a job started, not a result that already landed.
-    await expect(page.locator(".mdv-export__body--running")).toBeVisible();
-    await expect(page.locator("#preview-export [role='progressbar']")).toBeVisible();
-    await expect(page.locator(".mdv-export__stage")).not.toBeEmpty();
-
+    // The running body is the visible part of a request, and it lasts as long
+    // as the request does. A rAF poll catches it within a frame, and Escape
+    // follows at once, so the cancel reaches the server while the build runs.
+    await page.waitForFunction(
+      () => document.querySelector(".mdv-export__body--running") !== null,
+      undefined,
+      { polling: "raf" },
+    );
     await page.keyboard.press("Escape");
 
     // The sheet leaves its running body only when a result frame lands, and a

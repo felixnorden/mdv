@@ -22,6 +22,7 @@ import { exportSheetMarkup } from "./chrome-cases.tsx";
 import { exportView, EXPORT_ID, EXPORT_TITLE_ID, type ExportViewInput } from "./view/export.ts";
 import { markupTree, normalizeIds, testNode, type Tree } from "./markup-token.ts";
 import { FrameMessage } from "./messages.ts";
+import { applyServerMessage } from "../store.ts";
 import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
@@ -30,7 +31,7 @@ import {
   withExportOpened,
   withExportRequested,
   withExportSettled,
-  withMessage,
+  withIngested,
   type PortModel,
 } from "./update.ts";
 
@@ -196,12 +197,17 @@ describe("the export region", () => {
 
   it("keeps the reader's format across a document change", () => {
     const chosen = withExportFormatChosen(withExportOpened(portModel()), "pdf");
-    const next = withMessage(chosen, frameProps({ session: SESSION }), {
+    const message = {
       _tag: "snapshot",
       seq: 1,
       order: [],
       blocks: [],
-    } as never);
+    } as never;
+    const next = withIngested(
+      chosen,
+      frameProps({ session: SESSION }),
+      applyServerMessage(chosen.document, message),
+    );
 
     // The newest session re-derives the preference; the pick survives it.
     expect(next.frame.export.format).toBe("pdf");

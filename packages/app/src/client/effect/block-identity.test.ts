@@ -12,6 +12,7 @@ import { Html } from "effect/ui/html";
 import { TestHost } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
+import { applyServerMessage, emptyPreviewState, type PreviewState } from "../store.ts";
 import { blockIdentity, identityOfBlock, sameBlock } from "./block-identity.ts";
 import { FrameMessage, PortModelSchema } from "./mount.ts";
 import { FramePropsSchema, type FrameProps } from "./model.ts";
@@ -24,8 +25,8 @@ import {
   withExportDismissed,
   withExportFormatChosen,
   withExportOpened,
+  withIngested,
   withLineNumbersToggled,
-  withMessage,
   withModeToggled,
   withPresetChanged,
   withPanelToggled,
@@ -34,6 +35,12 @@ import {
 import { blocksView, blockView } from "./view/blocks.ts";
 
 const level: DiagnosticsLevel = "summary";
+
+/**
+ * The probe folds from its own model — it holds no registry — so the document
+ * the frame.s message carries is unused here. It is the empty page, named once.
+ */
+const CARRIED: PreviewState = emptyPreviewState;
 
 const wireBlock = (id: string, hash: string): WireBlock => ({
   id: id as WireBlock["id"],
@@ -83,7 +90,8 @@ const Probe = Html.component({
   update: {
     ConnectionOpened: ($) => $.set({ ...$.model, frame: $.model.frame }),
     ConnectionClosed: ($) => $.set(withConnectionClosed($.model)),
-    Received: ($, { message }) => $.set(withMessage($.model, $.props, message)),
+    Received: ($, { message }) =>
+      $.set(withIngested($.model, $.props, applyServerMessage($.model.document, message))),
     // The probe paints the list, not the chrome: each chrome message is a state
     // transition the probe does not read.
     InspectorToggled: ($) => $.set(withPanelToggled($.model, "settings")),
@@ -165,6 +173,7 @@ describe("the patched block list", () => {
         root.send(
           FrameMessage.Received({
             message: snapshot([wireBlock("b1", "h1"), wireBlock("b2", "h2")]),
+            document: CARRIED,
           }),
         );
         yield* TestHost.settle;
@@ -172,7 +181,12 @@ describe("the patched block list", () => {
 
         // A patch that replaces the second block's tree, and only that one.
         calls.length = 0;
-        root.send(FrameMessage.Received({ message: patch({ upserts: [wireBlock("b2", "h3")] }) }));
+        root.send(
+          FrameMessage.Received({
+            message: patch({ upserts: [wireBlock("b2", "h3")] }),
+            document: CARRIED,
+          }),
+        );
         yield* TestHost.settle;
         expect(calls).toEqual(["b2"]);
         return orderOf(root);
@@ -190,12 +204,15 @@ describe("the patched block list", () => {
         root.send(
           FrameMessage.Received({
             message: snapshot([wireBlock("b1", "h1"), wireBlock("b2", "h2")]),
+            document: CARRIED,
           }),
         );
         yield* TestHost.settle;
 
         calls.length = 0;
-        root.send(FrameMessage.Received({ message: patch({ order: ["b2", "b1"] }) }));
+        root.send(
+          FrameMessage.Received({ message: patch({ order: ["b2", "b1"] }), document: CARRIED }),
+        );
         yield* TestHost.settle;
         return orderOf(root);
       }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
@@ -218,12 +235,18 @@ describe("the patched block list", () => {
         root.send(
           FrameMessage.Received({
             message: snapshot([wireBlock("b1", "h1"), wireBlock("b2", "h2")]),
+            document: CARRIED,
           }),
         );
         yield* TestHost.settle;
 
         calls.length = 0;
-        root.send(FrameMessage.Received({ message: patch({ upserts: [wireBlock("b2", "h2")] }) }));
+        root.send(
+          FrameMessage.Received({
+            message: patch({ upserts: [wireBlock("b2", "h2")] }),
+            document: CARRIED,
+          }),
+        );
         yield* TestHost.settle;
       }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
     );
@@ -244,7 +267,11 @@ describe("the patched block list", () => {
       },
     };
     const before = first.document.blocks.get("b1" as never);
-    const after = withMessage(first, props, patch({ upserts: [wireBlock("b2", "h3")] }));
+    const document = applyServerMessage(
+      first.document,
+      patch({ upserts: [wireBlock("b2", "h3")] }),
+    );
+    const after = withIngested(first, props, document);
 
     // The wire hands the list the same object, which is what makes `h.lazy`'s
     // reference comparison agree with the comparator's id + hash + level.
@@ -256,7 +283,9 @@ describe("the patched block list", () => {
     await Effect.runPromise(
       Effect.gen(function* () {
         const root = yield* TestHost.mount(Probe, props);
-        root.send(FrameMessage.Received({ message: snapshot([wireBlock("b1", "h1")]) }));
+        root.send(
+          FrameMessage.Received({ message: snapshot([wireBlock("b1", "h1")]), document: CARRIED }),
+        );
         yield* TestHost.settle;
 
         calls.length = 0;
@@ -274,7 +303,7 @@ describe("the patched block list", () => {
           themeMode: "light",
           diagnostics: "full",
         } as unknown as ServerMessage;
-        root.send(FrameMessage.Received({ message: sessionMessage }));
+        root.send(FrameMessage.Received({ message: sessionMessage, document: CARRIED }));
         yield* TestHost.settle;
       }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
     );

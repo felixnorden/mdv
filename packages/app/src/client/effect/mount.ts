@@ -45,12 +45,12 @@ import {
   withExportOpened,
   withExportRequested,
   withExportSettled,
+  withIngested,
   withLineNumbersToggled,
   withMenuClosed,
   withMenuMoved,
   withMenuOpened,
   withMenuPlaced,
-  withMessage,
   withModeToggled,
   withPageThemeSet,
   withPanelToggled,
@@ -89,13 +89,11 @@ export const Frame = Html.component({
     // edges close the sheet, as today's page does.
     ConnectionOpened: ($) => $.set(withConnection($.model, $.props)),
     ConnectionClosed: ($) => $.set(withConnectionClosed($.model)),
-    // The fold returns the previous Model object when the reducer kept the
-    // document; the renderer decides what to do with that identity.
-    // A session frame also carries the appearance the entry resolved from it.
-    // The fold applies it, and the root and the head follow in one write when
-    // either actually moved; a patch carries none and costs no write.
-    Received: ($, { message, appearance = null }) => {
-      const folded = withMessage($.model, $.props, message, appearance);
+    // A wire frame arrives already folded. The ingest edge ran the shared
+    // reducer once, and the frame's own work starts from its answer: the card
+    // that cleared, the sheet a written export closes, and the frame's settle.
+    Received: ($, { message, document, appearance = null }) => {
+      const folded = withIngested($.model, $.props, document, appearance);
       // A frame that cleared the last issue cannot leave the card open: its
       // trigger is gone, so the card closes and focus falls to the reading.
       const settled = withClearedIssues(folded);
@@ -360,8 +358,12 @@ const chromeTriggerOf = (chrome: PortModel["frame"]["states"]["chrome"]): string
 const triggerOf = (menu: PortModel["frame"]["menu"]["open"]): string =>
   menu === null ? "" : menuTriggerSelector(menu);
 
-export const drive = (root: FrameRoot, session: FrameProps["session"]): void => {
+export const drive = (
+  root: FrameRoot,
+  session: FrameProps["session"],
+  document: PreviewState,
+): void => {
   // Nothing to apply before a session arrives; mounting already returned the
   // Model for that case, so a null sends nothing rather than an empty message.
-  if (session !== null) root.send(FrameMessage.Received({ message: session }));
+  if (session !== null) root.send(FrameMessage.Received({ message: session, document }));
 };

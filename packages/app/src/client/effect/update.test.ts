@@ -29,12 +29,14 @@ import {
   withMenuMoved,
   withMenuOpened,
   withMenuPlaced,
-  withMessage,
+  withIngested,
   withModeToggled,
   withPageThemeSet,
   withPresetChanged,
   withPanelToggled,
+  type PortModel,
 } from "./update.ts";
+import type { SessionAppearance } from "./model.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
@@ -44,6 +46,14 @@ const frameOf = (value: unknown): ServerMessage => {
   if (!Result.isSuccess(decoded)) throw new Error(`undecodable frame: ${value as string}`);
   return decoded.success;
 };
+
+/** The frame value one message produced: the edge folds, and this puts it in the Model. */
+const ingested = (
+  model: PortModel,
+  props: ReturnType<typeof frameProps>,
+  message: ServerMessage,
+  appearance: SessionAppearance | null = null,
+): PortModel => withIngested(model, props, applyServerMessage(model.document, message), appearance);
 
 const block = (id: string, hash: string): WireBlock => ({
   id: id as WireBlock["id"],
@@ -103,7 +113,7 @@ describe("reducer parity", () => {
 
     for (const message of scripted) {
       react = applyServerMessage(react, message);
-      ported = withMessage(ported, frameProps(), message);
+      ported = ingested(ported, frameProps(), message);
 
       // Every intermediate state, so an arm that only converges at the end
       // cannot pass by accident.
@@ -121,7 +131,7 @@ describe("reducer parity", () => {
     let ported = initPortModel(props);
     for (const message of scripted) {
       react = applyServerMessage(react, message);
-      ported = withMessage(ported, props, message);
+      ported = ingested(ported, props, message);
     }
 
     const stale = frameOf({
@@ -135,7 +145,7 @@ describe("reducer parity", () => {
     expect(documentOf(applyServerMessage(react, stale))).toEqual(documentOf(react));
     // The same Model object: the reducer returned the same document, so the
     // renderer has nothing to compare or paint.
-    expect(withMessage(ported, props, stale)).toBe(ported);
+    expect(ingested(ported, props, stale)).toBe(ported);
   });
 
   it("removes a block from the order in both arms", () => {
@@ -144,7 +154,7 @@ describe("reducer parity", () => {
     let ported = initPortModel(props);
     for (const message of scripted.slice(0, 3)) {
       react = applyServerMessage(react, message);
-      ported = withMessage(ported, props, message);
+      ported = ingested(ported, props, message);
     }
 
     const removal = frameOf({
@@ -157,7 +167,7 @@ describe("reducer parity", () => {
     });
 
     const nextReact = applyServerMessage(react, removal);
-    const nextPorted = withMessage(ported, props, removal);
+    const nextPorted = ingested(ported, props, removal);
 
     expect(documentOf(nextPorted.document)).toEqual(documentOf(nextReact));
     expect(nextPorted.document.order).not.toContain("b");
@@ -174,7 +184,7 @@ describe("reducer parity", () => {
     });
 
     const react = applyServerMessage(emptyPreviewState, failure);
-    const ported = withMessage(initPortModel(props), props, failure);
+    const ported = ingested(initPortModel(props), props, failure);
 
     expect(ported.document.banner).toEqual(react.banner);
     expect(ported.document.banner).toEqual({
@@ -209,7 +219,7 @@ describe("the fold keeps what the page was served with", () => {
     if (servedFrame._tag !== "session") throw new Error("expected a session frame");
     const props = frameProps({ seed, session: servedFrame });
 
-    const model = withMessage(initPortModel(props), props, snapshot);
+    const model = ingested(initPortModel(props), props, snapshot);
 
     // The seed still wins the appearance, and the session outranks the
     // document's title, exactly as the React page's `headingOf` orders them.
@@ -300,7 +310,7 @@ describe("a session frame's appearance", () => {
   } as const;
 
   it("lands in the same render as the frame it came with", () => {
-    const next = withMessage(model, props, frameOf(stale), appearance);
+    const next = ingested(model, props, frameOf(stale), appearance);
     expect(next.frame.slots).toEqual(appearance.slots);
     expect(next.frame.code).toEqual(appearance.code);
     expect(next.frame.view).toEqual({
@@ -311,14 +321,14 @@ describe("a session frame's appearance", () => {
   });
 
   it("costs no render when all four already read that way", () => {
-    const first = withMessage(model, props, frameOf(stale), appearance);
+    const first = ingested(model, props, frameOf(stale), appearance);
     // A second frame with the same appearance returns the same Model, so the
     // axes are not written again.
-    expect(withMessage(first, props, frameOf(stale), appearance)).toBe(first);
+    expect(ingested(first, props, frameOf(stale), appearance)).toBe(first);
   });
 
   it("keeps the width and scale the reader chose", () => {
-    const wide = withMessage(model, props, frameOf(stale), appearance);
+    const wide = ingested(model, props, frameOf(stale), appearance);
     expect(wide.frame.view.width).toBe(model.frame.view.width);
     expect(wide.frame.view.scale).toBe(model.frame.view.scale);
   });
@@ -355,13 +365,13 @@ describe("the connection's two edges", () => {
   it("clears the count on the next frame, and keeps a frame that changed nothing", () => {
     const closed = withConnectionClosed(model);
     const stale = { _tag: "patch", seq: 0, title: "Doc", upserts: [], removed: [] } as const;
-    const next = withMessage(closed, props, frameOf(stale));
+    const next = ingested(closed, props, frameOf(stale));
 
     // The count is attempt state, not document state: the same document still
     // needs one render, because the notice comes down with the frame.
     expect(next.document).toBe(closed.document);
     expect(next.frame.reconnect.attempts).toBeNull();
-    expect(withMessage(next, props, frameOf(stale))).toBe(next);
+    expect(ingested(next, props, frameOf(stale))).toBe(next);
   });
 });
 
@@ -434,11 +444,11 @@ describe("the ported subtree keeps one reducer", () => {
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => ({ file: name, text: readFileSync(path.join(portedDir, name), "utf8") }));
 
-  it("imports the reducer from the store, and defines no copy", () => {
-    const update = sources().find((source) => source.file === "update.ts");
-    expect(update, "the ported update module exists").toBeDefined();
-    expect(update?.text).toContain('from "../store.ts"');
-    expect(update?.text).toContain("applyServerMessage");
+  it("imports the reducer at the ingest edge, and defines no copy", () => {
+    const ingest = sources().find((source) => source.file === "ingest.ts");
+    expect(ingest, "the ported ingest edge exists").toBeDefined();
+    expect(ingest?.text).toContain('from "../store.ts"');
+    expect(ingest?.text).toContain("applyServerMessage");
 
     for (const source of sources()) {
       expect(source.text, `${source.file} defines a reducer`).not.toMatch(
@@ -450,12 +460,13 @@ describe("the ported subtree keeps one reducer", () => {
     const importers = sources().filter((source) =>
       /import[^;]*\{[^}]*applyServerMessage[^}]*\}[^;]*from\s*"\.\.\/store\.ts"/u.test(source.text),
     );
-    expect(importers.map((source) => source.file)).toEqual(["update.ts"]);
+    expect(importers.map((source) => source.file)).toEqual(["ingest.ts"]);
 
-    // And one export takes a message: a copy under another name would need one.
+    // And one export turns a message into a document: a copy under another name
+    // would need the same shape.
     const messageShaped = sources().filter((source) =>
-      /export const \w+ = \([^)]*message: ServerMessage/u.test(source.text),
+      /export const \w+ = \([^)]*message: ServerMessage[^)]*\): PreviewState/u.test(source.text),
     );
-    expect(messageShaped.map((source) => source.file)).toEqual(["update.ts"]);
+    expect(messageShaped.map((source) => source.file)).toEqual(["ingest.ts"]);
   });
 });

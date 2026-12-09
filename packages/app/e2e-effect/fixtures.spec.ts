@@ -94,16 +94,27 @@ const TAGS = [
  * after two frames and a lazy import, an image fallback after its error — so the
  * page is read until two readings agree, which is the page at rest.
  */
-const fingerprintOf = async (page: Page, url: string): Promise<Facts> => {
+const fingerprintOf = async (page: Page, url: string, refines: boolean): Promise<Facts> => {
   await page.goto(url);
   await page.waitForSelector("#preview-document [data-block-id]", { state: "attached" });
+  // A mention expands in a later render: the server paints the raw token first
+  // and the sentence it resolved about half a second later. Two equal readings
+  // can both precede it, so a fixture with a mention front matter waits it out
+  // before the settle loop starts.
+  if (refines) await page.waitForTimeout(1000);
+  // One reading is not rest: an image's error and a diagram's import land after
+  // the first paint, and so does a mention's second render. The loop returns
+  // only after four equal readings — 600 ms of quiet — so a late arrival resets
+  // the count instead of being read as the page at rest.
   let previous = "";
+  let quiet = 0;
   let facts = await read(page);
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await page.waitForTimeout(150);
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    await page.waitForTimeout(200);
     facts = await read(page);
     const key = JSON.stringify(facts);
-    if (key === previous) return facts;
+    quiet = key === previous ? quiet + 1 : 0;
+    if (quiet >= 3) return facts;
     previous = key;
   }
   return facts;
@@ -190,11 +201,19 @@ test("every example document paints the same blocks on both pages, diagrams incl
       writeFileSync(file, source);
       const server = await startPreview(file);
       try {
+        // A mention fixture refines its document after the first render; the
+        // source names it, so no page has to be guessed at.
+        const refines = /^mention:/mu.test(source);
         const portedFacts = await fingerprintOf(
           portedPage,
           new URL("effect/index.html?arm=effect", server.url).href,
+          refines,
         );
-        const todayFacts = await fingerprintOf(todayPage, new URL("index.html", server.url).href);
+        const todayFacts = await fingerprintOf(
+          todayPage,
+          new URL("index.html", server.url).href,
+          refines,
+        );
 
         expect(portedFacts.ids, name).toEqual(todayFacts.ids);
         expect(portedFacts.text, name).toEqual(todayFacts.text);

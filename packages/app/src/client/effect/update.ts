@@ -1,12 +1,12 @@
 /**
- * The ported update. The document reducer is the React arm's own
- * `applyServerMessage`, imported and run unchanged; this module adds nothing to
- * it but the fold that puts its result into the Model the frame paints.
+ * The ported update. The wire's reducer is the React arm's own and runs at the
+ * ingest edge; this module puts the document it produced into the Model the
+ * frame paints and owns the chrome's pure transitions.
  *
  * The Model is two fields because the two facts change at different rates: the
  * document is every server message, and the frame is what the chrome paints
- * from it. `withMessage` returns the same Model object when the reducer returns
- * the same document, so a stale frame costs no render.
+ * from it. `withIngested` returns the same Model object when the document it is
+ * given is the one it already holds, so a stale frame costs no render.
  */
 import type { ServerMessage } from "@mdv/core/protocol";
 
@@ -14,7 +14,6 @@ import { diagnosticsView } from "../diagnostics.ts";
 import { levelOf } from "../diagnostics-level.ts";
 import { outlineOf } from "../outline-derive.ts";
 import {
-  applyServerMessage,
   cancelExport,
   connectionClosed,
   connectionOpened,
@@ -132,25 +131,25 @@ export const withConnectionClosed = (model: PortModel): PortModel => {
 };
 
 /**
- * One server message: the reducer first, then the fold only when the document
- * actually changed. A stale patch returns the same document, so it returns the
- * same Model and the renderer has nothing to paint. A frame also clears the
- * reconnect count, as today's page does on every decoded message.
+ * One ingested message: the fold already ran at the ingest edge, so this puts
+ * the document it produced into the Model and re-derives the frame from it. A
+ * session also carries the appearance the environment resolved, and the frame
+ * applies it in the same render. The identity check is the reducer's own, so a
+ * stale document costs no render and no command.
  */
-export const withMessage = (
+export const withIngested = (
   model: PortModel,
   props: FrameProps,
-  message: ServerMessage,
+  document: PreviewState,
   appearance: SessionAppearance | null = null,
 ): PortModel => {
-  const document = applyServerMessage(model.document, message);
   const folded = withAttempts(
     document === model.document ? model.frame : fold(model.frame, props, document),
     null,
   );
-  // A session frame carries the appearance the entry resolved from it. Today's
-  // page re-derives the four axes on every session, so the fold applies the same
-  // answer here: one render, and the handler writes the root and the head.
+  // Today's page re-derives the four axes on every session, so the answer the
+  // edge resolved is applied here: one render, and the handler writes the root
+  // and the head.
   const frame = appearance === null ? folded : withAppearance(folded, appearance);
   return document === model.document && frame === model.frame ? model : { document, frame };
 };

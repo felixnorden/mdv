@@ -1,12 +1,14 @@
+// @effect-diagnostics asyncFunction:off
 /**
- * The ported socket edge's order: one message to the root per decoded frame,
- * and the patch mark written after that call returned. The mark's window is
- * then the fold and the paint, never the decode, so the measurement cannot be
- * flattered by work this edge did before the reducer ran.
+ * The ported socket edge's order: one message to the root per decoded frame, and
+ * the reader — the ingest edge plus the atom read — runs before that send, so the
+ * frame paints the document the fold produced. The marks belong to the edge and
+ * `ingest.test.ts` asserts them there.
  */
 import { encodeServerMessage, type ServerMessage } from "@mdv/core/protocol";
 import { describe, expect, it } from "vitest";
 
+import { emptyPreviewState, type PreviewState } from "../store.ts";
 import type { FrameRoot } from "./mount.ts";
 import { connectPort } from "./socket.ts";
 
@@ -43,33 +45,35 @@ const message: ServerMessage = {
   themeMode: "light",
 };
 
-const marksAt = (): number => performance.getEntriesByName("preview:patch").length;
-
 describe("the ported socket edge", () => {
-  it("sends one message per decoded frame, and marks after the fold returned", () => {
+  it("sends one message per decoded frame, carrying what the reader folded", () => {
     const socket = fakeSocket();
     const sent: unknown[] = [];
-    const marksAtSend: number[] = [];
+    const read: ServerMessage[] = [];
+    const folded: PreviewState = { ...emptyPreviewState, order: [], blocks: new Map() };
     const root = {
       send: (outgoing: unknown): void => {
         sent.push(outgoing);
-        // The mark must not exist yet: the fold runs inside this call.
-        marksAtSend.push(marksAt());
       },
     } as unknown as FrameRoot;
 
-    const before = marksAt();
-    connectPort(root, {
-      url: "ws://test/ws",
-      factory: () => socket as unknown as WebSocket,
-    });
+    connectPort(
+      root,
+      (frame) => {
+        read.push(frame);
+        return { message: frame, document: folded };
+      },
+      { url: "ws://test/ws", factory: () => socket as unknown as WebSocket },
+    );
 
     socket.fire("open");
     expect(sent).toHaveLength(1); // the connection is its own message
 
     socket.fire("message", { data: encodeServerMessage(message) });
+
+    // The reader ran for the frame, and the root paints the document it returned.
+    expect(read).toEqual([message]);
     expect(sent).toHaveLength(2);
-    expect(marksAtSend).toEqual([before, before]);
-    expect(marksAt()).toBe(before + 1);
+    expect(sent[1]).toMatchObject({ _tag: "Received", message, document: folded });
   });
 });
