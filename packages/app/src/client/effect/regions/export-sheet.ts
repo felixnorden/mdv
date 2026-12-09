@@ -87,7 +87,7 @@ export const ExportSheet = Html.component({
       if ($.reads.job.pending !== null) return $;
       const format = $.reads.intent;
       return $.set($.model).run(
-        ExportJobKey.set({ pending: format, cancelling: false, progress: null }),
+        ExportJobKey.set({ pending: format, cancelling: false, progress: null, failure: null }),
         StartExport.make({ format, code: $.reads.code }),
       );
     },
@@ -105,7 +105,7 @@ export const ExportSheet = Html.component({
       $.set($.model).run(
         AnnouncementKey.set(exportedSentence(fileName)),
         ExportSheetKey.set(false),
-        ExportJobKey.set({ pending: null, cancelling: false, progress: null }),
+        ExportJobKey.set({ pending: null, cancelling: false, progress: null, failure: null }),
       ),
   },
   view: (h) =>

@@ -29,7 +29,13 @@ import { DiagramRegionSchema, identityOf, type DocumentSummary, type Model } fro
 import type { SessionAppearance } from "../session-appearance.ts";
 
 /** The one export slice field the page paints while a request runs. */
-export type ExportJob = Pick<ExportSlice, "pending" | "cancelling" | "progress">;
+export type ExportJob = Pick<ExportSlice, "pending" | "cancelling" | "progress"> & {
+  /**
+   * The drop that ended a request in flight. The sheet stays open with Done
+   * enabled, so the failure is a value beside the job, not the job itself.
+   */
+  readonly failure: { readonly kind: "transport" } | null;
+};
 
 /** The rail's two identities: the section at the reading line, the focused row. */
 export type Rail = { readonly active: string | null; readonly focused: string | null };
@@ -187,6 +193,7 @@ export const exportJobAtom = Atom.make<ExportJob>({
   pending: null,
   cancelling: false,
   progress: null,
+  failure: null,
 }).pipe(Atom.keepAlive);
 
 /** The sheet is open: the shell yields the page and the reading surface leaves the tab order. */

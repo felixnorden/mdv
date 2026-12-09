@@ -54,10 +54,16 @@ const foldExtras = (deps: IngestDeps, message: ServerMessage, after: PreviewStat
         pending: deps.registry.get(exportJobAtom).pending,
         cancelling: false,
         progress: after.export.progress,
+        failure: null,
       });
     }),
     Match.tag("exportResult", (result) => {
-      writeExportJob(deps.registry, { pending: null, cancelling: false, progress: null });
+      writeExportJob(deps.registry, {
+        pending: null,
+        cancelling: false,
+        progress: null,
+        failure: null,
+      });
       // A written result is the one announcement the page makes.
       if (result.outcome === "written") {
         writeExportOutcome(deps.registry, { fileName: result.fileName });

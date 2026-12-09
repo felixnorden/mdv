@@ -128,7 +128,7 @@ export const Toolbar = Html.component({
         ExportSheetKey.set(true),
         ChromeKey.set("nothing"),
         ExportIntentKey.set($.reads.session?.exportFormat ?? "pdf"),
-        ExportJobKey.set({ pending: null, cancelling: false, progress: null }),
+        ExportJobKey.set({ pending: null, cancelling: false, progress: null, failure: null }),
       ),
   },
   view: (h) =>

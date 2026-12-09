@@ -148,7 +148,12 @@ const mountPage = (target: HTMLElement): void => {
         onClose: () => {
           writeDocument(registry, connectionClosed(registry.get(documentAtom)));
           writeExportSheet(registry, false);
-          writeExportJob(registry, { pending: null, cancelling: false, progress: null });
+          writeExportJob(registry, {
+            pending: null,
+            cancelling: false,
+            progress: null,
+            failure: null,
+          });
           writeReconnect(registry, {
             attempts: (registry.get(reconnectAtom).attempts ?? 0) + 1,
           });
