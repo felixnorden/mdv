@@ -97,8 +97,15 @@ try {
           const kb = closureKb(report, entry);
           return [
             key,
+            // The ported entry records its closure as data, for the budget audit.
+            // Only the React closure is a guard: the port adds modules by plan.
             key === "effect"
-              ? { arm: "effect", recordedKb: kb, growthFactor: GROWTH_GUARD }
+              ? {
+                  arm: "effect",
+                  recordedKb: kb,
+                  growthFactor: GROWTH_GUARD,
+                  modules: entry.modules,
+                }
               : {
                   arm: "react",
                   recordedKb: INITIAL_JS_KB,
