@@ -11,7 +11,13 @@
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
-import { EXPORT_FORMATS, PROTOCOL_VERSION, ServerMessageSchema } from "./protocol.ts";
+import {
+  EXPORT_FORMATS,
+  ErrorMessageSchema,
+  ExportProgressSchema,
+  ExportResultSchema,
+  ServerMessageSchema,
+} from "./protocol.ts";
 
 /**
  * A page whose protocol number the server does not speak. The mismatch carries
@@ -59,8 +65,10 @@ export const ExportDocument = Rpc.make("exportDocument", {
     codeThemeLight: Schema.NullOr(Schema.String),
     codeThemeDark: Schema.NullOr(Schema.String),
   },
-  success: ServerMessageSchema,
-  error: ServerMessageSchema,
+  // A request streams its bar and its answer, never a document frame.
+  success: Schema.Union([ExportProgressSchema, ExportResultSchema]),
+  // The page's own error frame is the failure shape, as today's wire prints it.
+  error: ErrorMessageSchema,
   stream: true,
 });
 
@@ -76,5 +84,3 @@ export const FollowLink = Rpc.make("followLink", {
 });
 
 export const PageRpc = RpcGroup.make(Document, ExportDocument, FollowLink);
-
-export { PROTOCOL_VERSION };

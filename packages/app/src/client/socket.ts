@@ -14,7 +14,18 @@ export type ClientSocket = {
   readonly rehandshake: () => void;
 };
 
-export type SocketFactory = (url: string) => WebSocket;
+/**
+ * The surface this client uses, so a test double is a socket without a cast:
+ * the browser's `WebSocket` satisfies it, and nothing here reads the rest.
+ */
+export type SocketLike = {
+  readonly readyState: number;
+  send(data: string): void;
+  close(): void;
+  addEventListener(type: string, listener: (event: { readonly data?: unknown }) => void): void;
+};
+
+export type SocketFactory = (url: string) => SocketLike;
 
 export type SocketTimers = {
   setTimeout(callback: () => void, ms: number): unknown;
@@ -71,7 +82,7 @@ const browserTimers: SocketTimers = {
 export const connectClient = (options: ConnectOptions): ClientSocket => {
   const timers = options.timers ?? browserTimers;
   const random = options.random ?? Math.random;
-  let current: WebSocket | null = null;
+  let current: SocketLike | null = null;
   let pending: unknown = null;
   let closing = false;
   let attempt = 0;

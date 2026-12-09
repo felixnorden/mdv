@@ -11,7 +11,7 @@
  * alive, and the browser host builds the only layer it needs from the
  * container's own document.
  */
-import { Schema, type Effect, type Scope } from "effect";
+import { Match, Schema, type Effect, type Scope } from "effect";
 import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
@@ -67,59 +67,61 @@ export const Specimen = Html.component({
   init: () => initialSpecimen,
   // The page's live controls are the three lists and the rail; every other
   // message is a still frame's press and changes nothing.
-  update: ($, message) => {
-    switch (message._tag) {
-      case "MenuOpened": {
-        const slot = message.slot ?? null;
+  // One branch per event the specimen answers; a still frame's press changes
+  // nothing, so the fallback is the model it already had.
+  update: ($, message) =>
+    Match.value(message).pipe(
+      Match.tag("MenuOpened", (current) => {
+        const slot = current.slot ?? null;
         if (slot === null) return $;
         return $.set({
           ...$.model,
-          menu: message.menu,
+          menu: current.menu,
           slot,
-          active: message.active,
+          active: current.active,
           placement: null,
         }).run(PlaceMenu.make({ trigger: specimenTriggerOf(slot) }));
-      }
-      case "MenuPlaced":
-        return $.set({
+      }),
+      Match.tag("MenuPlaced", (current) =>
+        $.set({
           ...$.model,
-          placement: { top: message.top, left: message.left, width: message.width },
-        });
-      case "MenuClosed": {
+          placement: { top: current.top, left: current.left, width: current.width },
+        }),
+      ),
+      Match.tag("MenuClosed", (current) => {
         const slot = $.model.slot;
         if ($.model.menu === null || slot === null) return $;
         const closed = $.set({ ...$.model, menu: null, slot: null, placement: null });
         // Escape and a choice give the trigger back its focus, as today's
         // control does; a press outside leaves focus where the browser put it.
-        return message.returnFocus
+        return current.returnFocus
           ? closed.run(FocusTrigger.make({ selector: specimenTriggerOf(slot) }))
           : closed;
-      }
-      case "MenuMoved":
-        return $.model.menu === null ? $ : $.set({ ...$.model, active: message.index });
-      case "MenuChosen": {
+      }),
+      Match.tag("MenuMoved", (current) =>
+        $.model.menu === null ? $ : $.set({ ...$.model, active: current.index }),
+      ),
+      Match.tag("MenuChosen", (current) => {
         const slot = $.model.slot;
         if ($.model.menu === null || slot === null) return $;
         // A choice lands in the value its own list shows and closes back onto
         // the trigger, as today's control does; the slot names the list.
-        return $.set(withChosen($.model, slot, message.value)).run(
+        return $.set(withChosen($.model, slot, current.value)).run(
           FocusTrigger.make({ selector: specimenTriggerOf(slot) }),
         );
-      }
-      case "RailKeyPressed": {
-        const index = railIndexOf($.model.focused, message.key);
+      }),
+      Match.tag("RailKeyPressed", (current) => {
+        const index = railIndexOf($.model.focused, current.key);
         return $.set({ ...$.model, focused: SPECIMEN_OUTLINE[index]?.id ?? null }).run(
           FocusRailRow.make({ index }),
         );
-      }
-      case "RailFocused":
-        return $.set({ ...$.model, focused: message.id });
-      case "RailNavigated":
-        return $.set($.model).run(ScrollHeading.make({ id: message.id, smooth: true }));
-      default:
-        return $;
-    }
-  },
+      }),
+      Match.tag("RailFocused", (current) => $.set({ ...$.model, focused: current.id })),
+      Match.tag("RailNavigated", (current) =>
+        $.set($.model).run(ScrollHeading.make({ id: current.id, smooth: true })),
+      ),
+      Match.orElse(() => $),
+    ),
   head: () => [Head.title(SPECIMEN_TITLE)],
   view: specimenView,
 });

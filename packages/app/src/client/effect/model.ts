@@ -1,11 +1,11 @@
 /**
- * The ported page's Model, and the one derivation that makes it. `initModel`
- * reads the two values the entry hands it — the appearance seed the served page
- * carried and the session — and nothing else: no clock, no storage, no DOM, so
- * the same inputs give the same Model on every load.
+ * The ported page's Model, as the vocabulary its regions and Commands share: the
+ * view's four axes, the two theme pairs, the one open list, and the document
+ * facts an identity reads. Nothing here reads a clock, a storage or the DOM, so
+ * the same inputs give the same value on every load.
  *
- * No view types escape this module. `mount.ts` composes these Schemas with the
- * frame's view, and `view/frame.ts` reads the Model defined here.
+ * No view types escape this module: a region composes these Schemas with its own
+ * view, and no module paints from a Model the page keeps any more.
  */
 import {
   EXPORT_FORMATS,
@@ -15,10 +15,8 @@ import {
 } from "@mdv/core/protocol";
 import { Schema } from "effect";
 
-import type { AppearanceSeed } from "../../appearance-seed.ts";
-import type { PageThemeScheme, PageThemeSlots } from "../page-theme.ts";
 import { fileNameLineOf, headingOf } from "../session.ts";
-import { SCALE_PRESETS, WIDTH_PRESETS, type Presets } from "../view-presets.ts";
+import { SCALE_PRESETS, WIDTH_PRESETS } from "../view-presets.ts";
 
 /** `system` follows the reader's OS; it is never a painted theme. */
 const MODES = ["system", "light", "dark"] as const;
@@ -72,11 +70,6 @@ const ThemePairSchema = Schema.Struct({
  * The seed's shape, so the entry's prop needs no second reader: `normalizeSeed`
  * already returns exactly this from the served page.
  */
-export const SeedSchema = Schema.Struct({
-  mode: Schema.NullOr(Schema.Literals(MODES)),
-  page: ThemePairSchema,
-  code: ThemePairSchema,
-});
 
 /**
  * The four facts the page paints from, in `axes.ts`'s own spelling: the one
@@ -147,44 +140,6 @@ const RailSchema = Schema.Struct({
 export type MenuName = (typeof MENUS)[number];
 export type Placement = typeof PlacementSchema.Type;
 
-/**
- * What the entry mounts and re-drives with: the seed the page was served with,
- * the view the boot rule resolved, and the newest session, or `null` before the
- * first one arrives.
- */
-export const FramePropsSchema = Schema.Struct({
-  seed: Schema.NullOr(SeedSchema),
-  // The wire's own decoder owns the session's shape, so this arm never declares
-  // a second one; the TypeScript contract below still names the real message.
-  session: Schema.Any,
-  // The prepaint script painted these four attributes and the entry resolves
-  // the same values, so the model never reads the environment itself.
-  view: ViewSchema,
-  slots: SlotsSchema,
-  // The code sheets' two ids, resolved by the same boot rule: the display the
-  // entry already read, so the code dropdown paints a name without a new read.
-  code: SlotsSchema,
-  // The display's own flag: a stored choice starts the page, not `false`.
-  lineNumbers: Schema.Boolean,
-  // The card a reader left open: today's page reopens the same one on a reload.
-  chrome: Schema.Literals(PANELS),
-});
-
-export type FrameProps = {
-  readonly seed: AppearanceSeed | null;
-  readonly session: SessionMessage | null;
-  readonly view: {
-    readonly pageTheme: string;
-    readonly colorMode: PageThemeScheme;
-    readonly width: Presets["width"];
-    readonly scale: Presets["scale"];
-  };
-  readonly slots: PageThemeSlots;
-  readonly code: PageThemeSlots;
-  readonly lineNumbers: boolean;
-  readonly chrome: "none" | "settings" | "issues";
-};
-
 /** Everything the page paints from before a message changes it. */
 const AppearanceSchema = Schema.Struct({
   mode: Schema.Literals(MODES),
@@ -225,23 +180,6 @@ export const ModelSchema = Schema.Struct({
 });
 
 export type Model = typeof ModelSchema.Type;
-
-/**
- * The seed wins the appearance it carries, because it is the value the served
- * page already painted. The session fills only the slots a page served before
- * its first session frame cannot know.
- */
-export const appearanceOf = (props: FrameProps): Model["appearance"] => ({
-  mode: props.seed?.mode ?? props.session?.themeMode ?? "system",
-  page: props.seed?.page ?? {
-    light: props.session?.pageThemeLight ?? null,
-    dark: props.session?.pageThemeDark ?? null,
-  },
-  code: props.seed?.code ?? {
-    light: props.session?.codeThemeLight ?? null,
-    dark: props.session?.codeThemeDark ?? null,
-  },
-});
 
 /**
  * The export region from the newest session, as today's page reads it: the
@@ -285,25 +223,3 @@ export const identityOf = (
     fileName: fileNameLineOf(session, title, fileName),
   };
 };
-
-/**
- * The whole init: the two derivations above, and the frame's own starting
- * states. A session change re-derives the first two through `update`; the states
- * belong to the chrome the frame does not render yet.
- */
-export const initModel = (props: FrameProps): Model => ({
-  appearance: appearanceOf(props),
-  slots: props.slots,
-  code: props.code,
-  view: props.view,
-  menu: { open: null, active: 0, placement: null },
-  export: exportOf(props.session),
-  reconnect: { attempts: null },
-  rail: { active: null, focused: null },
-  identity: identityOf(props.session, null),
-  states: {
-    chrome: props.chrome,
-    exporting: false,
-    lineNumbers: props.lineNumbers,
-  },
-});

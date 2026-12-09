@@ -4,7 +4,7 @@
  * The atom graph's evidence: one fold at the edge, one batch per message, and a
  * derived atom that keeps its value object when its inputs did not move.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AtomRegistry } from "effect/reactivity";
@@ -96,6 +96,46 @@ const depsOf = (registry: AtomRegistry.AtomRegistry = AtomRegistry.make()): Inge
   registry,
   environment: environmentStub(),
   captureAnchor: () => {},
+});
+
+/** Every source under the effect page, as the writer scan reads them. */
+const sourcesUnder = (dir: string): readonly { readonly file: string; readonly text: string }[] => {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const sources: { file: string; text: string }[] = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      sources.push(...sourcesUnder(full));
+      continue;
+    }
+    if (!entry.name.endsWith(".ts") && !entry.name.endsWith(".tsx")) continue;
+    if (entry.name.endsWith(".test.ts") || entry.name.endsWith(".test.tsx")) continue;
+    sources.push({ file: full, text: readFileSync(full, "utf8") });
+  }
+  return sources;
+};
+
+describe("the atom graph's writers", () => {
+  it("names one mutation function per atom and keeps every writer used", () => {
+    const atoms = readFileSync(path.join(here, "atoms.ts"), "utf8");
+    const writers = [...atoms.matchAll(/export const (write[A-Za-z]+)/gu)].map((match) => match[1]);
+    expect(writers.length).toBeGreaterThan(0);
+
+    const sources = sourcesUnder(here).filter(({ file }) => path.basename(file) !== "atoms.ts");
+    for (const writer of writers) {
+      const used = sources.some(({ text }) => new RegExp(`\\b${writer}\\b`, "u").test(text));
+      expect(used, `${writer} has no caller`).toBe(true);
+    }
+  });
+
+  it("sets no atom outside its own module", () => {
+    for (const { file, text } of sourcesUnder(here)) {
+      if (path.basename(file) === "atoms.ts") continue;
+      // A region writes through the shared key's `set`, never the registry.
+      expect(text, path.relative(here, file)).not.toMatch(/registry\.set\(/u);
+      expect(text, path.relative(here, file)).not.toMatch(/Atom\.set\(/u);
+    }
+  });
 });
 
 describe("the atom graph", () => {

@@ -15,7 +15,7 @@
 import { Effect, Schema } from "effect";
 import { Command, Component } from "effect/ui";
 
-import { EXPORT_FORMATS } from "@mdv/core/protocol";
+import { EXPORT_FORMATS, SessionSchema } from "@mdv/core/protocol";
 
 import { optionsForMode, type Display } from "../display.ts";
 import { sheetLinks } from "../session.ts";
@@ -199,7 +199,7 @@ export const chooseCodeTheme = <Msg>(
 /** The head's two code sheets follow the display, in today's slot order. */
 export const WriteSheets = Command.make(
   "WriteSheets",
-  { args: { ids: SlotsSchema, session: Schema.Any } },
+  { args: { ids: SlotsSchema, session: Schema.NullOr(SessionSchema) } },
   ({ ids, session }) =>
     Effect.sync(() => {
       const display = displayOf(ids);

@@ -1,10 +1,10 @@
 // @effect-diagnostics unstableApiUsage:off
 // effect/ui* is @stability unstable API: the regions are the experiment.
 /**
- * The region set's evidence: the toolbar writes the one card slot once; a
- * session change is the toolbar's read and not the reading surface's; a written
- * export announces once; and the sources keep the rules that make the split
- * worth having.
+ * The region set's evidence: the toolbar writes the one card slot once, a
+ * session change is the toolbar's read and not the reading surface's, and the
+ * sources keep the rules that make the split worth having. The mounted cases
+ * live beside each region; this file holds the scans a mount cannot make.
  *
  * The source scans carry what a mount would only sample: no region takes a
  * document prop, no region reaches `infrastructure.ts`, and every atom write
@@ -18,8 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { announcementAtom, chromeAtom, exportOutcomeAtom, writeExportOutcome } from "../atoms.ts";
-import { ExportSheet } from "./export-sheet.ts";
+import { chromeAtom } from "../atoms.ts";
 import { Toolbar, ToolbarMessage } from "./toolbar.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -76,30 +75,6 @@ describe("the region set", () => {
 
     expect(toolbar).toContain("session: SessionKey");
     expect(reading).not.toContain("SessionKey");
-  });
-
-  it("announces one written export once", async () => {
-    const registry = AtomRegistry.make();
-    let announcements = 0;
-    registry.subscribe(announcementAtom, () => {
-      announcements += 1;
-    });
-
-    await Effect.runPromise(
-      Effect.gen(function* () {
-        yield* TestHost.mount(ExportSheet, {});
-        writeExportOutcome(registry, { fileName: "notes.html" });
-        yield* TestHost.settle;
-        // The same written file is the same value: the atom keeps it, so a
-        // repeated outcome asks the sheet again but announces nothing.
-        writeExportOutcome(registry, { fileName: "notes.html" });
-        yield* TestHost.settle;
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
-
-    expect(announcements).toBe(1);
-    expect(registry.get(announcementAtom)).toBe("Exported to notes.html");
-    expect(registry.get(exportOutcomeAtom)?.fileName).toBe("notes.html");
   });
 
   it("declares no document prop and reaches no infrastructure module", () => {

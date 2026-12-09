@@ -140,17 +140,17 @@ describe("the ingest edge", () => {
     expect(patches.at(-1)?.startTime ?? 0).toBeGreaterThan(0);
   });
 
-  it("folds from the frame's document when the graph's copy is behind", () => {
+  it("keeps the client's own transition when the next frame folds over it", () => {
     const registry = AtomRegistry.make();
     const { deps } = depsOf(registry);
     ingest(deps, snapshot);
-    // The frame records an export request that no server frame carries.
-    const requested = requestExport(registry.get(documentAtom));
+    // The sheet's press records an export request that no server frame carries.
+    registry.set(documentAtom, requestExport(registry.get(documentAtom)));
 
     const progress: ServerMessage = { _tag: "exportProgress", stage: "build", fraction: 0.4 };
-    const after = ingest(deps, progress, requested);
+    const after = ingest(deps, progress);
 
-    // Folding from the graph's copy would have dropped the request.
+    // The graph is the only copy, so the fold cannot drop the request.
     expect(after.export.pending).toBe("pdf");
     expect(after.export.progress?.fraction).toBe(0.4);
     expect(registry.get(documentAtom)).toBe(after);

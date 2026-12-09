@@ -14,6 +14,7 @@ import type { AtomRegistry } from "effect/reactivity";
 import { Atom } from "effect/reactivity";
 
 import { diagnosticsView, type DiagnosticsView } from "../diagnostics.ts";
+import type { DiagnosticsLevel } from "@mdv/core/protocol";
 import { levelOf } from "../diagnostics-level.ts";
 import { outlineOf, type OutlineEntry } from "../outline-derive.ts";
 import {
@@ -44,6 +45,46 @@ const emptyDocument = (): PreviewState => ({ ...emptyPreviewState, order: [], bl
 
 /** The wire's document, folded once at the ingest edge. */
 export const documentAtom = Atom.make<PreviewState>(emptyDocument()).pipe(Atom.keepAlive);
+
+/**
+ * What the reading surface paints: the blocks, the banner, and the one session
+ * fact a block needs. A session frame re-derives this, and every value that did
+ * not move keeps its identity, so the blocks are not repainted for a theme.
+ */
+export const readingAtom = Atom.make((get) => {
+  const document = get(documentAtom);
+  return {
+    order: document.order,
+    blocks: document.blocks,
+    banner: document.banner,
+    diagnostics: levelOf(document.session),
+  };
+}).pipe(
+  Atom.withEquality(
+    (
+      left: {
+        readonly order: PreviewState["order"];
+        readonly blocks: PreviewState["blocks"];
+        readonly banner: PreviewState["banner"];
+        readonly diagnostics: DiagnosticsLevel;
+      },
+      right: {
+        readonly order: PreviewState["order"];
+        readonly blocks: PreviewState["blocks"];
+        readonly banner: PreviewState["banner"];
+        readonly diagnostics: DiagnosticsLevel;
+      },
+    ) =>
+      left.order === right.order &&
+      left.blocks === right.blocks &&
+      left.banner === right.banner &&
+      left.diagnostics === right.diagnostics,
+  ),
+  Atom.keepAlive,
+);
+
+/** The reading surface's own value, as one type. */
+export type Reading = typeof readingAtom extends Atom.Atom<infer A> ? A : never;
 
 /** The newest session, read from the document that holds it. */
 export const sessionAtom = Atom.make((get) => get(documentAtom).session).pipe(Atom.keepAlive);
@@ -225,16 +266,6 @@ export const writeChrome = (registry: AtomRegistry.AtomRegistry, value: ChromeSt
   registry.set(chromeAtom, value);
 };
 
-/** The card's one toggle: a press on the trigger that owns it. */
-export const togglePanel = (
-  registry: AtomRegistry.AtomRegistry,
-  card: InspectorCard,
-): ChromeState => {
-  const next = toggledChrome(registry.get(chromeAtom), card);
-  writeChrome(registry, next);
-  return next;
-};
-
 /** The one card a press leaves open: the same card closes, any other opens. */
 export const toggledChrome = (current: ChromeState, card: InspectorCard): ChromeState =>
   current === card ? "nothing" : card;
@@ -264,19 +295,6 @@ export const writeExportSheet = (registry: AtomRegistry.AtomRegistry, value: boo
   registry.set(exportSheetAtom, value);
 };
 
-/** The rail's one writer. */
-export const writeRail = (registry: AtomRegistry.AtomRegistry, value: Rail): void => {
-  registry.set(railAtom, value);
-};
-
-/** The sheet's format writer. */
-export const writeExportIntent = (
-  registry: AtomRegistry.AtomRegistry,
-  value: ExportFormat,
-): void => {
-  registry.set(exportIntentAtom, value);
-};
-
 /** The export job's one writer: the sheet and the transport. */
 export const writeExportJob = (registry: AtomRegistry.AtomRegistry, value: ExportJob): void => {
   registry.set(exportJobAtom, value);
@@ -298,12 +316,4 @@ export const writeExportOutcome = (
   value: { readonly fileName: string } | null,
 ): void => {
   registry.set(exportOutcomeAtom, value);
-};
-
-/** The polite sentence's one writer: the announcement Command, and its clear. */
-export const writeAnnouncement = (
-  registry: AtomRegistry.AtomRegistry,
-  value: string | null,
-): void => {
-  registry.set(announcementAtom, value);
 };

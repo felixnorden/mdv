@@ -15,7 +15,7 @@ import {
   type SessionMessage,
 } from "@mdv/core/protocol";
 import { LinkRejected, PageRpc, PageVersionMismatch } from "@mdv/core/page-rpc";
-import { Effect, Queue, Stream } from "effect";
+import { Effect, Exit, Match, Queue, Stream } from "effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 
@@ -84,12 +84,33 @@ const firstFrames = (
     if (session !== null) frames.push(session);
     if (snapshot === null) return frames;
     frames.push(snapshot);
-    if (snapshot._tag !== "snapshot") return frames;
+    // Only a snapshot replays a cursor; a patch on a fresh page has none.
+    const stamped = Match.value(snapshot).pipe(
+      Match.tag("snapshot", (current) => current),
+      Match.orElse(() => null),
+    );
+    if (stamped === null) return frames;
     const cursor = yield* deps.currentCursor;
-    if (cursor === null || cursor.seq >= snapshot.seq) return frames;
-    frames.push({ ...cursor, seq: snapshot.seq });
+    if (cursor === null || cursor.seq >= stamped.seq) return frames;
+    frames.push({ ...cursor, seq: stamped.seq });
     return frames;
   });
+
+/**
+ * One export's frames, narrowed to the two the member declares: a progress and
+ * its one result are the successes, and the page's error frame is the failure.
+ */
+const exportStream = (queue: Queue.Queue<ServerMessage>) =>
+  Stream.fromQueue(queue).pipe(
+    Stream.mapEffect((message) =>
+      Match.value(message).pipe(
+        Match.tag("error", (error) => Effect.fail(error)),
+        Match.tag("exportProgress", (progress) => Effect.succeed(progress)),
+        Match.tag("exportResult", (result) => Effect.succeed(result)),
+        Match.orElse(() => Effect.die(new Error("the export stream carries only its own frames"))),
+      ),
+    ),
+  );
 
 /** The export conversation, as the frames the page already speaks. */
 const exportFrames = (
@@ -115,7 +136,7 @@ const exportFrames = (
         send,
       }),
     );
-    if (exit._tag === "Failure" && !answered) {
+    if (Exit.isFailure(exit) && !answered) {
       Queue.offerUnsafe(queue, pageError(exportFailed));
     }
     Queue.shutdownUnsafe(queue);
@@ -155,14 +176,10 @@ export const pageRpcHandlers = (deps: PageRpcDeps) =>
           if (handlers === null) {
             Queue.offerUnsafe(queue, pageError(notAttached));
             Queue.shutdownUnsafe(queue);
-            return Stream.fromQueue(queue);
+            return exportStream(queue);
           }
           yield* Effect.forkScoped(exportFrames(handlers, input, queue));
-          return Stream.fromQueue(queue).pipe(
-            Stream.mapEffect((message) =>
-              message._tag === "error" ? Effect.fail(message) : Effect.succeed(message),
-            ),
-          );
+          return exportStream(queue);
         }),
       ),
 

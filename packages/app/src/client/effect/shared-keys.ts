@@ -15,7 +15,6 @@ import {
   chromeAtom,
   codeAtom,
   announcementAtom,
-  documentAtom,
   exportIntentAtom,
   exportJobAtom,
   exportOutcomeAtom,
@@ -27,13 +26,17 @@ import {
   outlineAtom,
   railAtom,
   reconnectAtom,
+  readingAtom,
   sessionAtom,
   slotsAtom,
   viewAtom,
 } from "./atoms.ts";
 
-/** The wire's document, folded once at the edge. */
-export const DocumentKey = UiAtom.share(documentAtom, { name: "document" });
+/**
+ * The reading surface's value: the blocks, the banner, and the one session fact
+ * a block needs — never the session the toolbar and the panel paint.
+ */
+export const DocumentKey = UiAtom.share(readingAtom, { name: "document" });
 
 /** The newest session, read from the document that holds it. */
 export const SessionKey = UiAtom.share(sessionAtom, { name: "session" });

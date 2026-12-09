@@ -28,7 +28,14 @@ import {
 import { INSPECTOR_TOGGLE, menuTriggerSelector, panelView } from "../view/panel.ts";
 import type { PanelEvent } from "../view/events.ts";
 import { layerWatchFor, menuTriggerFor } from "../view/layers.ts";
-import { ChromeKey, CodeKey, SessionKey, SlotsKey, ViewKey } from "../shared-keys.ts";
+import {
+  ChromeKey,
+  CodeKey,
+  ExportSheetKey,
+  SessionKey,
+  SlotsKey,
+  ViewKey,
+} from "../shared-keys.ts";
 
 /** The panel's own state: one list at a time, its row and its placement. */
 const MenuStateSchema = Schema.Struct({
@@ -113,6 +120,8 @@ export const SettingsPanel = Html.component({
     slots: SlotsKey,
     code: CodeKey,
     session: SessionKey,
+    // The sheet owns the page while it is open, so the panel yields to it.
+    sheet: ExportSheetKey,
   },
 }).make({
   init: () => ({ menu: { open: null, active: 0, placement: null } }),
@@ -148,7 +157,7 @@ export const SettingsPanel = Html.component({
       if (open === null) return closed;
       const focus = FocusTrigger.make({ selector: menuTriggerSelector(open) });
       if (open === "pageTheme") {
-        if (value === view.pageTheme) return closed;
+        if (value === view.pageTheme) return closed.run(focus);
         return closed.run(
           focus,
           ChoosePageTheme.make({
@@ -214,7 +223,7 @@ export const SettingsPanel = Html.component({
         code: h.reads.code,
         states: {
           chrome: h.reads.chrome === "nothing" ? "none" : h.reads.chrome,
-          exporting: false,
+          exporting: h.reads.sheet,
         },
       },
       on,

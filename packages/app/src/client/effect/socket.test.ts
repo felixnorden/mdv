@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { connectPort } from "./socket.ts";
 
-type Listener = (event: { readonly data?: string }) => void;
+type Listener = (event: { readonly data?: unknown }) => void;
 
 /** The browser timers the shared client schedules its retry with. */
 beforeAll(() => {
@@ -23,10 +23,10 @@ const fakeSocket = () => {
     readyState: 1,
     send: (): void => {},
     close: (): void => {},
-    addEventListener: (name: string, listener: Listener): void => {
+    addEventListener(name: string, listener: Listener): void {
       listeners.set(name, [...(listeners.get(name) ?? []), listener]);
     },
-    fire: (name: string, event: { readonly data?: string } = {}): void => {
+    fire(name: string, event: { readonly data?: unknown } = {}): void {
       for (const listener of listeners.get(name) ?? []) listener(event);
     },
   };
@@ -57,7 +57,7 @@ describe("the ported socket edge", () => {
       (frame) => {
         read.push(frame);
       },
-      { url: "ws://test/ws", factory: () => socket as unknown as WebSocket },
+      { url: "ws://test/ws", factory: () => socket },
       {
         onOpen: () => edges.push("open"),
         onClose: () => edges.push("close"),

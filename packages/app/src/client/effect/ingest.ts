@@ -10,9 +10,10 @@
  * so it alone defines patch latency. `preview:fold` exists beside it for the
  * browser assertion that orders the fold against the paint.
  */
+import { Match } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 import { Atom } from "effect/reactivity";
-import type { ServerMessage } from "@mdv/core/protocol";
+import type { CursorMessage, ServerMessage } from "@mdv/core/protocol";
 
 import { applyServerMessage, type PreviewState } from "../store.ts";
 import { writeAppearance, writeDocument, documentAtom, type Settle } from "./atoms.ts";
@@ -28,6 +29,70 @@ export type IngestDeps = {
   readonly captureAnchor?: (() => void) | undefined;
 };
 
+/** A patch moved blocks above the reader: the anchor is captured before it folds. */
+const captureBeforeFold = (deps: IngestDeps, message: ServerMessage): void => {
+  Match.value(message).pipe(
+    Match.tag("patch", () => (deps.captureAnchor ?? captureAnchorHere)()),
+    Match.orElse(() => undefined),
+  );
+};
+
+/**
+ * The writings one frame adds beside the document: a session's resolved axes,
+ * the job the sheet paints, and the written outcome the page announces. Each
+ * branch is the tag that owns it; the fold stays the one reducer call.
+ */
+const foldExtras = (deps: IngestDeps, message: ServerMessage, after: PreviewState): void => {
+  Match.value(message).pipe(
+    Match.tag("session", (session) =>
+      writeAppearance(deps.registry, sessionAppearanceOf(deps.environment, session)),
+    ),
+    // A progress carries the bar, not the request: the sheet's own press
+    // recorded that, and the wire's document has no pending of its own.
+    Match.tag("exportProgress", () => {
+      writeExportJob(deps.registry, {
+        pending: deps.registry.get(exportJobAtom).pending,
+        cancelling: false,
+        progress: after.export.progress,
+      });
+    }),
+    Match.tag("exportResult", (result) => {
+      writeExportJob(deps.registry, { pending: null, cancelling: false, progress: null });
+      // A written result is the one announcement the page makes.
+      if (result.outcome === "written") {
+        writeExportOutcome(deps.registry, { fileName: result.fileName });
+      }
+    }),
+    Match.orElse(() => undefined),
+  );
+};
+
+/** One cursor, as the page's own placement rule reads it. */
+const cursorSettle = (cursor: CursorMessage, document: PreviewState): Settle["cursor"] => ({
+  blockId: cursor.blockId,
+  fraction: cursor.fraction,
+  seq: cursor.seq,
+  appliedSeq: document.lastSeq,
+  mode: document.session?.scrollMode ?? "middle",
+  smooth: document.session?.smoothScroll ?? true,
+});
+
+/** One frame's settle facts, as the reading surface's own inputs. */
+const settleOf = (message: ServerMessage, document: PreviewState): Settle =>
+  Match.value(message).pipe(
+    Match.tag("patch", () => ({
+      anchor: true,
+      cursor: null,
+      diagrams: diagramRegions(document),
+    })),
+    Match.tag("cursor", (cursor) => ({
+      anchor: false,
+      cursor: cursorSettle(cursor, document),
+      diagrams: diagramRegions(document),
+    })),
+    Match.orElse(() => ({ anchor: false, cursor: null, diagrams: diagramRegions(document) })),
+  );
+
 /**
  * One message, one fold, one batch. A stale message folds to the same document
  * object, so the batch writes nothing and no reader is notified.
@@ -36,62 +101,19 @@ export type IngestDeps = {
  * holds the client's transitions (an export request, a connection edge) that no
  * server message carries. Folding from it keeps the two copies one value.
  */
-export const ingest = (
-  deps: IngestDeps,
-  message: ServerMessage,
-  from?: PreviewState,
-): PreviewState => {
-  if (message._tag === "patch") (deps.captureAnchor ?? captureAnchorHere)();
-  const before = from ?? deps.registry.get(documentAtom);
+export const ingest = (deps: IngestDeps, message: ServerMessage): PreviewState => {
+  captureBeforeFold(deps, message);
+  // The window the harness reads: the fold and its batch, then the caller's paint.
+  performance.mark("preview:fold");
+  const before = deps.registry.get(documentAtom);
   const after = applyServerMessage(before, message);
   Atom.batch(() => {
     if (after !== before) writeDocument(deps.registry, after);
-    // A session names the four axes; the environment resolves them, and the
-    // batch carries the document and the appearance as one transition.
-    if (message._tag === "session") {
-      writeAppearance(deps.registry, sessionAppearanceOf(deps.environment, message));
-    }
+    foldExtras(deps, message, after);
     // The settle facts travel with the fold they belong to; running them is the
     // reading surface's work, never the edge's.
     writeFrame(deps.registry, settleOf(message, after));
-    // The job the sheet paints mirrors the wire slice: a progress and a
-    // result both arrive through the document the edge just wrote.
-    if (message._tag === "exportProgress") {
-      // A progress carries the bar, not the request: the sheet's own press
-      // recorded that, and the wire's document has no pending of its own.
-      const job = deps.registry.get(exportJobAtom);
-      writeExportJob(deps.registry, {
-        pending: job.pending,
-        cancelling: false,
-        progress: after.export.progress,
-      });
-    }
-    if (message._tag === "exportResult") {
-      writeExportJob(deps.registry, { pending: null, cancelling: false, progress: null });
-    }
-    // A written result is the one announcement the page makes.
-    if (message._tag === "exportResult" && message.outcome === "written") {
-      writeExportOutcome(deps.registry, { fileName: message.fileName });
-    }
   });
-  performance.mark("preview:fold");
   performance.mark("preview:patch");
   return after;
 };
-
-/** One frame's settle facts, as the reading surface's own inputs. */
-const settleOf = (message: ServerMessage, document: PreviewState): Settle => ({
-  anchor: message._tag === "patch",
-  cursor:
-    message._tag === "cursor"
-      ? {
-          blockId: message.blockId,
-          fraction: message.fraction,
-          seq: message.seq,
-          appliedSeq: document.lastSeq,
-          mode: document.session?.scrollMode ?? "middle",
-          smooth: document.session?.smoothScroll ?? true,
-        }
-      : null,
-  diagrams: diagramRegions(document),
-});

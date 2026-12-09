@@ -9,7 +9,7 @@ import {
 } from "@mdv/core/protocol";
 import { stylesheetAddress } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Effect, Exit, Layer, Option, Stream } from "effect";
+import { Effect, Exit, Layer, Option, Schema, Stream } from "effect";
 import { Digest } from "effect/crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +21,7 @@ import { testPlatform } from "./test-platform.ts";
 
 import { createClientHub, type Client } from "./client-hub.ts";
 import type { PageExportHandlers } from "./editor-session.ts";
+import { BlockIdSchema } from "@mdv/core/model";
 import { LinkRejected } from "@mdv/core/page-rpc";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
@@ -656,7 +657,7 @@ describe("startServer asset routes", () => {
 
 const rpcCursor = (seq: number): CursorMessage => ({
   _tag: "cursor",
-  blockId: "b2" as CursorMessage["blockId"],
+  blockId: Schema.decodeSync(BlockIdSchema)("b2"),
   line: 7,
   fraction: 0.5,
   seq,

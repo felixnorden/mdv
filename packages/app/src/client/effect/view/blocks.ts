@@ -122,10 +122,14 @@ export type BlockRenderer = <Msg>(
  */
 export const blocksView = <Msg>(
   h: Html.H<Msg>,
-  document: PreviewState,
+  document: {
+    readonly order: PreviewState["order"];
+    readonly blocks: PreviewState["blocks"];
+    readonly diagnostics: DiagnosticsLevel;
+  },
   render: BlockRenderer = blockView,
 ): readonly View.Content<Msg>[] => {
-  const level = document.session?.diagnostics ?? "summary";
+  const level = document.diagnostics;
   const painted: View.Content<Msg>[] = [];
   for (const id of document.order) {
     const block = document.blocks.get(id);

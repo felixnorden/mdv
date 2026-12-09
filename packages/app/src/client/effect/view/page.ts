@@ -16,6 +16,7 @@ import { bannerSentence } from "../../export-copy.ts";
 import { reconnectSentence } from "../../reconnect-copy.ts";
 import { layoutStyleOf } from "../../session.ts";
 import type { PreviewState } from "../../store.ts";
+import type { Reading } from "../atoms.ts";
 import { bannerLandmark } from "../controls.ts";
 import { blocksView } from "./blocks.ts";
 
@@ -49,7 +50,8 @@ export const shellView = <Msg, R>(h: Html.H<Msg>, input: ShellInput<Msg, R>) =>
     .children(...input.children);
 
 export type ReadingInput = {
-  readonly document: PreviewState;
+  /** The reading surface's own value; a session's chrome never reaches it. */
+  readonly document: Reading;
   /** The shell yields the reading surface while the sheet is open. */
   readonly sheet: boolean;
   readonly lineNumbers: boolean;

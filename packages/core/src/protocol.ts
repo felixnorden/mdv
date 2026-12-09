@@ -77,7 +77,7 @@ export const ErrorMessageSchema = Schema.TaggedStruct("error", {
 });
 
 /** Server-to-page only. Field order is pinned by the committed golden frames. */
-const SessionSchema = Schema.Struct({
+export const SessionSchema = Schema.Struct({
   _tag: Schema.Literal("session"),
   // The live name: the session member supersedes `ready`'s value.
   fileName: Schema.String,
@@ -146,14 +146,14 @@ const ExportSchema = Schema.Struct({
 
 const ExportCancelSchema = Schema.Struct({ _tag: Schema.Literal("exportCancel") });
 
-const ExportProgressSchema = Schema.Struct({
+export const ExportProgressSchema = Schema.Struct({
   _tag: Schema.Literal("exportProgress"),
   stage: Schema.Literals(EXPORT_STAGES),
   fraction: Schema.Number,
 });
 
 // The destination's base name only: the page never learns a path.
-const ExportResultSchema = Schema.Struct({
+export const ExportResultSchema = Schema.Struct({
   _tag: Schema.Literal("exportResult"),
   outcome: Schema.Literals(["written", "cancelled"]),
   fileName: Schema.String,
