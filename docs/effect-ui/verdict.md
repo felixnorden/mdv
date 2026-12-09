@@ -137,3 +137,76 @@ the records in this directory stay.
   round 8), so the measured ported page is the fidelity-complete one. No fixture
   carries math, so the sheet's parse cost is the only effect, and it cleared the
   first-block guard.
+
+## Correction (2026-12-08, harness-fix commit `1a438ce`)
+
+**This section replaces the outcome above.** The run at `e4ef36d` passed
+`server.url` to every measured window, so the windows labelled `flex` loaded the
+React page. Those parity figures compare React to React. The tables above keep
+their `flex` column name because they are that run's own record.
+
+The harness fix makes each window open the page its arm names. `armAddress` maps
+the label to the address, and the replay driver refuses a window whose page is
+the wrong one or whose gate is shut. The corrected run therefore measures the
+ported page, and its rows name the arm `effect`.
+
+### The corrected run
+
+| fact              | value                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| code measured     | `1a438ce` — per-arm addresses, one page per arm                                                                 |
+| machine           | darwin 27.2.0, Apple M1 Max                                                                                     |
+| schedule          | 4 fixtures × 4 repeats, N = 20 unthrottled and N = 10 at 4× CPU, both arms                                      |
+| windows           | 1,032 (8 captures, 64 warmups, 960 measured: 640 unthrottled, 320 at 4× CPU)                                    |
+| fixtures and pins | `render-1mb` `1071a6a5…`, `render-100kb` `3db00c92…`, `kitchen-sink` `bee8c5bf…`, `pinned-document` `1f1b43bc…` |
+| judged paths      | 9 of the register's 9 rows                                                                                      |
+| outcome           | `loss`                                                                                                          |
+
+### Outcome
+
+**`loss`**, on the first-block-paint guard. `render-100kb` unthrottled paints at
+99.4 ms against a limit of 91.0 ms (React 82.7 × 1.10), and the guard stops at
+its first breach. The ported page paints its first block later than React on
+every fixture, not on one:
+
+| path                                | React median        | effect median       | ratio       |
+| ----------------------------------- | ------------------- | ------------------- | ----------- |
+| `render-1mb × first-block-paint`    | 343.0 / 351.4       | 439.5 / 453.5       | 1.28 / 1.29 |
+| `render-1mb × patch-latency`        | 44.1 / 100.8        | 49.1 / 117.0        | 1.11 / 1.16 |
+| `render-1mb × scroll-p95`           | 16.8 / 16.8         | 16.8 / 16.8         | 1.00 / 1.00 |
+| `render-100kb × first-block-paint`  | 82.7 / 85.5         | 99.4 / 103.6        | 1.20 / 1.21 |
+| `render-100kb × patch-latency`      | 31.4 / 42.7         | 29.4 / 45.1         | 0.94 / 1.06 |
+| `pinned-document × gesture-latency` | 32.0 / 45.5         | 31.5 / 48.8         | 0.98 / 1.07 |
+| `pinned-document × heap`            | 164,084 / 164,098 B | 235,916 / 235,916 B | 1.44 / 1.44 |
+| `kitchen-sink × gesture-latency`    | 31.8 / 44.6         | 32.1 / 48.2         | 1.01 / 1.08 |
+| `kitchen-sink × scroll-p95`         | 16.8 / 16.8         | 16.8 / 16.8         | 1.00 / 1.00 |
+
+Medians are unthrottled / 4× CPU, milliseconds unless marked. Three rows the old
+run recorded not-comparable now compete (`pinned-document × gesture-latency` and
+the two `kitchen-sink` rows); `pinned-document × first-block-paint` and
+`kitchen-sink × first-block-paint` stay unjudged by the register.
+
+The heap row carries the largest change. The old section read 155,068 B on both
+arms and explained the parity as the shared decoded document. That reading came
+from a React window. The corrected run reads 164,084 B against 235,916 B, so the
+ported page retains about 72 KB more. This correction does not explain the gap;
+the atom and region slices that follow measure it.
+
+### Guards and bundle
+
+| gate                     | limit                   | measured                          | result |
+| ------------------------ | ----------------------- | --------------------------------- | ------ |
+| first-block paint (10 %) | React × 1.10            | `render-100kb` 99.4 vs 91.0       | breach |
+| click response (10 %)    | React × 1.10            | worst judged gesture 48.8 vs 50.0 | clear  |
+| bundle (15 %)            | 114.5 × 1.15 = 131.7 KB | effect 106.7 KB                   | clear  |
+| React entry (2 KB)       | 114.5 + 2 = 116.5 KB    | 115.7 KB                          | clear  |
+
+### Repeats and promotion
+
+`["inconclusive", "inconclusive", "inconclusive", "inconclusive"]` — the
+heap hotspot's shortfall holds in every repeat, and the guard's loss is not a
+stability result.
+
+The rule leaves React standing, as it does for every outcome that is not a win.
+The plan after this record keeps working on the atom graph and the region split:
+a `loss` writes the verdict, and only `check:bundle` stops a slice.

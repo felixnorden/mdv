@@ -1,29 +1,22 @@
 {
-  "outcome": "inconclusive",
+  "outcome": "loss",
   "hotspot": {
     "fixtureFamily": "pinned-document",
     "metricFamily": "heap"
   },
-  "reasons": [
-    "shortfall:unthrottled 155068.0 is not at or below 124054.4 (20% win required)",
-    "shortfall:throttled 229694.0 is not at or below 183760.0 (20% win required)",
-    "stability: the verdict did not hold"
-  ],
+  "reasons": ["guard:firstBlockPaint: unthrottled 99.4 exceeds 91.0"],
   "compared": [
     "render-100kb/first-block-paint",
     "render-100kb/patch-latency",
+    "pinned-document/gesture-latency",
     "pinned-document/heap",
     "render-1mb/first-block-paint",
     "render-1mb/patch-latency",
-    "render-1mb/scroll-p95"
-  ],
-  "notComparable": [
-    "pinned-document/first-block-paint",
-    "pinned-document/gesture-latency",
-    "kitchen-sink/first-block-paint",
+    "render-1mb/scroll-p95",
     "kitchen-sink/gesture-latency",
     "kitchen-sink/scroll-p95"
   ],
+  "notComparable": ["pinned-document/first-block-paint", "kitchen-sink/first-block-paint"],
   "context": {},
   "repeats": ["inconclusive", "inconclusive", "inconclusive", "inconclusive"],
   "rule": {
@@ -47,7 +40,7 @@
     "onInconclusive": "react-stays"
   },
   "promotionInputs": {
-    "runtime": "inconclusive",
+    "runtime": "loss",
     "bundle": "ok"
   },
   "summaries": [
@@ -57,7 +50,7 @@
         "machine": "darwin 27.2.0",
         "release": "27.2.0",
         "cpu": "Apple M1 Max",
-        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "commit": "1a438ce402fa7405a9e45813ac6c10f7333d1466",
         "branch": "feat/effect-ui",
         "mode": "verdict",
         "fixture": "fixtures/generated/100kb.md",
@@ -76,8 +69,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 85.25,
-          "mad": 3.25,
+          "median": 82.70000000018626,
+          "mad": 1.5500000002793968,
           "comparable": true
         },
         {
@@ -86,8 +79,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 32.09999990463257,
-          "mad": 2.2999998331069946,
+          "median": 31.350000000558794,
+          "mad": 2.8000000002793968,
           "comparable": true
         },
         {
@@ -96,8 +89,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 86.64999985694885,
-          "mad": 5.2499998807907104,
+          "median": 99.35000000009313,
+          "mad": 2.049999999348074,
           "comparable": true
         },
         {
@@ -106,8 +99,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 33.049999952316284,
-          "mad": 2.700000047683716,
+          "median": 29.399999999906868,
+          "mad": 2.3999999999068677,
           "comparable": true
         },
         {
@@ -116,8 +109,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 234.14999985694885,
-          "mad": 19.25,
+          "median": 85.5,
+          "mad": 2.650000000372529,
           "comparable": true
         },
         {
@@ -126,8 +119,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 45.10000002384186,
-          "mad": 4.25,
+          "median": 42.6999999997206,
+          "mad": 3.8999999994412065,
           "comparable": true
         },
         {
@@ -136,8 +129,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 229.69999992847443,
-          "mad": 17.100000023841858,
+          "median": 103.5500000002794,
+          "mad": 4.7999999998137355,
           "comparable": true
         },
         {
@@ -146,8 +139,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 43.14999997615814,
-          "mad": 2.7500001192092896,
+          "median": 45.0500000002794,
+          "mad": 3.4500000001862645,
           "comparable": true
         }
       ],
@@ -159,7 +152,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 123.09999990463257,
+          "value": 83.40000000037253,
           "unit": "ms"
         },
         {
@@ -169,7 +162,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 40.39999985694885,
+          "value": 34.700000000186265,
           "unit": "ms"
         },
         {
@@ -179,7 +172,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 88.09999990463257,
+          "value": 97.90000000037253,
           "unit": "ms"
         },
         {
@@ -189,7 +182,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 21.200000047683716,
+          "value": 29.299999999813735,
           "unit": "ms"
         },
         {
@@ -199,7 +192,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 81.10000014305115,
+          "value": 81.59999999962747,
           "unit": "ms"
         },
         {
@@ -209,7 +202,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 37.19999980926514,
+          "value": 32.5,
           "unit": "ms"
         },
         {
@@ -219,7 +212,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 87.79999995231628,
+          "value": 95.6000000005588,
           "unit": "ms"
         },
         {
@@ -229,7 +222,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 25.59999990463257,
+          "value": 34.40000000037253,
           "unit": "ms"
         },
         {
@@ -239,7 +232,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 121.20000004768372,
+          "value": 82.20000000018626,
           "unit": "ms"
         },
         {
@@ -249,7 +242,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 31.299999952316284,
+          "value": 31.699999999254942,
           "unit": "ms"
         },
         {
@@ -259,7 +252,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 134.09999990463257,
+          "value": 99.90000000037253,
           "unit": "ms"
         },
         {
@@ -269,7 +262,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 28.59999990463257,
+          "value": 37.200000000186265,
           "unit": "ms"
         },
         {
@@ -279,7 +272,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 82.20000004768372,
+          "value": 84.29999999981374,
           "unit": "ms"
         },
         {
@@ -289,7 +282,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 36.700000047683716,
+          "value": 31.299999999813735,
           "unit": "ms"
         },
         {
@@ -299,7 +292,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 80.20000004768372,
+          "value": 113.5,
           "unit": "ms"
         },
         {
@@ -309,7 +302,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 35.5,
+          "value": 31.5,
           "unit": "ms"
         },
         {
@@ -319,7 +312,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 205.70000004768372,
+          "value": 86.1000000005588,
           "unit": "ms"
         },
         {
@@ -329,7 +322,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 43.700000047683716,
+          "value": 48,
           "unit": "ms"
         },
         {
@@ -339,7 +332,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 226.19999980926514,
+          "value": 99.70000000018626,
           "unit": "ms"
         },
         {
@@ -349,7 +342,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 49.200000047683716,
+          "value": 38.299999999813735,
           "unit": "ms"
         },
         {
@@ -359,7 +352,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 230,
+          "value": 84.90000000037253,
           "unit": "ms"
         },
         {
@@ -369,7 +362,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 52.09999990463257,
+          "value": 41.200000000186265,
           "unit": "ms"
         },
         {
@@ -379,7 +372,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 259.7000000476837,
+          "value": 108,
           "unit": "ms"
         },
         {
@@ -389,7 +382,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 40.39999985694885,
+          "value": 53.19999999925494,
           "unit": "ms"
         },
         {
@@ -399,7 +392,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 221.40000009536743,
+          "value": 89,
           "unit": "ms"
         },
         {
@@ -409,7 +402,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 36.60000014305115,
+          "value": 42.59999999962747,
           "unit": "ms"
         },
         {
@@ -419,7 +412,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 221.79999995231628,
+          "value": 105.1000000005588,
           "unit": "ms"
         },
         {
@@ -429,7 +422,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 50.799999952316284,
+          "value": 47.799999999813735,
           "unit": "ms"
         },
         {
@@ -439,7 +432,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 227.5,
+          "value": 81.79999999981374,
           "unit": "ms"
         },
         {
@@ -449,7 +442,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 43.700000047683716,
+          "value": 39.5,
           "unit": "ms"
         },
         {
@@ -459,7 +452,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "value": 208.39999985694885,
+          "value": 99.5,
           "unit": "ms"
         },
         {
@@ -469,7 +462,7 @@
           "iteration": 0,
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "value": 53.09999990463257,
+          "value": 42.19999999925494,
           "unit": "ms"
         }
       ]
@@ -480,7 +473,7 @@
         "machine": "darwin 27.2.0",
         "release": "27.2.0",
         "cpu": "Apple M1 Max",
-        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "commit": "1a438ce402fa7405a9e45813ac6c10f7333d1466",
         "branch": "feat/effect-ui",
         "mode": "verdict",
         "fixture": "fixtures/pinned/design.md",
@@ -499,8 +492,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 86.29999995231628,
-          "mad": 2.0499998331069946,
+          "median": 85.8000000002794,
+          "mad": 1.6999999997206032,
           "comparable": true
         },
         {
@@ -509,8 +502,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 35.25,
-          "mad": 3.450000047683716,
+          "median": 32.00000000046566,
+          "mad": 1.5,
           "comparable": true
         },
         {
@@ -519,48 +512,48 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 155068,
-          "mad": 8,
-          "comparable": true
-        },
-        {
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "first-block-paint",
-          "arm": "effect",
-          "condition": "unthrottled",
-          "samples": 80,
-          "median": 86.5,
-          "mad": 2.549999952316284,
-          "comparable": true
-        },
-        {
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "gesture-latency",
-          "arm": "effect",
-          "condition": "unthrottled",
-          "samples": 80,
-          "median": 34.950000047683716,
-          "mad": 2.6999999284744263,
-          "comparable": true
-        },
-        {
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "heap",
-          "arm": "effect",
-          "condition": "unthrottled",
-          "samples": 80,
-          "median": 155068,
+          "median": 164084,
           "mad": 4,
           "comparable": true
         },
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
+          "arm": "effect",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 102.5500000002794,
+          "mad": 1.900000000372529,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "arm": "effect",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 31.50000000046566,
+          "mad": 1.1000000000931323,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "arm": "effect",
+          "condition": "unthrottled",
+          "samples": 80,
+          "median": 235916,
+          "mad": 0,
+          "comparable": true
+        },
+        {
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 216.29999995231628,
-          "mad": 13.199999928474426,
+          "median": 85.49999999953434,
+          "mad": 1.8999999994412065,
           "comparable": true
         },
         {
@@ -569,8 +562,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 53.049999952316284,
-          "mad": 6.850000023841858,
+          "median": 45.49999999953434,
+          "mad": 4.950000000651926,
           "comparable": true
         },
         {
@@ -579,8 +572,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 229700,
-          "mad": 62,
+          "median": 164098,
+          "mad": 18,
           "comparable": true
         },
         {
@@ -589,8 +582,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 239,
-          "mad": 23.949999928474426,
+          "median": 102.84999999962747,
+          "mad": 3.2499999990686774,
           "comparable": true
         },
         {
@@ -599,8 +592,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 52.199999928474426,
-          "mad": 5.349999904632568,
+          "median": 48.799999999813735,
+          "mad": 4.899999999906868,
           "comparable": true
         },
         {
@@ -609,8 +602,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 229694,
-          "mad": 70,
+          "median": 235916,
+          "mad": 14,
           "comparable": true
         }
       ],
@@ -622,7 +615,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 84.40000009536743,
+          "value": 86.29999999981374,
           "unit": "ms"
         },
         {
@@ -632,7 +625,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 31,
+          "value": 30.899999999441206,
           "unit": "ms"
         },
         {
@@ -642,7 +635,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 199500,
+          "value": 164072,
           "unit": "bytes"
         },
         {
@@ -652,13 +645,73 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 83.70000004768372,
+          "value": 102.40000000037253,
           "unit": "ms"
         },
         {
           "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 31.100000000558794,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 235948,
+          "unit": "bytes"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 85.90000000037253,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "gesture-latency",
+          "value": 31.700000000186265,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "heap",
+          "value": 164084,
+          "unit": "bytes"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "pinned-document",
+          "metricFamily": "first-block-paint",
+          "value": 101.20000000018626,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 2,
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
@@ -668,71 +721,11 @@
         {
           "arm": "effect",
           "condition": "unthrottled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "heap",
-          "value": 155076,
-          "unit": "bytes"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "first-block-paint",
-          "value": 84,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "gesture-latency",
-          "value": 35.5,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 155052,
-          "unit": "bytes"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "first-block-paint",
-          "value": 90.39999985694885,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "gesture-latency",
-          "value": 36.40000009536743,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "pinned-document",
-          "metricFamily": "heap",
-          "value": 155080,
+          "value": 235916,
           "unit": "bytes"
         },
         {
@@ -742,7 +735,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 84.79999995231628,
+          "value": 87,
           "unit": "ms"
         },
         {
@@ -752,7 +745,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 47.5,
+          "value": 32.200000000186265,
           "unit": "ms"
         },
         {
@@ -762,7 +755,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 155068,
+          "value": 164084,
           "unit": "bytes"
         },
         {
@@ -772,7 +765,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 81.90000009536743,
+          "value": 107,
           "unit": "ms"
         },
         {
@@ -782,7 +775,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 33,
+          "value": 30.90000000037253,
           "unit": "ms"
         },
         {
@@ -792,7 +785,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 155068,
+          "value": 235844,
           "unit": "bytes"
         },
         {
@@ -802,7 +795,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 154,
+          "value": 85,
           "unit": "ms"
         },
         {
@@ -812,7 +805,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 30.100000143051147,
+          "value": 34.700000000186265,
           "unit": "ms"
         },
         {
@@ -822,7 +815,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 226952,
+          "value": 164084,
           "unit": "bytes"
         },
         {
@@ -832,7 +825,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 98.70000004768372,
+          "value": 114.70000000018626,
           "unit": "ms"
         },
         {
@@ -842,7 +835,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 86.79999995231628,
+          "value": 32.30000000074506,
           "unit": "ms"
         },
         {
@@ -852,7 +845,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 156536,
+          "value": 235916,
           "unit": "bytes"
         },
         {
@@ -862,7 +855,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 213,
+          "value": 86.5,
           "unit": "ms"
         },
         {
@@ -872,7 +865,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 50.59999990463257,
+          "value": 46.39999999944121,
           "unit": "ms"
         },
         {
@@ -882,7 +875,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 229700,
+          "value": 164120,
           "unit": "bytes"
         },
         {
@@ -892,7 +885,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 262.59999990463257,
+          "value": 112.70000000018626,
           "unit": "ms"
         },
         {
@@ -902,7 +895,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 107.10000014305115,
+          "value": 60.200000000186265,
           "unit": "ms"
         },
         {
@@ -912,7 +905,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 229880,
+          "value": 235916,
           "unit": "bytes"
         },
         {
@@ -922,7 +915,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 464.89999985694885,
+          "value": 83.70000000018626,
           "unit": "ms"
         },
         {
@@ -932,7 +925,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 61.299999952316284,
+          "value": 42,
           "unit": "ms"
         },
         {
@@ -942,7 +935,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 218184,
+          "value": 163988,
           "unit": "bytes"
         },
         {
@@ -952,7 +945,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 223.79999995231628,
+          "value": 101.20000000018626,
           "unit": "ms"
         },
         {
@@ -962,7 +955,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 55.80000019073486,
+          "value": 53.69999999925494,
           "unit": "ms"
         },
         {
@@ -972,7 +965,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 229516,
+          "value": 236016,
           "unit": "bytes"
         },
         {
@@ -982,7 +975,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 397.2000000476837,
+          "value": 87.09999999962747,
           "unit": "ms"
         },
         {
@@ -992,7 +985,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 45.89999985694885,
+          "value": 55.90000000037253,
           "unit": "ms"
         },
         {
@@ -1002,7 +995,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 229672,
+          "value": 164224,
           "unit": "bytes"
         },
         {
@@ -1012,7 +1005,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 235.59999990463257,
+          "value": 103.09999999962747,
           "unit": "ms"
         },
         {
@@ -1022,7 +1015,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 56,
+          "value": 43.19999999925494,
           "unit": "ms"
         },
         {
@@ -1032,7 +1025,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 229516,
+          "value": 235844,
           "unit": "bytes"
         },
         {
@@ -1042,7 +1035,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 464.19999980926514,
+          "value": 90,
           "unit": "ms"
         },
         {
@@ -1052,7 +1045,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 221.29999995231628,
+          "value": 46,
           "unit": "ms"
         },
         {
@@ -1062,7 +1055,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 185692,
+          "value": 164088,
           "unit": "bytes"
         },
         {
@@ -1072,7 +1065,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "value": 300.2999999523163,
+          "value": 98.90000000037253,
           "unit": "ms"
         },
         {
@@ -1082,7 +1075,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "value": 71,
+          "value": 51.90000000037253,
           "unit": "ms"
         },
         {
@@ -1092,7 +1085,7 @@
           "iteration": 0,
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "value": 229760,
+          "value": 235956,
           "unit": "bytes"
         }
       ]
@@ -1103,7 +1096,7 @@
         "machine": "darwin 27.2.0",
         "release": "27.2.0",
         "cpu": "Apple M1 Max",
-        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "commit": "1a438ce402fa7405a9e45813ac6c10f7333d1466",
         "branch": "feat/effect-ui",
         "mode": "verdict",
         "fixture": "fixtures/generated/1mb.md",
@@ -1122,8 +1115,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 369.25,
-          "mad": 10.199999928474426,
+          "median": 343.04999999981374,
+          "mad": 5.5499999998137355,
           "comparable": true
         },
         {
@@ -1132,8 +1125,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 46.14999997615814,
-          "mad": 4.5,
+          "median": 44.14999999944121,
+          "mad": 3.7499999990686774,
           "comparable": true
         },
         {
@@ -1152,8 +1145,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 368.7999999523163,
-          "mad": 12.25,
+          "median": 439.5,
+          "mad": 4.900000000372529,
           "comparable": true
         },
         {
@@ -1162,8 +1155,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 46.85000002384186,
-          "mad": 4.949999928474426,
+          "median": 49.10000000009313,
+          "mad": 4,
           "comparable": true
         },
         {
@@ -1173,7 +1166,7 @@
           "condition": "unthrottled",
           "samples": 80,
           "median": 16.799999999999955,
-          "mad": 1.1368683772161603e-13,
+          "mad": 0,
           "comparable": true
         },
         {
@@ -1182,8 +1175,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 1230.25,
-          "mad": 75.69999992847443,
+          "median": 351.4499999997206,
+          "mad": 8.700000000186265,
           "comparable": true
         },
         {
@@ -1192,8 +1185,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 126.14999985694885,
-          "mad": 10.49999988079071,
+          "median": 100.79999999934807,
+          "mad": 5.4500000001862645,
           "comparable": true
         },
         {
@@ -1202,8 +1195,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 16.799999999999727,
-          "mad": 4.547473508864641e-13,
+          "median": 16.799999999999955,
+          "mad": 0,
           "comparable": true
         },
         {
@@ -1212,8 +1205,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 1275.5000001192093,
-          "mad": 95.45000004768372,
+          "median": 453.5,
+          "mad": 8.850000000093132,
           "comparable": true
         },
         {
@@ -1222,8 +1215,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 132.25,
-          "mad": 10.600000143051147,
+          "median": 116.95000000018626,
+          "mad": 6.2000000001862645,
           "comparable": true
         },
         {
@@ -1232,8 +1225,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 16.799999999999727,
-          "mad": 4.547473508864641e-13,
+          "median": 16.799999999999955,
+          "mad": 2.2737367544323206e-13,
           "comparable": true
         }
       ],
@@ -1245,7 +1238,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 362.30000019073486,
+          "value": 345.40000000037253,
           "unit": "ms"
         },
         {
@@ -1255,7 +1248,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 52.60000014305115,
+          "value": 52,
           "unit": "ms"
         },
         {
@@ -1265,7 +1258,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.800000000000068,
+          "value": 16.700000000000045,
           "unit": "ms"
         },
         {
@@ -1275,7 +1268,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 396.2999999523163,
+          "value": 434.59999999962747,
           "unit": "ms"
         },
         {
@@ -1285,7 +1278,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 41.5,
+          "value": 55.799999999813735,
           "unit": "ms"
         },
         {
@@ -1305,7 +1298,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 362.40000009536743,
+          "value": 339.3999999994412,
           "unit": "ms"
         },
         {
@@ -1315,7 +1308,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 43.700000047683716,
+          "value": 43.39999999944121,
           "unit": "ms"
         },
         {
@@ -1325,7 +1318,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.700000000000045,
+          "value": 16.799999999999955,
           "unit": "ms"
         },
         {
@@ -1335,7 +1328,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 372.40000009536743,
+          "value": 442.5,
           "unit": "ms"
         },
         {
@@ -1345,7 +1338,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 37.200000047683716,
+          "value": 49.5,
           "unit": "ms"
         },
         {
@@ -1355,7 +1348,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.700000000000045,
+          "value": 16.800000000000182,
           "unit": "ms"
         },
         {
@@ -1365,7 +1358,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 361.2999999523163,
+          "value": 344.80000000074506,
           "unit": "ms"
         },
         {
@@ -1375,7 +1368,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 47.40000009536743,
+          "value": 41,
           "unit": "ms"
         },
         {
@@ -1395,7 +1388,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 367.90000009536743,
+          "value": 431.40000000037253,
           "unit": "ms"
         },
         {
@@ -1405,13 +1398,73 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 44,
+          "value": 48.5,
           "unit": "ms"
         },
         {
           "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000045,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 351.20000000018626,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 45.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "scroll-p95",
+          "value": 16.799999999999955,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "first-block-paint",
+          "value": 455.20000000018626,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "render-1mb",
+          "metricFamily": "patch-latency",
+          "value": 47.39999999944121,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 4,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
@@ -1420,58 +1473,58 @@
         },
         {
           "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 4,
+          "condition": "throttled",
+          "repeat": 1,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 358.5,
+          "value": 362.79999999981374,
           "unit": "ms"
         },
         {
           "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 4,
+          "condition": "throttled",
+          "repeat": 1,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 55.799999952316284,
+          "value": 98,
           "unit": "ms"
         },
         {
           "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 4,
+          "condition": "throttled",
+          "repeat": 1,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
+          "value": 16.799999999999955,
           "unit": "ms"
         },
         {
           "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 4,
+          "condition": "throttled",
+          "repeat": 1,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 383.90000009536743,
+          "value": 448.70000000018626,
           "unit": "ms"
         },
         {
           "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 4,
+          "condition": "throttled",
+          "repeat": 1,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 59.5,
+          "value": 104.5,
           "unit": "ms"
         },
         {
           "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 4,
+          "condition": "throttled",
+          "repeat": 1,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
@@ -1481,71 +1534,11 @@
         {
           "arm": "react",
           "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "render-1mb",
-          "metricFamily": "first-block-paint",
-          "value": 1200.3999998569489,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "render-1mb",
-          "metricFamily": "patch-latency",
-          "value": 132.69999980926514,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "render-1mb",
-          "metricFamily": "scroll-p95",
-          "value": 16.700000000000273,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "render-1mb",
-          "metricFamily": "first-block-paint",
-          "value": 1155.6000001430511,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "render-1mb",
-          "metricFamily": "patch-latency",
-          "value": 122.90000009536743,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "render-1mb",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 1431.5999999046326,
+          "value": 333.59999999962747,
           "unit": "ms"
         },
         {
@@ -1555,7 +1548,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 127.79999995231628,
+          "value": 100.40000000037253,
           "unit": "ms"
         },
         {
@@ -1565,7 +1558,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.700000000000273,
+          "value": 16.700000000000045,
           "unit": "ms"
         },
         {
@@ -1575,7 +1568,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 1259.7999999523163,
+          "value": 429,
           "unit": "ms"
         },
         {
@@ -1585,7 +1578,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 143.5,
+          "value": 114.40000000037253,
           "unit": "ms"
         },
         {
@@ -1605,7 +1598,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 1409.4000000953674,
+          "value": 362.59999999962747,
           "unit": "ms"
         },
         {
@@ -1615,7 +1608,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 186.70000004768372,
+          "value": 111.3999999994412,
           "unit": "ms"
         },
         {
@@ -1625,7 +1618,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
+          "value": 16.700000000000045,
           "unit": "ms"
         },
         {
@@ -1635,7 +1628,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 1428.6000001430511,
+          "value": 464.1000000005588,
           "unit": "ms"
         },
         {
@@ -1645,7 +1638,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 152.90000009536743,
+          "value": 110.20000000018626,
           "unit": "ms"
         },
         {
@@ -1655,7 +1648,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.700000000000273,
+          "value": 16.700000000000045,
           "unit": "ms"
         },
         {
@@ -1665,7 +1658,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 1110.9000000953674,
+          "value": 363.59999999962747,
           "unit": "ms"
         },
         {
@@ -1675,7 +1668,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 113.29999995231628,
+          "value": 99.5,
           "unit": "ms"
         },
         {
@@ -1685,7 +1678,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
+          "value": 16.799999999999955,
           "unit": "ms"
         },
         {
@@ -1695,7 +1688,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "value": 1182.2999999523163,
+          "value": 442.29999999981374,
           "unit": "ms"
         },
         {
@@ -1705,7 +1698,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "value": 113.40000009536743,
+          "value": 110.1000000005588,
           "unit": "ms"
         },
         {
@@ -1715,7 +1708,7 @@
           "iteration": 0,
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "value": 16.700000000000273,
+          "value": 16.799999999999955,
           "unit": "ms"
         }
       ]
@@ -1726,7 +1719,7 @@
         "machine": "darwin 27.2.0",
         "release": "27.2.0",
         "cpu": "Apple M1 Max",
-        "commit": "e4ef36d9c80108b77102052ea81fce46f251db2b",
+        "commit": "1a438ce402fa7405a9e45813ac6c10f7333d1466",
         "branch": "feat/effect-ui",
         "mode": "verdict",
         "fixture": "fixtures/kitchen-sink.md",
@@ -1745,8 +1738,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 67,
-          "mad": 1.5499999523162842,
+          "median": 59.950000000186265,
+          "mad": 1.650000000372529,
           "comparable": true
         },
         {
@@ -1755,8 +1748,8 @@
           "arm": "react",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 35.950000047683716,
-          "mad": 4.450000047683716,
+          "median": 31.799999999813735,
+          "mad": 1.6000000000931323,
           "comparable": true
         },
         {
@@ -1775,8 +1768,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 67.05000007152557,
-          "mad": 1.8500001430511475,
+          "median": 71,
+          "mad": 2.2499999995343387,
           "comparable": true
         },
         {
@@ -1785,8 +1778,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 37.049999952316284,
-          "mad": 5.350000023841858,
+          "median": 32.10000000009313,
+          "mad": 1.0000000004656613,
           "comparable": true
         },
         {
@@ -1795,8 +1788,8 @@
           "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
-          "median": 16.800000000000182,
-          "mad": 0,
+          "median": 16.799999999999272,
+          "mad": 9.094947017729282e-13,
           "comparable": true
         },
         {
@@ -1805,8 +1798,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 147.29999995231628,
-          "mad": 6.900000095367432,
+          "median": 59.64999999990687,
+          "mad": 2.0499999998137355,
           "comparable": true
         },
         {
@@ -1815,8 +1808,8 @@
           "arm": "react",
           "condition": "throttled",
           "samples": 40,
-          "median": 57.14999997615814,
-          "mad": 4.149999976158142,
+          "median": 44.64999999990687,
+          "mad": 2.5500000002793968,
           "comparable": true
         },
         {
@@ -1835,8 +1828,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 149.64999997615814,
-          "mad": 10.949999928474426,
+          "median": 71.39999999990687,
+          "mad": 2.1000000000931323,
           "comparable": true
         },
         {
@@ -1845,8 +1838,8 @@
           "arm": "effect",
           "condition": "throttled",
           "samples": 40,
-          "median": 56.549999952316284,
-          "mad": 6.899999976158142,
+          "median": 48.200000000186265,
+          "mad": 3.3999999994412065,
           "comparable": true
         },
         {
@@ -1868,7 +1861,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "value": 118.29999995231628,
+          "value": 59.60000000055879,
           "unit": "ms"
         },
         {
@@ -1878,7 +1871,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "value": 85.5,
+          "value": 32,
           "unit": "ms"
         },
         {
@@ -1898,7 +1891,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "value": 66.5,
+          "value": 75.59999999962747,
           "unit": "ms"
         },
         {
@@ -1908,313 +1901,13 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "value": 35.40000009536743,
+          "value": 30.299999999813735,
           "unit": "ms"
         },
         {
           "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 79,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 36.799999952316284,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.700000000000728,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 65.20000004768372,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 33,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 3,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 62.5,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 3,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 38,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 3,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.700000000000728,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 3,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 66.19999980926514,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 3,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 42.90000009536743,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 3,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 4,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 66,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 4,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 37,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "unthrottled",
-          "repeat": 4,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 4,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 63.700000047683716,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 4,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 33.700000047683716,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "unthrottled",
-          "repeat": 4,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 134.40000009536743,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 57.5,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.700000000000728,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 138.5,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 52,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 1,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.800000000000182,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 177.29999995231628,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 56.80000019073486,
-          "unit": "ms"
-        },
-        {
-          "arm": "react",
-          "condition": "throttled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "scroll-p95",
-          "value": 16.700000000000728,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "first-block-paint",
-          "value": 179,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 2,
-          "iteration": 0,
-          "fixtureFamily": "kitchen-sink",
-          "metricFamily": "gesture-latency",
-          "value": 64.5,
-          "unit": "ms"
-        },
-        {
-          "arm": "effect",
-          "condition": "throttled",
-          "repeat": 2,
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "scroll-p95",
@@ -2223,28 +1916,268 @@
         },
         {
           "arm": "react",
-          "condition": "throttled",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 60.5,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 30.40000000037253,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 70.1000000005588,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 33.200000000186265,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "value": 141.30000019073486,
+          "value": 58,
           "unit": "ms"
         },
         {
           "arm": "react",
-          "condition": "throttled",
+          "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "value": 55.200000047683716,
+          "value": 29,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 71.09999999962747,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 42.09999999962747,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.799999999999272,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 65.90000000037253,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 33.10000000055879,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 71,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 33.60000000055879,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "unthrottled",
+          "repeat": 4,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
           "unit": "ms"
         },
         {
           "arm": "react",
           "condition": "throttled",
-          "repeat": 3,
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 59.69999999925494,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 40.80000000074506,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 68.40000000037253,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 40.40000000037253,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "throttled",
+          "repeat": 1,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.700000000000728,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 59.299999999813735,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 50.299999999813735,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 2,
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "scroll-p95",
@@ -2254,11 +2187,71 @@
         {
           "arm": "effect",
           "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 68.79999999981374,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 59.40000000037253,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "throttled",
+          "repeat": 2,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "value": 170.90000009536743,
+          "value": 61.09999999962747,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "gesture-latency",
+          "value": 44.200000000186265,
+          "unit": "ms"
+        },
+        {
+          "arm": "react",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "scroll-p95",
+          "value": 16.800000000000182,
+          "unit": "ms"
+        },
+        {
+          "arm": "effect",
+          "condition": "throttled",
+          "repeat": 3,
+          "iteration": 0,
+          "fixtureFamily": "kitchen-sink",
+          "metricFamily": "first-block-paint",
+          "value": 71.8999999994412,
           "unit": "ms"
         },
         {
@@ -2268,7 +2261,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "value": 64.39999985694885,
+          "value": 40.5,
           "unit": "ms"
         },
         {
@@ -2288,7 +2281,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "value": 148.39999985694885,
+          "value": 65.5,
           "unit": "ms"
         },
         {
@@ -2298,7 +2291,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "value": 50.90000009536743,
+          "value": 56.5,
           "unit": "ms"
         },
         {
@@ -2308,7 +2301,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "scroll-p95",
-          "value": 16.700000000000728,
+          "value": 16.800000000000182,
           "unit": "ms"
         },
         {
@@ -2318,7 +2311,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "value": 177.70000004768372,
+          "value": 76.20000000018626,
           "unit": "ms"
         },
         {
@@ -2328,7 +2321,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "value": 103.70000004768372,
+          "value": 48.40000000037253,
           "unit": "ms"
         },
         {
@@ -2338,7 +2331,7 @@
           "iteration": 0,
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "scroll-p95",
-          "value": 16.699999999999818,
+          "value": 16.800000000000182,
           "unit": "ms"
         }
       ]
