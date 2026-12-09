@@ -33,6 +33,22 @@ Two dimensions are **hard**. A 0 in either fails the slice gate and the slice is
 
 The other four are advisory. An advisory 0 is recorded and carried into the final verdict; it does not block.
 
+## Scoring the ingest edge
+
+The ported page's fold is `applyServerMessage` from `packages/app/src/client/store.ts`, imported
+unmodified: the same reducer the React arm's component update calls. The ingest edge owns the
+transition's outbound effects, so score the edge under the dimensions below and not twice in one:
+
+- The fold is the transition. Score it under dimension 1 from `applyServerMessage` itself, not from
+  the edge that calls it. An imported reducer is not "carried by a bridge".
+- The atom writes are the transition's outbound effect. Score them under dimension 2. They are not a
+  purity defect: the transition returns data, and the edge writes that data into the atoms.
+- Region updates are pure model-to-model. Score them under dimension 1 from the region's own update.
+  A region that reads a document prop or calls a registry setter directly loses dimension 1.
+
+The ingest edge is the array's one fold site for the ported arm. Do not demand a second fold, and do
+not accept a copy of `applyServerMessage` as the price of one.
+
 ## Dimensions
 
 ### 1. Model and update purity — hard
