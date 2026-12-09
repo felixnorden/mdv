@@ -2,7 +2,6 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import {
-  decodeServerMessage,
   PROTOCOL_VERSION,
   type CursorMessage,
   type ServerMessage,
@@ -10,22 +9,26 @@ import {
 } from "@mdv/core/protocol";
 import { stylesheetAddress } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Effect, Layer, Result, Stream } from "effect";
+import { Effect, Exit, Layer, Option, Stream } from "effect";
 import { Digest } from "effect/crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { APPEARANCE_SEED_TOKEN } from "./appearance-seed.ts";
 import { testPlatform } from "./test-platform.ts";
 
-import type { Client } from "./client-hub.ts";
+import { createClientHub, type Client } from "./client-hub.ts";
 import type { PageExportHandlers } from "./editor-session.ts";
+import { LinkRejected } from "@mdv/core/page-rpc";
+import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
+import { pageRpcHandlers } from "./page-rpc-route.ts";
 import { handleClientFrame, resolveStaticPath, startServer } from "./server.ts";
 
 type SpyClient = Client & {
-  readonly frames: readonly string[];
+  readonly frames: readonly ServerMessage[];
   readonly closes: number;
 };
 
@@ -33,26 +36,25 @@ type SpyClient = Client & {
 const drain = (response: Response): Promise<void> => response.body?.cancel() ?? Promise.resolve();
 
 const spyClient = (): SpyClient => {
-  const frames: string[] = [];
+  const frames: ServerMessage[] = [];
   let closes = 0;
   return {
     frames,
     get closes() {
       return closes;
     },
-    send: (frame) => frames.push(frame),
+    send: (message) => frames.push(message),
     close: () => {
       closes += 1;
     },
   };
 };
 
-const decodedFrames = (client: SpyClient): ServerMessage[] =>
-  client.frames.map((frame) => {
-    const decoded = decodeServerMessage(frame);
-    if (!Result.isSuccess(decoded)) throw new Error("server sent an invalid frame");
-    return decoded.success;
-  });
+/**
+ * The hub now carries the message, not the bytes: the React adapter encodes,
+ * and this recorder stands on the RPC side of that seam.
+ */
+const decodedFrames = (client: SpyClient): ServerMessage[] => [...client.frames];
 
 const snapshotMessage: ServerMessage = {
   _tag: "snapshot",
@@ -649,5 +651,112 @@ describe("startServer asset routes", () => {
 
     expect(stale.status).toBe(404);
     await drain(stale);
+  });
+});
+
+const rpcCursor = (seq: number): CursorMessage => ({
+  _tag: "cursor",
+  blockId: "b2" as CursorMessage["blockId"],
+  line: 7,
+  fraction: 0.5,
+  seq,
+});
+
+const rpcDeps = (
+  overrides: Partial<Parameters<typeof pageRpcHandlers>[0]> = {},
+): Parameters<typeof pageRpcHandlers>[0] => ({
+  hub: createClientHub(),
+  title: "Notes",
+  fileName: "notes.md",
+  currentSnapshot: Effect.succeed(snapshotMessage),
+  currentSession: Effect.succeed(null),
+  currentCursor: Effect.succeed(null),
+  ...overrides,
+});
+
+/** Run a stream's first n frames; the platform satisfies the session read. */
+const takeFrames = <E>(
+  stream: Stream.Stream<ServerMessage, E, FileSystem.FileSystem | Path.Path>,
+  count: number,
+): Promise<ReadonlyArray<ServerMessage>> =>
+  Effect.runPromise(
+    Stream.runCollect(stream.pipe(Stream.take(count))).pipe(Effect.provide(testPlatform)),
+  );
+
+describe("pageRpcHandlers", () => {
+  it("document registers a sink with the hub and serves its queue", async () => {
+    const deps = rpcDeps();
+    const handlers = pageRpcHandlers(deps);
+    const stream = handlers.document({ protocolVersion: PROTOCOL_VERSION });
+
+    const read = takeFrames(stream, 3);
+    await vi.waitFor(() => {
+      expect(deps.hub.size).toBe(1);
+    });
+    deps.hub.broadcast(rpcCursor(9));
+
+    expect((await read).map((frame) => frame._tag)).toEqual(["ready", "snapshot", "cursor"]);
+  });
+
+  it("document refuses a protocol the server does not speak", async () => {
+    const handlers = pageRpcHandlers(rpcDeps());
+    const exit = await Effect.runPromiseExit(
+      Stream.runCollect(handlers.document({ protocolVersion: PROTOCOL_VERSION + 1 })).pipe(
+        Effect.provide(testPlatform),
+      ),
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    if (Exit.isFailure(exit)) {
+      const error = exit.cause;
+      expect(String(error)).toContain("PageVersionMismatch");
+    }
+  });
+
+  it("document applies the stale-cursor rule before the first snapshot", async () => {
+    const fresh = rpcDeps({ currentCursor: Effect.succeed(rpcCursor(0)) });
+    const first = await takeFrames(
+      pageRpcHandlers(fresh).document({ protocolVersion: PROTOCOL_VERSION }),
+      3,
+    );
+    expect(first.map((frame) => frame._tag)).toEqual(["ready", "snapshot", "cursor"]);
+    expect(first[2]).toEqual(rpcCursor(1));
+
+    const level = rpcDeps({ currentCursor: Effect.succeed(rpcCursor(1)) });
+    const second = await takeFrames(
+      pageRpcHandlers(level).document({ protocolVersion: PROTOCOL_VERSION }),
+      2,
+    );
+    expect(second.map((frame) => frame._tag)).toEqual(["ready", "snapshot"]);
+  });
+
+  it("followLink calls the link effect once and types its rejection", async () => {
+    const opened: string[] = [];
+    const accepting = rpcDeps({
+      link: (href) =>
+        Effect.sync(() => {
+          opened.push(href);
+        }),
+    });
+    await Effect.runPromise(
+      pageRpcHandlers(accepting)
+        .followLink({ href: "./notes.md" })
+        .pipe(Effect.provide(testPlatform)),
+    );
+    expect(opened).toEqual(["./notes.md"]);
+
+    const rejecting = rpcDeps({
+      link: (href) => Effect.fail(new LinkRejected({ href })),
+    });
+    const exit = await Effect.runPromiseExit(
+      pageRpcHandlers(rejecting)
+        .followLink({ href: "../../etc/passwd" })
+        .pipe(Effect.provide(testPlatform)),
+    );
+    expect(Exit.isFailure(exit)).toBe(true);
+    if (Exit.isFailure(exit)) {
+      const found = Option.getOrNull(Option.map(Exit.findErrorOption(exit), (error) => error));
+      expect(found).toBeInstanceOf(LinkRejected);
+    }
   });
 });

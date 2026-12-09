@@ -18,6 +18,10 @@
       "types": "./src/protocol.ts",
       "default": "./src/protocol.ts"
     },
+    "./page-rpc": {
+      "types": "./src/page-rpc.ts",
+      "default": "./src/page-rpc.ts"
+    },
     "./editor-protocol": {
       "types": "./src/editor-protocol.ts",
       "default": "./src/editor-protocol.ts"

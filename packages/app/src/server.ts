@@ -5,12 +5,11 @@ import {
   ErrorMessageSchema,
   decodeClientMessage,
   PROTOCOL_VERSION,
-  encodeServerMessage,
   type CursorMessage,
   type ServerMessage,
   type SessionMessage,
 } from "@mdv/core/protocol";
-import { Effect, Exit, Fiber, Option, Path, Queue, Result, Scope, Stream } from "effect";
+import { Effect, Exit, Fiber, Layer, Option, Path, Queue, Result, Scope, Stream } from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpServer from "effect/http/HttpServer";
@@ -18,12 +17,15 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as Socket from "effect/socket/Socket";
+import { RpcSerialization, RpcServer } from "effect/rpc";
 
 import { stylesheetAddress } from "@mdv/core/config";
+import { PageRpc } from "@mdv/core/page-rpc";
 
 import { appearanceSeedOf, seedHtml, type AppearanceSeed } from "./appearance-seed.ts";
 import { localAssetResponse, resolveAsset } from "./assets.ts";
-import { createClientHub, type Client, type ClientHub } from "./client-hub.ts";
+import { createClientHub, encodedClient, type Client, type ClientHub } from "./client-hub.ts";
+import { pageRpcHandlers } from "./page-rpc-route.ts";
 import type { PageExportHandlers } from "./editor-session.ts";
 
 /** One configured stylesheet: the resolved file the slot may serve. */
@@ -79,11 +81,7 @@ export const handleClientFrame = (
     const decoded = decodeClientMessage(frame);
 
     if (Result.isFailure(decoded)) {
-      deps.client.send(
-        encodeServerMessage(
-          ErrorMessageSchema.make({ stage: "protocol", message: "invalid frame" }),
-        ),
-      );
+      deps.client.send(ErrorMessageSchema.make({ stage: "protocol", message: "invalid frame" }));
       return;
     }
 
@@ -94,27 +92,23 @@ export const handleClientFrame = (
       deps.client.lastSnapshotSeq = undefined;
       if (message.protocolVersion !== PROTOCOL_VERSION) {
         deps.client.send(
-          encodeServerMessage(
-            ErrorMessageSchema.make({
-              stage: "protocol",
-              message: `protocol version mismatch: client ${message.protocolVersion}, server ${PROTOCOL_VERSION}`,
-            }),
-          ),
+          ErrorMessageSchema.make({
+            stage: "protocol",
+            message: `protocol version mismatch: client ${message.protocolVersion}, server ${PROTOCOL_VERSION}`,
+          }),
         );
         deps.client.close();
         return;
       }
 
-      deps.client.send(
-        encodeServerMessage({
-          _tag: "ready",
-          protocolVersion: PROTOCOL_VERSION,
-          title: deps.title,
-          fileName: deps.fileName,
-        }),
-      );
+      deps.client.send({
+        _tag: "ready",
+        protocolVersion: PROTOCOL_VERSION,
+        title: deps.title,
+        fileName: deps.fileName,
+      });
       const session = yield* deps.currentSession;
-      if (session !== null) deps.client.send(encodeServerMessage(session));
+      if (session !== null) deps.client.send(session);
       return;
     }
 
@@ -131,7 +125,7 @@ export const handleClientFrame = (
     if (message._tag === "export" || message._tag === "exportCancel") {
       const handlers = deps.pageExport === undefined ? null : yield* deps.pageExport;
       if (handlers === null) {
-        deps.client.send(encodeServerMessage(pageError(notAttached)));
+        deps.client.send(pageError(notAttached));
         return;
       }
 
@@ -141,7 +135,7 @@ export const handleClientFrame = (
       let answered = false;
       const sendOnce = (out: ServerMessage): void => {
         answered = true;
-        deps.client.send(encodeServerMessage(out));
+        deps.client.send(out);
       };
 
       const exit =
@@ -162,7 +156,7 @@ export const handleClientFrame = (
 
     const snapshot = yield* deps.currentSnapshot;
     if (snapshot === null) return;
-    deps.client.send(encodeServerMessage(snapshot));
+    deps.client.send(snapshot);
 
     // A page is stranded only before its first snapshot on this connection, or
     // when the last cursor is older than the snapshot's document. The replay
@@ -171,7 +165,7 @@ export const handleClientFrame = (
     const firstSnapshot = deps.client.lastSnapshotSeq === undefined;
     const cursor = yield* deps.currentCursor;
     if (cursor !== null && (firstSnapshot || cursor.seq < snapshot.seq)) {
-      deps.client.send(encodeServerMessage({ ...cursor, seq: snapshot.seq }));
+      deps.client.send({ ...cursor, seq: snapshot.seq });
     }
     deps.client.lastSnapshotSeq = snapshot.seq;
   });
@@ -346,14 +340,14 @@ const serveWebSocket = (
 
     const socket = upgraded.success;
     const outgoing = yield* Queue.unbounded<string | Socket.CloseEvent>();
-    const client: Client = {
-      send: (frame) => {
+    const client = encodedClient({
+      frame: (frame) => {
         Queue.offerUnsafe(outgoing, frame);
       },
       close: () => {
         Queue.offerUnsafe(outgoing, new Socket.CloseEvent(1000, ""));
       },
-    };
+    });
 
     hub.add(client);
     const writerResult = yield* Effect.result(socket.writer);
@@ -422,11 +416,43 @@ export const startServer = (
       ...(options.pageExport === undefined ? {} : { pageExport: options.pageExport }),
     };
 
+    // One long-lived scope for the RPC protocol servers: the protocol outlives
+    // the response that performed the upgrade, so it cannot live in a per-
+    // request scope.
+    const serveScope = yield* Scope.make();
+    const rpcHandlers = pageRpcHandlers({
+      hub,
+      title: options.title,
+      fileName: options.fileName,
+      currentSnapshot: options.currentSnapshot,
+      currentSession: options.currentSession,
+      currentCursor: options.currentCursor,
+      ...(options.link === undefined ? {} : { link: options.link }),
+      ...(options.pageExport === undefined ? {} : { pageExport: options.pageExport }),
+    });
+
+    // One layer for the route: the handlers, the JSON framing, and the scope
+    // the protocol outlives its upgrade response in.
+    const rpcLayer = Layer.mergeAll(
+      PageRpc.toLayer(rpcHandlers),
+      RpcSerialization.layerJson,
+      Layer.succeed(Scope.Scope, serveScope),
+    );
+
     const app = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const rawPath = rawPathOf(request.url);
 
       if (rawPath === "/ws") return yield* serveWebSocket(request, hub, frameDeps);
+      if (rawPath === "/rpc") {
+        // The HTTP effect that upgrades one request; the protocol it built is
+        // forked into `serveScope`, so it survives this response.
+        const upgrade = yield* RpcServer.toHttpEffectWebsocket(PageRpc).pipe(
+          // @effect-diagnostics-next-line strictEffectProvide:off
+          Effect.provide(rpcLayer),
+        );
+        return yield* upgrade;
+      }
       const stylesheet = STYLESHEET_PATH.exec(rawPath);
       if (stylesheet !== null) {
         const slot = stylesheet[1] === "code" ? "code" : "markdown";
@@ -449,20 +475,17 @@ export const startServer = (
       );
     });
 
-    const serveScope = yield* Scope.make();
     yield* (yield* HttpServer.HttpServer)
       .serve(app)
       .pipe(Effect.provideService(Scope.Scope, serveScope));
 
     const updatesFiber = yield* Effect.forkChild(
-      Stream.runForEach(options.updates, (message) =>
-        Effect.sync(() => hub.broadcast(encodeServerMessage(message))),
-      ),
+      Stream.runForEach(options.updates, (message) => Effect.sync(() => hub.broadcast(message))),
     );
 
     return {
       url: yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address)),
-      broadcast: (message) => hub.broadcast(encodeServerMessage(message)),
+      broadcast: (message) => hub.broadcast(message),
       close: Effect.sync(() => hub.closeAll()).pipe(
         Effect.andThen(Scope.close(serveScope, Exit.void)),
         Effect.andThen(Fiber.interrupt(updatesFiber)),

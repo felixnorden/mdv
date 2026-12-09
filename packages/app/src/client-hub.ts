@@ -1,5 +1,7 @@
+import { encodeServerMessage, type ServerMessage } from "@mdv/core/protocol";
+
 export type Client = {
-  readonly send: (frame: string) => void;
+  readonly send: (message: ServerMessage) => void;
   readonly close: () => void;
   /** The last snapshot served on this connection; `undefined` before the first. */
   lastSnapshotSeq?: number;
@@ -9,10 +11,25 @@ export type ClientHub = {
   readonly size: number;
   readonly add: (client: Client) => void;
   readonly remove: (client: Client) => void;
-  readonly broadcast: (frame: string) => void;
-  readonly sendTo: (client: Client, frame: string) => void;
+  readonly broadcast: (message: ServerMessage) => void;
+  readonly sendTo: (client: Client, message: ServerMessage) => void;
   readonly closeAll: () => void;
 };
+
+/**
+ * The React arm's adapter: a client whose queue holds bytes, because its wire
+ * does. The RPC route's sink keeps the message instead; the two queues are
+ * separate objects and no route reads the other's copy.
+ */
+export const encodedClient = (edges: {
+  readonly frame: (frame: string) => void;
+  readonly close: () => void;
+}): Client => ({
+  send: (message) => {
+    edges.frame(encodeServerMessage(message));
+  },
+  close: edges.close,
+});
 
 /**
  * One place that owns connected sockets, fan-out, and removal of failed
@@ -25,9 +42,9 @@ export const createClientHub = (): ClientHub => {
     clients.delete(client);
   };
 
-  const sendTo = (client: Client, frame: string): void => {
+  const sendTo = (client: Client, message: ServerMessage): void => {
     try {
-      client.send(frame);
+      client.send(message);
     } catch {
       remove(client);
     }
@@ -41,8 +58,8 @@ export const createClientHub = (): ClientHub => {
       clients.add(client);
     },
     remove,
-    broadcast: (frame) => {
-      for (const client of clients) sendTo(client, frame);
+    broadcast: (message) => {
+      for (const client of clients) sendTo(client, message);
     },
     sendTo,
     closeAll: () => {
