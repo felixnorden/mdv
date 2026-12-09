@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GATE_NOTICE, bootPorted, portedArmRequested } from "./gate.ts";
+import { GATE_NOTICE, bootPorted, portedArmRequested, specimenRequested } from "./gate.ts";
 
 /** The gate never touches the DOM itself, so a counter is enough. */
 const fakeContainer = (): HTMLElement => ({ childElementCount: 0 }) as unknown as HTMLElement;
@@ -48,6 +48,17 @@ describe("bootPorted", () => {
     expect(result).toBe("mounted");
     expect(mounts).toEqual([container]);
     expect(notices).toHaveLength(0);
+  });
+});
+
+describe("specimenRequested", () => {
+  it("names the review surface beside any other parameter", () => {
+    // The design-system page is not the experiment: its own flag is enough,
+    // with or without the arm's, because that is the address today's page has.
+    expect(specimenRequested({ search: "?specimen" })).toBe(true);
+    expect(specimenRequested({ search: "?specimen&arm=effect" })).toBe(true);
+    expect(specimenRequested({ search: "?arm=effect" })).toBe(false);
+    expect(specimenRequested({ search: "?specimens" })).toBe(false);
   });
 });
 

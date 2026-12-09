@@ -22,9 +22,20 @@ export type PortedBootDeps = {
 
 export type PortedBootResult = "gated" | "mounted";
 
+/** The design-system page's own flag; it is not the arm, so it carries no gate. */
+export const SPECIMEN_PARAM = "specimen";
+
 /** Exactly `arm=effect`; a near match is a closed gate, not a guess. */
 export const portedArmRequested = (location: GateLocation): boolean =>
   new URLSearchParams(location.search).get(ARM_PARAM) === ARM_VALUE;
+
+/**
+ * The review surface is not the experiment: today's page serves `?specimen`
+ * with no flag, so the ported build does too, and the gate below still holds
+ * every other address shut.
+ */
+export const specimenRequested = (location: GateLocation): boolean =>
+  new URLSearchParams(location.search).has(SPECIMEN_PARAM);
 
 export const bootPorted = (deps: PortedBootDeps): PortedBootResult => {
   if (!portedArmRequested(deps.location)) {

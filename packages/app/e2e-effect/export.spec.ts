@@ -3,8 +3,8 @@
  * The export sheet on both arms in one run: the trigger's relation, the open
  * dialog's markup, the format pair and the destination, and the three ways out
  * (Escape, the scrim, Cancel) landing on the trigger. The ported arm's Done is
- * its own case, because it is the one place the arms can differ: today's sheet
- * writes a file, and the port has no exporter to write one with.
+ * its own case: it sends one request, the server writes the file, and the
+ * result closes the sheet and names it — the same outcome today's page has.
  *
  * The page is editor-bound, so its session reports `canExport`: the trigger
  * exists only while a destination can be derived, on both arms.
@@ -55,7 +55,7 @@ type SheetFacts = {
     readonly destination: string;
     readonly actions: readonly (string | null)[];
     readonly scrim: { readonly label: string | null; readonly tabindex: string | null } | null;
-    /** The absence this port writes down: no bar and no live region inside. */
+    /** The idle body's bar and live-region count: none, until a request runs. */
     readonly bars: number;
   };
   readonly focus: string | null;
@@ -299,15 +299,12 @@ test("the tab order wraps at both edges on both pages", async ({ page }) => {
   }
 });
 
-test("the ported sheet confirms without writing a file, a bar or an announcement", async ({
-  page,
-}) => {
-  const dir = mkdtempSync(join(tmpdir(), "mdv-export-absent-"));
+test("the ported sheet writes the file beside the source and names it", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "mdv-export-written-"));
   writeFileSync(join(dir, "notes.md"), SOURCE);
   const server = await startEditorPage({ document: { path: join(dir, "notes.md"), text: SOURCE } });
-  const before = readdirSync(dir);
   // A download would land in the browser's own directory, not beside the
-  // source, so the directory listing alone cannot prove one never happened.
+  // source, so the directory listing alone proves no download happened.
   const downloads: string[] = [];
   page.on("download", (download) => downloads.push(download.suggestedFilename()));
 
@@ -318,21 +315,21 @@ test("the ported sheet confirms without writing a file, a bar or an announcement
 
     await exportButton(page).click();
     await expect(page.locator("#preview-export")).toHaveAttribute("data-state", "open");
-    // The idle body is the whole body: this arm has no running body at all.
+    // The idle body is the whole body until a request runs.
     expect((await sheetOf(page)).sheet.bars).toBe(0);
     await expect(page.locator(".mdv-export__body--running")).toHaveCount(0);
-    await expect(page.locator(".mdv-export__stage")).toHaveCount(0);
 
+    await page.getByRole("button", { name: "HTML", exact: true }).click();
     await page.getByRole("button", { name: "Done", exact: true }).click();
 
-    // The intent settles the sheet and nothing else: no bar, no banner, no
-    // status line, and no file beside the source.
+    // The written result closes the sheet, names the file in the banner and
+    // announces the same sentence in the polite region.
     await expect(page.locator("#preview-export")).toHaveAttribute("data-state", "closed");
+    await expect(page.locator(".mdv-banner--success")).toContainText("notes.html");
+    await expect(page.locator(".preview-status")).toContainText("Exported to notes.html");
     await expect(exportButton(page)).toBeFocused();
-    await expect(page.locator('[role="alert"]')).toHaveCount(0);
-    await expect(page.locator(".preview-status")).toHaveText("");
+    expect(readdirSync(dir)).toContain("notes.html");
     expect(downloads).toEqual([]);
-    expect(readdirSync(dir)).toEqual(before);
   } finally {
     await server.stop();
     rmSync(dir, { recursive: true, force: true });

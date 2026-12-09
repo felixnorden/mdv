@@ -29,6 +29,7 @@ import {
 import { THEME_MODE_KEY, headingOf, resolveSessionTheme, sheetLinks } from "./session.ts";
 import { connectClient } from "./socket.ts";
 import { announceStatus } from "./controls.ts";
+import { exportedSentence } from "./export-copy.ts";
 import {
   applyServerMessage,
   cancelExport,
@@ -237,7 +238,7 @@ const Live = () => {
                 },
               },
             },
-            `Exported to ${message.fileName}`,
+            exportedSentence(message.fileName),
           );
         }
         // A snapshot rebuilds everything, so only a patch has a usable anchor.

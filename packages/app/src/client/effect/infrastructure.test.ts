@@ -52,9 +52,10 @@ describe("the imperative-DOM role", () => {
       "rail-keys",
       "rail-active",
       "sheet",
+      "diagram-region",
     ]);
-    // Seventeen roles, and the scan below pins the calls that exist today.
-    expect(items).toHaveLength(17);
+    // Eighteen roles, and the scan below pins the calls that exist today.
+    expect(items).toHaveLength(18);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
     for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
   });
@@ -73,8 +74,11 @@ describe("the imperative-DOM role", () => {
     // stored presets go through `Storage.setItem`, the heading scroll reuses
     // today's `scrollToHeading`, the sheet's return focus reuses
     // `focusSelector`, and every listener is added rather than touching the
-    // tree, so none adds a hit here.
-    expect(hits).toHaveLength(28);
+    // tree, so none adds a hit here. The diagram region adds one: the element
+    // constructor a painted line needs, because the source's `hidden` write is
+    // the shared `paint.ts`'s and the scan only reads this subtree. The
+    // export's announcement adds one: the polite region it clears again.
+    expect(hits).toHaveLength(30);
     for (const hit of hits) {
       expect(hit.file, `${hit.file}:${String(hit.line)} ${hit.call}`).toBe("infrastructure.ts");
     }
@@ -179,15 +183,11 @@ describe("the divergence register", () => {
     for (const debt of debts) expect(registered.has(debt.id)).toBe(false);
 
     const scope = parseScopeLines(debtsSource());
-    // Two rulings outside the register: the diagram region, and the export
-    // sheet's generation. Each names its plan line and prices its own absence.
-    expect(scope).toHaveLength(2);
+    // No ruling outside the register either: slice 19 built the two features
+    // the plan had ruled out, so the diagram region and the export sheet's
+    // generation both left this table.
+    expect(scope).toHaveLength(0);
     expect(scopeLinesValid(scope)).toEqual({ ok: true, entries: scope });
-    for (const line of scope) {
-      expect(line.scope).toContain("Out of Scope");
-      expect(line.scope).toContain("plan v3");
-    }
-    expect(scope.map((line) => line.id)).toEqual(["diagram-region", "export-generation"]);
     // A scope line already in the register would record the same absence twice.
     for (const line of scope) expect(registered.has(line.id)).toBe(false);
     expect(new Set([...debts.map((debt) => debt.id), ...scope.map((line) => line.id)]).size).toBe(

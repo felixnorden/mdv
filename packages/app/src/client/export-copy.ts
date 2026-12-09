@@ -59,3 +59,6 @@ const STAGE_SENTENCES: Record<ExportStage, string> = {
 };
 
 export const stageSentence = (stage: ExportStage): string => STAGE_SENTENCES[stage];
+
+/** The written result's one sentence: the banner and the polite region print it. */
+export const exportedSentence = (fileName: string): string => `Exported to ${fileName}`;

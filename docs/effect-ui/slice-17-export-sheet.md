@@ -9,6 +9,14 @@ status: pass
 
 # Slice 17 verdict — the export trigger opens a four-intent sheet that writes nothing
 
+> **Superseded by slice 19.** The port now sends `StartExport`, the server writes
+> the file and the sheet runs a determinate bar, so `Model.export.generation` no
+> longer exists and the transitions named below are `withExportRequested`,
+> `withExportCancelled`, `withExportDismissed` and `withExportSettled`
+> (`docs/effect-ui/slice-19-diagrams.md`, `decisions.md` round 26). The rest of
+> this verdict stands: the trigger, the four intents, the sheet, the scroll lock
+> and the `inert` writing are the same code with a running body beside them.
+
 Committed from the implementer's read of the diff, in the shape the earlier
 slice documents use. The reviewer's fresh read belongs beside it; the scores
 below cite the code the diff lands.

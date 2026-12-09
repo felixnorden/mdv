@@ -47,6 +47,11 @@ describe("the ported arm's a11y gate", () => {
     // keep the address clean and still satisfy the gate exactly.
     const script = readFileSync(path.join(repoRoot, "scripts/check-a11y-port.ts"), "utf8");
     expect(script).toContain("location.pathname + ");
+    // The flag joins the query a row asked for instead of replacing it: the
+    // specimen row navigates with `?specimen`, and a flag that overwrote the
+    // search would erase the page it named.
+    expect(script).toContain("location.pathname + location.search");
+    expect(script).toContain('location.search === "" ? "?" : "&"');
     expect(script).toContain("DOMContentLoaded");
     expect(script).toContain("playwright.a11y.config.ts");
     // A run that throws must put the React page back.

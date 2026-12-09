@@ -117,6 +117,9 @@ export const frameView = (h: Html.H<FrameMessage>, port: PortModel) => {
         format: model.export.format,
         // The displayed name only: the session's, or the document's own.
         fileName: document.session?.fileName ?? document.fileName,
+        running: model.export.running,
+        cancelling: model.export.cancelling,
+        progress: model.export.progress,
       }),
     );
 };

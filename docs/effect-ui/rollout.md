@@ -59,32 +59,32 @@ Counted from `system/chrome.tsx`, `toolbar.tsx`, `inspector.tsx`,
 
 ### Panels
 
-| what today's page has                                                                | port has | proof today                                          | owner               |
-| ------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------- | ------------------- |
-| inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press | yes      | `chrome.spec.ts` (both arms, same fields)            | —                   |
-| issues card `#preview-issues`, same panel recipe, reason list                        | yes      | `chrome.spec.ts`, `issues.test.ts`                   | —                   |
-| export sheet `#preview-export`, four intents, destination, scrim, inert              | yes      | `export.spec.ts` (open markup, three ways out, Done) | —                   |
-| the sheet opens and closes with the connection, and the page scrolls again           | yes      | `reconnect.spec.ts`, `export.spec.ts` (overflow)     | —                   |
-| the sheet's generated file and its running bar                                       | no       | scope line `export-generation`                       | re-sign or stay out |
-| outline rail `.mdv-toc`, roving tab stop, one link per heading                       | yes      | `rail.spec.ts` (both arms, one run)                  | —                   |
+| what today's page has                                                                | port has | proof today                                                   | owner |
+| ------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------- | ----- |
+| inspector `#preview-panel`, `data-state`, close, focus in/out, Escape, outside press | yes      | `chrome.spec.ts` (both arms, same fields)                     | —     |
+| issues card `#preview-issues`, same panel recipe, reason list                        | yes      | `chrome.spec.ts`, `issues.test.ts`                            | —     |
+| export sheet `#preview-export`, four intents, destination, scrim, inert              | yes      | `export.spec.ts` (open markup, three ways out, Done)          | —     |
+| the sheet opens and closes with the connection, and the page scrolls again           | yes      | `reconnect.spec.ts`, `export.spec.ts` (overflow)              | —     |
+| the sheet's generated file and its running bar                                       | yes      | `export-sheet.spec.ts` (the bar), `export.spec.ts` (the file) | —     |
+| outline rail `.mdv-toc`, roving tab stop, one link per heading                       | yes      | `rail.spec.ts` (both arms, one run)                           | —     |
 
 ### Reading surface
 
-| what today's page has                                                 | port has | proof today                                | owner               |
-| --------------------------------------------------------------------- | -------- | ------------------------------------------ | ------------------- |
-| block list: ids, order, text, mapper rules                            | yes      | `document.spec.ts`, `mapper.test.ts`       | —                   |
-| heading copy-link control                                             | yes      | `document.spec.ts` (one per heading)       | —                   |
-| code/table/diagram copy clusters                                      | yes      | `document.spec.ts` (attributes and press)  | —                   |
-| image fallback placeholder                                            | yes      | `document.spec.ts` (nodes compared)        | —                   |
-| markdown-link interception                                            | yes      | `document.spec.ts` (both pages hold still) | —                   |
-| mention tooltip reveal (`data-shown`)                                 | yes      | `document.spec.ts` (four questions)        | —                   |
-| scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll`   | yes      | `document.spec.ts` on `wide-fence.md`      | —                   |
-| `data-line-numbers` on the surface                                    | yes      | `chrome.spec.ts` (read from today's page)  | —                   |
-| shell width/font custom properties                                    | yes      | `document.spec.ts` on an editor page       | —                   |
-| configured theme sheets (`link[data-slot]`)                           | yes      | `document.spec.ts` (slot by slot)          | —                   |
-| status region and its `[role="alert"]` banners                        | yes      | `parity.spec.ts`, `reconnect.spec.ts`      | —                   |
-| reconnect notice while the socket is down, cleared on the first frame | yes      | `reconnect.spec.ts` (both arms, one run)   | —                   |
-| diagram regions                                                       | no       | scope line `diagram-region`                | re-sign or stay out |
+| what today's page has                                                 | port has | proof today                                               | owner |
+| --------------------------------------------------------------------- | -------- | --------------------------------------------------------- | ----- |
+| block list: ids, order, text, mapper rules                            | yes      | `document.spec.ts`, `mapper.test.ts`                      | —     |
+| heading copy-link control                                             | yes      | `document.spec.ts` (one per heading)                      | —     |
+| code/table/diagram copy clusters                                      | yes      | `document.spec.ts` (attributes and press)                 | —     |
+| image fallback placeholder                                            | yes      | `document.spec.ts` (nodes compared)                       | —     |
+| markdown-link interception                                            | yes      | `document.spec.ts` (both pages hold still)                | —     |
+| mention tooltip reveal (`data-shown`)                                 | yes      | `document.spec.ts` (four questions)                       | —     |
+| scrollable fence: tab stop, `role="group"`, name, `data-mdv-scroll`   | yes      | `document.spec.ts` on `wide-fence.md`                     | —     |
+| `data-line-numbers` on the surface                                    | yes      | `chrome.spec.ts` (read from today's page)                 | —     |
+| shell width/font custom properties                                    | yes      | `document.spec.ts` on an editor page                      | —     |
+| configured theme sheets (`link[data-slot]`)                           | yes      | `document.spec.ts` (slot by slot)                         | —     |
+| status region and its `[role="alert"]` banners                        | yes      | `parity.spec.ts`, `reconnect.spec.ts`                     | —     |
+| reconnect notice while the socket is down, cleared on the first frame | yes      | `reconnect.spec.ts` (both arms, one run)                  | —     |
+| diagram regions                                                       | yes      | `diagrams.spec.ts`, `diagram-theming.spec.ts` (both arms) | —     |
 
 ### Behaviours no assertion names yet
 
@@ -120,9 +120,9 @@ imports, and the deletion needs everything else.
 ## The register, re-signed
 
 The signed checkpoint allowed 2 exceptions. The rollout closed both by
-implementation, so the register is empty, and the one scope line
-(`diagram-region`, which is a ruling rather than a debt) is either re-signed or
-left as the scope the plan set.
+implementation, so the register is empty, and slice 19 paid the two scope lines
+(`diagram-region` and `export-generation`) instead of re-signing them: no ruling
+stands outside the register for either feature.
 That is a signature from the human, not an author's decision; it is requested in
 `cleanup.md` and recorded in `decisions.md`.
 
@@ -225,22 +225,80 @@ per-test timeout so the failures fail instead of waiting out 180 s:
 
 The 44 rows, grouped, and what each group is:
 
-| rows | group                                                    | what it is                                                                       |
-| ---- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 19   | `diagrams.spec` 13, `diagram-theming.spec` 6             | the ruled-out `diagram-region` line: today's page draws SVG, the port never does |
-| 3    | `export-sheet.spec` 2, `export-comparison.spec` 1        | the ruled-out `export-generation` line: no file, no download, no print           |
-| 7    | `scroll-sync.spec`                                       | cursor placement and the editor's scroll protocol                                |
-| 7    | `a11y.spec` 4, `design-system.spec` 2, `contrast.spec` 1 | chrome a11y metadata, focus rings, composed colours                              |
-| 4    | `themes.spec` 2, `session-display.spec` 2                | a session frame's theme change does not repaint                                  |
-| 2    | `scroll.spec` 1, `restore.spec` 1                        | the scroll anchor and the restore handshake                                      |
-| 2    | `reconnect.spec` 1, `issues.spec` 1                      | recovery after a restart, the issues action                                      |
+| rows | group                                                    | what it is                                                                                              |
+| ---- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 19   | `diagrams.spec` 13, `diagram-theming.spec` 6             | the then-ruled-out `diagram-region` line, paid by slice 19: today's page drew SVG, the port did not yet |
+| 3    | `export-sheet.spec` 2, `export-comparison.spec` 1        | the then-ruled-out `export-generation` line, paid by slice 19: no file, no download, no print then      |
+| 7    | `scroll-sync.spec`                                       | cursor placement and the editor's scroll protocol                                                       |
+| 7    | `a11y.spec` 4, `design-system.spec` 2, `contrast.spec` 1 | chrome a11y metadata, focus rings, composed colours                                                     |
+| 4    | `themes.spec` 2, `session-display.spec` 2                | a session frame's theme change does not repaint                                                         |
+| 2    | `scroll.spec` 1, `restore.spec` 1                        | the scroll anchor and the restore handshake                                                             |
+| 2    | `reconnect.spec` 1, `issues.spec` 1                      | recovery after a restart, the issues action                                                             |
 
 **22 of the 44 are the two features the plan ruled out of scope**; the other 22
-are behaviour gaps, and they are the gate for the deletion. The target is 109 of
-131 — everything but the diagram and export rows.
+are behaviour gaps, and they were the gate for the deletion. That run's target —
+109 of 131, everything but the diagram and export rows — was overtaken by slice
+19, which built both features instead of excusing them.
 
 One gap is diagnosed to the assertion: with the ported page served, a session
 frame that changes the configured page theme leaves `html[data-theme]` at
 `mdv-dark` where today's page writes `catppuccin-mocha`. The port writes the axes
 on a reader's pick and at boot, and today's page re-derives them on every
 session; that single omission is four rows.
+
+## The deletion gate, green
+
+The two features the plan had ruled out — the diagram region and the export
+sheet's generation — were asked for instead of recorded, and so was the
+design-system page at `?specimen`. `bun run check:a11y:port` measured the same
+suite again after slice 19:
+
+| suite target    | result                   |
+| --------------- | ------------------------ |
+| React's page    | 131 passed (1.4 min)     |
+| the ported page | **131 passed** (1.3 min) |
+
+The 23 rows the previous measurement counted red are all paid:
+
+| rows | group                                             | what paid it                                                                                                                |
+| ---- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 19   | `diagrams.spec` 13, `diagram-theming.spec` 6      | one draw per covered region, keyed by the block's hash, after the paint barrier and through the shared engine and sanitiser |
+| 3    | `export-sheet.spec` 2, `export-comparison.spec` 1 | `StartExport` and `CancelExport` send the page's own frames; the sheet runs a bar and the result closes and names the file  |
+| 1    | `design-system.spec` 1                            | `?specimen` mounted as an Effect UI page from the port's own recipes                                                        |
+
+The specimen's own measurement, printed by the row: `specimen 1152px, type
+34/16/11px, 11 styles` — the same column, the same scale and the same eleven type
+styles the React page showed.
+
+Two arrangements had to move with the page. The measurement script's gate flag now
+joins the query a row asked for instead of replacing it, so `?specimen` reaches
+the ported specimen page; the address is still cleaned on `DOMContentLoaded`, so
+the rows that read `location.href` are unaffected. And the funnel's per-file
+record was regenerated (`FIXTURES_RECORD=1`): both arms now draw the same
+regions and print the same renderer sentences, so
+`render-fidelity/diagrams-translations.md` stopped being a declared difference,
+and the two scope lines in `divergence-debts.md` are paid rather than excused.
+
+### After the review
+
+The review's findings moved four things, all recorded in `decisions.md` rounds 26
+and 27. The specimen page now works where today's page works: its rail lands a
+section, its lists open, move, choose and close, a choice returns focus to its
+trigger, the mode toggle is in both rows, the inspector card paints its
+Appearance group with the real Page theme list, and the export section shows the
+failure banner beside the success one. `Switch` joined the port's controls, and
+the Configuration section, the forced button states and the task checkbox came
+with it. The review surface is also no longer behind the arm gate, because
+today's page serves `?specimen` with no flag. The measurement script's flag now
+joins the query a row asked for, and `check-effect.test.ts` pins it.
+`e2e-effect/specimen.spec.ts` is the new evidence for the page itself: four
+cases over the address, the scale, the rail and the lists.
+
+The specimen still measures `specimen 1152px, type 34/16/11px, 11 styles`: the
+same column and the same eleven text styles as the page it replaces.
+
+The closures were re-recorded with `bun run check:bundle -- --record`: the React
+entry lists `diagram/paint.ts` after the split and keeps its fixed 114.5 KB budget
+(limit 116.5, measured 115.7), and the effect entry's record moved 98.3 → 106.7 KB
+(limit 131.7) with the specimen's view and the diagram watch. `bun run
+check:bundle` now exits 0.

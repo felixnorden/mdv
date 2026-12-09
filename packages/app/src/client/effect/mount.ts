@@ -15,6 +15,7 @@ import type { ServerMessage } from "@mdv/core/protocol";
 import type { PreviewState } from "../store.ts";
 import {
   SettleFrame,
+  CancelExport,
   ChooseCodeTheme,
   ChromeSettled,
   ChoosePageTheme,
@@ -22,6 +23,7 @@ import {
   FocusTrigger,
   PlaceMenu,
   ScrollHeading,
+  StartExport,
   WriteAxes,
   WriteChrome,
   WriteLineNumbers,
@@ -29,6 +31,7 @@ import {
   WriteSheets,
 } from "./commands.ts";
 import { FrameMessage } from "./messages.ts";
+import { diagramRegions } from "./diagram-watch.ts";
 import { FramePropsSchema, ModelSchema, type FrameProps } from "./model.ts";
 import {
   initPortModel,
@@ -37,10 +40,11 @@ import {
   withCodeThemeSet,
   withConnection,
   withConnectionClosed,
-  withExportConfirmed,
   withExportDismissed,
   withExportFormatChosen,
   withExportOpened,
+  withExportRequested,
+  withExportSettled,
   withLineNumbersToggled,
   withMenuClosed,
   withMenuMoved,
@@ -95,7 +99,8 @@ export const Frame = Html.component({
       // A frame that cleared the last issue cannot leave the card open: its
       // trigger is gone, so the card closes and focus falls to the reading.
       const settled = withClearedIssues(folded);
-      const next = settled.model;
+      // A written export closes the sheet; a cancelled one leaves it open.
+      const next = withExportSettled(settled.model, message);
       if (next === $.model && appearance === null) return $.set(next);
       return $.set(next).run(
         SettleFrame.make({
@@ -106,9 +111,11 @@ export const Frame = Html.component({
           chrome: settled.cleared ? next.frame.states.chrome : null,
           focus: settled.cleared ? ".preview-body" : null,
           // A patch moved blocks above the reader, so the anchor corrects what
-          // native anchoring cannot; a cursor asks for one placement.
+          // native anchoring cannot; a cursor asks for one placement, and the
+          // covered regions ask for a drawing at their new hash.
           anchor: message._tag === "patch",
           cursor: cursorPlacement(message, next.document),
+          diagrams: diagramRegions(next.document),
         }),
       );
     },
@@ -147,12 +154,27 @@ export const Frame = Html.component({
         }),
       );
     },
-    // The sheet's four intents. A format press and both ways out are pure Model
-    // changes; Done is the same close, because this arm has nothing to write.
+    // The sheet's four intents. A format press is a pure Model change; Done is
+    // one request, and both ways out cancel a request in flight or close an
+    // idle sheet, as today's page decides in its own handler.
     ExportOpened: ($) => $.set(withExportOpened($.model)),
     ExportFormatChosen: ($, { format }) => $.set(withExportFormatChosen($.model, format)),
-    ExportConfirmed: ($) => $.set(withExportConfirmed($.model)),
-    ExportDismissed: ($) => $.set(withExportDismissed($.model)),
+    ExportConfirmed: ($) => {
+      const next = withExportRequested($.model);
+      return next === $.model
+        ? $.set(next)
+        : $.set(next).run(
+            StartExport.make({ format: next.frame.export.format, code: next.frame.code }),
+          );
+    },
+    ExportDismissed: ($) => {
+      // The request the press cancels is the one before the transition: the
+      // reducer clears it, so a read afterwards could not tell the two apart.
+      const pending = $.model.document.export.pending !== null;
+      const next = withExportDismissed($.model);
+      if (next === $.model) return $.set(next);
+      return pending ? $.set(next).run(CancelExport.make({})) : $.set(next);
+    },
     // The choices a reload remembers write beside their transition, and only
     // when the transition moved: a refused toggle costs neither a render nor a
     // write, and the same Model object is the test for "moved".

@@ -15,15 +15,19 @@
 import { Effect, Schema } from "effect";
 import { Command, Component } from "effect/ui";
 
+import { EXPORT_FORMATS } from "@mdv/core/protocol";
+
 import { optionsForMode, type Display } from "../display.ts";
 import { sheetLinks } from "../session.ts";
 import {
+  cancelExportHere,
   codeThemeChosen,
   focusRailRowHere,
   focusSelectorHere,
   pageThemeChosen,
   placeLayerHere,
   scrollHeadingHere,
+  startExportHere,
   writeAxesHere,
   writeLineNumbersHere,
   chromeChosenHere,
@@ -34,7 +38,8 @@ import {
   writeSheetsHere,
 } from "./infrastructure.ts";
 import { FrameMessage } from "./messages.ts";
-import { SlotsSchema, ViewSchema } from "./model.ts";
+import { settleDiagrams } from "./diagram-watch.ts";
+import { DiagramRegionSchema, SlotsSchema, ViewSchema } from "./model.ts";
 
 /** The root's four axes and their two stored presets, in one write. */
 export const WriteAxes = Command.make("WriteAxes", { args: { view: ViewSchema } }, ({ view }) =>
@@ -69,9 +74,15 @@ export const SettleFrame = Command.make(
           smooth: Schema.Boolean,
         }),
       ),
+      /**
+       * The covered diagram regions: a frame whose blocks changed asks for the
+       * pending ones to be drawn. The watch skips a hash it already drew, so a
+       * patch to a paragraph costs no import and replaces no drawing.
+       */
+      diagrams: Schema.Array(DiagramRegionSchema),
     },
   },
-  ({ view, ids, session, chrome, focus, anchor, cursor }) =>
+  ({ view, ids, session, chrome, focus, anchor, cursor, diagrams }) =>
     Effect.gen(function* () {
       writeAxesHere(view);
       const display = displayOf(ids);
@@ -82,6 +93,9 @@ export const SettleFrame = Command.make(
       // for the frame that paints them.
       if (anchor) yield* Effect.promise(() => afterFrame(restoreAnchorHere));
       if (cursor !== null) placeCursorHere(cursor);
+      // The draw is the command's wait, never the fold's: the region is read
+      // after the paint barrier, and a held chunk leaves a silent skeleton.
+      if (diagrams.length > 0) yield* Effect.promise(() => settleDiagrams(diagrams));
     }).pipe(Effect.as(Component.noop)),
 );
 
@@ -236,4 +250,21 @@ export const ScrollHeading = Command.make(
   { args: { id: Schema.String, smooth: Schema.Boolean } },
   ({ id, smooth }) =>
     Effect.sync(() => scrollHeadingHere(id, smooth)).pipe(Effect.as(Component.noop)),
+);
+
+/**
+ * Done: the page's one export request, with the two code slots it shows, sent
+ * where the socket lives. The Model already records the request, so a second
+ * press before the result is refused by the reducer instead of racing it.
+ */
+export const StartExport = Command.make(
+  "StartExport",
+  { args: { format: Schema.Literals(EXPORT_FORMATS), code: SlotsSchema } },
+  ({ format, code }) =>
+    Effect.sync(() => startExportHere(format, code)).pipe(Effect.as(Component.noop)),
+);
+
+/** Cancel: the request in flight is cancelled, and the server's frame answers it. */
+export const CancelExport = Command.make("CancelExport", { args: {} }, () =>
+  Effect.sync(cancelExportHere).pipe(Effect.as(Component.noop)),
 );

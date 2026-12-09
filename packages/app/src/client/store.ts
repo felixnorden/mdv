@@ -10,6 +10,7 @@ import type {
 } from "@mdv/core/protocol";
 
 import type { BannerTone } from "./banner-tone.ts";
+import { exportedSentence } from "./export-copy.ts";
 
 export type Banner = {
   readonly stage: string;
@@ -211,7 +212,7 @@ export const applyServerMessage = (state: PreviewState, message: ServerMessage):
         message.outcome === "written"
           ? {
               stage: "export",
-              message: `Exported to ${message.fileName}`,
+              message: exportedSentence(message.fileName),
               tone: "success",
             }
           : state.banner,

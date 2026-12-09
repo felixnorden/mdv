@@ -99,6 +99,7 @@
       "packages/core/src/protocol.ts",
       "\u0000vite/preload-helper.js",
       "packages/app/src/client/diagram/loader.ts",
+      "packages/app/src/client/diagram/paint.ts",
       "packages/app/src/client/diagram/state.ts",
       "packages/app/src/client/diagram/region.tsx",
       "packages/app/src/client/hast-tree.ts",
@@ -150,7 +151,7 @@
   },
   "effect": {
     "arm": "flex",
-    "recordedKb": 98.2724609375,
+    "recordedKb": 106.6787109375,
     "growthFactor": 1.15
   }
 }

@@ -100,6 +100,12 @@ replaces the renderer's "the translator cannot express" with its own "This
 diagram family is not available in this page" once its draw attempt fails. The
 case asserts both sentences, so the scope line is rechecked rather than assumed.
 
+> **Superseded by slice 19.** The ported page draws every covered region and
+> writes the same file now, so a fresh run reads 8 files with a diagram region
+> and no declared difference (`docs/effect-ui/rollout.md`, "The deletion gate,
+> green"). The paragraph above is the record of the run that made the case for
+> building the two features instead of excusing them.
+
 Two things the run taught, which the first draft got wrong:
 
 - **Today's preview page draws diagrams.** `data-mdv-diagram-state="drawn"` with

@@ -1,22 +1,20 @@
 {
-  "scopeLine": "diagram-region",
-  "declared": "render-fidelity/diagrams-translations.md",
   "table": [
     {
       "file": "diagrams-hostile.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "diagrams-theming.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "diagrams-translated-line.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "diagrams.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "export/plain.md",
@@ -60,19 +58,19 @@
     },
     {
       "file": "render-fidelity/diagrams-declared-language.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "render-fidelity/diagrams-first-line.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "render-fidelity/diagrams-translations.md",
-      "status": "same but for the ruled-out diagram line"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "render-fidelity/diagrams-uncovered.md",
-      "status": "same stamps, the region's body ruled out"
+      "status": "same stamps, same diagram lines"
     },
     {
       "file": "render-fidelity/duplicate-headings.md",

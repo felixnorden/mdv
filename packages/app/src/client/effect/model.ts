@@ -7,7 +7,12 @@
  * No view types escape this module. `mount.ts` composes these Schemas with the
  * frame's view, and `view/frame.ts` reads the Model defined here.
  */
-import { EXPORT_FORMATS, type SessionMessage } from "@mdv/core/protocol";
+import {
+  EXPORT_FORMATS,
+  EXPORT_STAGES,
+  DiagramPayloadSchema,
+  type SessionMessage,
+} from "@mdv/core/protocol";
 import { Schema } from "effect";
 
 import type { AppearanceSeed } from "../../appearance-seed.ts";
@@ -29,10 +34,9 @@ const MENUS = ["pageTheme", "codeTheme"] as const;
 
 /**
  * The export sheet's region: the format on the pair, the format the session
- * prefers, whether a destination can be derived at all, and the one negative
- * fact this arm writes down — it generates nothing, so `generation` can only
- * ever read `absent`. The field is a record, not a state machine: a state
- * machine with one state is a lie about what the arm can do.
+ * prefers, whether a destination can be derived at all, and the request's own
+ * three facts as the shared reducer keeps them — a request in flight, a cancel
+ * between its press and its frame, and the bar's last position.
  */
 const ExportSchema = Schema.Struct({
   /** The sheet's chosen format; a close keeps it, an open resets it. */
@@ -41,8 +45,14 @@ const ExportSchema = Schema.Struct({
   preferred: Schema.Literals(EXPORT_FORMATS),
   /** True while the session reports that a destination can be derived. */
   canExport: Schema.Boolean,
-  /** Written down where a reader of the Model looks for it: no file. */
-  generation: Schema.Literal("absent"),
+  /** True from the Done press until the frame that answers it. */
+  running: Schema.Boolean,
+  /** Between a cancel press and the frame that answers it: the sheet waits. */
+  cancelling: Schema.Boolean,
+  /** The exporter's stage, typed by the wire's own union. */
+  progress: Schema.NullOr(
+    Schema.Struct({ stage: Schema.Literals(EXPORT_STAGES), fraction: Schema.Finite }),
+  ),
 });
 
 /**
@@ -96,6 +106,15 @@ export const SessionAppearanceSchema = Schema.Struct({
 });
 
 export type SessionAppearance = typeof SessionAppearanceSchema.Type;
+
+/** One diagram region the page may settle, as the frame reads it from the document. */
+export const DiagramRegionSchema = Schema.Struct({
+  id: Schema.String,
+  hash: Schema.String,
+  diagram: DiagramPayloadSchema,
+});
+
+export type DiagramRegion = typeof DiagramRegionSchema.Type;
 
 /** Where an open list sits, measured from its trigger's rect. */
 export const PlacementSchema = Schema.Struct({
@@ -227,7 +246,8 @@ export const appearanceOf = (props: FrameProps): Model["appearance"] => ({
 /**
  * The export region from the newest session, as today's page reads it: the
  * preferred format is the session's own, or `pdf` before a session arrives, and
- * a destination exists only when the session says one can be derived.
+ * a destination exists only when the session says one can be derived. Nothing
+ * is in flight before the first press.
  */
 export const exportOf = (session: SessionMessage | null): Model["export"] => {
   const preferred = session?.exportFormat ?? "pdf";
@@ -235,7 +255,9 @@ export const exportOf = (session: SessionMessage | null): Model["export"] => {
     format: preferred,
     preferred,
     canExport: session?.canExport === true,
-    generation: "absent",
+    running: false,
+    cancelling: false,
+    progress: null,
   };
 };
 

@@ -436,6 +436,13 @@ because of what the code needed.
 | The trigger needs an editor-bound page | `export.spec.ts` uses `startEditorPage`, not `startPreview`                                   | The preview server sends `currentSession: null`, so no session reports `canExport` and the primary is absent on both arms. A browser proof of a control needs a page that has the session which paints it.                                                        |
 | The destination name is shared         | `destinationLine` moves to `export-destination.ts`, re-exported by `export-sheet.tsx`         | One function naming a file for both arms. The split keeps React out of the ported closure, as `outline-live.ts` and `mention-reason.ts` already do.                                                                                                               |
 
+> **Superseded by round 26.** Slice 19 built the generation this round recorded
+> as absent: `Model.export.generation` is gone, `ExportConfirmed` sends
+> `StartExport` instead of closing, and both scope lines (`export-generation`,
+> `diagram-region`) left `divergence-debts.md`. The rows above are the record of
+> why the absence was legal when it was signed, not a description of today's
+> contract.
+
 ## Round 16 — The review's six findings, and the one correction that was wrong
 
 A read-only review of slice 17 found five majors and six minors against the
@@ -721,3 +728,154 @@ keyed by origin), and the gate must see exactly `arm=effect` at the instant the
 module script evaluates. `check-effect.test.ts` now pins the script: it exists on
 both sides, the root `check` never chains it, no CI job runs it, and the script
 keeps the clean-address arrangement and the restore.
+
+## Round 26 — Slice 19's review: the specimen that works, and the closures re-recorded
+
+Slice 19 built the two ruled-out features and the design-system page. Its review
+found three things that needed a decision rather than a patch, and this is that
+decision.
+
+**The specimen is a page, not a picture of one.** The first draft painted still
+frames with the frame's own messages wired to an update that ignored them, so the
+rail's click cancelled the anchor and moved nothing, and the two lists never
+opened. Today's page makes both live, so the port does too: the specimen has its
+own Model — the one open list, its active row and placement, the two values the
+lists show, and the rail's tab stop — and four Commands do the work the frame
+already owns (`PlaceMenu`, `FocusRailRow`, `ScrollHeading`, `FocusTrigger`). `Switch` joined
+`effect/controls.ts` so the page can show the field the panel shows, and the
+Configuration section, the forced button states and the task checkbox came with
+it. What stays still is what today's page leaves still: a button's press, a
+switch's toggle, the two chrome frames. `e2e-effect/specimen.spec.ts` is the
+evidence: the page mounts with no arm flag, the tab reads its title, a list opens
+at its trigger, moves by keyboard, closes on Escape and gives the trigger its
+focus back, and a rail row lands its section.
+
+**The specimen is not the experiment, so it carries no arm gate.** Today's page
+serves `?specimen` with no flag. The ported entry now branches on `specimen`
+before `bootPorted` (`specimenRequested` in `gate.ts`, pinned in `gate.test.ts`),
+so the review surface keeps its old address while every other address stays shut.
+
+**The measurement's flag joins the row's query.** The swap used to write
+`location.pathname + "?arm=effect"`, which erased the search the row asked for;
+the specimen row navigates with `?specimen`, so the flag won the address and the
+page lost. The flag now appends to the row's query and the address is still
+cleaned on `DOMContentLoaded`, so the rows that read `location.href` do not move.
+`check-effect.test.ts` pins the append beside the existing arrangements. This is a
+change to a committed measurement script, so it is recorded here rather than
+left in the diff.
+
+**Three shared additions the plan did not name**, all behaviour-identical and
+kept because the page needs them: `exportedSentence` in `export-copy.ts` (the
+banner, the polite region and today's announcement now print one string),
+`class` and `disabled` on `buttonView` and `disabled` on the segmented control
+(today's two components both take it; the sheet's cancel window is the button's
+one caller, and the forced states are the other), and `id`/`scrim` on
+`exportView` (the specimen's two frames, whose default pair is byte-identical to
+the page's).
+
+**The closures were re-recorded, and the region resets earlier.** The React
+entry's closure gained `diagram/paint.ts` when the split moved it out of
+`region.tsx`, and the effect entry grew by the specimen's view and the diagram
+watch, so `bun run check:bundle -- --record` was run: the React budget keeps its
+fixed 114.5 KB (limit 116.5, measured 115.7) with the new module listed, and the
+effect record moved 98.3 → 106.5 KB (limit 131.7). The diagram watch now clears a
+region the moment its Command runs, as the React effect does, and clears the
+fresh body again only when the renderer replaced the node; and `paint.ts` owns
+the source's `hidden` write again (`hideSource`), so the ported subtree's
+imperative count fell from 31 to 30.
+
+## Round 27 — Four decisions the specimen's second review needed
+
+The second read of slice 19 found the specimen short of the page it replaces: no
+mode toggle, no Appearance group, no failure banner, and a list choice that
+dropped focus. The first three are markup, and they are in. The fourth needed a
+decision about identity, and so did three smaller things.
+
+**A choice closes onto its trigger.** `MenuChosen` closed the list and left focus
+on the body; today's `Dropdown` calls `close(true)` after choosing, and the
+ported page already does the same in `mount.ts`. The specimen runs
+`FocusTrigger` on its own slot, which is what the comment above the branch had
+claimed all along.
+
+**One menu name, two lists: the slot is the identity.** The panel's Page theme
+list and the specification's Theme mode list are different controls, and today's
+page opens them independently because each owns its React state. This frame names
+two menu slots, so `MenuOpened` gained an optional `slot` — the list element's
+own id — and `MenuTrigger` passes it. The panel leaves the field out; the
+specimen uses it to keep the card's value, the mode list's value and the code
+list's value apart, and to know which trigger takes focus back. One consequence
+stands: this Model holds one open list, where today's page can hold three.
+
+**The card is the panel's frame, not today's picture of it.** The specimen's
+inspector card is `role="dialog"` with an `h2` title and `h3` groups, because
+that is `system/chrome.tsx`'s card and `view/panel.ts`'s groups; today's specimen
+draws a plain div with `h3`/`h4`. The ported specimen shows the surface a reader
+will meet, so it takes the panel's shape, and the section's note says "two
+groups" again, as today's does, because the card now paints both.
+
+**The card's list is the real enumeration.** Its Page theme list shows the
+shipped light group (`mdv-light`, `catppuccin-latte`, `corporate`, `garden`)
+from `pageThemesFor`, not today's two stale ids: the specimen is where a reader
+checks the control, so it shows what the control offers.
+
+Two smaller notes. The rail paints nine rows, not today's six, because the ported
+page really has nine sections and a rail that listed six would link nowhere for
+three of them. And the specimen's two export frames are fixed sheets, as today's
+are, so a pointer press on a mid-page control can land under one; the keyboard
+reaches every control, which is how the new spec drives the card's list.
+
+The specimen's own additions — the mode toggle in both rows, the Appearance
+group and its list, the failure banner, the choice's return focus — moved the
+effect closure from 106.5 to 106.7 KB gzip, re-recorded with `bun run
+check:bundle -- --record`; the limit stays 131.7. `bun run check:a11y:port` still
+reports 131 of 131, and the specimen row still prints `specimen 1152px, type
+34/16/11px, 11 styles`.
+
+## Round 28 — Round 5 is superseded for one arm, and it is not a reversal
+
+The RPC-and-atoms plan moves the one fold site out of the component update for
+the ported arm. Round 5 forbade that shape. This round records what round 5
+decided, what replaces it, and what still stands.
+
+**What round 5 decided.** Slice 11 shipped a `seam.ts` that turned a stream of
+decoded messages into a stream of Model states and marked `preview:patch` after
+the fold. Review refused it twice: the stream had no consumer, the fold ran
+twice (seam and component), and one comment claimed the socket marked before its
+reducer. Round 5 kept the component's `update` as the one fold site, kept
+`withMessage` as the only fold, put the patch mark on the socket edge
+immediately after `root.send(...)` returned, and deleted the seam rather than
+deferring it.
+
+**What supersedes it.** The ported arm gains an ingest edge between the
+transport and the state: one ordered `ServerMessage` stream in, one
+`Atom.batch` out, two marks out. The fold runs in the ingest edge, not in a
+component update, and both marks are written there. `preview:fold` follows the
+batch; `preview:patch` follows the fold mark in the same function.
+
+**Why this is narrower than a reversal.** Round 5 removed a shape that folded
+twice and fed one fold from a stream with no consumer. This change keeps the
+count it protected. There is still one fold site: the ingest edge is the only
+caller of the reducer, and no region, Command or view calls it. The fold moves
+from the component update to an ingest edge, which is a change of owner rather
+than a second path. And the reducer is still the React arm's
+`applyServerMessage`, imported unmodified (`update.ts:146`), so the ported fold
+cannot drift from the arm it is compared against.
+
+**What remains forbidden.** A second fold site, in any form. A seam module with
+no consumer: the ingest edge is called by the subscription supervisor, the
+supervisor is started by the entry, and the entry is called by the boot, so
+every step has a caller. A stream of Model states that nothing reads is still
+refused for the reason round 5 gave.
+
+**The React arm is untouched.** Round 5's sentence stays true there: its
+`update` is the one fold site and the socket edge writes its patch mark after
+`root.send` returns. The supersession covers the ported arm only.
+
+Two consequences follow for the record's language. Round 5's "the fold" meant a
+component transition; here "the fold" means the reducer call
+(`applyServerMessage`) and "the transition" means a region's update over its
+own model. And the rubric amendment that lands before the atom slice writes the
+three obligations down: the fold is `applyServerMessage` imported unmodified
+(dimension 1), the atom writes are the transition's outbound effect (dimension
+2), and region updates are pure model-to-model (dimension 6). Without that
+paragraph a reviewer could score the same code two ways.

@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type { ExportStage } from "@mdv/core/protocol";
+
 import type { DiagnosticsView } from "../diagnostics.ts";
 import type { Display } from "../display.ts";
 import type { ExportFormat } from "../store.ts";
@@ -149,6 +151,9 @@ export const exportSheetMarkup = (testCase: {
   readonly open: boolean;
   readonly format: ExportFormat;
   readonly fileName: string | null;
+  readonly pending?: boolean;
+  readonly cancelling?: boolean;
+  readonly progress?: { readonly stage: ExportStage; readonly fraction: number } | null;
 }): string =>
   renderToStaticMarkup(
     <div>
@@ -156,9 +161,9 @@ export const exportSheetMarkup = (testCase: {
         open={testCase.open}
         format={testCase.format}
         fileName={testCase.fileName}
-        pending={false}
-        cancelling={false}
-        progress={null}
+        pending={testCase.pending ?? false}
+        cancelling={testCase.cancelling ?? false}
+        progress={testCase.progress ?? null}
         onFormatChange={noop}
         onDone={noop}
         onDismiss={noop}

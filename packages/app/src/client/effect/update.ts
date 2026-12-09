@@ -15,9 +15,12 @@ import { levelOf } from "../diagnostics-level.ts";
 import { outlineOf } from "../outline-derive.ts";
 import {
   applyServerMessage,
+  cancelExport,
   connectionClosed,
   connectionOpened,
   emptyPreviewState,
+  openExport,
+  requestExport,
   type ExportFormat,
   type PreviewState,
 } from "../store.ts";
@@ -59,6 +62,19 @@ export const initPortModel = (props: FrameProps): PortModel => ({
 });
 
 /**
+ * The export's running facts are the shared slice's, turned into Model fields
+ * here: the reduce that records a request, its progress and its answer owns
+ * them, and this arm paints what it recorded.
+ */
+const runningOf = (
+  slice: PreviewState["export"],
+): Pick<Model["export"], "running" | "cancelling" | "progress"> => ({
+  running: slice.pending !== null,
+  cancelling: slice.cancelling,
+  progress: slice.progress,
+});
+
+/**
  * The one fold: the appearance and the identity are functions of the seed, the
  * newest session and the document, exactly as the React page derives them.
  */
@@ -70,7 +86,7 @@ const fold = (frame: Model, props: FrameProps, document: PreviewState): Model =>
     ...frame,
     appearance: appearanceOf({ ...props, session: document.session }),
     identity: identityOf(document.session, document),
-    export: { ...region, format: frame.export.format },
+    export: { ...region, format: frame.export.format, ...runningOf(document.export) },
   };
 };
 
@@ -239,19 +255,59 @@ export const withExportFormatChosen = (model: PortModel, format: ExportFormat): 
   openedOn(model, format);
 
 /**
- * The sheet closes and the region settles. Every intent lands here: Cancel, the
- * scrim, the close control and Escape dismiss it, and Done confirms an export
- * this arm does not generate — so the four intents differ in what the reader
- * asked for, not in what the page does with it.
+ * The sheet closes and the region settles. Escape, the scrim, the close control
+ * and Cancel all land here: a request in flight is cancelled, and an idle sheet
+ * closes. Today's page makes the same two-way decision in its one handler.
  */
 const closed = (model: PortModel): PortModel =>
   model.frame.states.exporting
     ? withStates(model, { ...model.frame.states, exporting: false })
     : model;
 
-export const withExportDismissed = (model: PortModel): PortModel => closed(model);
+/** One request's own facts, with the same Model when the reducer refused it. */
+const withRunning = (model: PortModel, document: PreviewState): PortModel =>
+  document === model.document
+    ? model
+    : {
+        document,
+        frame: {
+          ...model.frame,
+          export: { ...model.frame.export, ...runningOf(document.export) },
+        },
+      };
 
-export const withExportConfirmed = (model: PortModel): PortModel => closed(model);
+/** Done: the sheet's format reaches the reducer, then one request is recorded. */
+export const withExportRequested = (model: PortModel): PortModel => {
+  const slice = model.document.export;
+  // The reducer refuses a second request while one is in flight: the press
+  // costs no render and no second frame.
+  if (slice.pending !== null || slice.cancelling) return model;
+  const synced =
+    slice.format === model.frame.export.format
+      ? model.document
+      : openExport(model.document, model.frame.export.format);
+  return withRunning(model, requestExport(synced));
+};
+
+/** A cancel pressed: the sheet waits for the frame that answers it. */
+const withExportCancelled = (model: PortModel): PortModel =>
+  withRunning(model, cancelExport(model.document));
+
+/** Escape, the scrim, Close or Cancel: cancel a request, else close the sheet. */
+export const withExportDismissed = (model: PortModel): PortModel => {
+  const slice = model.document.export;
+  if (slice.cancelling) return model;
+  if (slice.pending !== null) return withExportCancelled(model);
+  return closed(model);
+};
+
+/**
+ * A written result closes the sheet; a cancelled one leaves it open on the idle
+ * body, so the reader can press Done again. The reducer decided the slice; this
+ * is the sheet's own edge of the same frame.
+ */
+export const withExportSettled = (model: PortModel, message: ServerMessage): PortModel =>
+  message._tag === "exportResult" && message.outcome === "written" ? closed(model) : model;
 
 /* The two toggles change one flag each; neither is refused by the sheet, because
    today's page keeps them available behind the modal. */

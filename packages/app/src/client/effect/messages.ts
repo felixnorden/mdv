@@ -33,7 +33,7 @@ export const FrameMessage = UiSchema.TaggedEnum({
   // with the focus decision the page's own rule made at the event.
   ChromeDismissed: { returnFocus: Schema.Boolean },
   // The sheet: the trigger opens it, a segment picks a format, and the two ways
-  // out. Confirm carries nothing because this arm generates nothing.
+  // out. Confirm carries nothing: the Command sends the format the Model holds.
   ExportOpened: {},
   ExportFormatChosen: { format: Schema.Literals(EXPORT_FORMATS) },
   ExportConfirmed: {},
@@ -43,8 +43,15 @@ export const FrameMessage = UiSchema.TaggedEnum({
   // One preset axis, carried by the control that moved it.
   PresetChanged: { axis: Schema.Literals(["width", "scale"]), value: Schema.String },
   // The Appearance group's two lists: which one opened at what row, the active
-  // row the keyboard moved to, the measured placement, and a choice.
-  MenuOpened: { menu: Schema.Literals(["pageTheme", "codeTheme"]), active: Schema.Finite },
+  // row the keyboard moved to, the measured placement, and a choice. `slot`
+  // names the list element when one surface paints the same menu twice, which
+  // only the specimen does (the inspector card and the specification section);
+  // the panel has one of each, so it leaves the field out.
+  MenuOpened: {
+    menu: Schema.Literals(["pageTheme", "codeTheme"]),
+    active: Schema.Finite,
+    slot: Schema.String.pipe(Schema.optionalKey),
+  },
   MenuClosed: { returnFocus: Schema.Boolean },
   MenuMoved: { index: Schema.Finite },
   MenuPlaced: { top: Schema.Finite, left: Schema.Finite, width: Schema.Finite },

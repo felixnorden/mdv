@@ -1,21 +1,24 @@
 // @effect-diagnostics asyncFunction:off
-import { sentenceFor, type WireBlock } from "@mdv/core/protocol";
+import type { WireBlock } from "@mdv/core/protocol";
 import { useEffect, type RefObject } from "react";
 
 import { afterPaint, load } from "./loader.ts";
+import {
+  applyState,
+  clearSettled,
+  hideSource,
+  parseSvg,
+  sourceLineOf,
+  type RegionElements,
+} from "./paint.ts";
 import { diagramState, initialState, type DiagramEvent, type DiagramState } from "./state.ts";
 
-/** The server's body, plus the two constructors a region needs. */
-export type RegionElements = {
-  readonly region: HTMLElement;
-  readonly skeleton: HTMLElement | null;
-  readonly source: HTMLElement;
-  readonly createElement: (tagName: string) => HTMLElement;
-  readonly parseSvg: (markup: string) => Element;
-};
-
-const ERROR = "[data-mdv-diagram-error]";
-const DRAWN = "[data-mdv-diagram-rendered]";
+/**
+ * The React arm's half of the feature: the effect that runs the pipeline. Every
+ * write it makes is `paint.ts`'s, so the port installs the same DOM from the
+ * same functions.
+ */
+export { applyState, sourceLineOf, type RegionElements };
 
 /** Both lazy modules also wait for the paint barrier (D6); only the loader
  * schedules the family imports, so this one keeps the same two-frame rule. */
@@ -25,60 +28,6 @@ const afterPaintImport = <Module,>(loadModule: () => Promise<Module>): Promise<M
       loadModule().then(resolve, reject);
     });
   });
-
-/**
- * A renderer line counts translated lines: translation adds a header line and
- * drops blanks. The payload's map returns the fence line the author wrote.
- */
-export const sourceLineOf = (lines: readonly number[] | undefined, translated: number): number =>
-  lines?.[translated - 1] ?? translated;
-
-/**
- * Apply one settled state to the server's body. This is the only place the
- * feature writes DOM, and the hidden source `<pre>` is never removed, so copy
- * reads it in every state (D19).
- */
-export const applyState = (
-  elements: RegionElements,
-  state: DiagramState,
-  markup?: string,
-): void => {
-  const { region, skeleton, source } = elements;
-
-  if (state._tag === "drawn" && markup !== undefined) {
-    const node = elements.parseSvg(markup);
-    node.setAttribute("data-mdv-diagram-rendered", "true");
-    if (skeleton === null) region.append(node);
-    else skeleton.replaceWith(node);
-    // A failed attempt revealed the source; the drawing replaces it (D15).
-    source.hidden = true;
-    region.dataset.mdvDiagramState = "drawn";
-    return;
-  }
-
-  if (state._tag === "failed") {
-    skeleton?.remove();
-    source.hidden = false;
-    const line = elements.createElement("p");
-    line.setAttribute("data-mdv-diagram-error", "true");
-    // The line appears after the load, so it must announce itself.
-    line.setAttribute("role", "status");
-    line.textContent = sentenceFor(state.failure, state.line);
-    region.append(line);
-    region.dataset.mdvDiagramState = "failed";
-  }
-};
-
-/** A retried attempt starts from the server's body, never from a stale drawing. */
-const clearSettled = (region: HTMLElement): void => {
-  for (const node of region.querySelectorAll(DRAWN)) node.remove();
-  for (const node of region.querySelectorAll(ERROR)) node.remove();
-};
-
-const parseSvg = (markup: string): Element => {
-  const parsed = new DOMParser().parseFromString(markup, "image/svg+xml");
-  return document.importNode(parsed.documentElement, true);
-};
 
 /**
  * The block's single region: it owns the effect and delegates every decision to
@@ -105,9 +54,6 @@ export const DiagramRegion = ({
 
     const source = region.querySelector<HTMLElement>("pre");
     if (source === null) return undefined;
-    // Every attempt starts from the server's body: no stale drawing, error
-    // line, or revealed source survives a hash change.
-    source.hidden = true;
     const elements: RegionElements = {
       region,
       skeleton: region.querySelector<HTMLElement>("[data-mdv-diagram-state='pending']"),
@@ -115,6 +61,9 @@ export const DiagramRegion = ({
       createElement: (tagName) => document.createElement(tagName),
       parseSvg,
     };
+    // Every attempt starts from the server's body: no stale drawing, error
+    // line, or revealed source survives a hash change.
+    hideSource(elements);
 
     let cancelled = false;
     let state = initialState(generation);

@@ -2,10 +2,10 @@
 // effect/ui* is @stability unstable API: the export sheet's fidelity is the experiment.
 /**
  * The export sheet's region, and the sheet the arm paints from it. The four
- * intents are Model changes: two of them close, one picks a format, and one
- * confirms an export this arm does not generate. Nothing here sends a frame,
- * because there is nothing to send it with — the absence is a field, and the
- * source scan at the end proves it is the only place the absence is written.
+ * intents are Model changes: two of them close or cancel, one picks a format,
+ * and Done records one request that the two Commands send. The running body is
+ * React's, bar and stage included; the source scan at the end proves the wire's
+ * two export frames are named in the one module that owns the page's send.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -19,16 +19,17 @@ import type * as View from "effect/ui/View";
 
 import type { SessionMessage } from "@mdv/core/protocol";
 import { exportSheetMarkup } from "./chrome-cases.tsx";
-import { exportView, EXPORT_ID, EXPORT_TITLE_ID } from "./view/export.ts";
+import { exportView, EXPORT_ID, EXPORT_TITLE_ID, type ExportViewInput } from "./view/export.ts";
 import { markupTree, normalizeIds, testNode, type Tree } from "./markup-token.ts";
 import { FrameMessage } from "./messages.ts";
 import { frameProps } from "./test-frame.ts";
 import {
   initPortModel,
-  withExportConfirmed,
   withExportDismissed,
   withExportFormatChosen,
   withExportOpened,
+  withExportRequested,
+  withExportSettled,
   withMessage,
   type PortModel,
 } from "./update.ts";
@@ -51,6 +52,12 @@ const SESSION: SessionMessage = {
 
 const portModel = (session: SessionMessage | null = SESSION): PortModel =>
   initPortModel(frameProps({ session }));
+
+const idleRegion = {
+  running: false,
+  cancelling: false,
+  progress: null,
+} as const;
 
 const Probe = (view: (h: Html.H<FrameMessage>) => View.Content<FrameMessage>) =>
   Html.component({
@@ -89,7 +96,7 @@ describe("the export region", () => {
       format: "html",
       preferred: "html",
       canExport: true,
-      generation: "absent",
+      ...idleRegion,
     });
   });
 
@@ -100,7 +107,7 @@ describe("the export region", () => {
       format: "pdf",
       preferred: "pdf",
       canExport: false,
-      generation: "absent",
+      ...idleRegion,
     });
   });
 
@@ -109,9 +116,9 @@ describe("the export region", () => {
     expect(opened.frame.export.format).toBe("pdf");
 
     // Closing keeps the pick; opening again takes the session's preference back.
-    const reopened = withExportOpened(withExportConfirmed(opened));
+    const reopened = withExportOpened(withExportDismissed(opened));
     expect(reopened.frame.export.format).toBe("html");
-    expect(reopened.frame.export.generation).toBe("absent");
+    expect(reopened.frame.export.running).toBe(false);
   });
 
   it("changes one field on a format press, and nothing else", () => {
@@ -124,21 +131,67 @@ describe("the export region", () => {
     expect(withExportFormatChosen(chosen, "pdf")).toBe(chosen);
   });
 
-  it("settles on cancel, dismiss and confirm, and records no file", () => {
+  it("records one request on Done, and a refusal changes no Model", () => {
     const opened = withExportOpened(portModel());
+    const requested = withExportRequested(opened);
 
-    for (const closed of [withExportDismissed(opened), withExportConfirmed(opened)]) {
-      expect(closed.frame.states.exporting).toBe(false);
-      expect(closed.frame.export.format).toBe("html");
-      expect(closed.frame.export.generation).toBe("absent");
-      // The closed model is what a second close returns: no render is owed.
-      expect(withExportDismissed(closed)).toBe(closed);
-      expect(withExportConfirmed(closed)).toBe(closed);
-    }
+    // The request is in flight until a frame answers it, so the sheet runs.
+    expect(requested.frame.export.running).toBe(true);
+    expect(requested.document.export.pending).toBe("html");
+    expect(requested.frame.states.exporting).toBe(true);
+    // A second press is refused by the reducer rather than racing the first.
+    expect(withExportRequested(requested)).toBe(requested);
+  });
+
+  it("cancels a request instead of closing the sheet, and waits for its frame", () => {
+    const requested = withExportRequested(withExportOpened(portModel()));
+    const cancelling = withExportDismissed(requested);
+
+    // The sheet stays open on the idle body while the cancel is unanswered.
+    expect(cancelling.frame.states.exporting).toBe(true);
+    expect(cancelling.frame.export).toEqual({
+      format: "html",
+      preferred: "html",
+      canExport: true,
+      running: false,
+      cancelling: true,
+      progress: null,
+    });
+    // A second dismissal waits: the answer can only come from the socket.
+    expect(withExportDismissed(cancelling)).toBe(cancelling);
+  });
+
+  it("closes on a written result and stays open on a cancelled one", () => {
+    const requested = withExportRequested(withExportOpened(portModel()));
+    const written = withExportSettled(requested, {
+      _tag: "exportResult",
+      outcome: "written",
+      fileName: "notes.html",
+      format: "html",
+    });
+    const cancelled = withExportSettled(requested, {
+      _tag: "exportResult",
+      outcome: "cancelled",
+      fileName: "notes.html",
+      format: "html",
+    });
+
+    expect(written.frame.states.exporting).toBe(false);
+    expect(cancelled.frame.states.exporting).toBe(true);
+  });
+
+  it("closes an idle sheet, and records no file on either way out", () => {
+    const opened = withExportOpened(portModel());
+    const closed = withExportDismissed(opened);
+
+    expect(closed.frame.states.exporting).toBe(false);
+    expect(closed.frame.export.format).toBe("html");
+    expect(closed.frame.export.running).toBe(false);
+    // The closed model is what a second close returns: no render is owed.
+    expect(withExportDismissed(closed)).toBe(closed);
 
     const model = portModel();
     expect(withExportDismissed(model)).toBe(model);
-    expect(withExportConfirmed(model)).toBe(model);
   });
 
   it("keeps the reader's format across a document change", () => {
@@ -155,28 +208,43 @@ describe("the export region", () => {
     expect(next.frame.export.preferred).toBe("html");
   });
 
-  it("writes the absence where a reader looks, and sends nothing anywhere", () => {
+  it("sends both export frames from the one module that owns the page's send", () => {
     const sources = portedSources();
     const mount = sources.find((source) => source.file === "mount.ts")?.text ?? "";
-    const confirmed = mount.split("\n").find((line) => line.includes("ExportConfirmed:")) ?? "";
 
-    // The intent is one Model change: no Command, no effect, no socket frame.
-    expect(confirmed).toContain("$.set(withExportConfirmed($.model))");
-    expect(confirmed).not.toContain(".run(");
-    // No ported module names the wire's two export frames or a progress bar.
+    // Done is one request plus one Command; a dismissal runs the cancel only
+    // while a request is in flight, so an idle sheet just closes.
+    expect(mount).toContain("withExportRequested($.model)");
+    expect(mount).toContain("StartExport.make(");
+    expect(mount).toContain("CancelExport.make(");
+    expect(mount).toContain("document.export.pending !== null");
+
     for (const source of sources) {
-      expect(source.text, source.file).not.toContain("exportCancel");
-      expect(source.text, source.file).not.toContain('_tag: "export"');
-      expect(source.text, source.file).not.toContain("progressbar");
+      const wireFrames =
+        source.text.includes("exportCancel") || source.text.includes('_tag: "export"');
+      if (wireFrames) expect(source.file, "the frames' one module").toBe("infrastructure.ts");
+      if (source.text.includes("progressbar")) {
+        expect(source.file, "the bar's one recipe").toBe("view/export.ts");
+      }
     }
   });
 });
 
 describe("the export sheet view", () => {
   /** The scaffold's wrapper, then the test's: the second is React's own `<div>`. */
-  const wrapperOf = async (open: boolean, format: "pdf" | "html" = "pdf"): Promise<Tree> => {
+  const wrapperOf = async (input: Partial<ExportViewInput> = {}): Promise<Tree> => {
     const outer = await portWrapper((h) =>
-      h.div.children(...exportView(h, { open, format, fileName: "notes.md" })),
+      h.div.children(
+        ...exportView(h, {
+          open: true,
+          format: "pdf",
+          fileName: "notes.md",
+          running: false,
+          cancelling: false,
+          progress: null,
+          ...input,
+        }),
+      ),
     );
     const wrapper = outer.children[0];
     if (wrapper === undefined) throw new Error("the export painted no wrapper");
@@ -189,7 +257,7 @@ describe("the export sheet view", () => {
 
   it("is React's sheet, body for body, while open", async () => {
     const react = exportSheetMarkup({ open: true, format: "pdf", fileName: "notes.md" });
-    const ported = await wrapperOf(true);
+    const ported = await wrapperOf();
 
     // The wrapper, the scrim and the section, in today's order and spelling.
     equal(react, ported);
@@ -216,7 +284,7 @@ describe("the export sheet view", () => {
 
   it("names the other extension when the format moves", async () => {
     const react = exportSheetMarkup({ open: true, format: "html", fileName: "notes.md" });
-    const ported = await wrapperOf(true, "html");
+    const ported = await wrapperOf({ format: "html" });
     const sheet = ported.children[1];
     if (sheet === undefined) throw new Error("the sheet painted no section");
 
@@ -227,9 +295,31 @@ describe("the export sheet view", () => {
     expect(segments.map((segment) => segment.attrs["aria-pressed"])).toEqual(["false", "true"]);
   });
 
+  it("is React's running body while a request is in flight", async () => {
+    const progress = { stage: "build", fraction: 0.5 } as const;
+    const react = exportSheetMarkup({
+      open: true,
+      format: "html",
+      fileName: "notes.md",
+      pending: true,
+      progress,
+    });
+    const ported = await wrapperOf({ format: "html", running: true, progress });
+
+    equal(react, ported);
+    const body = ported.children[1]?.children[1];
+    expect(body?.attrs["class"]).toBe("mdv-export__body mdv-export__body--running");
+    const bar = body?.children[0];
+    expect(bar?.attrs["role"]).toBe("progressbar");
+    expect(bar?.attrs["aria-valuenow"]).toBe("50");
+    expect(bar?.attrs["aria-valuetext"]).toBe("Building the page");
+    expect(body?.children[1]?.attrs["class"]).toBe("mdv-export__stage");
+    expect(body?.children[1]?.children[0]?.attrs["text"]).toBe("Building the page");
+  });
+
   it("stays mounted and hidden while closed, with no scrim", async () => {
     const react = exportSheetMarkup({ open: false, format: "pdf", fileName: "notes.md" });
-    const ported = await wrapperOf(false);
+    const ported = await wrapperOf({ open: false });
 
     expect(ported.children).toHaveLength(1);
     const sheet = ported.children[0];
@@ -239,12 +329,11 @@ describe("the export sheet view", () => {
     expect(sheet.attrs["data-state"]).toBe("closed");
   });
 
-  it("names no live region and no progress bar anywhere", async () => {
-    const ported = await wrapperOf(true);
+  it("announces nothing from the sheet itself", async () => {
+    const ported = await wrapperOf({ running: true, progress: { stage: "write", fraction: 1 } });
     const markup = JSON.stringify(ported);
 
+    // Progress is not news: the stage is the bar's value text, not a live region.
     expect(markup).not.toContain("aria-live");
-    expect(markup).not.toContain("progressbar");
-    expect(markup).not.toContain("mdv-export__body--running");
   });
 });

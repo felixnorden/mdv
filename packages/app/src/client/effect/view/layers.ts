@@ -36,6 +36,7 @@ const messageOf = (
   kind: LayerKind,
   menu: MenuName | null,
   request: LayerRequest,
+  slot?: string,
 ): FrameMessage | null => {
   // One return, so the shape is a value rather than five exits: the switch
   // assigns, and the type checker still refuses a request left unanswered.
@@ -49,7 +50,14 @@ const messageOf = (
           : FrameMessage.ChromeDismissed({ returnFocus: request.returnFocus });
       break;
     case "open":
-      message = menu === null ? null : FrameMessage.MenuOpened({ menu, active: request.active });
+      message =
+        menu === null
+          ? null
+          : FrameMessage.MenuOpened({
+              menu,
+              active: request.active,
+              ...(slot === undefined ? {} : { slot }),
+            });
       break;
     case "move":
       message = FrameMessage.MenuMoved({ index: request.index });
@@ -79,6 +87,8 @@ export const MenuTrigger = Mount.makeStream(
     args: Schema.Struct({
       menu: Schema.Literals(["pageTheme", "codeTheme"]),
       open: Schema.Boolean,
+      // The list's own id, when a surface paints the same menu twice.
+      slot: Schema.String.pipe(Schema.optionalKey),
     }),
   },
   (node: HTMLElement, args, changes) =>
@@ -92,7 +102,7 @@ export const MenuTrigger = Mount.makeStream(
               Effect.acquireRelease(
                 Effect.sync(() =>
                   installMenuTrigger(node, (request) =>
-                    offer(queue, messageOf("menu", current.menu, request)),
+                    offer(queue, messageOf("menu", current.menu, request, current.slot)),
                   ),
                 ),
                 (release) => Effect.sync(release),

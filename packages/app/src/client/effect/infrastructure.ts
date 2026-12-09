@@ -6,11 +6,21 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
-import { handleContentClick, type ControlDeps } from "../controls.ts";
+import { handleContentClick, announceStatus, type ControlDeps } from "../controls.ts";
 import type { SheetLink } from "../session.ts";
 import { syncThemeSheets } from "../theme-sheets.ts";
 import type { View } from "../axes.ts";
 import { applyView } from "../axes.ts";
+import type { ClientMessage } from "@mdv/core/protocol";
+import type { ExportFormat } from "../store.ts";
+import {
+  applyState,
+  clearSettled,
+  hideSource,
+  parseSvg,
+  type RegionElements,
+} from "../diagram/paint.ts";
+import type { DiagramState } from "../diagram/state.ts";
 import { LINE_NUMBERS_KEY, withTheme, type Display } from "../display.ts";
 import type { OutlineEntry } from "../outline-derive.ts";
 import { captureAnchor, offsetsOf, restoreDelta, type ScrollAnchor } from "../scroll-anchor.ts";
@@ -26,6 +36,7 @@ import {
 import { scrollToHeading, watchOutline } from "../outline-live.ts";
 import { CHROME_KEY, type ChromeState } from "../inspector-state.ts";
 import { THEME_MODE_KEY } from "../session.ts";
+import { exportedSentence } from "../export-copy.ts";
 import { COLOR_MODE_KEY, setPageTheme } from "../page-theme.ts";
 import { SCALE_KEY, WIDTH_KEY } from "../view-presets.ts";
 import type { PageThemeScheme } from "../page-theme.ts";
@@ -44,6 +55,9 @@ export { scrollToHeading };
  * heading scroll); they are roles because the contact with the document still
  * happens, and the count is what this list exists for. `gate-chrome` is the
  * container lookup and the fail-closed notice, which run before any view exists.
+ * `diagram-region` came with the slice that draws what the server reserved: the
+ * drawing itself is the shared pipeline's, so only the lookup, the reset and the
+ * apply touch the document here.
  *
  * `root-axes` is the page's own write site: the four attributes `axes.ts` names
  * (`data-theme`, `data-color-mode`, `data-width`, `data-scale`) and the two
@@ -121,6 +135,11 @@ export const infrastructureItems = () =>
       role: "sheet",
       purpose:
         "move focus into an open modal sheet, hold the page's scroll, wrap its tab order, close it on Escape, and give the trigger back its focus and the scroll",
+    },
+    {
+      role: "diagram-region",
+      purpose:
+        "find one server-drawn diagram region, reset it to the server's body, and install the settled drawing or its one error line",
     },
   ] as const;
 
@@ -882,4 +901,90 @@ export const railElement = (doc: Document): HTMLElement | null =>
 /** Focus one row of the rail: the roving tab stop moved where the Model says. */
 export const focusRailRow = (node: HTMLElement, index: number): void => {
   node.querySelectorAll<HTMLElement>(".mdv-toc__link")[index]?.focus();
+};
+
+/**
+ * One diagram region, found from the block the server drew it in: the region
+ * element carries the family and the reservation, never the hash or the source,
+ * so the block's wrapper is the anchor. The two constructors are the shared
+ * `paint.ts`'s, which is the only module that writes the region.
+ */
+export const diagramRegion = (doc: Document, blockId: string): RegionElements | null => {
+  const region = doc.querySelector<HTMLElement>(`[data-block-id="${blockId}"] [data-mdv-diagram]`);
+  if (region === null) return null;
+  const source = region.querySelector<HTMLElement>("pre");
+  if (source === null) return null;
+  return {
+    region,
+    skeleton: region.querySelector<HTMLElement>("[data-mdv-diagram-state='pending']"),
+    source,
+    createElement: (tagName) => doc.createElement(tagName),
+    parseSvg,
+  };
+};
+
+/**
+ * Back to the server's body before an attempt: no stale drawing, error line or
+ * revealed source survives, as the React arm's effect clears and hides first.
+ */
+export const resetDiagramRegion = (elements: RegionElements): void => {
+  clearSettled(elements.region);
+  hideSource(elements);
+};
+
+/** The settled state, painted where the shared pipeline decided it. */
+export const installDiagram = (
+  elements: RegionElements,
+  state: DiagramState,
+  markup?: string,
+): void => applyState(elements, state, markup);
+
+/**
+ * The page's one outgoing frame, bound once the socket exists. A Command runs
+ * where the effect lives and cannot name the socket, so the entry hands the
+ * send over here: the same seam the content actions use for their link frame.
+ */
+let sendFrame: ((message: ClientMessage) => void) | null = null;
+
+/** The entry's one binding: every frame a Command sends leaves through here. */
+export const connectPageFrames = (send: (message: ClientMessage) => void): void => {
+  sendFrame = send;
+};
+
+/** Done: one page export, with the two code slots the page shows. */
+export const startExportHere = (
+  format: ExportFormat,
+  code: { readonly light: string; readonly dark: string },
+): void => {
+  sendFrame?.({
+    _tag: "export",
+    format,
+    codeThemeLight: code.light,
+    codeThemeDark: code.dark,
+  });
+};
+
+/** Escape or Cancel while a request is in flight: the page's one cancel frame. */
+export const cancelExportHere = (): void => {
+  sendFrame?.({ _tag: "exportCancel" });
+};
+
+/**
+ * A written result is announced: the banner is a glyph and a sentence on the
+ * page, and the polite region is what a reader hears. Today's page announces
+ * the same frame through the same function.
+ */
+export const announceExportHere = (fileName: string): void => {
+  announceStatus(
+    {
+      status: document.querySelector(".preview-status") ?? { textContent: null },
+      timers: {
+        setTimeout: (callback, ms) => window.setTimeout(callback, ms),
+        clearTimeout: (handle) => {
+          if (typeof handle === "number") window.clearTimeout(handle);
+        },
+      },
+    },
+    exportedSentence(fileName),
+  );
 };

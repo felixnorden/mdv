@@ -50,8 +50,8 @@ export type IconButtonOptions<Msg> = {
 };
 
 export type ButtonOptions<Msg> = {
-  /** The recipe's role: one prominent button per view, style rather than size. */
-  readonly variant: "primary" | "secondary";
+  /** The recipe's four roles: one prominent button per view, style over size. */
+  readonly variant: "primary" | "secondary" | "plain" | "destructive";
   /** The visible words, which are also the accessible name. */
   readonly children: string;
   /** A disclosure states which dialog it opens and whether that one is open. */
@@ -59,6 +59,13 @@ export type ButtonOptions<Msg> = {
   readonly expanded?: boolean | undefined;
   /** The relation a sheet's trigger carries beside its expanded state. */
   readonly hasPopup?: "dialog" | undefined;
+  /** The rule's own disabled state: a request between a cancel and its frame. */
+  readonly disabled?: boolean | undefined;
+  /**
+   * One extra class joined to the recipe, as today's `Button` takes a
+   * `className`: the specimen's forced states are the only caller.
+   */
+  readonly class?: string | undefined;
   /** The `data-*` hooks the browser assertions read. */
   readonly data?: Readonly<Record<string, string>> | undefined;
   readonly on: Msg;
@@ -66,11 +73,19 @@ export type ButtonOptions<Msg> = {
 
 /**
  * One text button with today's recipe. The kit's button owns the type and the
- * press; the class is today's own spelling, so the two arms compare.
+ * press; the classes are today's own spelling, so the two arms compare.
  */
 export const buttonView = <Msg>(h: Html.H<Msg>, options: ButtonOptions<Msg>) =>
-  Button(h, { onPress: options.on })
-    .attr("class", `mdv-button mdv-button--${options.variant}`)
+  Button(h, {
+    onPress: options.on,
+    props: { disabled: options.disabled === true },
+  })
+    .attr(
+      "class",
+      ["mdv-button", `mdv-button--${options.variant}`, options.class]
+        .filter((token) => token !== undefined && token !== "")
+        .join(" "),
+    )
     .attrs({
       ...(options.controls === undefined ? {} : { "aria-controls": options.controls }),
       ...(options.expanded === undefined
@@ -168,6 +183,8 @@ export const segmentedView = <Msg>(
     readonly data: Readonly<Record<string, string>>;
     /** One message per press: the control does not name it, the caller does. */
     readonly on: (value: string) => Msg;
+    /** The whole pair waits while a request is between its cancel and its frame. */
+    readonly disabled?: boolean | undefined;
   },
 ) =>
   h.fieldset.attr("class", "mdv-field").children(
@@ -177,7 +194,10 @@ export const segmentedView = <Msg>(
       .attrs(options.data)
       .children(
         ...options.options.map((option) =>
-          Button(h, { onPress: options.on(option.value) })
+          Button(h, {
+            onPress: options.on(option.value),
+            props: { disabled: options.disabled === true },
+          })
             .attr("class", SEGMENT_CLASS)
             .attr("aria-label", option.label)
             .attr("aria-pressed", options.value === option.value ? "true" : "false")
@@ -190,6 +210,52 @@ export const segmentedView = <Msg>(
         ),
       ),
   );
+
+export type SwitchOptions<Msg> = {
+  /** The control's own id, so the label's `for` and the switch's name agree. */
+  readonly id: string;
+  readonly label: string;
+  readonly checked: boolean;
+  readonly description?: string | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly on: Msg;
+};
+
+/**
+ * One on/off setting in a list row, as `system/controls.tsx` paints it: the
+ * label and its description beside a switch role on a real button. The id is
+ * the caller's, because a frame on the specimen keeps it across a render.
+ */
+export const switchView = <Msg>(h: Html.H<Msg>, options: SwitchOptions<Msg>) => {
+  const labelId = `${options.id}-label`;
+  const descriptionId = `${options.id}-description`;
+  return h.div.attr("class", "mdv-field mdv-inspector__row").children(
+    h.span
+      .attr("class", "mdv-field")
+      .children(
+        h.label
+          .attr("for", options.id)
+          .attr("id", labelId)
+          .attr("class", "mdv-inspector__title")
+          .children(options.label),
+        options.description === undefined
+          ? null
+          : h.span
+              .attr("class", "mdv-inspector__description")
+              .attr("id", descriptionId)
+              .children(options.description),
+      ),
+    Button(h, { onPress: options.on, props: { disabled: options.disabled === true } })
+      .attrs({
+        id: options.id,
+        role: "switch",
+        "aria-checked": options.checked ? "true" : "false",
+        "aria-labelledby": labelId,
+        ...(options.description === undefined ? {} : { "aria-describedby": descriptionId }),
+      })
+      .attr("class", "mdv-switch"),
+  );
+};
 
 export type DropdownOption = {
   readonly value: string;

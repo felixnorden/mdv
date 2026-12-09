@@ -13,7 +13,9 @@
  * 2. The ported page's dev gate must still see exactly `arm=effect`, and the
  *    address must be clean again before any row reads it. So the flag is set by
  *    an inline script *before* the module script, and cleared on
- *    `DOMContentLoaded` — which fires after the deferred module has run.
+ *    `DOMContentLoaded` — which fires after the deferred module has run. The
+ *    flag joins a query the row asked for (`?specimen`) rather than replacing
+ *    it, so the specimen row opens the specimen page.
  *
  * `dist/client/index.html` is swapped for that patched copy and restored
  * afterwards, in a `finally`. `dist/` is gitignored: if this is interrupted, run
@@ -34,9 +36,11 @@ const served = path.join(dist, "index.html");
 const ported = path.join(dist, "effect/index.html");
 const saved = path.join(dist, "index.react.html");
 
-/** The two inserted scripts: the gate's flag, then the clean address. */
+/** The two inserted scripts: the gate's flag, then the clean address. The flag
+ * joins whatever query the row asked for, so a spec that navigates with
+ * `?specimen` still reaches the page it named. */
 const GATE_FLAG =
-  '<script>history.replaceState(null, "", location.pathname + "?arm=effect")</script>';
+  '<script>history.replaceState(null, "", location.pathname + location.search + (location.search === "" ? "?" : "&") + "arm=effect")</script>';
 const CLEAN_ADDRESS =
   '<script>document.addEventListener("DOMContentLoaded", () => history.replaceState(null, "", location.pathname))</script>';
 
