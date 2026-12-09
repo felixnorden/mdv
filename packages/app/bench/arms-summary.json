@@ -89,7 +89,7 @@
         {
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 86.64999985694885,
@@ -99,7 +99,7 @@
         {
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 33.049999952316284,
@@ -129,7 +129,7 @@
         {
           "fixtureFamily": "render-100kb",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 229.69999992847443,
@@ -139,7 +139,7 @@
         {
           "fixtureFamily": "render-100kb",
           "metricFamily": "patch-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 43.14999997615814,
@@ -169,7 +169,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -179,7 +179,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -209,7 +209,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -219,7 +219,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -249,7 +249,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -259,7 +259,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -289,7 +289,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -299,7 +299,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -329,7 +329,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -339,7 +339,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -369,7 +369,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -379,7 +379,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -409,7 +409,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -419,7 +419,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -449,7 +449,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -459,7 +459,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -522,7 +522,7 @@
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 86.5,
@@ -532,7 +532,7 @@
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 34.950000047683716,
@@ -542,7 +542,7 @@
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 155068,
@@ -582,7 +582,7 @@
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 239,
@@ -592,7 +592,7 @@
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "gesture-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 52.199999928474426,
@@ -602,7 +602,7 @@
         {
           "fixtureFamily": "pinned-document",
           "metricFamily": "heap",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 229694,
@@ -642,7 +642,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -652,7 +652,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -662,7 +662,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -702,7 +702,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -712,7 +712,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -722,7 +722,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -762,7 +762,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -772,7 +772,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -782,7 +782,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -822,7 +822,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -832,7 +832,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -842,7 +842,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -882,7 +882,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -892,7 +892,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -902,7 +902,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -942,7 +942,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -952,7 +952,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -962,7 +962,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -1002,7 +1002,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -1012,7 +1012,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -1022,7 +1022,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -1062,7 +1062,7 @@
           "unit": "bytes"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -1072,7 +1072,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -1082,7 +1082,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -1145,7 +1145,7 @@
         {
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 368.7999999523163,
@@ -1155,7 +1155,7 @@
         {
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 46.85000002384186,
@@ -1165,7 +1165,7 @@
         {
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 16.799999999999955,
@@ -1205,7 +1205,7 @@
         {
           "fixtureFamily": "render-1mb",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 1275.5000001192093,
@@ -1215,7 +1215,7 @@
         {
           "fixtureFamily": "render-1mb",
           "metricFamily": "patch-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 132.25,
@@ -1225,7 +1225,7 @@
         {
           "fixtureFamily": "render-1mb",
           "metricFamily": "scroll-p95",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 16.799999999999727,
@@ -1265,7 +1265,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -1275,7 +1275,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -1285,7 +1285,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -1325,7 +1325,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -1335,7 +1335,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -1345,7 +1345,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -1385,7 +1385,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -1395,7 +1395,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -1405,7 +1405,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -1445,7 +1445,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -1455,7 +1455,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -1465,7 +1465,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -1505,7 +1505,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -1515,7 +1515,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -1525,7 +1525,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -1565,7 +1565,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -1575,7 +1575,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -1585,7 +1585,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -1625,7 +1625,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -1635,7 +1635,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -1645,7 +1645,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -1685,7 +1685,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -1695,7 +1695,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -1705,7 +1705,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -1768,7 +1768,7 @@
         {
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 67.05000007152557,
@@ -1778,7 +1778,7 @@
         {
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 37.049999952316284,
@@ -1788,7 +1788,7 @@
         {
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "scroll-p95",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "samples": 80,
           "median": 16.800000000000182,
@@ -1828,7 +1828,7 @@
         {
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "first-block-paint",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 149.64999997615814,
@@ -1838,7 +1838,7 @@
         {
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "gesture-latency",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 56.549999952316284,
@@ -1848,7 +1848,7 @@
         {
           "fixtureFamily": "kitchen-sink",
           "metricFamily": "scroll-p95",
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "samples": 40,
           "median": 16.799999999999272,
@@ -1888,7 +1888,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -1898,7 +1898,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -1908,7 +1908,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 1,
           "iteration": 0,
@@ -1948,7 +1948,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -1958,7 +1958,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -1968,7 +1968,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 2,
           "iteration": 0,
@@ -2008,7 +2008,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -2018,7 +2018,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -2028,7 +2028,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 3,
           "iteration": 0,
@@ -2068,7 +2068,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -2078,7 +2078,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -2088,7 +2088,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "unthrottled",
           "repeat": 4,
           "iteration": 0,
@@ -2128,7 +2128,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -2138,7 +2138,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -2148,7 +2148,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 1,
           "iteration": 0,
@@ -2188,7 +2188,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -2198,7 +2198,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -2208,7 +2208,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 2,
           "iteration": 0,
@@ -2248,7 +2248,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -2258,7 +2258,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -2268,7 +2268,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 3,
           "iteration": 0,
@@ -2308,7 +2308,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -2318,7 +2318,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,
@@ -2328,7 +2328,7 @@
           "unit": "ms"
         },
         {
-          "arm": "flex",
+          "arm": "effect",
           "condition": "throttled",
           "repeat": 4,
           "iteration": 0,

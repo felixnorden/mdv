@@ -155,7 +155,7 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
     const conditions: Partial<
       Record<
         ConditionName,
-        { react: { median: number; mad: number }; flex: { median: number; mad: number } }
+        { react: { median: number; mad: number }; effect: { median: number; mad: number } }
       >
     > = {};
     // A pair the register does not judge competes in nothing: the rule's
@@ -165,8 +165,8 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
     let judged = input.portable({ fixtureFamily, metricFamily });
     for (const condition of CONDITIONS) {
       const react = summaryStat(summaries, fixtureFamily, metricFamily, "react", condition);
-      const flex = summaryStat(summaries, fixtureFamily, metricFamily, "flex", condition);
-      if (react === null || flex === null) {
+      const effect = summaryStat(summaries, fixtureFamily, metricFamily, "effect", condition);
+      if (react === null || effect === null) {
         // A judged pair with no reading in one condition has nothing to compare
         // in that condition, so it is not comparable at all.
         judged = false;
@@ -174,7 +174,7 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
       }
       conditions[condition] = {
         react: { median: react.median, mad: react.mad },
-        flex: { median: flex.median, mad: flex.mad },
+        effect: { median: effect.median, mad: effect.mad },
       };
     }
     comparisons.push({ fixtureFamily, metricFamily, comparable: judged, conditions });
@@ -200,13 +200,13 @@ export const engine = (input: EngineInput): CalibrationReport | VerdictReport =>
   const hotspot = selectHotspot(families);
   // A bundle figure is a measurement. Absent, the gate reports that it was not
   // taken rather than calling a zero-byte bundle "ok".
-  if (!(input.bundle.reactKb > 0) || !(input.bundle.flexKb > 0)) {
+  if (!(input.bundle.reactKb > 0) || !(input.bundle.effectKb > 0)) {
     throw new ModeViolation(
-      `verdict mode needs two positive bundle figures; found ${String(input.bundle.reactKb)} and ${String(input.bundle.flexKb)}`,
+      `verdict mode needs two positive bundle figures; found ${String(input.bundle.reactKb)} and ${String(input.bundle.effectKb)}`,
     );
   }
   const bundleState =
-    input.bundle.flexKb <= input.bundle.reactKb * (1 + RULE.bundle.guardPercent)
+    input.bundle.effectKb <= input.bundle.reactKb * (1 + RULE.bundle.guardPercent)
       ? ("ok" as const)
       : ("fail" as const);
   const compared = comparisons.filter((comparison) => comparison.comparable);
@@ -247,14 +247,14 @@ const repeatReadings = (
     const conditions: {
       [K in ConditionName]?: {
         react: { median: number; mad: number };
-        flex: { median: number; mad: number };
+        effect: { median: number; mad: number };
       };
     } = {};
     for (const condition of CONDITIONS) {
       const react = repeatStat(runs, pair, "react", condition, repeat);
-      const flex = repeatStat(runs, pair, "flex", condition, repeat);
-      if (react === null || flex === null) continue;
-      conditions[condition] = { react: { median: react.median, mad: react.mad }, flex };
+      const effect = repeatStat(runs, pair, "effect", condition, repeat);
+      if (react === null || effect === null) continue;
+      conditions[condition] = { react: { median: react.median, mad: react.mad }, effect };
     }
     return { repeat, conditions };
   });
@@ -263,7 +263,7 @@ const repeatReadings = (
 const repeatStat = (
   runs: readonly RunDirectory[],
   pair: Hotspot,
-  arm: "react" | "flex",
+  arm: "react" | "effect",
   condition: ConditionName,
   repeat: number,
 ): { readonly median: number; readonly mad: number } | null => {
@@ -288,7 +288,7 @@ const summaryStat = (
   summaries: readonly Summary[],
   fixtureFamily: string,
   metricFamily: MetricFamily,
-  arm: "react" | "flex",
+  arm: "react" | "effect",
   condition: ConditionName,
 ) => {
   for (const summary of summaries) {

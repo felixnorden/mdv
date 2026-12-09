@@ -66,13 +66,13 @@ describe("summary", () => {
       run(
         [
           { window: window({ arm: "react" }), readings: [reading("patch-latency", 10)] },
-          { window: window({ arm: "flex" }), readings: [reading("patch-latency", 20)] },
+          { window: window({ arm: "effect" }), readings: [reading("patch-latency", 20)] },
         ],
         "verdict",
       ),
       { comparable: new Set(["gesture-latency"] as const) },
     );
-    expect(statOf(summary, "patch-latency", "flex", "unthrottled")?.comparable).toBe(false);
+    expect(statOf(summary, "patch-latency", "effect", "unthrottled")?.comparable).toBe(false);
   });
 
   it("computes MAD per arm and condition", () => {

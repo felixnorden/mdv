@@ -26,6 +26,7 @@ import {
   scrollReading,
   type Reading,
 } from "../src/bench/collectors.ts";
+import { armAddress } from "../src/bench/arm-address.ts";
 import type { FixtureFamily } from "../src/bench/mapping.ts";
 import { schedule, type Arm } from "../src/bench/schedule.ts";
 import { summarise, type Mode, type RunDirectory, type WindowRun } from "../src/bench/summary.ts";
@@ -101,7 +102,7 @@ const parse = (argv: readonly string[]): Options => {
     argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
   const mode = (value("mode") ?? "calibration") as Mode;
   const fixtureList = value("fixtures");
-  const arms = (value("arms") ?? (mode === "calibration" ? "react" : "react,flex")).split(
+  const arms = (value("arms") ?? (mode === "calibration" ? "react" : "react,effect")).split(
     ",",
   ) as Arm[];
   const iterations =
@@ -246,7 +247,8 @@ const runFixture = async (input: {
     if (window.arm === null) continue;
     const session = await openReplayed({
       browser: input.browser,
-      url: input.url,
+      url: armAddress(input.url, window.arm),
+      arm: window.arm,
       capture: input.capture,
     });
     try {
@@ -290,7 +292,8 @@ export const measure = async (options: Options): Promise<readonly RunDirectory[]
     try {
       const capture = await captureWindow({
         browser,
-        url: server.url,
+        url: armAddress(server.url, "react"),
+        arm: "react",
         poke: async () => {
           appendFileSync(copy.file, "\n\nReplayed patch paragraph.\n");
         },

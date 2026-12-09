@@ -150,7 +150,7 @@
     ]
   },
   "effect": {
-    "arm": "flex",
+    "arm": "effect",
     "recordedKb": 106.6787109375,
     "growthFactor": 1.15
   }

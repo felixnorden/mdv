@@ -98,7 +98,7 @@ try {
           return [
             key,
             key === "effect"
-              ? { arm: "flex", recordedKb: kb, growthFactor: GROWTH_GUARD }
+              ? { arm: "effect", recordedKb: kb, growthFactor: GROWTH_GUARD }
               : {
                   arm: "react",
                   recordedKb: INITIAL_JS_KB,

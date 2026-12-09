@@ -81,7 +81,7 @@ describe("engine", () => {
     expect(() =>
       engine({
         mode: "calibration",
-        runs: [run("react", [10], "calibration"), run("flex", [9], "calibration")],
+        runs: [run("react", [10], "calibration"), run("effect", [9], "calibration")],
       }),
     ).toThrow(ModeViolation);
   });
@@ -114,7 +114,7 @@ describe("engine", () => {
         mode: "verdict",
         runs: [run("react", [10], "verdict")],
         portable: () => true,
-        bundle: { reactKb: 114.5, flexKb: 115 },
+        bundle: { reactKb: 114.5, effectKb: 115 },
       }),
     ).toThrow(ModeViolation);
   });
@@ -122,9 +122,9 @@ describe("engine", () => {
   it("leaves React standing on an inconclusive verdict and schedules nothing", () => {
     const report = engine({
       mode: "verdict",
-      runs: [run("react", [100, 100, 100], "verdict"), run("flex", [95, 95, 95], "verdict")],
+      runs: [run("react", [100, 100, 100], "verdict"), run("effect", [95, 95, 95], "verdict")],
       portable: () => true,
-      bundle: { reactKb: 114.5, flexKb: 115 },
+      bundle: { reactKb: 114.5, effectKb: 115 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.outcome).toBe("inconclusive");
@@ -146,7 +146,7 @@ describe("engine", () => {
           "verdict",
         ),
         runByRepeat(
-          "flex",
+          "effect",
           [
             [70, 70],
             [70, 70],
@@ -156,7 +156,7 @@ describe("engine", () => {
           "verdict",
         ),
       ],
-      bundle: { reactKb: 114.5, flexKb: 118 },
+      bundle: { reactKb: 114.5, effectKb: 118 },
       portable: () => true,
     });
     if (report.mode !== "verdict") return;
@@ -171,11 +171,11 @@ describe("engine", () => {
       mode: "verdict",
       runs: [
         run("react", [100, 100, 100, 100], "verdict"),
-        run("flex", [70, 70, 70, 70], "verdict"),
+        run("effect", [70, 70, 70, 70], "verdict"),
       ],
       // The register gives this pair no surface, so it competes in nothing.
       portable: () => false,
-      bundle: { reactKb: 114.5, flexKb: 115 },
+      bundle: { reactKb: 114.5, effectKb: 115 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.outcome).toBe("not-comparable");
@@ -195,11 +195,11 @@ describe("engine", () => {
       mode: "verdict",
       runs: [
         unthrottledOnly(run("react", [100, 100, 100, 100], "verdict")),
-        unthrottledOnly(run("flex", [70, 70, 70, 70], "verdict")),
+        unthrottledOnly(run("effect", [70, 70, 70, 70], "verdict")),
       ],
       // The register selects the pair, but half its evidence is missing.
       portable: () => true,
-      bundle: { reactKb: 114.5, flexKb: 120 },
+      bundle: { reactKb: 114.5, effectKb: 120 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.compared).toEqual([]);
@@ -214,10 +214,10 @@ describe("engine", () => {
         mode: "verdict",
         runs: [
           run("react", [100, 100, 100, 100], "verdict"),
-          run("flex", [70, 70, 70, 70], "verdict"),
+          run("effect", [70, 70, 70, 70], "verdict"),
         ],
         portable: () => true,
-        bundle: { reactKb: 0, flexKb: 0 },
+        bundle: { reactKb: 0, effectKb: 0 },
       }),
     ).toThrow(ModeViolation);
   });
@@ -238,7 +238,7 @@ describe("engine", () => {
         ),
         // Three repeats clear the rule, the third does not.
         runByRepeat(
-          "flex",
+          "effect",
           [
             [70, 70],
             [70, 70],
@@ -249,7 +249,7 @@ describe("engine", () => {
         ),
       ],
       portable: () => true,
-      bundle: { reactKb: 114.5, flexKb: 120 },
+      bundle: { reactKb: 114.5, effectKb: 120 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.repeats).toEqual(["win", "win", "inconclusive", "win"]);
@@ -271,7 +271,7 @@ describe("engine", () => {
           "verdict",
         ),
         runByRepeat(
-          "flex",
+          "effect",
           [
             [70, 70],
             [70, 70],
@@ -282,7 +282,7 @@ describe("engine", () => {
         ),
       ],
       portable: () => true,
-      bundle: { reactKb: 114.5, flexKb: 120 },
+      bundle: { reactKb: 114.5, effectKb: 120 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.repeats).toEqual(["win", "win", "win", "win"]);
@@ -294,11 +294,11 @@ describe("engine", () => {
       mode: "verdict",
       runs: [
         run("react", [100, 100, 100, 100], "verdict"),
-        run("flex", [99, 99, 99, 99], "verdict"),
+        run("effect", [99, 99, 99, 99], "verdict"),
       ],
       // The pair is judged, so the rule decides even though no room is left.
       portable: () => true,
-      bundle: { reactKb: 114.5, flexKb: 115 },
+      bundle: { reactKb: 114.5, effectKb: 115 },
     });
     if (report.mode !== "verdict") return;
     expect(report.verdict.compared).toEqual(["render-1mb/patch-latency"]);

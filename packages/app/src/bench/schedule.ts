@@ -10,12 +10,12 @@ export type ConditionName = Condition["name"];
 
 export const REPEATS = [
   { repeat: 1, first: "react" },
-  { repeat: 2, first: "flex" },
-  { repeat: 3, first: "flex" },
+  { repeat: 2, first: "effect" },
+  { repeat: 3, first: "effect" },
   { repeat: 4, first: "react" },
 ] as const;
 
-export type Arm = "react" | "flex";
+export type Arm = "react" | "effect";
 
 export type WindowKind = "capture" | "warmup" | "measure";
 
@@ -59,7 +59,7 @@ export class WindowLease {
   }
 }
 
-const other = (arm: Arm): Arm => (arm === "react" ? "flex" : "react");
+const other = (arm: Arm): Arm => (arm === "react" ? "effect" : "react");
 
 /** The whole schedule, deterministic, one context id per window. */
 export const schedule = (
@@ -101,7 +101,7 @@ export const schedule = (
         cpuRate: condition.cpuRate,
         repeat: repeat.repeat,
         iteration: 0,
-        arm: "flex",
+        arm: "effect",
       });
       for (let iteration = 0; iteration < iterations; iteration += 1) {
         const order: readonly [Arm, Arm] =

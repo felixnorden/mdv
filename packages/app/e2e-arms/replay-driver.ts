@@ -5,6 +5,8 @@ import type { Browser, BrowserContext, Page, WebSocketRoute } from "@playwright/
 import { PROTOCOL_VERSION } from "@mdv/core/protocol";
 
 import { initialFrames, patchFrames, type Capture } from "../src/bench/replay.ts";
+import type { Arm } from "../src/bench/schedule.ts";
+import { GATE_NOTICE } from "../src/client/effect/gate.ts";
 import { installCollectors } from "./browser-collectors.ts";
 
 export type WindowSession = {
@@ -16,6 +18,30 @@ export type WindowSession = {
 };
 
 const WS_PATH = /\/ws$/u;
+
+/**
+ * The page an arm's address opens, proven before a reading is taken: the ported
+ * entry paints its own root and carries no gate notice, and today's page paints
+ * `#root` and no ported root. A wrong address stops the run here.
+ */
+const assertArmPage = async (page: Page, arm: Arm): Promise<void> => {
+  const root = arm === "effect" ? "#effect-root" : "#root";
+  await page.waitForFunction(
+    (selector) => {
+      const container = document.querySelector(selector);
+      const notice = document.querySelector("#effect-notice")?.textContent?.trim() ?? "";
+      return (container?.childElementCount ?? 0) > 0 || notice.length > 0;
+    },
+    root,
+    { timeout: 30_000 },
+  );
+  if (arm === "effect") {
+    const notice = await page.locator("#effect-notice").textContent();
+    if ((notice ?? "").includes(GATE_NOTICE)) throw new Error("the effect window loaded the gate");
+  }
+  const painted = await page.locator(`${root} > *`).count();
+  if (painted === 0) throw new Error(`the ${arm} window painted nothing`);
+};
 
 const isPatch = (frame: string): boolean => {
   try {
@@ -32,6 +58,7 @@ const isPatch = (frame: string): boolean => {
 export const captureWindow = async (input: {
   readonly browser: Browser;
   readonly url: string;
+  readonly arm: Arm;
   readonly poke: () => Promise<void>;
   readonly timeoutMs?: number;
 }): Promise<Capture> => {
@@ -54,6 +81,7 @@ export const captureWindow = async (input: {
       state: "attached",
       timeout: input.timeoutMs ?? 30_000,
     });
+    await assertArmPage(page, input.arm);
     await page.waitForTimeout(300);
     await input.poke();
     const deadline = Date.now() + (input.timeoutMs ?? 30_000);
@@ -73,6 +101,7 @@ export const captureWindow = async (input: {
 export const openReplayed = async (input: {
   readonly browser: Browser;
   readonly url: string;
+  readonly arm: Arm;
   readonly capture: Capture;
 }): Promise<WindowSession> => {
   const context = await input.browser.newContext();
@@ -90,6 +119,7 @@ export const openReplayed = async (input: {
     });
   });
   await page.goto(input.url, { waitUntil: "domcontentloaded" });
+  await assertArmPage(page, input.arm);
   return {
     context,
     page,

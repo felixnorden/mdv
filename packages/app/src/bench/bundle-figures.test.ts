@@ -16,7 +16,7 @@ describe("the bundle figures a verdict reads", () => {
     expect(figures).toBeDefined();
     // The record is the one `check-bundle --record` writes: one entry per arm.
     expect(figures?.reactKb).toBeGreaterThan(0);
-    expect(figures?.flexKb).toBeGreaterThan(0);
+    expect(figures?.effectKb).toBeGreaterThan(0);
   });
 
   it("treats a missing, null, zero or string figure as no measurement", () => {
@@ -32,7 +32,7 @@ describe("the bundle figures a verdict reads", () => {
     ).toBeUndefined();
     expect(bundleFigures({ index: { recordedKb: 115.6 }, effect: { recordedKb: 70 } })).toEqual({
       reactKb: 115.6,
-      flexKb: 70,
+      effectKb: 70,
     });
   });
 });

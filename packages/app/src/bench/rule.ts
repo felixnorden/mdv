@@ -23,12 +23,14 @@ export type Comparison = {
   readonly fixtureFamily: FixtureFamily;
   readonly metricFamily: MetricFamily;
   readonly comparable: boolean;
-  readonly conditions: Partial<Readonly<Record<ConditionName, { react: ArmStat; flex: ArmStat }>>>;
+  readonly conditions: Partial<
+    Readonly<Record<ConditionName, { react: ArmStat; effect: ArmStat }>>
+  >;
 };
 
 export type ContextComparison = {
   readonly react: number;
-  readonly flex: number;
+  readonly effect: number;
 };
 
 export type RuleInput = {
@@ -37,7 +39,7 @@ export type RuleInput = {
   readonly hotspot: Hotspot | null;
   readonly comparisons: readonly Comparison[];
   readonly context?: Partial<Readonly<Record<"fcp" | "lcp", ContextComparison>>>;
-  readonly bundle: { readonly reactKb: number; readonly flexKb: number };
+  readonly bundle: { readonly reactKb: number; readonly effectKb: number };
   readonly repeatOutcomes?: readonly Outcome[];
 };
 
@@ -60,13 +62,13 @@ const label = (comparison: { fixtureFamily: string; metricFamily: string }): str
  * 80 % of React's, and clear 2 x MAD. One function, because the pooled verdict
  * and the four-repeat stability input must apply the same rule.
  */
-export type ArmPair = { readonly react: ArmStat; readonly flex: ArmStat };
+export type ArmPair = { readonly react: ArmStat; readonly effect: ArmStat };
 
 export const winIn = (stats: ArmPair): "win" | "shortfall" | "margin" => {
   const floor = stats.react.median * (1 - RULE.winPercent);
-  if (stats.flex.median > floor) return "shortfall";
-  return stats.react.median - stats.flex.median <=
-    RULE.madFactor * Math.max(stats.react.mad, stats.flex.mad)
+  if (stats.effect.median > floor) return "shortfall";
+  return stats.react.median - stats.effect.median <=
+    RULE.madFactor * Math.max(stats.react.mad, stats.effect.mad)
     ? "margin"
     : "win";
 };
@@ -74,7 +76,9 @@ export const winIn = (stats: ArmPair): "win" | "shortfall" | "margin" => {
 /** One repeat's readings for the deciding pair; both conditions are required. */
 export type RepeatReading = {
   readonly repeat: number;
-  readonly conditions: Partial<Readonly<Record<ConditionName, { react: ArmStat; flex: ArmStat }>>>;
+  readonly conditions: Partial<
+    Readonly<Record<ConditionName, { react: ArmStat; effect: ArmStat }>>
+  >;
 };
 
 /** The stability input: the same win test, applied to each repeat on its own. */
@@ -105,7 +109,7 @@ export const applyRule = (input: RuleInput): Verdict => {
   const context: Record<string, ContextComparison & { breach: boolean }> = {};
   for (const [name, value] of Object.entries(input.context ?? {})) {
     if (value === undefined) continue;
-    const breach = value.flex > value.react * (1 + RULE.guards.firstBlockPaint);
+    const breach = value.effect > value.react * (1 + RULE.guards.firstBlockPaint);
     context[name] = { ...value, breach };
   }
 
@@ -150,12 +154,12 @@ export const applyRule = (input: RuleInput): Verdict => {
         continue;
       }
       const limit = guardLimit(guard.name, stats.react.median);
-      if (stats.flex.median > limit) {
+      if (stats.effect.median > limit) {
         return {
           outcome: "loss",
           hotspot: input.hotspot,
           reasons: [
-            `${guard.reason}: ${condition} ${stats.flex.median.toFixed(1)} exceeds ${limit.toFixed(1)}`,
+            `${guard.reason}: ${condition} ${stats.effect.median.toFixed(1)} exceeds ${limit.toFixed(1)}`,
           ],
           compared: compared.map(label),
           notComparable,
@@ -168,12 +172,12 @@ export const applyRule = (input: RuleInput): Verdict => {
   }
 
   const bundleLimit = input.bundle.reactKb * (1 + RULE.bundle.guardPercent);
-  if (input.bundle.flexKb > bundleLimit) {
+  if (input.bundle.effectKb > bundleLimit) {
     return {
       outcome: "loss",
       hotspot: input.hotspot,
       reasons: [
-        `bundle: ${input.bundle.flexKb.toFixed(1)} KB exceeds ${bundleLimit.toFixed(1)} KB (1.15 x ${input.bundle.reactKb.toFixed(1)})`,
+        `bundle: ${input.bundle.effectKb.toFixed(1)} KB exceeds ${bundleLimit.toFixed(1)} KB (1.15 x ${input.bundle.reactKb.toFixed(1)})`,
       ],
       compared: compared.map(label),
       notComparable,
@@ -199,13 +203,13 @@ export const applyRule = (input: RuleInput): Verdict => {
       };
     }
     const floor = stats.react.median * (1 - RULE.winPercent);
-    const delta = stats.react.median - stats.flex.median;
-    const margin = RULE.madFactor * Math.max(stats.react.mad, stats.flex.mad);
+    const delta = stats.react.median - stats.effect.median;
+    const margin = RULE.madFactor * Math.max(stats.react.mad, stats.effect.mad);
     const test = winIn(stats);
     if (test === "shortfall") {
       won = false;
       reasons.push(
-        `shortfall:${condition} ${stats.flex.median.toFixed(1)} is not at or below ${floor.toFixed(1)} (20% win required)`,
+        `shortfall:${condition} ${stats.effect.median.toFixed(1)} is not at or below ${floor.toFixed(1)} (20% win required)`,
       );
     } else if (test === "margin") {
       won = false;

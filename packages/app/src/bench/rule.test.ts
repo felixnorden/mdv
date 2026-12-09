@@ -11,26 +11,26 @@ const HOTSPOT = {
 const comparison = (
   metricFamily: MetricFamily,
   react: { median: number; mad: number },
-  flex: { median: number; mad: number },
+  effect: { median: number; mad: number },
   options: {
     fixtureFamily?: FixtureFamily;
     comparable?: boolean;
-    throttled?: { react: { median: number; mad: number }; flex: { median: number; mad: number } };
+    throttled?: { react: { median: number; mad: number }; effect: { median: number; mad: number } };
   } = {},
 ): Comparison => ({
   fixtureFamily: options.fixtureFamily ?? "render-1mb",
   metricFamily,
   comparable: options.comparable ?? true,
   conditions: {
-    unthrottled: { react, flex },
-    throttled: options.throttled ?? { react, flex },
+    unthrottled: { react, effect },
+    throttled: options.throttled ?? { react, effect },
   },
 });
 
 const base = {
   hotspot: HOTSPOT,
   comparisons: [comparison("patch-latency", { median: 100, mad: 3 }, { median: 79, mad: 3 })],
-  bundle: { reactKb: 114.5, flexKb: 118 },
+  bundle: { reactKb: 114.5, effectKb: 118 },
 };
 
 describe("rule", () => {
@@ -46,7 +46,7 @@ describe("rule", () => {
           "patch-latency",
           { median: 100, mad: 3 },
           { median: 79, mad: 3 },
-          { throttled: { react: { median: 100, mad: 3 }, flex: { median: 81, mad: 3 } } },
+          { throttled: { react: { median: 100, mad: 3 }, effect: { median: 81, mad: 3 } } },
         ),
       ],
     });
@@ -94,7 +94,7 @@ describe("rule", () => {
         comparison("patch-latency", { median: 100, mad: 3 }, { median: 70, mad: 3 }),
         comparison("gesture-latency", { median: 100, mad: 3 }, { median: 100, mad: 3 }),
       ],
-      context: { fcp: { react: 100, flex: 140 }, lcp: { react: 100, flex: 150 } },
+      context: { fcp: { react: 100, effect: 140 }, lcp: { react: 100, effect: 150 } },
     });
     expect(breached.outcome).toBe("loss");
     expect(breached.reasons.join(" ")).toContain("guard:clickResponse");
@@ -104,8 +104,8 @@ describe("rule", () => {
   });
 
   it("guards the bundle at 15 percent", () => {
-    expect(applyRule({ ...base, bundle: { reactKb: 114.5, flexKb: 130.5 } }).outcome).toBe("win");
-    const over = applyRule({ ...base, bundle: { reactKb: 114.5, flexKb: 132.5 } });
+    expect(applyRule({ ...base, bundle: { reactKb: 114.5, effectKb: 130.5 } }).outcome).toBe("win");
+    const over = applyRule({ ...base, bundle: { reactKb: 114.5, effectKb: 132.5 } });
     expect(over.outcome).toBe("loss");
     expect(over.reasons.join(" ")).toContain("bundle");
   });

@@ -145,12 +145,12 @@ export const GROWTH_GUARD = 1.15;
 
 /** A recorded budget for one page entry, keyed by the vite html input name. */
 export type RecordedEntry = {
-  readonly arm: "react" | "flex";
+  readonly arm: "react" | "effect";
   /** The figure measured when the entry was recorded. */
   readonly recordedKb: number;
-  /** React compares against its figure plus a tolerance; flex ignores this. */
+  /** React compares against its figure plus a tolerance; effect ignores this. */
   readonly toleranceKb?: number;
-  /** Flex compares against the React figure times this guard. */
+  /** Effect compares against the React figure times this guard. */
   readonly growthFactor?: number;
   /** The closure recorded with the figure; a changed set fails before a re-record. */
   readonly modules?: readonly string[];
@@ -160,7 +160,7 @@ export type RecordedEntries = Readonly<Record<string, RecordedEntry>>;
 
 export type EntryFigure = {
   readonly key: string;
-  readonly arm: "react" | "flex";
+  readonly arm: "react" | "effect";
   readonly entry: string;
   readonly measuredKb: number;
   readonly limitKb: number;
@@ -203,7 +203,7 @@ export const perEntryVerdict = (report: BundleReport, recorded: RecordedEntries)
 
     const measuredKb = closureKb(report, closure);
     const limitKb =
-      budget.arm === "flex" && react !== undefined
+      budget.arm === "effect" && react !== undefined
         ? react.recordedKb * (budget.growthFactor ?? GROWTH_GUARD)
         : budget.recordedKb + (budget.toleranceKb ?? TOLERANCE_KB);
     const within = measuredKb <= limitKb;

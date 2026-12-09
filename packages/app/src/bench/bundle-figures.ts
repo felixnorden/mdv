@@ -4,7 +4,7 @@
  * verdict needs the React entry's size and the ported entry's size, and only two
  * real measurements are a figure.
  */
-export type BundleFigures = { readonly reactKb: number; readonly flexKb: number };
+export type BundleFigures = { readonly reactKb: number; readonly effectKb: number };
 
 type Entry = { readonly recordedKb?: unknown };
 
@@ -19,7 +19,7 @@ export const bundleFigures = (recorded: unknown): BundleFigures | undefined => {
   if (typeof recorded !== "object" || recorded === null) return undefined;
   const entries = recorded as { readonly index?: Entry; readonly effect?: Entry };
   const reactKb = sizeOf(entries.index);
-  const flexKb = sizeOf(entries.effect);
-  if (reactKb === undefined || flexKb === undefined) return undefined;
-  return { reactKb, flexKb };
+  const effectKb = sizeOf(entries.effect);
+  if (reactKb === undefined || effectKb === undefined) return undefined;
+  return { reactKb, effectKb };
 };

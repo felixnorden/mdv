@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PAGE_ARMS, type PageArm } from "../page-arms.ts";
 import {
   REPEATS,
   schedule,
@@ -98,5 +99,18 @@ describe("schedule", () => {
 
   it("is deterministic", () => {
     expect(schedule()).toEqual(schedule());
+  });
+
+  it("names the arm effect, and the bench label is a page arm", () => {
+    // The typed map proves the bench label is a page arm name at compile time;
+    // the runtime read proves no record kept the old label.
+    const labels: readonly PageArm[] = [
+      ...REPEATS.map((repeat) => repeat.first),
+      ...windows.flatMap((window) => (window.arm === null ? [] : [window.arm])),
+    ].map((arm) => arm);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(PAGE_ARMS).toContain(label);
+    // The closed union is the proof: every label is a page arm and nothing else.
+    expect(new Set(labels)).toEqual(new Set(PAGE_ARMS));
   });
 });

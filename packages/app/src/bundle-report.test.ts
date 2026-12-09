@@ -104,10 +104,10 @@ describe("budgetVerdict", () => {
   });
 });
 
-const twoEntries = (reactModules: readonly string[], flexModules: readonly string[] = []) =>
+const twoEntries = (reactModules: readonly string[], effectModules: readonly string[] = []) =>
   readBundle([
     chunk({ fileName: "index-a.js", isEntry: true, modules: reactModules, code: "a" }),
-    chunk({ fileName: "effect-b.js", isEntry: true, modules: flexModules, code: "b" }),
+    chunk({ fileName: "effect-b.js", isEntry: true, modules: effectModules, code: "b" }),
   ]);
 
 const recorded = {
@@ -117,7 +117,7 @@ const recorded = {
     toleranceKb: 2,
     modules: ["src/client/app.tsx"],
   },
-  effect: { arm: "flex" as const, recordedKb: 1.2, growthFactor: 1.15 },
+  effect: { arm: "effect" as const, recordedKb: 1.2, growthFactor: 1.15 },
 };
 
 describe("closureMatches", () => {
@@ -137,10 +137,10 @@ describe("perEntryVerdict", () => {
     const verdict = perEntryVerdict(twoEntries(["src/client/app.tsx"]), recorded);
 
     expect(verdict.ok).toBe(true);
-    expect(verdict.figures.map((figure) => figure.arm)).toEqual(["react", "flex"]);
-    const [react, flex] = verdict.figures;
+    expect(verdict.figures.map((figure) => figure.arm)).toEqual(["react", "effect"]);
+    const [react, effect] = verdict.figures;
     expect(react?.limitKb).toBe(116.5);
-    expect(flex?.limitKb).toBeCloseTo(131.675, 2);
+    expect(effect?.limitKb).toBeCloseTo(131.675, 2);
   });
 
   it("fails the ported arm above the growth guard", () => {
