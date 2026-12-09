@@ -55,13 +55,19 @@ describe("mapping register", () => {
   });
 
   it("returns the no-port row for an unlisted pair rather than guessing", () => {
+    const scope = scopeFor({ fixtureFamily: "render-100kb", metricFamily: "heap" }, register);
+    expect(scope.kind).toBe("no-port");
+    if (scope.kind !== "no-port") return;
+    expect(scope.reason).toBe("unlisted");
+  });
+
+  it("lists the chrome toggle on render-1mb as core + chrome", () => {
     const scope = scopeFor(
       { fixtureFamily: "render-1mb", metricFamily: "gesture-latency" },
       register,
     );
-    expect(scope.kind).toBe("no-port");
-    if (scope.kind !== "no-port") return;
-    expect(scope.reason).toBe("unlisted");
+    expect(scope).toEqual({ kind: "port", core: true, surfaces: ["chrome"] });
+    expect(register.rows).toHaveLength(10);
   });
 
   it("maps the re-registered first-block row to the block list", () => {
@@ -77,13 +83,14 @@ describe("mapping register", () => {
     expect(scope).toEqual({ kind: "port", core: true, surfaces: ["block-list"] });
   });
 
-  it("resolves every row and the unlisted default", () => {
+  it("resolves every row and moves the unlisted example to a pair with no row", () => {
     const lines = resolveEveryRow(register);
     expect(lines).toHaveLength(register.rows.length + 1);
-    expect(lines.at(-1)).toContain("no-port (unlisted)");
+    expect(lines.at(-1)).toBe("render-100kb/heap -> no-port (unlisted)");
   });
 
   it("keeps the surface vocabulary closed", () => {
+    expect(SURFACES).toEqual(["block-list", "chrome", "outline-rail", "export-sheet"]);
     expect(register.surfaces).toEqual([...SURFACES]);
   });
 
@@ -115,7 +122,8 @@ describe("mapping register", () => {
 
   it("reads the committed document, not a copy", () => {
     expect(registerPath(repo).endsWith("docs/effect-ui/mapping-v2.md")).toBe(true);
-    expect(register.rows).toHaveLength(9);
+    expect(parseRegister(committedSource).rows).toHaveLength(register.rows.length);
+    expect(register.rows).toHaveLength(10);
   });
 
   it("fails when the human table and the machine block disagree", () => {

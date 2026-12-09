@@ -60,6 +60,7 @@ describe("the comparability bridge", () => {
       "render-1mb/patch-latency",
       "render-1mb/scroll-p95",
       "render-100kb/patch-latency",
+      "render-1mb/gesture-latency",
       "kitchen-sink/gesture-latency",
       "kitchen-sink/scroll-p95",
       "pinned-document/gesture-latency",

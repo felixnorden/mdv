@@ -232,13 +232,12 @@ export const resolveEveryRow = (register: Register): readonly string[] => {
       `${row.fixtureFamily}/${row.metricFamily} -> ${scope.kind === "port" ? `core + ${scope.surfaces[0]}` : `no-port (${scope.reason})`}`,
     );
   }
-  const unlisted = scopeFor(
-    { fixtureFamily: "render-1mb", metricFamily: "gesture-latency" },
-    register,
-  );
+  // A pair with no row keeps the fail-closed path on every call. The chrome
+  // toggle is listed, so the probe names a pair the register never lists.
+  const unlisted = scopeFor({ fixtureFamily: "render-100kb", metricFamily: "heap" }, register);
   if (unlisted.kind !== "no-port" || unlisted.reason !== "unlisted") {
     throw new RegisterInvalid("an unlisted pair did not resolve to no-port");
   }
-  lines.push("render-1mb/gesture-latency -> no-port (unlisted)");
+  lines.push("render-100kb/heap -> no-port (unlisted)");
   return lines;
 };

@@ -53,7 +53,7 @@ export const FIXTURES: readonly FixtureConfig[] = [
     path: "fixtures/generated/1mb.md",
     patch: true,
     scroll: true,
-    gestures: false,
+    gestures: true,
     heap: false,
   },
   {
@@ -87,6 +87,14 @@ const GESTURES = [
   ["toc", ".mdv-toc__link"],
   ["export", "[data-export-toggle]"],
 ] as const;
+
+/**
+ * The gestures one fixture measures. The generated 1 MB document carries no
+ * rail, so its one gesture is the inspector toggle: the chrome toggle the
+ * register's `render-1mb × gesture-latency` row names.
+ */
+const gestureSelectorsFor = (fixture: FixtureConfig): readonly (readonly [string, string])[] =>
+  fixture.family === "render-1mb" ? [["inspector", "[data-inspector-toggle]"]] : GESTURES;
 
 type Options = {
   readonly mode: Mode;
@@ -257,7 +265,7 @@ const runFixture = async (input: {
         fixture: input.fixture,
         cpuRate: window.cpuRate,
         settleMs: input.options.settleMs,
-        gestureSelectors: GESTURES,
+        gestureSelectors: gestureSelectorsFor(input.fixture),
       });
       runs.push({ window, readings });
     } finally {

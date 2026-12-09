@@ -26,6 +26,7 @@ Every row is `core + exactly one surface`. Any unlisted pair is no-port.
 | render-1mb          | patch-latency     | core + block-list   |
 | render-1mb          | scroll-p95        | core + block-list   |
 | render-100kb        | patch-latency     | core + block-list   |
+| render-1mb          | gesture-latency   | core + chrome       |
 | kitchen-sink        | gesture-latency   | core + chrome       |
 | kitchen-sink        | scroll-p95        | core + outline-rail |
 | pinned-document     | gesture-latency   | core + export-sheet |
@@ -84,6 +85,12 @@ The table above and this block are asserted equal by `mapping.test.ts`.
       "metricFamily": "patch-latency",
       "scope": "core + block-list",
       "reason": "the block list owns per-block patching"
+    },
+    {
+      "fixtureFamily": "render-1mb",
+      "metricFamily": "gesture-latency",
+      "scope": "core + chrome",
+      "reason": "a chrome toggle re-derives the whole document today; the chrome region owns it"
     },
     {
       "fixtureFamily": "kitchen-sink",
