@@ -9,7 +9,7 @@
  * The client is the in-memory one, so the assertions are about the transport,
  * not about a socket: `RpcTest` connects the same group and the same handlers.
  */
-import { Effect, Fiber, Layer, Stream } from "effect";
+import { Deferred, Effect, Fiber, Layer, Stream } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { RpcTest } from "effect/rpc";
 import { describe, expect, it, vi } from "vitest";
@@ -209,24 +209,28 @@ describe("the export run", () => {
 describe("the export's cancel", () => {
   it("runs the exporter's cancel when the stream is interrupted", async () => {
     let cancelled = false;
-    const handlers = pageRpcHandlers({
-      ...deps,
-      pageExport: Effect.succeed({
-        request: () => Effect.never,
-        cancel: () =>
-          Effect.sync(() => {
-            cancelled = true;
-          }),
-      }),
-    });
 
     await Effect.runPromise(
       Effect.gen(function* () {
+        // The handler's own pull starts the export. The test waits for that pull
+        // rather than for a wall-clock delay, so load cannot interrupt the
+        // consumer before the exporter has started.
+        const started = yield* Deferred.make<void>();
+        const handlers = pageRpcHandlers({
+          ...deps,
+          pageExport: Effect.succeed({
+            request: () => Effect.andThen(Deferred.succeed(started, undefined), Effect.never),
+            cancel: () =>
+              Effect.sync(() => {
+                cancelled = true;
+              }),
+          }),
+        });
+
         const fiber = yield* handlers
           .exportDocument({ format: "pdf", codeThemeLight: null, codeThemeDark: null })
           .pipe(Stream.runDrain, Effect.forkScoped);
-        // The handler's own pull starts the export; a cancel arrives after it.
-        yield* Effect.sleep("10 millis");
+        yield* Deferred.await(started);
         yield* Fiber.interrupt(fiber);
       }).pipe(Effect.scoped, Effect.provide(testPlatform)),
     );
