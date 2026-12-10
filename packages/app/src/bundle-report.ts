@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { gzipSync } from "node:zlib";
 
+import { Result } from "effect";
+
 /**
  * PF-7's initial-chunk guard, as a pure report. The script builds; this module
  * decides. The renderer's weight lives only in chunks fetched after paint.
@@ -140,7 +142,8 @@ export const testModulesOf = (report: BundleReport): readonly string[] =>
 /** The initial closure, gzipped. The script prints it to one decimal place. */
 export const gzipKb = (bytes: Uint8Array): number => gzipSync(bytes).length / 1024;
 
-export type Verdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+/** Within the budget, or the one sentence that says it is not. */
+export type Verdict = Result.Result<true, string>;
 
 export const budgetVerdict = (input: {
   readonly measuredKb: number;
@@ -149,8 +152,8 @@ export const budgetVerdict = (input: {
 }): Verdict => {
   const tolerance = input.toleranceKb ?? TOLERANCE_KB;
   return input.measuredKb <= input.recordedKb + tolerance
-    ? { ok: true }
-    : { ok: false, reason: "the entry grew past its budget" };
+    ? Result.succeed(true)
+    : Result.fail("the entry grew past its budget");
 };
 
 /** A recorded budget for the page entry, keyed by the vite html input name. */

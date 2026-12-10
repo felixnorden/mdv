@@ -14,6 +14,7 @@
  * started with and a completion compares it before it writes.
  */
 import type { DiagramFailure, DiagramPayload } from "@mdv/core/protocol";
+import { Result } from "effect";
 
 import type { Engine } from "./diagram/engine.ts";
 import { afterPaint, load } from "./diagram/loader.ts";
@@ -150,21 +151,22 @@ const draw = async (
       { importFamily: load, engine: modules.realEngine },
     );
 
-    if (!outcome.ok) {
+    if (Result.isFailure(outcome)) {
+      const refusal = outcome.failure;
       const line =
-        outcome.line === undefined ? undefined : sourceLineOf(input.diagram.lines, outcome.line);
+        refusal.line === undefined ? undefined : sourceLineOf(input.diagram.lines, refusal.line);
       write(
         settle({
           _tag: "unavailable",
           generation: input.hash,
-          failure: outcome.failure,
+          failure: refusal.reason,
           ...(line === undefined ? {} : { line }),
         }),
       );
       return;
     }
 
-    const markup = modules.sanitizeSvg(outcome.svg);
+    const markup = modules.sanitizeSvg(outcome.success);
     if (markup === null) {
       write(settle({ _tag: "unavailable", generation: input.hash, failure: "rejected" }));
       return;

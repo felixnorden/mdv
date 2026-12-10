@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { logDirectoryFrom } from "@mdv/core/log-directory";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Result } from "effect";
 
 /** One place an engine has been seen. `hint` is the request's own `browser`. */
 export type EngineKind = "hint" | "browser" | "cache" | "developer";
@@ -13,9 +13,7 @@ export type EngineCandidate = {
 
 export type EngineRefusal = { readonly message: string };
 
-export type Discovery =
-  | { readonly ok: true; readonly candidates: readonly EngineCandidate[] }
-  | { readonly ok: false; readonly message: string };
+export type Discovery = Result.Result<readonly EngineCandidate[], string>;
 
 export type DiscoveryInput = {
   /** `browser.name`, read as an absolute path to an engine executable. */
@@ -66,48 +64,47 @@ const cacheDirectory = (input: DiscoveryInput): string => {
  * The developer cache is read-only and never written. Revisions sort highest
  * first, because the newest installed shell is the one the bench last used.
  */
-const developerRows = (
+const developerRows = Effect.fnUntraced(function* (
   input: DiscoveryInput,
   path: Path.Path,
   fileSystem: FileSystem.FileSystem,
-): Effect.Effect<readonly string[]> =>
-  Effect.gen(function* () {
-    if (input.developerCandidates !== undefined) return input.developerCandidates();
+): Effect.fn.Return<readonly string[]> {
+  if (input.developerCandidates !== undefined) return input.developerCandidates();
 
-    const platform = input.platform ?? process.platform;
-    const home = input.home ?? process.env.HOME ?? "";
-    const base =
-      platform === "darwin"
-        ? path.join(home, "Library/Caches/ms-playwright")
-        : platform === "win32"
-          ? path.join(home, "AppData/Local/ms-playwright")
-          : path.join(home, ".cache/ms-playwright");
-    const inner =
-      platform === "darwin"
-        ? /^chrome-headless-shell-mac-(?:arm64|x64)$/u
-        : platform === "win32"
-          ? /^chrome-headless-shell-win64$/u
-          : /^chrome-headless-shell-linux64$/u;
-    const binary = platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell";
+  const platform = input.platform ?? process.platform;
+  const home = input.home ?? process.env.HOME ?? "";
+  const base =
+    platform === "darwin"
+      ? path.join(home, "Library/Caches/ms-playwright")
+      : platform === "win32"
+        ? path.join(home, "AppData/Local/ms-playwright")
+        : path.join(home, ".cache/ms-playwright");
+  const inner =
+    platform === "darwin"
+      ? /^chrome-headless-shell-mac-(?:arm64|x64)$/u
+      : platform === "win32"
+        ? /^chrome-headless-shell-win64$/u
+        : /^chrome-headless-shell-linux64$/u;
+  const binary = platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell";
 
-    const entries = yield* fileSystem.readDirectory(base).pipe(Effect.orElseSucceed(() => []));
-    const revisions = entries
-      .map((entry) => /^chromium_headless_shell-(\d+)$/u.exec(entry))
-      .filter((match): match is RegExpExecArray => match !== null)
-      .map((match) => ({ entry: match[0], revision: Number(match[1]) }))
-      .toSorted((left, right) => right.revision - left.revision);
+  const entries = yield* fileSystem.readDirectory(base).pipe(Effect.orElseSucceed(() => []));
+  const revisions = entries
+    .map((entry) => /^chromium_headless_shell-(\d+)$/u.exec(entry))
+    .filter((match): match is RegExpExecArray => match !== null)
+    .map((match) => ({ entry: match[0], revision: Number(match[1]) }))
+    .toSorted((left, right) => right.revision - left.revision);
 
-    const found: string[] = [];
-    for (const { entry } of revisions) {
-      const children = yield* fileSystem
-        .readDirectory(path.join(base, entry))
-        .pipe(Effect.orElseSucceed(() => []));
-      for (const child of children) {
-        if (inner.test(child)) found.push(path.join(base, entry, child, binary));
-      }
+  const found: string[] = [];
+  for (const { entry } of revisions) {
+    const children = yield* fileSystem
+      .readDirectory(path.join(base, entry))
+      .pipe(Effect.orElseSucceed(() => []));
+    for (const child of children) {
+      if (inner.test(child)) found.push(path.join(base, entry, child, binary));
     }
-    return found;
-  });
+  }
+  return found;
+});
 
 const refusal = (rows: readonly EngineCandidate[]): string =>
   [
@@ -120,49 +117,47 @@ const refusal = (rows: readonly EngineCandidate[]): string =>
  * The catalogue, in probe order: the request's own browser first, then the
  * platform rows, the application cache slot, and the read-only developer cache.
  */
-export const engineRows = (
+export const engineRows = Effect.fnUntraced(function* (
   input: DiscoveryInput = {},
-): Effect.Effect<readonly EngineCandidate[], never, Path.Path | FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
-    const fileSystem = yield* FileSystem.FileSystem;
+): Effect.fn.Return<readonly EngineCandidate[], never, Path.Path | FileSystem.FileSystem> {
+  const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    const platform = input.platform ?? process.platform;
-    const hint =
-      input.browser === undefined || input.browser === null || input.browser === ""
-        ? []
-        : [{ path: input.browser, kind: "hint" as const }];
-    const platformRows =
-      platform === "darwin" ? DARWIN_ROWS : platform === "win32" ? WINDOWS_ROWS : LINUX_ROWS;
-    const cache = path.join(cacheDirectory(input), "engines", "chrome-headless-shell");
-    const developer = yield* developerRows(input, path, fileSystem);
+  const platform = input.platform ?? process.platform;
+  const hint =
+    input.browser === undefined || input.browser === null || input.browser === ""
+      ? []
+      : [{ path: input.browser, kind: "hint" as const }];
+  const platformRows =
+    platform === "darwin" ? DARWIN_ROWS : platform === "win32" ? WINDOWS_ROWS : LINUX_ROWS;
+  const cache = path.join(cacheDirectory(input), "engines", "chrome-headless-shell");
+  const developer = yield* developerRows(input, path, fileSystem);
 
-    return [
-      ...hint,
-      ...platformRows.map((entry) => ({ path: entry, kind: "browser" as const })),
-      { path: cache, kind: "cache" as const },
-      ...developer.map((entry) => ({ path: entry, kind: "developer" as const })),
-    ];
-  });
+  return [
+    ...hint,
+    ...platformRows.map((entry) => ({ path: entry, kind: "browser" as const })),
+    { path: cache, kind: "cache" as const },
+    ...developer.map((entry) => ({ path: entry, kind: "developer" as const })),
+  ];
+});
 
 /** First existing row wins; the refusal names every path that was tried. */
-export const discover = (
+export const discover = Effect.fnUntraced(function* (
   input: DiscoveryInput = {},
-): Effect.Effect<Discovery, never, Path.Path | FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const rows = yield* engineRows(input);
-    const exists = input.exists;
-    const isExisting =
-      exists === undefined
-        ? (target: string) => fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false))
-        : (target: string) => Effect.succeed(exists(target));
+): Effect.fn.Return<Discovery, never, Path.Path | FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const rows = yield* engineRows(input);
+  const exists = input.exists;
+  const isExisting =
+    exists === undefined
+      ? (target: string) => fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false))
+      : (target: string) => Effect.succeed(exists(target));
 
-    const candidates: EngineCandidate[] = [];
-    for (const row of rows) {
-      if (yield* isExisting(row.path)) candidates.push(row);
-    }
+  const candidates: EngineCandidate[] = [];
+  for (const row of rows) {
+    if (yield* isExisting(row.path)) candidates.push(row);
+  }
 
-    if (candidates.length === 0) return { ok: false, message: refusal(rows) };
-    return { ok: true, candidates };
-  });
+  if (candidates.length === 0) return Result.fail(refusal(rows));
+  return Result.succeed(candidates);
+});

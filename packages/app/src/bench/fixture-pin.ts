@@ -4,6 +4,8 @@
 // implementation of "the fixture has not moved".
 import { createHash } from "node:crypto";
 
+import { Result } from "effect";
+
 export type Provenance = {
   readonly origin: string;
   readonly commit: string;
@@ -14,9 +16,11 @@ export type Provenance = {
 
 export type PinFailure = "digest-mismatch" | "provenance-incomplete";
 
-export type PinVerdict =
-  | { readonly ok: true; readonly digest: string }
-  | { readonly ok: false; readonly reason: PinFailure; readonly detail: string };
+/** Why a pin was refused, and the two figures that disagree. */
+export type PinRefusal = { readonly reason: PinFailure; readonly detail: string };
+
+/** The committed digest, or the refusal that stops the run before a context opens. */
+export type PinVerdict = Result.Result<{ readonly digest: string }, PinRefusal>;
 
 export const sha256 = (bytes: Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex");
@@ -32,36 +36,33 @@ export const verifyPin = (input: {
     (key) => provenance[key] === undefined || provenance[key] === "",
   );
   if (missing.length > 0) {
-    return {
-      ok: false,
+    return Result.fail({
       reason: "provenance-incomplete",
       detail: `provenance is missing: ${missing.join(", ")}`,
-    };
+    });
   }
   const computed = (input.digest ?? sha256)(input.bytes);
   if (computed !== provenance.sha256) {
-    return {
-      ok: false,
+    return Result.fail({
       reason: "digest-mismatch",
       detail: `recorded ${String(provenance.sha256)}, computed ${computed}`,
-    };
+    });
   }
   if (input.bytes.byteLength !== provenance.bytes) {
-    return {
-      ok: false,
+    return Result.fail({
       reason: "digest-mismatch",
       detail: `recorded ${String(provenance.bytes)} bytes, computed ${input.bytes.byteLength}`,
-    };
+    });
   }
-  return { ok: true, digest: computed };
+  return Result.succeed({ digest: computed });
 };
 
 export class PinMismatch extends Error {
-  readonly verdict: Extract<PinVerdict, { ok: false }>;
-  constructor(verdict: Extract<PinVerdict, { ok: false }>) {
-    super(`fixture pin refused: ${verdict.reason}: ${verdict.detail}`);
+  readonly refusal: PinRefusal;
+  constructor(refusal: PinRefusal) {
+    super(`fixture pin refused: ${refusal.reason}: ${refusal.detail}`);
     this.name = "PinMismatch";
-    this.verdict = verdict;
+    this.refusal = refusal;
   }
 }
 
@@ -80,6 +81,6 @@ export const prepareFixture = async <Context>(input: {
     provenance: input.provenance,
     ...(input.digest === undefined ? {} : { digest: input.digest }),
   });
-  if (!verdict.ok) throw new PinMismatch(verdict);
+  if (Result.isFailure(verdict)) throw new PinMismatch(verdict.failure);
   return input.newContext();
 };

@@ -5,6 +5,7 @@
  * imported dynamically only, so no renderer byte reaches the entry chunk.
  */
 import type { DiagramPayload, WireBlock } from "@mdv/core/protocol";
+import { Result } from "effect";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -124,7 +125,7 @@ describe("diagramRegions", () => {
 
 describe("the draw", () => {
   it("draws a covered region once and replaces no node on a frame at the same hash", async () => {
-    const { deps, recorded } = harness({ ok: true, svg: "<svg></svg>" });
+    const { deps, recorded } = harness(Result.succeed("<svg></svg>"));
     const watch = createWatch(deps);
 
     await watch.settle([regionOf("a", "h1")]);
@@ -141,7 +142,7 @@ describe("the draw", () => {
   });
 
   it("draws again when the block's hash moved", async () => {
-    const { deps, recorded } = harness({ ok: true, svg: "<svg></svg>" });
+    const { deps, recorded } = harness(Result.succeed("<svg></svg>"));
     const watch = createWatch(deps);
 
     await watch.settle([regionOf("a", "h1")]);
@@ -157,10 +158,9 @@ describe("the draw", () => {
     // The old node is what the command sees first; the fresh one lands while
     // the family loads, and both are cleared before the drawing is installed.
     const replaced = { ...elements, region: node() };
-    const { deps, recorded } = harness(
-      { ok: true, svg: "<svg></svg>" },
-      { regions: [elements, replaced] },
-    );
+    const { deps, recorded } = harness(Result.succeed("<svg></svg>"), {
+      regions: [elements, replaced],
+    });
     const watch = createWatch(deps);
 
     await watch.settle([regionOf("a", "h2")]);
@@ -174,11 +174,10 @@ describe("the draw", () => {
   it("draws again when a block leaves and comes back at the same hash", async () => {
     // The first settle finds no node, so the hash is forgotten; the block's
     // return at the same hash must draw, as a fresh mount does in the React arm.
-    const { deps, recorded } = harness(
-      { ok: true, svg: "<svg></svg>" },
+    const { deps, recorded } = harness(Result.succeed("<svg></svg>"), {
       // Both lookups of the first settle miss; both of the second find it.
-      { regions: [null, null, elements, elements] },
-    );
+      regions: [null, null, elements, elements],
+    });
     const watch = createWatch(deps);
 
     await watch.settle([regionOf("a", "h1")]);
@@ -195,7 +194,7 @@ describe("the draw", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { deps, recorded } = harness({ ok: true, svg: "<svg></svg>" }, { gate });
+    const { deps, recorded } = harness(Result.succeed("<svg></svg>"), { gate });
     const watch = createWatch(deps);
 
     const first = watch.settle([regionOf("a", "h1")]);
@@ -210,7 +209,7 @@ describe("the draw", () => {
   });
 
   it("maps a rejected renderer line back to the author's line", async () => {
-    const { deps, recorded } = harness({ ok: false, failure: "rejected", line: 2 });
+    const { deps, recorded } = harness(Result.fail({ reason: "rejected", line: 2 }));
     const watch = createWatch(deps);
 
     await watch.settle([

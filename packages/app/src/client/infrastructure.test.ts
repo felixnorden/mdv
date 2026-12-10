@@ -8,6 +8,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { coreComplete, selectedSurface, surfacesLanded } from "./core-complete.ts";
@@ -153,7 +154,7 @@ describe("the divergence register", () => {
     // already refuses a new entry; the parsed cap would be a check that cannot
     // fail. Raising it is still a decision in the diff, next to this sentence.
     expect(entries).toHaveLength(0);
-    expect(divergencesValid(entries)).toEqual({ ok: true, entries });
+    expect(divergencesValid(entries)).toEqual(Result.succeed(entries));
     for (const entry of entries) {
       expect(entry.source).toMatch(/^e2e\/[a-z-]+\.spec\.ts$/u);
     }
@@ -178,7 +179,7 @@ describe("the divergence register", () => {
     // All seven rows left this table when slice 15e paid them; a row that
     // returns without a decisions entry fails here.
     expect(debts).toHaveLength(0);
-    expect(debtsValid(debts)).toEqual({ ok: true, entries: debts });
+    expect(debtsValid(debts)).toEqual(Result.succeed(debts));
     // A debt names the slice that pays it; an unnamed owner is how a debt rots.
     for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);
     // A debt already in the register would be counted twice; the same holds
@@ -191,7 +192,7 @@ describe("the divergence register", () => {
     // the plan had ruled out, so the diagram region and the export sheet's
     // generation both left this table.
     expect(scope).toHaveLength(0);
-    expect(scopeLinesValid(scope)).toEqual({ ok: true, entries: scope });
+    expect(scopeLinesValid(scope)).toEqual(Result.succeed(scope));
     // A scope line already in the register would record the same absence twice.
     for (const line of scope) expect(registered.has(line.id)).toBe(false);
     expect(new Set([...debts.map((debt) => debt.id), ...scope.map((line) => line.id)]).size).toBe(
@@ -212,12 +213,11 @@ describe("the divergence register", () => {
       scope: 'Out of Scope — "Diagrams in the ported arm"',
       assertion: 'expect(await portedPage.locator("[data-x]").count()).toBe(0)',
     };
-    expect(scopeLinesValid([line])).toEqual({ ok: true, entries: [line] });
-    expect(scopeLinesValid([{ ...line, scope: "" }])).toEqual({ ok: false, id: "scope" });
-    expect(scopeLinesValid([{ ...line, assertion: "a sentence" }])).toEqual({
-      ok: false,
-      id: "scope",
-    });
+    expect(scopeLinesValid([line])).toEqual(Result.succeed([line]));
+    expect(scopeLinesValid([{ ...line, scope: "" }])).toEqual(Result.fail({ id: "scope" }));
+    expect(scopeLinesValid([{ ...line, assertion: "a sentence" }])).toEqual(
+      Result.fail({ id: "scope" }),
+    );
   });
 
   it("fails a debt that loses its owner, its fixture or its price", () => {
@@ -229,28 +229,20 @@ describe("the divergence register", () => {
       assertion: 'expect(await portedPage.locator("[data-x]").count()).toBe(0)',
     };
 
-    expect(debtsValid([base])).toEqual({ ok: true, entries: [base] });
-    expect(debtsValid([{ ...base, owner: "" }])).toEqual({
-      ok: false,
-      reason: "owner-missing",
-      id: "x",
-    });
-    expect(debtsValid([{ ...base, fixture: "" }])).toEqual({
-      ok: false,
-      reason: "fixture-missing",
-      id: "x",
-    });
-    expect(debtsValid([{ ...base, assertion: "" }])).toEqual({
-      ok: false,
-      reason: "assertion-missing",
-      id: "x",
-    });
+    expect(debtsValid([base])).toEqual(Result.succeed([base]));
+    expect(debtsValid([{ ...base, owner: "" }])).toEqual(
+      Result.fail({ reason: "owner-missing", id: "x" }),
+    );
+    expect(debtsValid([{ ...base, fixture: "" }])).toEqual(
+      Result.fail({ reason: "fixture-missing", id: "x" }),
+    );
+    expect(debtsValid([{ ...base, assertion: "" }])).toEqual(
+      Result.fail({ reason: "assertion-missing", id: "x" }),
+    );
     // A sentence about an assertion is not an assertion.
-    expect(debtsValid([{ ...base, assertion: "hover the tooltip" }])).toEqual({
-      ok: false,
-      reason: "assertion-not-code",
-      id: "x",
-    });
+    expect(debtsValid([{ ...base, assertion: "hover the tooltip" }])).toEqual(
+      Result.fail({ reason: "assertion-not-code", id: "x" }),
+    );
   });
 
   it("fails an entry with a reason and no assertion", () => {
@@ -258,6 +250,6 @@ describe("the divergence register", () => {
       { id: "no-assertion", area: "x", reason: "because", assertion: "", source: "a.spec.ts" },
     ]);
 
-    expect(check).toEqual({ ok: false, reason: "assertion-missing", id: "no-assertion" });
+    expect(check).toEqual(Result.fail({ reason: "assertion-missing", id: "no-assertion" }));
   });
 });

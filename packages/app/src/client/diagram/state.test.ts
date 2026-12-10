@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { diagramState, initialState, type DiagramState } from "./state.ts";
@@ -5,7 +6,7 @@ import { diagramState, initialState, type DiagramState } from "./state.ts";
 describe("diagramState", () => {
   it("moves to drawn when the module resolves", () => {
     const pending = initialState("h1");
-    const outcome = { ok: true as const, svg: "<svg></svg>" };
+    const outcome = Result.succeed("<svg></svg>");
 
     const next = diagramState(pending, { _tag: "resolved", generation: "h1", outcome });
 
@@ -14,7 +15,7 @@ describe("diagramState", () => {
 
   it("discards a result whose generation is stale", () => {
     const pending = initialState("A");
-    const outcome = { ok: true as const, svg: "<svg></svg>" };
+    const outcome = Result.succeed("<svg></svg>");
 
     const next = diagramState(pending, { _tag: "resolved", generation: "B", outcome });
 
@@ -49,7 +50,7 @@ describe("diagramState", () => {
 
   it("ignores a repeated resolution when the generation is settled", () => {
     const drawn: DiagramState = { _tag: "drawn", generation: "h1" };
-    const outcome = { ok: true as const, svg: "<svg></svg>" };
+    const outcome = Result.succeed("<svg></svg>");
 
     const next = diagramState(drawn, { _tag: "resolved", generation: "h1", outcome });
 

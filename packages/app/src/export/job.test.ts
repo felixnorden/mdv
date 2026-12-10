@@ -73,10 +73,7 @@ const harness = (
           diagnoses.push({ stage: input.stage, elapsedMs: input.elapsedMs });
         }),
       discover: () =>
-        Effect.succeed({
-          ok: true,
-          candidates: [{ path: "/x/chrome", kind: "browser" as const }],
-        }),
+        Effect.succeed(Result.succeed([{ path: "/x/chrome", kind: "browser" as const }])),
       origin: () =>
         Effect.succeed({
           url: "http://127.0.0.1:1/?token=test",
@@ -384,7 +381,7 @@ describe("export job", () => {
         Effect.gen(function* () {
           attempted.length = 0;
           const h = yield* harness(clock, undefined, {
-            discover: () => Effect.succeed({ ok: true, candidates }),
+            discover: () => Effect.succeed(Result.succeed(candidates)),
             print: (input) => {
               attempted.push(input.executable);
               return attempted.length === 1

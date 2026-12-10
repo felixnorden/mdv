@@ -15,7 +15,7 @@ import {
   readinessScript,
   type ExportOptions,
 } from "@mdv/core/export";
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
 
 import { resolveDocument, type FetchRemoteImage, type UserSheets } from "./resolver.ts";
@@ -76,74 +76,75 @@ export type BuildResult = {
  * One path from a source string to one self-contained document. The CLI, the
  * session, and the job all call this function.
  */
-export const buildHtmlExport = (
+export const buildHtmlExport = Effect.fnUntraced(function* (
   input: BuildInput,
-): Effect.Effect<BuildResult, ExportFailure, Path.Path | FileSystem.FileSystem | Digest.Digest> =>
-  Effect.gen(function* () {
-    const model = yield* input
-      .render(input.source)
-      .pipe(
-        Effect.mapError((error: RenderError) =>
-          ExportFailure.make({ stage: "render", message: error.message }),
-        ),
-      );
-
-    const resolved = yield* resolveDocument({
-      model,
-      options: input.options,
-      destination: input.destination,
-      clientDir: input.clientDir,
-      roots: input.roots,
-      allowRemote: input.allowRemote,
-      ...(input.userSheets === undefined ? {} : { userSheets: input.userSheets }),
-      ...(input.fetchImage === undefined ? {} : { fetchImage: input.fetchImage }),
-    }).pipe(
-      Effect.mapError((error) => ExportFailure.make({ stage: "resolve", message: error.message })),
+): Effect.fn.Return<BuildResult, ExportFailure, Path.Path | FileSystem.FileSystem | Digest.Digest> {
+  const model = yield* input
+    .render(input.source)
+    .pipe(
+      Effect.mapError((error: RenderError) =>
+        ExportFailure.make({ stage: "render", message: error.message }),
+      ),
     );
 
-    const blocks = insertDocumentToc({
-      model,
-      blocks: resolved.blocks,
-      options: input.options,
-      ...(input.tocListType === undefined ? {} : { listType: input.tocListType }),
-    });
+  const resolved = yield* resolveDocument({
+    model,
+    options: input.options,
+    destination: input.destination,
+    clientDir: input.clientDir,
+    roots: input.roots,
+    allowRemote: input.allowRemote,
+    ...(input.userSheets === undefined ? {} : { userSheets: input.userSheets }),
+    ...(input.fetchImage === undefined ? {} : { fetchImage: input.fetchImage }),
+  }).pipe(
+    Effect.mapError((error) => ExportFailure.make({ stage: "resolve", message: error.message })),
+  );
 
-    const families = yield* familyBundlesOf({ model, clientDir: input.clientDir });
-    if (!families.ok) {
-      return yield* ExportFailure.make({
-        stage: "build",
-        message: `Markdown Viewer: the export's diagram bundle for ${families.missing.join(", ")} is missing; run bun run build.`,
-      });
-    }
-
-    const document = buildExportDocument({
-      model,
-      options: input.options,
-      blocks,
-      parts: {
-        clientCss: resolved.clientCss,
-        tokenCss: resolved.tokenCss,
-        userCss: resolved.userCss,
-        printCss: printSurface(input.options),
-        families: families.bundles,
-        scripts: {
-          draw: drawScript({ families: families.families }),
-          readiness: readinessScript({ families: families.families }),
-        },
-      },
-    });
-
-    if (!document.ok) {
-      return yield* ExportFailure.make({
-        stage: "document",
-        message: "Markdown Viewer: the document contains a script and cannot be exported.",
-      });
-    }
-
-    return {
-      html: document.html,
-      bytes: new TextEncoder().encode(document.html),
-      fetchedRemote: resolved.fetchedRemote,
-      mentions: model.mentions ?? EMPTY_MENTION_DIAGNOSTICS,
-    };
+  const blocks = insertDocumentToc({
+    model,
+    blocks: resolved.blocks,
+    options: input.options,
+    ...(input.tocListType === undefined ? {} : { listType: input.tocListType }),
   });
+
+  const families = yield* familyBundlesOf({ model, clientDir: input.clientDir });
+  if (Result.isFailure(families)) {
+    return yield* ExportFailure.make({
+      stage: "build",
+      message: `Markdown Viewer: the export's diagram bundle for ${families.failure.missing.join(", ")} is missing; run bun run build.`,
+    });
+  }
+
+  const bundles = families.success;
+
+  const document = buildExportDocument({
+    model,
+    options: input.options,
+    blocks,
+    parts: {
+      clientCss: resolved.clientCss,
+      tokenCss: resolved.tokenCss,
+      userCss: resolved.userCss,
+      printCss: printSurface(input.options),
+      families: bundles.bundles,
+      scripts: {
+        draw: drawScript({ families: bundles.families }),
+        readiness: readinessScript({ families: bundles.families }),
+      },
+    },
+  });
+
+  if (Result.isFailure(document)) {
+    return yield* ExportFailure.make({
+      stage: "document",
+      message: "Markdown Viewer: the document contains a script and cannot be exported.",
+    });
+  }
+
+  return {
+    html: document.success,
+    bytes: new TextEncoder().encode(document.success),
+    fetchedRemote: resolved.fetchedRemote,
+    mentions: model.mentions ?? EMPTY_MENTION_DIAGNOSTICS,
+  };
+});

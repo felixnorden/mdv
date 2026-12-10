@@ -1,4 +1,5 @@
 import type { DiagramFailure } from "@mdv/core/protocol";
+import { Result } from "effect";
 
 import type { RenderOutcome } from "./engine.ts";
 
@@ -52,7 +53,7 @@ export const diagramState = (state: DiagramState, event: DiagramEvent): DiagramS
   if (event._tag === "unavailable") {
     return failed(event.generation, event.failure, event.line);
   }
-  return event.outcome.ok
+  return Result.isSuccess(event.outcome)
     ? { _tag: "drawn", generation: event.generation }
-    : failed(event.generation, event.outcome.failure, event.outcome.line);
+    : failed(event.generation, event.outcome.failure.reason, event.outcome.failure.line);
 };

@@ -3,7 +3,7 @@
 import { it } from "@effect/vitest";
 import { validateConfiguration, type NormalizedConfiguration } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Deferred, Effect, Layer, Ref } from "effect";
+import { Deferred, Effect, Layer, Ref, Result } from "effect";
 import { describe, expect } from "vitest";
 
 import { testPlatform } from "../test-platform.ts";
@@ -14,8 +14,8 @@ import { deadlineMsFor, fractionFor } from "./stages.ts";
 
 const configuration = (): NormalizedConfiguration => {
   const validated = validateConfiguration([]);
-  if (!validated.ok) throw new Error("the declaration produced no defaults");
-  return validated.config;
+  if (Result.isFailure(validated)) throw new Error("the declaration produced no defaults");
+  return validated.success;
 };
 
 type Harness = {

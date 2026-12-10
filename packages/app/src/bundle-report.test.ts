@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -152,13 +153,12 @@ describe("budgetVerdict", () => {
   it("fails above the recorded figure plus the tolerance", () => {
     expect(TOLERANCE_KB).toBe(2);
 
-    expect(budgetVerdict({ measuredKb: 97.4, recordedKb: 95.4, toleranceKb: 2 })).toEqual({
-      ok: true,
-    });
-    expect(budgetVerdict({ measuredKb: 97.5, recordedKb: 95.4, toleranceKb: 2 })).toEqual({
-      ok: false,
-      reason: "the entry grew past its budget",
-    });
+    expect(budgetVerdict({ measuredKb: 97.4, recordedKb: 95.4, toleranceKb: 2 })).toEqual(
+      Result.succeed(true),
+    );
+    expect(budgetVerdict({ measuredKb: 97.5, recordedKb: 95.4, toleranceKb: 2 })).toEqual(
+      Result.fail("the entry grew past its budget"),
+    );
   });
 });
 

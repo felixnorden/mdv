@@ -1,4 +1,5 @@
 // @effect-diagnostics asyncFunction:off
+import { Result } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DiagramModule } from "./loader.ts";
@@ -23,7 +24,7 @@ describe("renderDiagram", () => {
       { importFamily: async () => module, engine },
     );
 
-    expect(outcome).toEqual({ ok: true, svg: '<svg viewBox="0 0 10 20"></svg>' });
+    expect(outcome).toEqual(Result.succeed('<svg viewBox="0 0 10 20"></svg>'));
     expect(render).toHaveBeenCalledWith("flowchart TD\n", { idPrefix: "mdv-h1", links: false });
   });
 
@@ -39,7 +40,7 @@ describe("renderDiagram", () => {
       { importFamily: async () => ({ default: {} }), engine },
     );
 
-    expect(outcome).toEqual({ ok: false, failure: "rejected", line: 4 });
+    expect(outcome).toEqual(Result.fail({ reason: "rejected", line: 4 }));
   });
 
   it("classifies an unsupported-diagram error as unregistered", async () => {
@@ -54,7 +55,7 @@ describe("renderDiagram", () => {
       { importFamily: async () => ({ default: {} }), engine },
     );
 
-    expect(outcome).toEqual({ ok: false, failure: "unregistered" });
+    expect(outcome).toEqual(Result.fail({ reason: "unregistered" }));
   });
 
   it("classifies a non-renderer throw as rejected with no line", async () => {
@@ -69,7 +70,7 @@ describe("renderDiagram", () => {
       { importFamily: async () => ({ default: {} }), engine },
     );
 
-    expect(outcome).toEqual({ ok: false, failure: "rejected" });
+    expect(outcome).toEqual(Result.fail({ reason: "rejected" }));
     expect(JSON.stringify(outcome)).not.toContain("boom");
   });
 
@@ -82,7 +83,7 @@ describe("renderDiagram", () => {
       { importFamily: async () => ({ default: {} }), engine },
     );
 
-    expect(outcome).toEqual({ ok: false, failure: "unregistered" });
+    expect(outcome).toEqual(Result.fail({ reason: "unregistered" }));
     expect(render).not.toHaveBeenCalled();
   });
 

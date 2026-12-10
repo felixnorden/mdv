@@ -85,7 +85,9 @@ export const summarise = (run: RunDirectory): Summary => {
 
   const metrics: MetricStat[] = [];
   for (const samples of groups.values()) {
-    const first = samples[0]!;
+    const first = samples[0];
+    // The loop above created every group with its first sample.
+    if (first === undefined) continue;
     const values = samples.map((sample) => sample.value);
     metrics.push({
       fixtureFamily: first.fixtureFamily,

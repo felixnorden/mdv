@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Result } from "effect";
 import { describe, expect } from "vitest";
 
 import { discover, engineRows } from "./discovery.ts";
@@ -23,9 +23,9 @@ describe("engine discovery", () => {
       const hint = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
       const result = yield* discover({ ...base, browser: hint, exists: (path) => path === hint });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.candidates[0]).toEqual({ path: hint, kind: "hint" });
+      expect(Result.isSuccess(result)).toBe(true);
+      if (Result.isSuccess(result)) {
+        expect(result.success[0]).toEqual({ path: hint, kind: "hint" });
       }
     }).pipe(Effect.provide(layer)),
   );
@@ -48,9 +48,9 @@ describe("engine discovery", () => {
       const all = (yield* engineRows(base)).map((row) => row.path);
       const result = yield* discover({ ...base, exists: () => true });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.candidates.map((row) => row.path)).toEqual(all);
+      expect(Result.isSuccess(result)).toBe(true);
+      if (Result.isSuccess(result)) {
+        expect(result.success.map((row) => row.path)).toEqual(all);
       }
     }).pipe(Effect.provide(layer)),
   );
@@ -60,15 +60,15 @@ describe("engine discovery", () => {
       const result = yield* discover({ ...base, exists: () => false });
       const rows = yield* engineRows(base);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        for (const row of rows) expect(result.message).toContain(row.path);
-        expect(result.message.indexOf(rows[0].path)).toBeLessThan(
-          result.message.indexOf(rows[1].path),
+      expect(Result.isFailure(result)).toBe(true);
+      if (Result.isFailure(result)) {
+        for (const row of rows) expect(result.failure).toContain(row.path);
+        expect(result.failure.indexOf(rows[0].path)).toBeLessThan(
+          result.failure.indexOf(rows[1].path),
         );
-        expect(result.message).toContain("(missing)");
-        expect(result.message).toContain("install a browser");
-        expect(result.message).toContain("wait for the downloader");
+        expect(result.failure).toContain("(missing)");
+        expect(result.failure).toContain("install a browser");
+        expect(result.failure).toContain("wait for the downloader");
       }
     }).pipe(Effect.provide(layer)),
   );

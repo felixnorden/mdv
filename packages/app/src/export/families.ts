@@ -2,15 +2,18 @@
 // @effect-diagnostics unstableApiUsage:off
 import type { DocumentModel } from "@mdv/core";
 import type { ExportFamilyBundle } from "@mdv/core/export";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Result } from "effect";
 
-export type FamilyBundles =
-  | {
-      readonly ok: true;
-      readonly families: readonly string[];
-      readonly bundles: readonly ExportFamilyBundle[];
-    }
-  | { readonly ok: false; readonly missing: readonly string[] };
+/** The one bundle per drawing family, in first-use order. */
+export type FamilyBundleSuccess = {
+  readonly families: readonly string[];
+  readonly bundles: readonly ExportFamilyBundle[];
+};
+
+/** The families whose client bundle the build did not write. */
+export type FamilyBundleRefusal = { readonly missing: readonly string[] };
+
+export type FamilyBundles = Result.Result<FamilyBundleSuccess, FamilyBundleRefusal>;
 
 /** The document's distinct drawing families, in first-use order. */
 export const familiesOf = (model: DocumentModel): readonly string[] => {
@@ -28,24 +31,23 @@ export const familiesOf = (model: DocumentModel): readonly string[] => {
  * bundle is a named failure; omitting it would reserve a region that can never
  * draw and leave the status pending forever.
  */
-export const familyBundlesOf = (input: {
+export const familyBundlesOf = Effect.fnUntraced(function* (input: {
   readonly model: DocumentModel;
   readonly clientDir: string;
-}): Effect.Effect<FamilyBundles, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const families = familiesOf(input.model);
-    const bundles: ExportFamilyBundle[] = [];
-    const missing: string[] = [];
+}): Effect.fn.Return<FamilyBundles, never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const families = familiesOf(input.model);
+  const bundles: ExportFamilyBundle[] = [];
+  const missing: string[] = [];
 
-    for (const family of families) {
-      const file = path.join(input.clientDir, "export", `${family}.js`);
-      const bundle = yield* fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => null));
-      if (bundle === null) missing.push(family);
-      else bundles.push({ name: family, bundle });
-    }
+  for (const family of families) {
+    const file = path.join(input.clientDir, "export", `${family}.js`);
+    const bundle = yield* fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => null));
+    if (bundle === null) missing.push(family);
+    else bundles.push({ name: family, bundle });
+  }
 
-    if (missing.length > 0) return { ok: false, missing };
-    return { ok: true, families, bundles };
-  });
+  if (missing.length > 0) return Result.fail({ missing });
+  return Result.succeed({ families, bundles });
+});

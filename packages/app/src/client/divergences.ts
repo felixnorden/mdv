@@ -7,6 +7,7 @@
  * The slice author writes entries; the reviewer checks them and never writes
  * one, so the register cannot be widened by the party it protects.
  */
+import { Result } from "effect";
 
 export type Divergence = {
   readonly id: string;
@@ -16,13 +17,13 @@ export type Divergence = {
   readonly source: string;
 };
 
-export type DivergenceCheck =
-  | { readonly ok: true; readonly entries: readonly Divergence[] }
-  | {
-      readonly ok: false;
-      readonly reason: "assertion-missing" | "reason-missing";
-      readonly id: string;
-    };
+/** The entry the check refused, and the field it is missing. */
+export type DivergenceRefusal = {
+  readonly reason: "assertion-missing" | "reason-missing";
+  readonly id: string;
+};
+
+export type DivergenceCheck = Result.Result<readonly Divergence[], DivergenceRefusal>;
 
 const CELLS = 5;
 
@@ -60,10 +61,10 @@ export const parseDivergences = (markdown: string): readonly Divergence[] =>
 export const divergencesValid = (entries: readonly Divergence[]): DivergenceCheck => {
   for (const entry of entries) {
     if (entry.assertion.length === 0)
-      return { ok: false, reason: "assertion-missing", id: entry.id };
-    if (entry.reason.length === 0) return { ok: false, reason: "reason-missing", id: entry.id };
+      return Result.fail({ reason: "assertion-missing", id: entry.id });
+    if (entry.reason.length === 0) return Result.fail({ reason: "reason-missing", id: entry.id });
   }
-  return { ok: true, entries };
+  return Result.succeed(entries);
 };
 
 /** A debt the register cannot price yet: it must name who pays it and how. */
@@ -75,17 +76,13 @@ export type DivergenceDebt = {
   readonly assertion: string;
 };
 
-export type DebtsCheck =
-  | { readonly ok: true; readonly entries: readonly DivergenceDebt[] }
-  | {
-      readonly ok: false;
-      readonly reason:
-        | "owner-missing"
-        | "fixture-missing"
-        | "assertion-missing"
-        | "assertion-not-code";
-      readonly id: string;
-    };
+/** The debt the check refused, and the field it is missing. */
+export type DebtRefusal = {
+  readonly reason: "owner-missing" | "fixture-missing" | "assertion-missing" | "assertion-not-code";
+  readonly id: string;
+};
+
+export type DebtsCheck = Result.Result<readonly DivergenceDebt[], DebtRefusal>;
 
 /** The debts document's table, row by row. */
 export const parseDebts = (markdown: string): readonly DivergenceDebt[] =>
@@ -106,14 +103,14 @@ const PRICE = /^expect\(/u;
 /** A debt without an owner, a fixture or a price is an excuse, not a record. */
 export const debtsValid = (entries: readonly DivergenceDebt[]): DebtsCheck => {
   for (const entry of entries) {
-    if (entry.owner.length === 0) return { ok: false, reason: "owner-missing", id: entry.id };
-    if (entry.fixture.length === 0) return { ok: false, reason: "fixture-missing", id: entry.id };
+    if (entry.owner.length === 0) return Result.fail({ reason: "owner-missing", id: entry.id });
+    if (entry.fixture.length === 0) return Result.fail({ reason: "fixture-missing", id: entry.id });
     if (entry.assertion.length === 0)
-      return { ok: false, reason: "assertion-missing", id: entry.id };
+      return Result.fail({ reason: "assertion-missing", id: entry.id });
     if (!PRICE.test(entry.assertion))
-      return { ok: false, reason: "assertion-not-code", id: entry.id };
+      return Result.fail({ reason: "assertion-not-code", id: entry.id });
   }
-  return { ok: true, entries };
+  return Result.succeed(entries);
 };
 
 /** A scope line: an absence no slice may pay, named with its scope ruling. */
@@ -135,15 +132,17 @@ export const parseScopeLines = (markdown: string): readonly ScopeLine[] => {
   }));
 };
 
+/** The scope line the check refused: it carries no ruling or no price. */
+export type ScopeRefusal = { readonly id: string };
+
+/** The scope lines that hold, or the first one that does not. */
+export type ScopeCheck = Result.Result<readonly ScopeLine[], ScopeRefusal>;
+
 /** A scope line needs its ruling and a price; the ruling names the plan's line. */
-export const scopeLinesValid = (
-  entries: readonly ScopeLine[],
-):
-  | { readonly ok: true; readonly entries: readonly ScopeLine[] }
-  | { readonly ok: false; readonly id: string } => {
+export const scopeLinesValid = (entries: readonly ScopeLine[]): ScopeCheck => {
   for (const entry of entries) {
-    if (entry.scope.length === 0) return { ok: false, id: entry.id };
-    if (!PRICE.test(entry.assertion)) return { ok: false, id: entry.id };
+    if (entry.scope.length === 0) return Result.fail({ id: entry.id });
+    if (!PRICE.test(entry.assertion)) return Result.fail({ id: entry.id });
   }
-  return { ok: true, entries };
+  return Result.succeed(entries);
 };

@@ -91,12 +91,12 @@ export type ExportJobDeps = {
  * stage change. Cancel is out of band: the writer is never called, and the
  * teardown runs before the result frame.
  */
-export const runExportJob = (
+export const runExportJob = Effect.fnUntraced(function* (
   deps: ExportJobDeps,
   request: ExportMessage,
   report: (progress: ExportProgressMessage) => Effect.Effect<void>,
   cancel: Effect.Effect<void>,
-): Effect.Effect<
+): Effect.fn.Return<
   ExportResultMessage,
   ExportFailure,
   | Path.Path
@@ -105,174 +105,171 @@ export const runExportJob = (
   | HttpPlatform.HttpPlatform
   | SecureRandom.SecureRandom
   | Digest.Digest
-> =>
-  Effect.gen(function* () {
-    const running = yield* Ref.get(deps.state);
-    if (running !== null) {
-      // The message keeps the running destination and format: the editor prints it
-      // verbatim, and the page keys its own sentence on the stage.
-      return yield* ExportFailure.make({
-        stage: "busy",
-        message: `Markdown Viewer: an export to ${running.destination} as ${running.format} is already running.`,
-      });
-    }
+> {
+  const running = yield* Ref.get(deps.state);
+  if (running !== null) {
+    // The message keeps the running destination and format: the editor prints it
+    // verbatim, and the page keys its own sentence on the stage.
+    return yield* ExportFailure.make({
+      stage: "busy",
+      message: `Markdown Viewer: an export to ${running.destination} as ${running.format} is already running.`,
+    });
+  }
 
-    yield* Ref.set(deps.state, { destination: request.destination, format: request.format });
+  yield* Ref.set(deps.state, { destination: request.destination, format: request.format });
 
-    return yield* Effect.ensuring(
-      Effect.gen(function* () {
-        const start = yield* deps.now;
-        let lastStage: ExportStage | null = null;
-        let lastReportAt = Number.NEGATIVE_INFINITY;
-        let stageStartedAt = start;
+  return yield* Effect.ensuring(
+    Effect.gen(function* () {
+      const start = yield* deps.now;
+      let lastStage: ExportStage | null = null;
+      let lastReportAt = Number.NEGATIVE_INFINITY;
+      let stageStartedAt = start;
 
-        const emit = (stage: ExportStage): Effect.Effect<void> =>
-          Effect.gen(function* () {
-            const at = yield* deps.now;
-            if (stage === lastStage && at - lastReportAt < COALESCE_WINDOW) return;
-            lastStage = stage;
-            lastReportAt = at;
-            yield* report({
-              _tag: "exportProgress",
-              editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-              stage,
-              fraction: fractionFor(stage),
-            });
-          });
-
-        const enterStage = (stage: ExportStage): Effect.Effect<void> =>
-          Effect.gen(function* () {
-            const at = yield* deps.now;
-            if (lastStage !== null && deps.diagnose !== undefined) {
-              const elapsed = at - stageStartedAt;
-              const ceiling = stageCeilingsMs[lastStage];
-              if (elapsed > ceiling) {
-                yield* deps.diagnose({ stage: lastStage, elapsedMs: elapsed, ceilingMs: ceiling });
-              }
-            }
-            stageStartedAt = at;
-            yield* emit(stage);
-          });
-
-        const cancelled = (): ExportResultMessage => ({
-          _tag: "exportResult" as const,
+      const emit = Effect.fnUntraced(function* (stage: ExportStage): Effect.fn.Return<void> {
+        const at = yield* deps.now;
+        if (stage === lastStage && at - lastReportAt < COALESCE_WINDOW) return;
+        lastStage = stage;
+        lastReportAt = at;
+        yield* report({
+          _tag: "exportProgress",
           editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-          outcome: "cancelled" as const,
-          path: request.destination,
-          format: request.format,
+          stage,
+          fraction: fractionFor(stage),
         });
+      });
 
-        const sourceBytes = new TextEncoder().encode(request.text).byteLength;
-        const raced = yield* Effect.result(
-          Effect.raceFirst(
-            deps
-              .build({ request, sourceBytes }, enterStage)
-              .pipe(Effect.map((value) => ({ _tag: "built" as const, value }))),
-            cancel.pipe(Effect.map(() => ({ _tag: "cancelled" as const }))),
-          ),
-        );
-
-        if (Result.isFailure(raced)) return yield* raced.failure;
-
-        if (raced.success._tag === "cancelled") return cancelled();
-
-        const built = raced.success.value;
-        const afterBuild = yield* deps.now;
-
-        const deadline = deps.deadlineOf(sourceBytes, built.fetchedRemote);
-        if (afterBuild - start > deadline) {
-          return yield* ExportFailure.make({
-            stage: "build",
-            message: `Markdown Viewer: the export exceeded its ${deadline} ms deadline in the build stage.`,
-          });
-        }
-
-        let output = built.bytes;
-        if (request.format === "pdf") {
-          yield* enterStage("discover");
-          const found = yield* deps.discover(request.browser ?? null);
-          if (!found.ok) {
-            return yield* ExportFailure.make({ stage: "discover", message: found.message });
+      const enterStage = Effect.fnUntraced(function* (stage: ExportStage): Effect.fn.Return<void> {
+        const at = yield* deps.now;
+        if (lastStage !== null && deps.diagnose !== undefined) {
+          const elapsed = at - stageStartedAt;
+          const ceiling = stageCeilingsMs[lastStage];
+          if (elapsed > ceiling) {
+            yield* deps.diagnose({ stage: lastStage, elapsedMs: elapsed, ceilingMs: ceiling });
           }
+        }
+        stageStartedAt = at;
+        yield* emit(stage);
+      });
 
-          const parsed = exportOptionsOf(request.options);
-          const header = Result.isSuccess(parsed) ? parsed.success.header : false;
-          const footer = Result.isSuccess(parsed) ? parsed.success.footer : false;
+      const cancelled = (): ExportResultMessage => ({
+        _tag: "exportResult" as const,
+        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+        outcome: "cancelled" as const,
+        path: request.destination,
+        format: request.format,
+      });
 
-          yield* enterStage("launch");
-          const token = yield* deps.token();
-          const printed = yield* Effect.scoped(
-            Effect.gen(function* () {
-              const origin = yield* Effect.acquireRelease(
-                deps.origin({ document: built.bytes, token }),
-                (opened) => opened.close,
-              );
-              const at = yield* deps.now;
-              const remaining = Math.max(1, deadline - (at - start));
+      const sourceBytes = new TextEncoder().encode(request.text).byteLength;
+      const raced = yield* Effect.result(
+        Effect.raceFirst(
+          deps
+            .build({ request, sourceBytes }, enterStage)
+            .pipe(Effect.map((value) => ({ _tag: "built" as const, value }))),
+          cancel.pipe(Effect.map(() => ({ _tag: "cancelled" as const }))),
+        ),
+      );
 
-              const attempts = Effect.gen(function* () {
-                let last: CaptureError | null = null;
-                for (const candidate of found.candidates) {
-                  const attempt = yield* Effect.result(
-                    deps.print({
-                      executable: candidate.path,
-                      url: origin.url,
-                      deadlineMs: remaining,
-                      header,
-                      footer,
-                      pageName: request.path.split("/").at(-1) ?? request.path,
-                    }),
-                  );
-                  if (Result.isSuccess(attempt)) return attempt.success;
-                  last = attempt.failure;
-                  // A load failure is the document's, not the engine's.
-                  if (attempt.failure.stage === "load") {
-                    return yield* ExportFailure.make({
-                      stage: "load",
-                      message: attempt.failure.message,
-                    });
-                  }
+      if (Result.isFailure(raced)) return yield* raced.failure;
+
+      if (raced.success._tag === "cancelled") return cancelled();
+
+      const built = raced.success.value;
+      const afterBuild = yield* deps.now;
+
+      const deadline = deps.deadlineOf(sourceBytes, built.fetchedRemote);
+      if (afterBuild - start > deadline) {
+        return yield* ExportFailure.make({
+          stage: "build",
+          message: `Markdown Viewer: the export exceeded its ${deadline} ms deadline in the build stage.`,
+        });
+      }
+
+      let output = built.bytes;
+      if (request.format === "pdf") {
+        yield* enterStage("discover");
+        const found = yield* deps.discover(request.browser ?? null);
+        if (Result.isFailure(found)) {
+          return yield* ExportFailure.make({ stage: "discover", message: found.failure });
+        }
+
+        const parsed = exportOptionsOf(request.options);
+        const header = Result.isSuccess(parsed) ? parsed.success.header : false;
+        const footer = Result.isSuccess(parsed) ? parsed.success.footer : false;
+
+        yield* enterStage("launch");
+        const token = yield* deps.token();
+        const printed = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const origin = yield* Effect.acquireRelease(
+              deps.origin({ document: built.bytes, token }),
+              (opened) => opened.close,
+            );
+            const at = yield* deps.now;
+            const remaining = Math.max(1, deadline - (at - start));
+
+            const attempts = Effect.gen(function* () {
+              let last: CaptureError | null = null;
+              for (const candidate of found.success) {
+                const attempt = yield* Effect.result(
+                  deps.print({
+                    executable: candidate.path,
+                    url: origin.url,
+                    deadlineMs: remaining,
+                    header,
+                    footer,
+                    pageName: request.path.split("/").at(-1) ?? request.path,
+                  }),
+                );
+                if (Result.isSuccess(attempt)) return attempt.success;
+                last = attempt.failure;
+                // A load failure is the document's, not the engine's.
+                if (attempt.failure.stage === "load") {
+                  return yield* ExportFailure.make({
+                    stage: "load",
+                    message: attempt.failure.message,
+                  });
                 }
-                return yield* ExportFailure.make({
-                  stage: last?.stage ?? "launch",
-                  message: last?.message ?? "Markdown Viewer: no print engine answered.",
-                });
+              }
+              return yield* ExportFailure.make({
+                stage: last?.stage ?? "launch",
+                message: last?.message ?? "Markdown Viewer: no print engine answered.",
               });
+            });
 
-              return yield* Effect.raceFirst(
-                attempts.pipe(Effect.map((bytes) => ({ _tag: "printed" as const, bytes }))),
-                cancel.pipe(Effect.map(() => ({ _tag: "cancelled" as const }))),
-              );
-            }),
-          );
-
-          if (printed._tag === "cancelled") return cancelled();
-          output = printed.bytes;
-        }
-
-        yield* enterStage("write");
-        const written = yield* Effect.result(
-          deps.write({ destination: request.destination, bytes: output }),
+            return yield* Effect.raceFirst(
+              attempts.pipe(Effect.map((bytes) => ({ _tag: "printed" as const, bytes }))),
+              cancel.pipe(Effect.map(() => ({ _tag: "cancelled" as const }))),
+            );
+          }),
         );
-        if (Result.isFailure(written)) {
-          return yield* ExportFailure.make({
-            stage: "write",
-            message: written.failure.message,
-          });
-        }
 
-        yield* enterStage("teardown");
-        return {
-          _tag: "exportResult" as const,
-          editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
-          outcome: "written" as const,
-          path: request.destination,
-          format: request.format,
-        };
-      }),
-      Effect.gen(function* () {
-        yield* deps.teardown;
-        yield* Ref.set(deps.state, null);
-      }),
-    );
-  });
+        if (printed._tag === "cancelled") return cancelled();
+        output = printed.bytes;
+      }
+
+      yield* enterStage("write");
+      const written = yield* Effect.result(
+        deps.write({ destination: request.destination, bytes: output }),
+      );
+      if (Result.isFailure(written)) {
+        return yield* ExportFailure.make({
+          stage: "write",
+          message: written.failure.message,
+        });
+      }
+
+      yield* enterStage("teardown");
+      return {
+        _tag: "exportResult" as const,
+        editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
+        outcome: "written" as const,
+        path: request.destination,
+        format: request.format,
+      };
+    }),
+    Effect.gen(function* () {
+      yield* deps.teardown;
+      yield* Ref.set(deps.state, null);
+    }),
+  );
+});

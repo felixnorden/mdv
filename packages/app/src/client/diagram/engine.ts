@@ -1,5 +1,6 @@
 // @effect-diagnostics asyncFunction:off
 import type { DiagramFailure } from "@mdv/core/protocol";
+import { Result } from "effect";
 import { register, registered, render } from "pele/core";
 import type { DiagramType } from "pele/core";
 
@@ -23,9 +24,11 @@ export type Engine = {
   readonly render: (source: string, options: EngineRenderOptions) => { readonly svg: string };
 };
 
-export type RenderOutcome =
-  | { readonly ok: true; readonly svg: string }
-  | { readonly ok: false; readonly failure: DiagramFailure; readonly line?: number };
+/** What the renderer refused with, and the source line when it names one. */
+export type RenderFailure = { readonly reason: DiagramFailure; readonly line?: number };
+
+/** The sanitised SVG the renderer produced, or the refusal that replaced it. */
+export type RenderOutcome = Result.Result<string, RenderFailure>;
 
 export type RenderInput = {
   readonly family: string;
@@ -68,11 +71,11 @@ const lineOf = (cause: unknown): number | undefined => {
  * the renderer's prose never travels.
  */
 export const classifyCause = (cause: unknown): RenderOutcome => {
-  if (codeOf(cause) === "unsupported-diagram") return { ok: false, failure: "unregistered" };
+  if (codeOf(cause) === "unsupported-diagram") return Result.fail({ reason: "unregistered" });
   const line = lineOf(cause);
   return line === undefined
-    ? { ok: false, failure: "rejected" }
-    : { ok: false, failure: "rejected", line };
+    ? Result.fail({ reason: "rejected" })
+    : Result.fail({ reason: "rejected", line });
 };
 
 export const renderDiagram = async (
@@ -85,14 +88,14 @@ export const renderDiagram = async (
     deps.engine.register(module.default);
     registeredOnce.add(module);
   }
-  if (!deps.engine.registered(input.family)) return { ok: false, failure: "unregistered" };
+  if (!deps.engine.registered(input.family)) return Result.fail({ reason: "unregistered" });
 
   try {
     const result = deps.engine.render(input.translated, {
       idPrefix: input.idPrefix,
       links: false,
     });
-    return { ok: true, svg: result.svg };
+    return Result.succeed(result.svg);
   } catch (cause) {
     return classifyCause(cause);
   }

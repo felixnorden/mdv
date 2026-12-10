@@ -3,7 +3,7 @@
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import type { DocumentModel } from "@mdv/core";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Result } from "effect";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,11 +49,14 @@ describe("export family bundles", () => {
       const result = yield* familyBundlesOf({ model, clientDir: dir });
 
       expect(familiesOf(model)).toEqual(["flowchart", "sequence"]);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.families).toEqual(["flowchart", "sequence"]);
-        expect(result.bundles.map((bundle) => bundle.name)).toEqual(["flowchart", "sequence"]);
-        expect(result.bundles[0].bundle).toBe("/* flowchart */");
+      expect(Result.isSuccess(result)).toBe(true);
+      if (Result.isSuccess(result)) {
+        expect(result.success.families).toEqual(["flowchart", "sequence"]);
+        expect(result.success.bundles.map((bundle) => bundle.name)).toEqual([
+          "flowchart",
+          "sequence",
+        ]);
+        expect(result.success.bundles[0]?.bundle).toBe("/* flowchart */");
       }
     }).pipe(Effect.provide(layer)),
   );
@@ -63,7 +66,7 @@ describe("export family bundles", () => {
       const dir = clientDir([]);
       const result = yield* familyBundlesOf({ model: modelWith(["flowchart"]), clientDir: dir });
 
-      expect(result).toEqual({ ok: false, missing: ["flowchart"] });
+      expect(result).toEqual(Result.fail({ missing: ["flowchart"] }));
     }).pipe(Effect.provide(layer)),
   );
 });

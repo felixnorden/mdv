@@ -19,6 +19,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Result } from "effect";
 import { build } from "vite";
 
 import {
@@ -136,8 +137,8 @@ try {
     process.exitCode = 1;
   }
 
-  if (!verdict.ok) {
-    console.error(verdict.reason ?? "a budget failed");
+  if (Result.isFailure(verdict)) {
+    console.error(verdict.failure);
     process.exitCode = 1;
   }
 
