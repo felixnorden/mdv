@@ -360,6 +360,31 @@ defects. Each one is a fix with a test, not a re-scope:
   one run set, and this record supersedes the first pass at `5d75987`.
 - **The heap delta can be negative.** Described above; not fixed here.
 
+## The decision (2026-12-09): the port ships
+
+**The rule said `react-stays`, and the owner overrode it.** The outcome above is `loss` on a guard,
+and the plan's rule reads that as "the ported arm is not promoted". The repository owner chose the
+ported arm anyway, after reading the run. This section records the override so the file does not
+pretend the rule was met.
+
+**What the override rests on.** Steady state is at parity or better on every judged path: patch
+latency 0.92 and 0.85 on `render-1mb`, scroll p95 1.00 on both fixtures that show it, chrome toggle
+0.92 and 0.93. The ported entry is 120.9 KB gzip against a 131.7 KB ceiling, so the headroom that
+Slice 6 spent is still 10.8 KB. And the gap that decides the outcome is one path, first block paint,
+whose cause is already localised: it is per block inside the ported block list (673 blocks +28 ms,
+6,733 +118 ms), not the transport, so it has an address for the next experiment.
+
+**What is accepted.** First block paint stays 35 % later on all four fixtures: 460.2 ms against
+376.3 on `render-1mb`, 109.1 against 80.5 on `render-100kb`, 115.4 against 83.8 on `pinned-document`,
+78.1 against 57.0 on `kitchen-sink`. The heap row stays unmeasurable rather than evidence. Neither
+row is waived in this record: a reader who trusts the guard reads `loss`, which is what the numbers
+say.
+
+**What follows from it.** The React arm is the one deleted. `cleanup.md` runs §3's "if React loses"
+list, not its "if the port loses" list, and the same file records that this is an owner decision and
+not a scored win. The decision machinery goes (its question is answered), the single-arm regression
+bench stays with recorded budgets, and the next experiment is the first-block path above.
+
 ### Encoding: what was rejected, with a number
 
 `RpcSerialization.layerSchemaBinary` was swapped in on both sides and measured: the ported entry went

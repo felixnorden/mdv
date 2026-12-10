@@ -926,3 +926,29 @@ stays as one env-gated test (`FIXTURES_RECORD=1`), because it writes one table.
 | `check:a11y:port` (131 tests)   | 1.3 min | 27 s            |
 | `check:effect` (27 tests)       | 2.8 min | 46 s (83 tests) |
 | `bench:browser` (3 tests)       | 22 s    | 22 s            |
+
+## The port ships over the recorded `loss` (2026-12-09)
+
+**The owner decided against the rule, and the record says so.** The deciding run's outcome is `loss`
+on the first-block-paint guard (`render-1mb` 460.2 ms against a 376.3 ms limit), which the plan reads
+as `react-stays`. The repository owner chose the ported arm anyway. `verdict.md` keeps the `loss` and
+adds the override beside it; this entry records the reasoning, so the cleanup is not mistaken for a
+scored win.
+
+**Why the port.** Every steady-state path is at parity or faster: patch latency 0.92 / 0.85, scroll
+p95 1.00 / 1.00, chrome toggle 0.92 / 0.93. The entry holds 120.9 KB gzip against 131.7, leaving
+10.8 KB to spend. The single gap, first block paint at 1.35 on all four fixtures, is per block inside
+the ported block list — 673 blocks cost 28 ms, 6,733 cost 118 ms — so it has a measured address rather
+than an open question, and it becomes the next experiment.
+
+**What is given up.** The first block paints 35 % later. The heap row is unmeasurable, so it stays out
+of the evidence rather than being re-read as a win. Neither number is softened in the record.
+
+**What the cleanup deletes.** React is the losing arm here: its entry and `*.tsx` modules, `e2e/`,
+`playwright.config.ts`, and the `/ws` transport. `store.ts`, `outline.ts`, `scroll.ts` and the rest of
+the pure modules stay, because the ported page imports them. The decision machinery (§1) goes because
+its question is answered; the regression bench (§2) stays, collapsed to one arm with recorded budgets.
+
+**One more thing the override requires.** `check:a11y:port` existed to run the React arm's suite
+against the ported page. After the promotion that swap script and the second Vite entry have nothing
+to contrast, so they go with React, and the suite runs against the only page the server serves.

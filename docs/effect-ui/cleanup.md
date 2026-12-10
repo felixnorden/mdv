@@ -3,7 +3,7 @@ date: 2026-12-06T18:00:00.000Z
 slug: effect-ui
 kind: cleanup-checklist
 session: qrspi-effect-ui
-status: pending
+status: in-progress
 plan: .qrspi/plans/20261206-effect-ui-v3.md
 ---
 
@@ -15,6 +15,12 @@ deleted. Tick each item with its proof command.
 
 Precondition: `packages/app/bench/arms-verdict.json` (or the recorded `inconclusive` outcome) and
 `docs/effect-ui/verdict.md` exist, and the surviving arm is named.
+
+**Which arm survived, and why.** The deciding run's outcome is `loss` on the first-block-paint guard,
+so the rule reads `react-stays`. The repository owner overrode the rule and kept the ported arm; the
+override and its reasoning are in `verdict.md` ("The decision") and `decisions.md`. This file therefore
+runs §3's **"If React loses"** list. That is an owner decision, not a scored win, and the record keeps
+the `loss` unedited.
 
 ## 1. Always delete — decision machinery
 
