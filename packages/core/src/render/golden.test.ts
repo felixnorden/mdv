@@ -104,6 +104,26 @@ const render = (source: string, credential: boolean) =>
     }).pipe(Effect.provide(Layer.merge(layer, credential ? TOKEN : NO_TOKEN))),
   );
 
+/**
+ * The first value a JSON wire cannot carry, or null. A block's tree crosses to
+ * the page as an opaque envelope field, and the page's serializer refuses
+ * anything JSON cannot hold — an own `undefined` member, a non-finite number, a
+ * function — so the renderer must not produce one.
+ */
+const jsonUnsafe = (value: unknown): string | null => {
+  if (value === undefined) return "undefined";
+  if (typeof value === "number" && !Number.isFinite(value)) return String(value);
+  if (typeof value === "function" || typeof value === "bigint" || typeof value === "symbol") {
+    return typeof value;
+  }
+  if (value === null || typeof value !== "object") return null;
+  for (const child of Object.values(value)) {
+    const problem = jsonUnsafe(child);
+    if (problem !== null) return problem;
+  }
+  return null;
+};
+
 /** Kinds, ranges, and hashes together, without duplicating the HAST goldens. */
 const modelOf = (document: DocumentModel) => ({
   title: document.title,
@@ -123,6 +143,17 @@ describe("renderer fidelity goldens", () => {
       await expect(documentToHtml(document)).toMatchFileSnapshot(
         `__snapshots__/render-fidelity-${name.replaceAll("/", "-")}.html`,
       );
+    });
+
+    it(`keeps the ${name} fixture's blocks JSON`, async () => {
+      const document = await render(fixtureOf(name), !NO_CREDENTIAL.has(name));
+
+      for (const [index, block] of document.blocks.entries()) {
+        expect(jsonUnsafe(block.hast), `blocks[${String(index)}]`).toBeNull();
+        if (block.diagram !== undefined) {
+          expect(jsonUnsafe(block.diagram), `blocks[${String(index)}].diagram`).toBeNull();
+        }
+      }
     });
   }
 
