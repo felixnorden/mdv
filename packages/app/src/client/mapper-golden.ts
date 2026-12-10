@@ -7,13 +7,17 @@
  * to be written by hand, because the oracle that produced this table is gone.
  */
 import { readFileSync } from "node:fs";
+import { Result, Schema } from "effect";
 
 import type { HastNode } from "./hast-tree.ts";
 import type { DiagnosticReason } from "@mdv/core/protocol";
 
-const table = JSON.parse(
-  readFileSync(new URL("./mapper-golden.json", import.meta.url), "utf8"),
-) as Readonly<Record<string, string>>;
+/** The recorded table, decoded rather than asserted: a bad file fails here. */
+const decoded = Schema.decodeResult(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+)(readFileSync(new URL("./mapper-golden.json", import.meta.url), "utf8"));
+if (Result.isFailure(decoded)) throw new Error("mapper-golden.json is not a string table");
+const table: Readonly<Record<string, string>> = decoded.success;
 
 const remembered = (key: string): string => {
   const found = table[key];

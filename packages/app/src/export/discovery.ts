@@ -49,16 +49,32 @@ const WINDOWS_ROWS = [
   "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
 ] as const;
 
-const cacheDirectory = (input: DiscoveryInput): string => {
+/** A configuration value, or the fallback when no provider answers. */
+const envOr = (name: string, fallback: string): Effect.Effect<string> =>
+  Config.String(name).pipe(Effect.orElseSucceed(() => fallback));
+
+const cacheDirectory = Effect.fnUntraced(function* (
+  input: DiscoveryInput,
+): Effect.fn.Return<string> {
   if (input.cacheDir !== undefined) return input.cacheDir;
+  const [xdgCacheHome, localAppData, home, tmp] = yield* Effect.all(
+    [
+      envOr("XDG_CACHE_HOME", ""),
+      envOr("LOCALAPPDATA", ""),
+      envOr("HOME", ""),
+      envOr("TMPDIR", "/tmp"),
+    ],
+    // Four independent reads; order between them carries nothing.
+    { concurrency: "unbounded" },
+  );
   return logDirectoryFrom({
     platform: input.platform ?? process.platform,
-    xdgCacheHome: process.env.XDG_CACHE_HOME ?? "",
-    localAppData: process.env.LOCALAPPDATA ?? "",
-    home: input.home ?? process.env.HOME ?? "",
-    tmp: process.env.TMPDIR ?? "/tmp",
+    xdgCacheHome,
+    localAppData,
+    home: input.home ?? home,
+    tmp,
   }).dir;
-};
+});
 
 /**
  * The developer cache is read-only and never written. Revisions sort highest
@@ -74,7 +90,7 @@ const developerRows = Effect.fnUntraced(function* (
   const platform = input.platform ?? process.platform;
   // A provider that cannot answer names no home directory; the read below
   // already treats an absent cache as no candidates.
-  const home = input.home ?? (yield* Config.String("HOME").pipe(Effect.orElseSucceed(() => "")));
+  const home = input.home ?? (yield* envOr("HOME", ""));
   const base =
     platform === "darwin"
       ? path.join(home, "Library/Caches/ms-playwright")
@@ -132,7 +148,8 @@ export const engineRows = Effect.fnUntraced(function* (
       : [{ path: input.browser, kind: "hint" as const }];
   const platformRows =
     platform === "darwin" ? DARWIN_ROWS : platform === "win32" ? WINDOWS_ROWS : LINUX_ROWS;
-  const cache = path.join(cacheDirectory(input), "engines", "chrome-headless-shell");
+  const cacheRoot = yield* cacheDirectory(input);
+  const cache = path.join(cacheRoot, "engines", "chrome-headless-shell");
   const developer = yield* developerRows(input, path, fileSystem);
 
   return [
