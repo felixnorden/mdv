@@ -288,7 +288,7 @@ Run two processes against one origin:
 
 ```sh
 bun run dev         # the app, watching, on the dev-only port 4317
-bun run dev:client  # Vite, proxying /ws and /local to 4317
+bun run dev:client  # Vite, proxying /rpc and /local to 4317
 ```
 
 Open Vite's URL and edit `fixtures/kitchen-sink.md`.
@@ -296,8 +296,8 @@ Open Vite's URL and edit `fixtures/kitchen-sink.md`.
 ```sh
 bun run check              # types, lint, format, unit tests
 bun run check:a11y         # needs Chromium: axe, contrast, focus, scroll
+bun run check:page         # needs Chromium: the page's own suite, smoke and every example
 bun run editor:conformance # replays the recorded adapter cases in both editors
-bun run bench:browser      # paint budgets against the stored baseline
 bun run check:bundle       # the page's gzip budget
 bun run measure:arms       # needs Chromium: measures the regression schedule on one fixture
 ```

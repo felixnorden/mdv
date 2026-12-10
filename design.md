@@ -65,7 +65,7 @@ no glass material is shipped; the system uses the system font stack and its own 
 
 ### Shell
 
-`app.tsx` renders a grid:
+`view/page.ts` (`shellView`) renders a grid:
 
 ```txt
 toolbar                              (row 1)
@@ -92,7 +92,7 @@ panel    (floating card, top-trailing, above the document)
 
 ### Toolbar
 
-`toolbar.tsx` + `system/chrome.tsx` (`Toolbar`).
+`view/toolbar.ts` (`toolbarView`) inside the toolbar region.
 
 - Leading group: the page's only `h1` (17/22, semibold) and the file name (13/18, muted, hidden
   under 40rem).
@@ -114,7 +114,7 @@ panel    (floating card, top-trailing, above the document)
 
 ### Inspector
 
-`inspector.tsx` + `system/chrome.tsx` (`Inspector`).
+`view/panel.ts` inside the settings-panel region.
 
 - Trailing edge, 20rem wide, `--color-surface`, one hairline all round, and no shadow: the same
   flat card as the rail. Only the radius differs, and the radius scale allows it (12px card, 16px
@@ -138,7 +138,7 @@ panel    (floating card, top-trailing, above the document)
 
 ### Outline rail
 
-`system/toc.tsx` (`TableOfContents`) + `outline.ts`.
+`view/outline.ts` (`railView`).
 
 - Leading gutter, fixed below the toolbar at `--outline-width: 14rem`: a surface card with a
   hairline and no shadow, the list glyph and title at the top, one row per section heading.
@@ -312,45 +312,45 @@ Every element the viewer renders today, and who owns it.
 
 | Element                       | Source                                                                     | Notes                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Shell grid                    | `app.tsx`, `styles.css` `.preview-shell`                                   | One column at every width; the panel floats                            |
-| Skip link                     | `system/chrome.tsx` `SkipLink`                                             | First tab stop                                                         |
-| Toolbar                       | `system/chrome.tsx` `Toolbar`, `toolbar.tsx`                               | Banner landmark, two groups                                            |
+| Shell grid                    | `view/page.ts`, `styles.css` `.preview-shell`                              | One column at every width; the panel floats                            |
+| Skip link                     | `controls.ts` `skipLink`                                                   | First tab stop                                                         |
+| Toolbar                       | `view/toolbar.ts` `toolbarView`                                            | Banner landmark, two groups                                            |
 | Toolbar title                 | `Toolbar`                                                                  | The page's only `h1`, 17/22 semibold                                   |
 | File name                     | `Toolbar`                                                                  | 13/18 muted, hidden under 40rem                                        |
 | Live region                   | `Toolbar`, written by `controls.ts`                                        | Polite, off-screen, never paints; one per page                         |
-| Icon button                   | `system/controls.tsx` `IconButton`                                         | Dark mode, Line numbers, Issues, Settings, Close                       |
-| Appearance toggle             | `toolbar.tsx`, `styles.css` `.mdv-mode-icon`                               | Sun/moon exchange, 160ms turn, instant under reduce                    |
-| Inspector                     | `system/chrome.tsx` `Inspector`, `inspector.tsx`                           | Floating card, `#preview-panel`; the issues card is a second instance  |
-| Count badge                   | `system/controls.tsx` `CountBadge`                                         | Decorative count beside an action's accessible name, no cap            |
-| Issues list line              | `system/chrome.tsx` `IssuesCard`, `styles.css` `.mdv-issues__line`         | One clause per reason, footnote type and space from tokens             |
-| Hover tooltip                 | `system/chrome.tsx` `ReasonTooltip`, `styles.css` `.mdv-tooltip`           | Flat card, `aria-hidden`, pointer-only, hoverable, Escape dismissible  |
-| Diagnostic mention            | `blocks.tsx` `withMentionReason`                                           | Unresolved occurrence keeps its characters and gains its reason        |
-| Group                         | `system/controls.tsx` `Group`                                              | Section + heading, `aria-labelledby`                                   |
-| Dropdown                      | `system/controls.tsx` `Dropdown`                                           | Page theme, Code theme, specimen fields                                |
+| Icon button                   | `controls.ts` `iconButton`                                                 | Dark mode, Line numbers, Issues, Settings, Close                       |
+| Appearance toggle             | `view/toolbar.ts`, `styles.css` `.mdv-mode-icon`                           | Sun/moon exchange, 160ms turn, instant under reduce                    |
+| Inspector                     | `view/panel.ts`, `regions/settings-panel.ts`                               | Floating card, `#preview-panel`; the issues card is a second instance  |
+| Count badge                   | `controls.ts` `countBadge`                                                 | Decorative count beside an action's accessible name, no cap            |
+| Issues list line              | `view/panel.ts` `issuesCardView`, `styles.css` `.mdv-issues__line`         | One clause per reason, footnote type and space from tokens             |
+| Hover tooltip                 | `view/blocks.ts` `withMentionReason`, `styles.css` `.mdv-tooltip`          | Flat card, `aria-hidden`, pointer-only, hoverable, Escape dismissible  |
+| Diagnostic mention            | `view/blocks.ts` `withMentionReason`                                       | Unresolved occurrence keeps its characters and gains its reason        |
+| Group                         | `controls.ts` `groupView`                                                  | Section + heading, `aria-labelledby`                                   |
+| Dropdown                      | `controls.ts` `dropdownView`                                               | Page theme, Code theme, specimen fields                                |
 | Dropdown listbox              | `Dropdown`                                                                 | Mounted-hidden; fixed to the trigger while open                        |
-| Segmented control             | `system/controls.tsx` `Segmented`                                          | Reading width, Font scale, export format                               |
-| Switch                        | `system/controls.tsx` `Switch`                                             | Specimen; configuration contract                                       |
+| Segmented control             | `controls.ts` `segmentedView`                                              | Reading width, Font scale, export format                               |
+| Switch                        | `controls.ts` `switchView`                                                 | Specimen; configuration contract                                       |
 | Progress bar                  | `styles.css` `.mdv-progress`, specimen                                     | Export contract                                                        |
-| Scrim                         | `system/chrome.tsx` `Sheet`                                                | Export sheet only                                                      |
-| Banner                        | `system/chrome.tsx` `Banner`                                               | Warning (reconnect), error (failure), success (export)                 |
-| Document frame                | `app.tsx` `.preview-document`                                              | Session width, centred                                                 |
+| Scrim                         | `view/export.ts` `sheetView`                                               | Export sheet only                                                      |
+| Banner                        | `controls.ts` `bannerLandmark`                                             | Warning (reconnect), error (failure), success (export)                 |
+| Document frame                | `view/page.ts` `.preview-document`                                         | Session width, centred                                                 |
 | Document body                 | `styles.css` `.preview-body`                                               | Session size, 48rem column                                             |
 | Rendered `h1`                 | `hast.tsx` `renderedTag`                                                   | Demoted to `h2`                                                        |
 | Prose `h2`–`h6`               | `styles.css`                                                               | Reading scale, 1.5em/0.5em rhythm                                      |
 | Paragraphs, lists, task lists | `styles.css`                                                               | Markers, 0.25em item gap                                               |
 | Blockquote                    | `styles.css`                                                               | 4px rule, muted, 1rem inset                                            |
-| Table                         | `styles.css`, `blocks.tsx`                                                 | Hairlines, surface head, copy control                                  |
+| Table                         | `styles.css`, `view/blocks.ts`                                             | Hairlines, surface head, copy control                                  |
 | Code fence                    | `styles.css` `.shiki`, Shiki sheets                                        | Theme tokens, optional line numbers                                    |
-| Copy affordances              | `blocks.tsx` `ActionCluster`, `system/controls.tsx` `IconButton`           | Secondary chip, stroke glyph, 44px target                              |
-| Outline rail                  | `system/toc.tsx` `TableOfContents`, `outline.ts`                           | Leading gutter card, expanded at rest, hidden < 72rem                  |
-| Outline row                   | `system/toc.tsx`                                                           | 44px, tick + label, accent-tinted active row                           |
+| Copy affordances              | `view/actions.ts` `actionCluster`, `controls.ts` `iconButton`              | Secondary chip, stroke glyph, 44px target                              |
+| Outline rail                  | `view/outline.ts` `railView`                                               | Leading gutter card, expanded at rest, hidden < 72rem                  |
+| Outline row                   | `view/outline.ts`                                                          | 44px, tick + label, accent-tinted active row                           |
 | Diagram region                | `diagram/region.tsx`, `styles.css`                                         | Pending skeleton, full drawing, forced-colours rules                   |
 | Image placeholder             | `placeholder.ts`, `styles.css`                                             | Dashed box with the resolved path                                      |
 | Math                          | KaTeX stylesheet                                                           | No custom chrome                                                       |
 | Mention chip                  | `packages/core/src/mention/assemble.ts`, `styles.css` `.mdv-mention-chip`  | Tinted text from `--color-accent`, no background, raw token as `title` |
 | Custom emoji span             | `packages/core/src/mention/assemble.ts`, `styles.css` `.mdv-mention-emoji` | Generated-origin marker around `:name:`; inherits the prose colour     |
 | Links                         | `hast.tsx`                                                                 | External `rel`, editor intent attribute                                |
-| Front matter                  | `blocks.tsx`                                                               | Hidden, never rendered                                                 |
+| Front matter                  | `view/blocks.ts`                                                           | Hidden, never rendered                                                 |
 
 Removed by this system: the slim `header.tsx`, the floating `sidebar.tsx` card, the rail and its
 morph, and every daisyUI component class in the chrome (`btn`, `select`, `join`, `card`, `swap`).
@@ -639,38 +639,38 @@ Still owed, and a violation is a bug:
 
 What the gate proves today:
 
-| Rule                                                                  | Proof                                                               |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Palette pairs meet 4.5:1 text, 3:1 focus                              | `src/client/palette.test.ts`                                        |
-| One palette file, two project themes, every token                     | `src/client/daisyui.test.ts`                                        |
-| No colour literal outside the palette                                 | `src/client/styles.test.ts`, `palette.test.ts`                      |
-| Role aliases only; one `:root`; no second palette                     | `src/client/styles.test.ts`                                         |
-| Type, space, radius, and duration values come from the scales         | `src/client/design-system.test.ts`                                  |
-| No `transition: all`; every duration uses a token                     | `src/client/design-system.test.ts`                                  |
-| Motion is opt-in or explicitly off under reduced motion               | `src/client/design-system.test.ts`                                  |
-| One focus ring painted from the focus token                           | `src/client/design-system.test.ts`                                  |
-| Every system glyph declares the 24 grid and paints no fill            | `src/client/design-system.test.ts`                                  |
-| The hit-target token is at least 44px                                 | `src/client/design-system.test.ts`                                  |
-| Controls use the system primitives, never daisyUI components          | `src/client/design-system.test.ts`, `blocks.test.tsx`               |
-| Control names, aria state, group labelling                            | `src/client/system/controls.test.tsx`                               |
-| Toolbar landmark, one live region, sheet semantics                    | `src/client/system/chrome.test.tsx`                                 |
-| App shell: one h1, two groups, inspector states, inert sheet          | `src/client/app.test.tsx`                                           |
-| Inspector state and storage                                           | `src/client/inspector-state.test.ts`                                |
-| One `h1` in a live page; the tab names the document                   | `e2e-a11y/design-system.spec.ts`                                    |
-| Skip link lands in the document; controls keep a 44px region          | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip) |
-| Sheet: inert toolbar, scroll lock, mounted closed sheet               | `src/client/app.test.tsx`, `e2e-a11y/export-sheet.spec.ts`          |
-| The panel floats; nothing behind it moves                             | `e2e-a11y/design-system.spec.ts`                                    |
-| Sheet modal at every width; Escape, Close, and the scrim return focus | `e2e-a11y/export-sheet.spec.ts`                                     |
-| A wide block is a labelled tab stop; the arrows scroll it             | `e2e-a11y/a11y.spec.ts`                                             |
-| The stop goes back when the block fits again                          | `e2e-a11y/a11y.spec.ts`                                             |
-| A wide table prints every column, wrapped                             | `e2e-a11y/export-comparison.spec.ts`                                |
-| Specimen scale and column                                             | `e2e-a11y/design-system.spec.ts`                                    |
-| Labels are sentence case; icon hit regions stay 44px and apart        | `e2e-a11y/design-system.spec.ts`                                    |
-| Fence edge and table alignment                                        | `e2e-a11y/design-system.spec.ts`                                    |
-| The code-theme background stays with the theme                        | `src/client/styles.test.ts`                                         |
-| A pressed toggle keeps a shape cue, forced colours included           | `e2e-a11y/design-system.spec.ts`                                    |
-| Outline rail: jump, active row, 44px rows, leading gutter             | `e2e-a11y/design-system.spec.ts`                                    |
-| Axe, focus rings, contrast, typography hierarchy                      | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`   |
+| Rule                                                                  | Proof                                                                   |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Palette pairs meet 4.5:1 text, 3:1 focus                              | `src/client/palette.test.ts`                                            |
+| One palette file, two project themes, every token                     | `src/client/daisyui.test.ts`                                            |
+| No colour literal outside the palette                                 | `src/client/styles.test.ts`, `palette.test.ts`                          |
+| Role aliases only; one `:root`; no second palette                     | `src/client/styles.test.ts`                                             |
+| Type, space, radius, and duration values come from the scales         | `src/client/design-system.test.ts`                                      |
+| No `transition: all`; every duration uses a token                     | `src/client/design-system.test.ts`                                      |
+| Motion is opt-in or explicitly off under reduced motion               | `src/client/design-system.test.ts`                                      |
+| One focus ring painted from the focus token                           | `src/client/design-system.test.ts`                                      |
+| Every system glyph declares the 24 grid and paints no fill            | `src/client/design-system.test.ts`                                      |
+| The hit-target token is at least 44px                                 | `src/client/design-system.test.ts`                                      |
+| Controls use the system primitives, never daisyUI components          | `src/client/design-system.test.ts`, `blocks.test.tsx`                   |
+| Control names, aria state, group labelling                            | `src/client/controls.test.ts`                                           |
+| Toolbar landmark, one live region, sheet semantics                    | `src/client/view/toolbar.test.ts`, `src/client/regions/regions.test.ts` |
+| App shell: one h1, two groups, inspector states, inert sheet          | `src/client/app.test.tsx`                                               |
+| Inspector state and storage                                           | `src/client/inspector-state.test.ts`                                    |
+| One `h1` in a live page; the tab names the document                   | `e2e-a11y/design-system.spec.ts`                                        |
+| Skip link lands in the document; controls keep a 44px region          | `e2e-a11y/design-system.spec.ts` (toolbar, segment, dropdown, chip)     |
+| Sheet: inert toolbar, scroll lock, mounted closed sheet               | `src/client/app.test.tsx`, `e2e-a11y/export-sheet.spec.ts`              |
+| The panel floats; nothing behind it moves                             | `e2e-a11y/design-system.spec.ts`                                        |
+| Sheet modal at every width; Escape, Close, and the scrim return focus | `e2e-a11y/export-sheet.spec.ts`                                         |
+| A wide block is a labelled tab stop; the arrows scroll it             | `e2e-a11y/a11y.spec.ts`                                                 |
+| The stop goes back when the block fits again                          | `e2e-a11y/a11y.spec.ts`                                                 |
+| A wide table prints every column, wrapped                             | `e2e-a11y/export-comparison.spec.ts`                                    |
+| Specimen scale and column                                             | `e2e-a11y/design-system.spec.ts`                                        |
+| Labels are sentence case; icon hit regions stay 44px and apart        | `e2e-a11y/design-system.spec.ts`                                        |
+| Fence edge and table alignment                                        | `e2e-a11y/design-system.spec.ts`                                        |
+| The code-theme background stays with the theme                        | `src/client/styles.test.ts`                                             |
+| A pressed toggle keeps a shape cue, forced colours included           | `e2e-a11y/design-system.spec.ts`                                        |
+| Outline rail: jump, active row, 44px rows, leading gutter             | `e2e-a11y/design-system.spec.ts`                                        |
+| Axe, focus rings, contrast, typography hierarchy                      | `e2e-a11y/a11y.spec.ts`, `contrast.spec.ts`, `typography.spec.ts`       |
 
 `bun run check:design` runs the static rules alone; `bun run check` runs them with everything else.
 

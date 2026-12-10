@@ -6,16 +6,29 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The page is the effect-ui port. Its client subtree is `packages/app/src/client/`, its entry is
+  `src/client/index.html`, one Vite build emits it, and its browser suite is `check:page`.
+
+### Removed
+
+- The React client: `src/client/*.tsx` and its tests, the `/ws` transport, `socket.ts`'s client,
+  `e2e/`, `playwright.config.ts`, `bench/browser-baseline.json` and `bench:browser`, and the React
+  packages from the catalog.
+- The experiment's decision machinery: `bench/{mapping,hotspot,calibration,rule,promotion,engine,verdict,report,comparability,arm-address,runs}.ts`
+  and their tests, `docs/effect-ui/{mapping,mapping-v2}.md`, and the `check:mapping`, `verdict:arms`
+  and `calibration:report` commands.
+- `check:a11y:port` and its swap script, `preview:effect`, `--arm`, and the ported page's dev gate.
+
 ### Added
 
-- An effect-ui calibration harness: a pinned fixture with a provenance digest, a fail-closed scope
-  register, a replay driver, metric collectors, a two-condition schedule with one browser context per
-  window, a hotspot selector, the pre-registered win rule, and a calibration report. The React arm's
-  p95 bench and its stored baseline are untouched, and no CI job is added.
-- `measure:arms`, `verdict:arms`, `calibration:report` and `check:mapping` commands, documented in the
-  README and `AGENTS.md`.
-- The committed calibration record and the register under `docs/effect-ui/`, plus a post-implementation
-  cleanup checklist for the experiment's decision machinery.
+- A regression bench for the page: a pinned fixture with a provenance digest, a replay driver, metric
+  collectors and a one-condition schedule with one browser context per window. It is not part of
+  `bun run check` and adds no CI job.
+- `measure:arms`, documented in the README and `AGENTS.md`.
+- The committed records under `docs/effect-ui/`, plus the cleanup checklist for the experiment's
+  decision machinery.
 
 ## [0.4.3] - 2026-12-05
 
