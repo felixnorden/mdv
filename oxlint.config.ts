@@ -27,6 +27,41 @@ import { defineConfig } from "oxlint";
 // `@effect/language-service` plugin in `tsconfig.json` runs the same rules
 // through `tsc` with its own severity table, so the editor and
 // `bun run check:types` agree with the gate.
+// The native set, one rule at a time, for a path that runs outside any Effect
+// runtime. A path with no runtime has no Effect API to migrate to, and listing
+// the 29 rules at each such path would drift from the preset.
+const effectNativeOff = {
+  "effecttsgo/abort-controller-in-effect": "off",
+  "effecttsgo/async-function": "off",
+  "effecttsgo/crypto-random-uuid": "off",
+  "effecttsgo/crypto-random-uuid-in-effect": "off",
+  "effecttsgo/extends-native-error": "off",
+  "effecttsgo/global-console": "off",
+  "effecttsgo/global-console-in-effect": "off",
+  "effecttsgo/global-date": "off",
+  "effecttsgo/global-date-in-effect": "off",
+  "effecttsgo/global-fetch": "off",
+  "effecttsgo/global-fetch-in-effect": "off",
+  "effecttsgo/global-json": "off",
+  "effecttsgo/global-json-in-effect": "off",
+  "effecttsgo/global-random": "off",
+  "effecttsgo/global-random-in-effect": "off",
+  "effecttsgo/global-timers": "off",
+  "effecttsgo/global-timers-in-effect": "off",
+  "effecttsgo/instance-of-schema": "off",
+  "effecttsgo/new-promise": "off",
+  "effecttsgo/node-builtin-import": "off",
+  "effecttsgo/prefer-effect-array": "off",
+  "effecttsgo/prefer-effect-number": "off",
+  "effecttsgo/prefer-effect-record": "off",
+  "effecttsgo/prefer-effect-string": "off",
+  "effecttsgo/process-env": "off",
+  "effecttsgo/process-env-in-effect": "off",
+  "effecttsgo/promise-all-in-effect": "off",
+  "effecttsgo/promise-race-in-effect": "off",
+  "effecttsgo/schema-sync": "off",
+} as const;
+
 export default defineConfig({
   extends: [style, correctness, antipattern, effectNative, recommended],
   jsPlugins: ["./oxlint-plugins/effect-conventions.ts"],
@@ -73,7 +108,13 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["packages/app/e2e-a11y/**"],
+      // The measurement harness writes the page's own hooks (`__arms`,
+      // `__gesture`, `__frames`), which carry the double underscore on purpose.
+      files: [
+        "packages/app/e2e-a11y/**",
+        "packages/app/e2e-arms/**",
+        "packages/app/e2e-harness/**",
+      ],
       rules: { "eslint/no-underscore-dangle": "off" },
     },
     {
@@ -100,12 +141,16 @@ export default defineConfig({
     {
       // Tests build malformed payloads on purpose and drive pages one step at a
       // time. A cast is the fixture; an await in a loop is the browser API.
+      // `e2e-arms` and `e2e-harness` are the measurement harness beside the
+      // suites: it casts the page's probes and steps through windows in order.
       files: [
         "**/*.test.ts",
         "**/*.test.tsx",
         "**/*.spec.ts",
         "packages/app/e2e/**",
         "packages/app/e2e-a11y/**",
+        "packages/app/e2e-arms/**",
+        "packages/app/e2e-harness/**",
       ],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
@@ -114,9 +159,101 @@ export default defineConfig({
       },
     },
     {
-      // Scripts read subprocess output and poll processes in order.
-      files: ["scripts/**", "packages/app/scripts/**", "packages/editor/tests/**"],
+      // The CLI prints its result: the destination, the address, the version and
+      // the rendered body are the command's output, not diagnostics. The
+      // session's own log goes through `log-sink.ts` and never through this.
+      files: ["packages/app/src/main.ts", "packages/app/src/bench.ts"],
       rules: {
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-console-in-effect": "off",
+      },
+    },
+    {
+      // Tests read fixtures, hash them and find the tool they run. A test's
+      // `node:fs`, `JSON.parse` and `process.env` are the fixture, not a
+      // boundary the app owns.
+      files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+      rules: {
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-json": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/node-builtin-import": "off",
+        "effecttsgo/process-env": "off",
+      },
+    },
+    {
+      // JSON where it is the format on the line, not a value crossing a
+      // boundary: a script literal the export embeds, a message's text, and the
+      // Lua and JSON source the editor generator emits. A Schema codec here
+      // would re-encode the same string and throw where this substitutes `nil`.
+      files: [
+        "packages/core/src/export/readiness.ts",
+        "packages/core/src/export/shell-scripts.ts",
+        "packages/core/src/config/validate.ts",
+        "packages/core/src/config/declaration.ts",
+        "packages/core/src/export/options.ts",
+        "packages/app/src/appearance-seed.ts",
+        "packages/app/src/client/boot-snippet.ts",
+        "packages/editor/src/render-config.ts",
+        "packages/editor/src/render-codecs.ts",
+      ],
+      rules: { "effecttsgo/global-json": "off" },
+    },
+    {
+      // The measurement harness and the browser suites drive a page from
+      // outside it: Playwright's `new Promise`, its timers, `node:fs` for a
+      // fixture and `console` for progress. `bench.ts` and `bench/**` write a
+      // record, and `mapper-golden.ts` reads one. No Effect runtime is on any of
+      // these paths, so the native set has no API to point at.
+      files: [
+        "packages/app/e2e-arms/**",
+        "packages/app/e2e-harness/**",
+        "packages/app/e2e-a11y/**",
+        "packages/app/src/bench.ts",
+        "packages/app/src/bench/**",
+        "packages/app/src/client/mapper-golden.ts",
+      ],
+      rules: { ...effectNativeOff },
+    },
+    {
+      // The page's async and wall-clock edges: a promise for a DOM event (an
+      // import, a MutationObserver, a paint) and a timestamp read in a handler
+      // or a pure formatter. The promise stops here by design, and the clock is
+      // the browser's, not a service this path can yield from.
+      files: [
+        "packages/app/src/client/diagram/loader.ts",
+        "packages/app/src/client/diagram-watch.ts",
+        "packages/app/src/client/infrastructure.ts",
+        "packages/app/src/mention-transport.ts",
+        "packages/core/src/mention/instant.ts",
+        "packages/core/src/mention/resolver.ts",
+      ],
+      rules: {
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+      },
+    },
+    {
+      // A Playwright config reads `CI` before any test exists. It is a tool's
+      // own file, not app code, and there is no layer to read it from.
+      files: ["packages/app/playwright*.config.ts"],
+      rules: { "effecttsgo/process-env": "off" },
+    },
+    {
+      // Scripts read subprocess output, poll processes in order and print their
+      // progress: they run outside any Effect runtime, so the native set has no
+      // API to point them at. `packages/editor/tests/**` sits beside them.
+      files: [
+        "scripts/**",
+        "packages/app/scripts/**",
+        "packages/editor/tests/**",
+        "packages/editor/src/check-*.ts",
+      ],
+      rules: {
+        ...effectNativeOff,
         "typescript/no-unsafe-type-assertion": "off",
         "eslint/no-await-in-loop": "off",
         "effecttsgo/strict-boolean-expressions": "off",
