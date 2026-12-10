@@ -33,7 +33,6 @@ import {
 import { FollowLink, StartExport } from "./commands.ts";
 import { ingest } from "./ingest.ts";
 import { Shell, ShellMessage } from "./regions/shell.ts";
-import { mountSpecimen } from "./specimen.ts";
 import { supervise } from "./supervisor.ts";
 import { layerTransport, Transport, transportUrl } from "./transport.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
@@ -70,10 +69,13 @@ const pageScope = Scope.makeUnsafe();
 /**
  * The design-system page the same instruction keeps: a static review surface
  * with no document and no socket, mounted from the same container so the gate
- * and the entry are one path.
+ * and the entry are one path. It arrives as its own chunk, because the page
+ * under measurement never asks for it.
  */
 const mountSpecimenPage = (target: HTMLElement): void => {
-  mountSpecimen(target).pipe(Scope.provide(pageScope), Effect.runFork);
+  void import("./specimen.ts").then(({ mountSpecimen }) => {
+    mountSpecimen(target).pipe(Scope.provide(pageScope), Effect.runFork);
+  });
 };
 
 /**
