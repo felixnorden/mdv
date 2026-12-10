@@ -1,3 +1,5 @@
+import { DateTime, Option } from "effect";
+
 import type { InstantStyle } from "./adapters.ts";
 
 /** Wall-clock time has exactly one owner inside the render: this formatter. */
@@ -8,18 +10,23 @@ export const formatInstant = (input: {
   /** The batch's one clock reading, in milliseconds. */
   readonly nowMillis: number;
 }): string => {
+  const at = DateTime.make(input.instant * 1000);
+  if (Option.isNone(at)) {
+    throw new RangeError(
+      `a mention's instant must be a finite number, got ${String(input.instant)}`,
+    );
+  }
   if (input.style === "R") return relative(input.instant * 1000, input.nowMillis);
 
-  const date = new Date(input.instant * 1000);
-  return absolute(date, input.style);
+  return absolute(at.value, input.style);
 };
 
 /** `en-US` in UTC, so the phrase depends on the instant and the style only. */
-const absolute = (date: Date, style: Exclude<InstantStyle, "R">): string => {
+const absolute = (at: DateTime.DateTime, style: Exclude<InstantStyle, "R">): string => {
   const format = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...PARTS[style] });
   // Some ICU builds separate the day period with a narrow no-break space; the
   // phrase is pinned with a plain space.
-  return format.format(date).replaceAll(/[\u00a0\u202f]/gu, " ");
+  return DateTime.formatIntl(at, format).replaceAll(/[\u00a0\u202f]/gu, " ");
 };
 
 type Parts = Intl.DateTimeFormatOptions;

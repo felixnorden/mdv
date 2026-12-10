@@ -1,5 +1,5 @@
 import type { MentionLookupRequest, MentionLookupResponse, MentionTransport } from "@mdv/core";
-import { Config, Effect, Option, Result, Schema } from "effect";
+import { Clock, Config, Effect, Option, Result, Schema } from "effect";
 
 /** One process-wide flag: a document's network event is visible once, never per frame. */
 let noticed = false;
@@ -21,14 +21,31 @@ const debugLine = (
   request: MentionLookupRequest,
   detail: string,
   debug: boolean,
-  started?: number,
+  elapsedMs?: number,
 ): void => {
   if (!debug) return;
-  const elapsed = started === undefined ? "" : ` (${String(Date.now() - started)} ms)`;
+  const elapsed = elapsedMs === undefined ? "" : ` (${String(Math.round(elapsedMs))} ms)`;
   process.stderr.write(
     `mdv mentions: ${request.url} count=${String(request.count)} -> ${detail}${elapsed}\n`,
   );
 };
+
+/**
+ * The same line with the duration the runtime's clock measured. A caller inside
+ * an effect yields this instead of reading the wall clock, so a test's clock
+ * decides the duration.
+ */
+const debugElapsed = (
+  request: MentionLookupRequest,
+  detail: string,
+  debug: boolean,
+  started: number,
+): Effect.Effect<void> =>
+  debug
+    ? Clock.currentTimeMillis.pipe(
+        Effect.map((now) => debugLine(request, detail, true, now - started)),
+      )
+    : Effect.void;
 
 const redact = (request: MentionLookupRequest, text: string): string => {
   const authorization = Object.entries(request.headers).find(
@@ -55,13 +72,13 @@ const statusResponse = (
   response: Response,
   body: string,
   debug: boolean,
-  started: number,
+  elapsedMs: number,
 ): Option.Option<MentionLookupResponse> => {
   if (response.status === 429) {
     const retryAfter = response.headers.get("retry-after");
     const retry = retryAfter === null ? "" : ` retry-after=${retryAfter}`;
     const bodyNote = body === "" ? "" : ` ${excerpt(request, body)}`;
-    debugLine(request, `429 rate limited${retry}${bodyNote}`, debug, started);
+    debugLine(request, `429 rate limited${retry}${bodyNote}`, debug, elapsedMs);
     return Option.some({ _tag: "rateLimited" });
   }
   if (response.status === 401 || response.status === 403) {
@@ -69,7 +86,7 @@ const statusResponse = (
       request,
       `${String(response.status)} rejected ${excerpt(request, body)}`,
       debug,
-      started,
+      elapsedMs,
     );
     return Option.some({ _tag: "rejected" });
   }
@@ -78,7 +95,7 @@ const statusResponse = (
       request,
       `${String(response.status)} failed ${excerpt(request, body)}`,
       debug,
-      started,
+      elapsedMs,
     );
     return Option.some({ _tag: "failed" });
   }
@@ -92,14 +109,14 @@ const answerResponse = (
   request: MentionLookupRequest,
   body: string,
   debug: boolean,
-  started: number,
+  elapsedMs: number,
 ): MentionLookupResponse => {
   const payload = decodePayload(body);
   if (Result.isFailure(payload)) {
-    debugLine(request, `200 invalid JSON ${excerpt(request, body)}`, debug, started);
+    debugLine(request, `200 invalid JSON ${excerpt(request, body)}`, debug, elapsedMs);
     return { _tag: "failed" };
   }
-  debugLine(request, `200 answer ${excerpt(request, body)}`, debug, started);
+  debugLine(request, `200 answer ${excerpt(request, body)}`, debug, elapsedMs);
   return { _tag: "answer", payload: payload.success };
 };
 
@@ -109,30 +126,33 @@ const send = (
 ): Effect.Effect<MentionLookupResponse> =>
   Effect.suspend(() => {
     notice(request);
-    // The debug duration is read from the same wall clock `debugLine` prints, so
-    // the two never mix a live clock with a test one.
-    const started = Date.now();
     return Effect.gen(function* () {
       const debug = (yield* Config.String(DEBUG_ENV).pipe(Config.withDefault(""))) === "1";
+      const started = yield* Clock.currentTimeMillis;
+      const elapsed = Clock.currentTimeMillis.pipe(Effect.map((now) => now - started));
       debugLine(request, "request", debug);
       const response = yield* Effect.tryPromise({
         try: () => fetchImpl(request.url, { headers: request.headers }),
-        catch: (error) => {
-          debugLine(request, `lookup error: ${messageOf(error)}`, debug, started);
-          return { _tag: "failed" as const };
-        },
-      });
+        catch: (error) => ({ message: messageOf(error) }),
+      }).pipe(
+        Effect.tapError((failure) =>
+          debugElapsed(request, `lookup error: ${failure.message}`, debug, started),
+        ),
+      );
       const body = yield* Effect.tryPromise({
         try: () => response.text(),
-        catch: (error) => {
-          debugLine(request, `body read error: ${messageOf(error)}`, debug, started);
-          return "unreadable-body" as const;
-        },
-      }).pipe(Effect.orElseSucceed(() => ""));
+        catch: (error) => ({ message: messageOf(error) }),
+      }).pipe(
+        Effect.tapError((failure) =>
+          debugElapsed(request, `body read error: ${failure.message}`, debug, started),
+        ),
+        Effect.orElseSucceed(() => ""),
+      );
 
-      const status = statusResponse(request, response, body, debug, started);
+      const elapsedMs = yield* elapsed;
+      const status = statusResponse(request, response, body, debug, elapsedMs);
       if (Option.isSome(status)) return status.value;
-      return answerResponse(request, body, debug, started);
+      return answerResponse(request, body, debug, elapsedMs);
     }).pipe(Effect.orElseSucceed(() => ({ _tag: "failed" as const })));
   });
 

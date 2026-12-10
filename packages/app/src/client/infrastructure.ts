@@ -203,8 +203,10 @@ export const portChromeOf = (stored: ChromeState): "none" | "settings" | "issues
  */
 let pendingAnchor: ScrollAnchor | null = null;
 let syncState = idleSync;
+/** Milliseconds after our own scroll during which a scroll event is ours. */
+const QUIET_MILLIS = 600;
+/** Read from the monotonic clock: a wall-clock jump must not open the window. */
 let quietUntil = 0;
-
 /** The reading surface the anchor and the cursor both measure. */
 const readingSurface = (): HTMLElement | null =>
   document.querySelector<HTMLElement>(".preview-body");
@@ -214,7 +216,7 @@ export const installScrollWatching = (): void => {
   window.addEventListener(
     "scroll",
     () => {
-      if (Date.now() < quietUntil) return;
+      if (performance.now() < quietUntil) return;
       syncState = handScroll(syncState);
     },
     { passive: true },
@@ -282,7 +284,7 @@ export const placeCursorHere = (input: {
   syncState = noteCursor(syncState, input.seq);
   if (result === null) return;
   // Our own scroll events must not look like a hand scroll.
-  quietUntil = Date.now() + 600;
+  quietUntil = performance.now() + QUIET_MILLIS;
   window.scrollTo({ top: result.top, behavior: result.behavior });
 };
 

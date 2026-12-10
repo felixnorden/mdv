@@ -150,7 +150,13 @@ export class MentionResolver extends Context.Service<
   }): Layer.Layer<MentionResolver> =>
     Layer.unwrap(
       Effect.gen(function* () {
-        const now = options.now ?? (() => Date.now());
+        const pinnedNow = options.now;
+        /**
+         * The runtime's clock, unless the caller pinned one. The seam stays a
+         * plain function, so a test's `now: () => NOW` reads as it always did.
+         */
+        const readNow = (): Effect.Effect<number> =>
+          pinnedNow === undefined ? Clock.currentTimeMillis : Effect.sync(pinnedNow);
         const budget = options.budgetMillis ?? FANOUT_BUDGET_MS;
         const transport = options.transport;
         // The token is read once per batch and before any cache read, so a chip
@@ -174,7 +180,8 @@ export class MentionResolver extends Context.Service<
                 : adapter.mapResponse(key, { _tag: "answer", payload: roles }),
             );
           }
-          if (isOfflineKind(key.kind)) return Effect.succeed(offlineOutcome(key, now()));
+          if (isOfflineKind(key.kind))
+            return readNow().pipe(Effect.map((millis) => offlineOutcome(key, millis)));
 
           const credential = state.credential;
           if (credential === null) return Effect.succeed(unresolved("credentials_missing"));
@@ -266,7 +273,7 @@ export class MentionResolver extends Context.Service<
         });
 
         const resolve: MentionResolve = Effect.fnUntraced(function* (batch) {
-          const nowMillis = now();
+          const nowMillis = yield* readNow();
           const answers = new Map<number, MentionOutcome>();
           const lookupIndexes: number[] = [];
 

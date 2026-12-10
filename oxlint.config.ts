@@ -218,23 +218,15 @@ export default defineConfig({
       rules: { ...effectNativeOff },
     },
     {
-      // The page's async and wall-clock edges: a promise for a DOM event (an
-      // import, a MutationObserver, a paint) and a timestamp read in a handler
-      // or a pure formatter. The promise stops here by design, and the clock is
-      // the browser's, not a service this path can yield from.
+      // The page's promise edge: a promise for a DOM event (an import, a
+      // MutationObserver, a paint). The promise stops here by design, and a DOM
+      // callback cannot yield from a service.
       files: [
         "packages/app/src/client/diagram/loader.ts",
         "packages/app/src/client/diagram-watch.ts",
         "packages/app/src/client/infrastructure.ts",
-        "packages/app/src/mention-transport.ts",
-        "packages/core/src/mention/instant.ts",
-        "packages/core/src/mention/resolver.ts",
       ],
-      rules: {
-        "effecttsgo/new-promise": "off",
-        "effecttsgo/global-date": "off",
-        "effecttsgo/global-date-in-effect": "off",
-      },
+      rules: { "effecttsgo/new-promise": "off" },
     },
     {
       // A Playwright config reads `CI` before any test exists. It is a tool's
