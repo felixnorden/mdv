@@ -455,6 +455,7 @@ const resolveNodes = (
 const defaultFetch: FetchRemoteImage = (url) =>
   Effect.tryPromise({
     try: async () => {
+      // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- the seam's default: a caller that owns an HttpClient replaces it, and the export job takes the seam
       const response = await fetch(url);
       if (!response.ok) return null;
       return {

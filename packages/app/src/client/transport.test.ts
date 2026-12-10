@@ -157,7 +157,7 @@ describe("the transport's members", () => {
 
 describe("the typed mismatch", () => {
   it("is the page's own error, not a generic transport failure", () => {
-    const mismatch = new PageVersionMismatch({ clientVersion: 2, serverVersion: 1 });
+    const mismatch = PageVersionMismatch.make({ clientVersion: 2, serverVersion: 1 });
     expect(mismatch.message).toBe("protocol version mismatch: client 2, server 1");
   });
 });
@@ -216,10 +216,10 @@ describe("the export's cancel", () => {
         // rather than for a wall-clock delay, so load cannot interrupt the
         // consumer before the exporter has started.
         const started = yield* Deferred.make<void>();
-        const handlers = pageRpcHandlers({
+        const lazyHandlers = pageRpcHandlers({
           ...deps,
           pageExport: Effect.succeed({
-            request: () => Effect.andThen(Deferred.succeed(started, undefined), Effect.never),
+            request: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
             cancel: () =>
               Effect.sync(() => {
                 cancelled = true;
@@ -227,7 +227,7 @@ describe("the export's cancel", () => {
           }),
         });
 
-        const fiber = yield* handlers
+        const fiber = yield* lazyHandlers
           .exportDocument({ format: "pdf", codeThemeLight: null, codeThemeDark: null })
           .pipe(Stream.runDrain, Effect.forkScoped);
         yield* Deferred.await(started);

@@ -153,14 +153,13 @@ export class PreviewSession extends Context.Service<
 
         // One worker: the live pass never overlaps itself, and the version guard
         // drops a result the next save already replaced.
-        yield* Effect.forkScoped(
-          Stream.runForEach(Stream.fromQueue(refineQueue), (job) =>
-            refine(job.source, job.version),
-          ),
+        yield* Stream.fromQueue(refineQueue).pipe(
+          Stream.runForEach((job) => refine(job.source, job.version)),
+          Effect.forkScoped,
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(deps.events, (event) =>
+        yield* deps.events.pipe(
+          Stream.runForEach((event) =>
             Match.value(event).pipe(
               Match.tag("readError", (failure) =>
                 Queue.offer(
@@ -171,14 +170,14 @@ export class PreviewSession extends Context.Service<
               Match.tag("source", (snapshot) => handleSnapshot(snapshot.snapshot)),
               Match.exhaustive,
             ),
-          ).pipe(
-            Effect.catch((error) =>
-              Queue.offer(
-                output,
-                ErrorMessageSchema.make({ stage: "watch", message: error.message }),
-              ),
+          ),
+          Effect.catch((error) =>
+            Queue.offer(
+              output,
+              ErrorMessageSchema.make({ stage: "watch", message: error.message }),
             ),
           ),
+          Effect.forkScoped,
         );
 
         const currentSnapshot: Effect.Effect<ServerMessage | null> = Effect.gen(function* () {

@@ -99,7 +99,7 @@ const textOf = (element: Element): string =>
   element.children.map((child) => (child.type === "text" ? child.value : "")).join("");
 
 /** The POSIX path service as a value: classification is a pure function of it. */
-const paths = Effect.runSync(Effect.provide(Path.Path, Path.layer));
+const paths = Effect.runSync(Path.Path.pipe(Effect.provide(Path.layer)));
 
 const stage = (
   nodes: readonly ElementContent[],

@@ -1,7 +1,7 @@
 // @effect-diagnostics globalJsonInEffect:off
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Deferred, Effect, Exit, FileSystem, Path, Queue, Schema, Scope } from "effect";
+import { Deferred, Effect, Exit, FileSystem, Path, Queue, Result, Schema, Scope } from "effect";
 
 export class CdpError extends Schema.TaggedError<CdpError, { readonly brand: unique symbol }>()(
   "CdpError",
@@ -49,6 +49,17 @@ type Reply = {
   readonly error?: { readonly message?: string };
 };
 
+/** The socket's frame, as it arrives: JSON text, decoded where it is read. */
+const ReplyJson = Schema.fromJsonString(
+  Schema.Struct({
+    id: Schema.optionalKey(Schema.Finite),
+    result: Schema.optionalKey(Schema.Unknown),
+    error: Schema.optionalKey(Schema.Struct({ message: Schema.optionalKey(Schema.String) })),
+  }),
+);
+
+const decodeReply = Schema.decodeUnknownResult(ReplyJson);
+
 /**
  * One debugging socket with Bun's global WebSocket. Requests carry a numeric
  * id; a reply with that id settles the waiting deferred. The listener runs in
@@ -70,12 +81,9 @@ export const connectCdp = Effect.fnUntraced(function* (
   });
   yield* Effect.sync(() => {
     socket.addEventListener("message", (event: MessageEvent) => {
-      try {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the reply is decoded by the poller.
-        Queue.offerUnsafe(queue, JSON.parse(String(event.data)) as Reply);
-      } catch {
-        // A frame that is not JSON is not a reply; the poll will time out.
-      }
+      const reply = decodeReply(String(event.data));
+      // A frame that is not a reply is not a reply; the poll will time out.
+      if (Result.isSuccess(reply)) Queue.offerUnsafe(queue, reply.success);
     });
   });
 

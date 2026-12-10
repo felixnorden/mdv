@@ -30,8 +30,8 @@ const snapshot = (seq: number, title: string): ServerMessage => ({
 
 /** The transport's own failure, as the client reports a closed socket. */
 const dropped = (): RpcClientError =>
-  new RpcClientError({
-    reason: new RpcClientDefect({ cause: new Error("the socket dropped"), message: "dropped" }),
+  RpcClientError.make({
+    reason: RpcClientDefect.make({ cause: new Error("the socket dropped"), message: "dropped" }),
   });
 
 type Harness = {
@@ -124,7 +124,7 @@ describe("the document supervisor", () => {
 
   it("says the mismatch once and subscribes no more", async () => {
     const seen = harness(() =>
-      Stream.fail(new PageVersionMismatch({ clientVersion: 2, serverVersion: 1 })),
+      Stream.fail(PageVersionMismatch.make({ clientVersion: 2, serverVersion: 1 })),
     );
 
     await Effect.runPromise(observe(seen.run, 30));

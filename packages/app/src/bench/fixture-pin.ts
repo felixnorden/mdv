@@ -4,7 +4,7 @@
 // implementation of "the fixture has not moved".
 import { createHash } from "node:crypto";
 
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 
 export type Provenance = {
   readonly origin: string;
@@ -57,14 +57,11 @@ export const verifyPin = (input: {
   return Result.succeed({ digest: computed });
 };
 
-export class PinMismatch extends Error {
-  readonly refusal: PinRefusal;
-  constructor(refusal: PinRefusal) {
-    super(`fixture pin refused: ${refusal.reason}: ${refusal.detail}`);
-    this.name = "PinMismatch";
-    this.refusal = refusal;
-  }
-}
+/** A pin the run refuses: the tag keeps it distinct in a failure channel. */
+export class PinMismatch extends Schema.TaggedError<
+  PinMismatch,
+  { readonly brand: unique symbol }
+>()("PinMismatch", { message: Schema.String }) {}
 
 /**
  * The run-start guard: verify the pin before a browser context exists, so a
@@ -81,6 +78,9 @@ export const prepareFixture = async <Context>(input: {
     provenance: input.provenance,
     ...(input.digest === undefined ? {} : { digest: input.digest }),
   });
-  if (Result.isFailure(verdict)) throw new PinMismatch(verdict.failure);
+  if (Result.isFailure(verdict))
+    throw PinMismatch.make({
+      message: `fixture pin refused: ${verdict.failure.reason}: ${verdict.failure.detail}`,
+    });
   return input.newContext();
 };

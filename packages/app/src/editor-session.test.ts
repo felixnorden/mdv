@@ -30,6 +30,7 @@ import {
   Cause,
   Context,
   Deferred,
+  Clock,
   Effect,
   Fiber,
   Layer,
@@ -456,7 +457,9 @@ describe("runEditorSession", () => {
 
   it.effect("writes one bind line with an epoch timestamp and no address", () =>
     Effect.gen(function* () {
-      const before = Date.now();
+      // The bind line's epoch is the runtime's clock, so the test reads the same
+      // clock instead of the wall clock the runtime may not be using.
+      const before = yield* Clock.currentTimeMillis;
       const run = yield* runSession({ chunks: [[encodeFrame(documentOf("# hello\n"))]] });
 
       const bind = run.lines.find((line) => line.startsWith("bind "));

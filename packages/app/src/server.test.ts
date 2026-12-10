@@ -298,7 +298,7 @@ const takeFrames = <E>(
   count: number,
 ): Promise<ReadonlyArray<ServerMessage>> =>
   Effect.runPromise(
-    Stream.runCollect(stream.pipe(Stream.take(count))).pipe(Effect.provide(testPlatform)),
+    stream.pipe(Stream.take(count), Stream.runCollect, Effect.provide(testPlatform)),
   );
 
 describe("pageRpcHandlers", () => {
@@ -319,9 +319,9 @@ describe("pageRpcHandlers", () => {
   it("document refuses a protocol the server does not speak", async () => {
     const handlers = pageRpcHandlers(rpcDeps());
     const exit = await Effect.runPromiseExit(
-      Stream.runCollect(handlers.document({ protocolVersion: PROTOCOL_VERSION + 1 })).pipe(
-        Effect.provide(testPlatform),
-      ),
+      handlers
+        .document({ protocolVersion: PROTOCOL_VERSION + 1 })
+        .pipe(Stream.runCollect, Effect.provide(testPlatform)),
     );
 
     expect(Exit.isFailure(exit)).toBe(true);
@@ -364,7 +364,7 @@ describe("pageRpcHandlers", () => {
     expect(opened).toEqual(["./notes.md"]);
 
     const rejecting = rpcDeps({
-      link: (href) => Effect.fail(new LinkRejected({ href })),
+      link: (href) => Effect.fail(LinkRejected.make({ href })),
     });
     const exit = await Effect.runPromiseExit(
       pageRpcHandlers(rejecting)
@@ -373,7 +373,10 @@ describe("pageRpcHandlers", () => {
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
-      const found = Option.getOrNull(Option.map(Exit.findErrorOption(exit), (error) => error));
+      const found = Exit.findErrorOption(exit).pipe(
+        Option.map((error) => error),
+        Option.getOrNull,
+      );
       expect(found).toBeInstanceOf(LinkRejected);
     }
   });

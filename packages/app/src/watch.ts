@@ -50,6 +50,7 @@ export const saveEventsOf = (
 export const watchDirectory = (
   dir: string,
 ): Stream.Stream<SaveEvent, WatchError, FileSystem.FileSystem> =>
-  Stream.unwrap(
-    Effect.map(FileSystem.FileSystem, (fileSystem) => saveEventsOf(fileSystem.watch(dir), dir)),
+  FileSystem.FileSystem.pipe(
+    Effect.map((fileSystem) => saveEventsOf(fileSystem.watch(dir), dir)),
+    Stream.unwrap,
   );

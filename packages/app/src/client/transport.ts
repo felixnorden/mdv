@@ -73,7 +73,7 @@ export const retrySchedule = Schedule.exponential(Duration.millis(250)).pipe(
 
 /** The page's one client, as a service so two layers can share it. */
 class PageClientService extends Context.Service<PageClientService, PageClient>()(
-  "mdv/PageClient",
+  "@mdv/preview/client/transport/PageClientService",
 ) {}
 
 /** The page's transport, one method per member. */
@@ -89,7 +89,7 @@ export class Transport extends Context.Service<
     readonly followLink: (input: FollowInput) => Effect.Effect<void, LinkRejected | RpcClientError>;
     readonly edges: TransportEdges;
   }
->()("mdv/Transport") {}
+>()("@mdv/preview/client/transport") {}
 
 /**
  * The two edges, as writes only the transport makes: a connect starts a new
@@ -141,7 +141,7 @@ export class ExportRun extends Context.Service<
   {
     readonly start: (input: ExportInput) => Effect.Effect<void>;
   }
->()("mdv/ExportRun") {}
+>()("@mdv/preview/client/transport/ExportRun") {}
 
 /** The page's socket address: the same scheme rule the shared client applies. */
 export const transportUrl = (): string => {
@@ -211,12 +211,12 @@ export const layerTransport = (options: {
 
   const transport = Layer.effect(
     Transport,
-    Effect.map(PageClientService, (page) => transportOf(page, { registry: options.registry })),
+    PageClientService.pipe(Effect.map((page) => transportOf(page, { registry: options.registry }))),
   );
 
   const exportRun = Layer.effect(
     ExportRun,
-    Effect.map(PageClientService, (page) => exportRunOf(page, options.read)),
+    PageClientService.pipe(Effect.map((page) => exportRunOf(page, options.read))),
   );
 
   return Layer.merge(transport, exportRun).pipe(Layer.provide(client));

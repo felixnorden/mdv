@@ -28,10 +28,13 @@ afterEach(() => {
 
 const outcome = (root: string, urlPath: string, prefix = "/local/") =>
   Effect.runPromise(
-    Effect.match(resolveAsset(root, urlPath, prefix), {
-      onFailure: (error) => ({ ok: false as const, error }),
-      onSuccess: (path) => ({ ok: true as const, path }),
-    }).pipe(Effect.provide(testPlatform)),
+    resolveAsset(root, urlPath, prefix).pipe(
+      Effect.match({
+        onFailure: (error) => ({ ok: false as const, error }),
+        onSuccess: (path) => ({ ok: true as const, path }),
+      }),
+      Effect.provide(testPlatform),
+    ),
   );
 
 /** A file system whose real path is scripted, so the escape test sees the double. */
@@ -88,19 +91,17 @@ describe("resolveAsset", () => {
 
   it("rejects an escape the platform's real path reports", async () => {
     const result = await Effect.runPromise(
-      Effect.match(
-        resolveAsset("/root", "/local/a.md").pipe(
-          Effect.provide([
-            scriptedRealPath((path) =>
-              Effect.succeed(path === "/root" ? "/root" : "/elsewhere/secret.md"),
-            ),
-            NodePath.layer,
-          ]),
-        ),
-        {
+      resolveAsset("/root", "/local/a.md").pipe(
+        Effect.provide([
+          scriptedRealPath((path) =>
+            Effect.succeed(path === "/root" ? "/root" : "/elsewhere/secret.md"),
+          ),
+          NodePath.layer,
+        ]),
+        Effect.match({
           onFailure: (error) => ({ ok: false as const, error }),
           onSuccess: (path) => ({ ok: true as const, path }),
-        },
+        }),
       ),
     );
 
@@ -112,25 +113,23 @@ describe("resolveAsset", () => {
 
   it("answers 404 with reason missing when the platform reports NotFound", async () => {
     const result = await Effect.runPromise(
-      Effect.match(
-        resolveAsset("/root", "/local/a.md").pipe(
-          Effect.provide([
-            scriptedRealPath(() =>
-              Effect.fail(
-                PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "FileSystem",
-                  method: "realPath",
-                }),
-              ),
+      resolveAsset("/root", "/local/a.md").pipe(
+        Effect.provide([
+          scriptedRealPath(() =>
+            Effect.fail(
+              PlatformError.systemError({
+                _tag: "NotFound",
+                module: "FileSystem",
+                method: "realPath",
+              }),
             ),
-            NodePath.layer,
-          ]),
-        ),
-        {
+          ),
+          NodePath.layer,
+        ]),
+        Effect.match({
           onFailure: (error) => ({ ok: false as const, error }),
           onSuccess: (path) => ({ ok: true as const, path }),
-        },
+        }),
       ),
     );
 

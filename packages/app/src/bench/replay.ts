@@ -1,5 +1,6 @@
 // The replay seam: envelopes are captured from the real server once and replayed
 // at the transport layer, so the page carries no test scaffolding.
+import { Schema } from "effect";
 
 /** One whole server envelope, as the page's `/rpc` route writes it. */
 export type EnvelopeCapture = {
@@ -8,12 +9,11 @@ export type EnvelopeCapture = {
   readonly envelopes: readonly string[];
 };
 
-export class CaptureMismatch extends Error {
-  constructor(detail: string) {
-    super(`capture refused: ${detail}`);
-    this.name = "CaptureMismatch";
-  }
-}
+/** A capture that cannot be replayed: the tag keeps it distinct in a failure channel. */
+export class CaptureMismatch extends Schema.TaggedError<
+  CaptureMismatch,
+  { readonly brand: unique symbol }
+>()("CaptureMismatch", { message: Schema.String }) {}
 
 const parsedMessage = (message: string): { readonly _tag?: unknown } | null => {
   try {
@@ -26,9 +26,9 @@ const parsedMessage = (message: string): { readonly _tag?: unknown } | null => {
 
 const assertVersion = (capture: EnvelopeCapture, expectedVersion: number): void => {
   if (capture.protocolVersion !== expectedVersion) {
-    throw new CaptureMismatch(
-      `capture is protocol ${capture.protocolVersion}, runtime expects ${expectedVersion}`,
-    );
+    throw CaptureMismatch.make({
+      message: `capture is protocol ${capture.protocolVersion}, runtime expects ${expectedVersion}`,
+    });
   }
 };
 

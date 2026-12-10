@@ -161,11 +161,9 @@ export const runExportJob = Effect.fnUntraced(function* (
 
       const sourceBytes = new TextEncoder().encode(request.text).byteLength;
       const raced = yield* Effect.result(
-        Effect.raceFirst(
-          deps
-            .build({ request, sourceBytes }, enterStage)
-            .pipe(Effect.map((value) => ({ _tag: "built" as const, value }))),
-          cancel.pipe(Effect.map(() => ({ _tag: "cancelled" as const }))),
+        deps.build({ request, sourceBytes }, enterStage).pipe(
+          Effect.map((value) => ({ _tag: "built" as const, value })),
+          Effect.raceFirst(cancel.pipe(Effect.map(() => ({ _tag: "cancelled" as const })))),
         ),
       );
 

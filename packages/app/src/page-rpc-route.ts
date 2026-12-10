@@ -169,7 +169,7 @@ export const pageRpcHandlers = (deps: PageRpcDeps) =>
       Stream.unwrap(
         Effect.gen(function* () {
           if (payload.protocolVersion !== PROTOCOL_VERSION) {
-            return yield* new PageVersionMismatch({
+            return yield* PageVersionMismatch.make({
               clientVersion: payload.protocolVersion,
               serverVersion: PROTOCOL_VERSION,
             });

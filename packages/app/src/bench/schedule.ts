@@ -1,5 +1,6 @@
 // The schedule is data so it can be asserted: one condition, four repeats, one
 // context per window. The page is the only one served, so no window names an arm.
+import { Schema } from "effect";
 export const CONDITIONS = [{ name: "unthrottled", cpuRate: 1, iterations: 20 }] as const;
 
 export type Condition = (typeof CONDITIONS)[number];
@@ -20,12 +21,11 @@ export type Window = {
   readonly context: number;
 };
 
-export class WindowOverlap extends Error {
-  constructor(detail: string) {
-    super(`window lease refused: ${detail}`);
-    this.name = "WindowOverlap";
-  }
-}
+/** Two windows in one context: the tag keeps it distinct in a failure channel. */
+export class WindowOverlap extends Schema.TaggedError<
+  WindowOverlap,
+  { readonly brand: unique symbol }
+>()("WindowOverlap", { message: Schema.String }) {}
 
 /** One window at a time; a measured window only in a context of its own. */
 export class WindowLease {
@@ -37,9 +37,9 @@ export class WindowLease {
 
   openWindow(window: Window): void {
     if (this.#open !== null) {
-      throw new WindowOverlap(
-        `window ${String(this.#open.index)} (${this.#open.kind}) is still open; cannot open ${String(window.index)} (${window.kind})`,
-      );
+      throw WindowOverlap.make({
+        message: `window ${String(this.#open.index)} (${this.#open.kind}) is still open; cannot open ${String(window.index)} (${window.kind})`,
+      });
     }
     this.#open = window;
   }

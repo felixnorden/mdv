@@ -83,7 +83,7 @@ const renderWith = (
     }).pipe(
       // The render effect's own context must read the same configuration the
       // resolver does, so the provider is supplied beside the layer.
-      Effect.provide(Layer.merge(layerWith(resolver), resolver)),
+      Effect.provide(layerWith(resolver).pipe(Layer.merge(resolver))),
     ),
   );
 

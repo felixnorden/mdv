@@ -109,6 +109,8 @@ const send = (
 ): Effect.Effect<MentionLookupResponse> =>
   Effect.suspend(() => {
     notice(request);
+    // The debug duration is read from the same wall clock `debugLine` prints, so
+    // the two never mix a live clock with a test one.
     const started = Date.now();
     return Effect.gen(function* () {
       const debug = (yield* Config.String(DEBUG_ENV).pipe(Config.withDefault(""))) === "1";

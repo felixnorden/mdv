@@ -30,22 +30,22 @@ export const coalesce = <R>(
       const done = yield* Ref.make(false);
       const lastHash = yield* Ref.make<string | null>(null);
 
-      yield* Effect.forkScoped(
-        Stream.runForEach(events, () =>
+      yield* events.pipe(
+        Stream.runForEach(() =>
           Effect.gen(function* () {
             yield* Ref.update(pending, (value) => value + 1);
             yield* Queue.offer(wake, undefined);
           }),
-        ).pipe(
-          Effect.matchCauseEffect({
-            onFailure: (cause) => Queue.failCause(output, cause),
-            onSuccess: () =>
-              Effect.gen(function* () {
-                yield* Ref.set(done, true);
-                yield* Queue.offer(wake, undefined);
-              }),
-          }),
         ),
+        Effect.matchCauseEffect({
+          onFailure: (cause) => Queue.failCause(output, cause),
+          onSuccess: () =>
+            Effect.gen(function* () {
+              yield* Ref.set(done, true);
+              yield* Queue.offer(wake, undefined);
+            }),
+        }),
+        Effect.forkScoped,
       );
 
       yield* Effect.forkScoped(

@@ -253,8 +253,9 @@ export const startServer = Effect.fnUntraced(function* (
     .serve(app)
     .pipe(Effect.provideService(Scope.Scope, serveScope));
 
-  const updatesFiber = yield* Effect.forkChild(
-    Stream.runForEach(options.updates, (message) => Effect.sync(() => hub.broadcast(message))),
+  const updatesFiber = yield* options.updates.pipe(
+    Stream.runForEach((message) => Effect.sync(() => hub.broadcast(message))),
+    Effect.forkChild,
   );
 
   return {

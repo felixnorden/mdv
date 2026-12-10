@@ -31,6 +31,7 @@ import type {
 } from "@mdv/core/protocol";
 import { EMPTY_MENTION_DIAGNOSTICS, ErrorMessageSchema, diagnosticLines } from "@mdv/core/protocol";
 import {
+  Clock,
   Deferred,
   Effect,
   Equal,
@@ -510,10 +511,9 @@ export const runEditorSession = Effect.fnUntraced(function* (
     yield* pushDiagnostics();
   });
 
-  yield* Effect.forkChild(
-    Stream.runForEach(Stream.fromQueue(refineQueue), (job) =>
-      refineModel(job.text, job.options, job.generation),
-    ),
+  yield* Stream.fromQueue(refineQueue).pipe(
+    Stream.runForEach((job) => refineModel(job.text, job.options, job.generation)),
+    Effect.forkChild,
   );
 
   const onDocument = Effect.fnUntraced(function* (
@@ -538,7 +538,8 @@ export const runEditorSession = Effect.fnUntraced(function* (
 
       const handle = bound.success;
       page = handle;
-      yield* deps.sink.write(bindLine(Date.now()));
+      const boundAt = yield* Clock.currentTimeMillis;
+      yield* deps.sink.write(bindLine(boundAt));
 
       const built = yield* Effect.result(deps.ensureClient);
       if (Result.isFailure(built)) {
