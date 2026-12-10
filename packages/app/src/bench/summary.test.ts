@@ -18,12 +18,11 @@ const window = (overrides: Partial<Window>): Window => ({
   cpuRate: 1,
   repeat: 1,
   iteration: 0,
-  arm: "react",
   context: 0,
   ...overrides,
 });
 
-const run = (windows: RunDirectory["windows"], mode: "calibration" | "verdict"): RunDirectory => ({
+const run = (windows: RunDirectory["windows"]): RunDirectory => ({
   identity: {
     machine: "test",
     release: "test",
@@ -33,7 +32,6 @@ const run = (windows: RunDirectory["windows"], mode: "calibration" | "verdict"):
     fixture: "render-1mb",
     fixtureFamily: "render-1mb",
     fixtureDigest: "digest",
-    mode,
   },
   windows,
 });
@@ -41,51 +39,31 @@ const run = (windows: RunDirectory["windows"], mode: "calibration" | "verdict"):
 describe("summary", () => {
   it("discards warmups and keeps the measured sample count", () => {
     const summary = summarise(
-      run(
-        [
-          { window: window({ kind: "warmup" }), readings: [reading("patch-latency", 999)] },
-          { window: window({ iteration: 0 }), readings: [reading("patch-latency", 10)] },
-          { window: window({ iteration: 1 }), readings: [reading("patch-latency", 20)] },
-        ],
-        "calibration",
-      ),
+      run([
+        { window: window({ kind: "warmup" }), readings: [reading("patch-latency", 999)] },
+        { window: window({ iteration: 0 }), readings: [reading("patch-latency", 10)] },
+        { window: window({ iteration: 1 }), readings: [reading("patch-latency", 20)] },
+      ]),
     );
     expect(summary.counts.discarded).toBe(1);
     expect(summary.counts.measured).toBe(2);
-    expect(statOf(summary, "patch-latency", "react", "unthrottled")?.median).toBe(15);
+    expect(statOf(summary, "patch-latency", "unthrottled")?.median).toBe(15);
     expect(summary.discarded[0]?.value).toBe(999);
   });
 
-  it("stamps the mode it was given", () => {
-    const summary = summarise(run([], "calibration"));
-    expect(summary.mode).toBe("calibration");
+  it("computes MAD over one page's samples", () => {
+    const summary = summarise(
+      run([
+        { window: window({ iteration: 0 }), readings: [reading("scroll-p95", 10)] },
+        { window: window({ iteration: 1 }), readings: [reading("scroll-p95", 10)] },
+        { window: window({ iteration: 2 }), readings: [reading("scroll-p95", 50)] },
+      ]),
+    );
+    expect(statOf(summary, "scroll-p95", "unthrottled")?.mad).toBe(0);
   });
 
-  it("marks a metric not in the comparable set", () => {
-    const summary = summarise(
-      run(
-        [
-          { window: window({ arm: "react" }), readings: [reading("patch-latency", 10)] },
-          { window: window({ arm: "effect" }), readings: [reading("patch-latency", 20)] },
-        ],
-        "verdict",
-      ),
-      { comparable: new Set(["gesture-latency"] as const) },
-    );
-    expect(statOf(summary, "patch-latency", "effect", "unthrottled")?.comparable).toBe(false);
-  });
-
-  it("computes MAD per arm and condition", () => {
-    const summary = summarise(
-      run(
-        [
-          { window: window({ iteration: 0 }), readings: [reading("scroll-p95", 10)] },
-          { window: window({ iteration: 1 }), readings: [reading("scroll-p95", 10)] },
-          { window: window({ iteration: 2 }), readings: [reading("scroll-p95", 50)] },
-        ],
-        "calibration",
-      ),
-    );
-    expect(statOf(summary, "scroll-p95", "react", "unthrottled")?.mad).toBe(0);
+  it("returns null for a metric no window measured", () => {
+    const summary = summarise(run([{ window: window({}), readings: [reading("heap", 100)] }]));
+    expect(statOf(summary, "patch-latency", "unthrottled")).toBeNull();
   });
 });

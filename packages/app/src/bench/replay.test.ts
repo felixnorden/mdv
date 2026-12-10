@@ -4,23 +4,9 @@ import {
   answersTo,
   CaptureMismatch,
   initialEnvelopes,
-  initialFrames,
   patchEnvelopes,
-  patchFrames,
-  replayFrames,
   type EnvelopeCapture,
-  type FrameCapture,
 } from "./replay.ts";
-
-const capture: FrameCapture = {
-  protocolVersion: 1,
-  kind: "frames",
-  frames: [
-    '{"_tag":"ready","protocolVersion":1}',
-    '{"_tag":"snapshot","seq":1}',
-    '{"_tag":"patch","seq":2}',
-  ],
-};
 
 const envelopes: EnvelopeCapture = {
   protocolVersion: 1,
@@ -33,28 +19,12 @@ const envelopes: EnvelopeCapture = {
 };
 
 describe("replay", () => {
-  it("sends every captured frame in order, byte for byte", () => {
-    const sent: string[] = [];
-    replayFrames(capture, 1, { send: (frame) => sent.push(frame) });
-    expect(sent).toEqual([...capture.frames]);
-  });
-
-  it("refuses a capture from another protocol version and sends nothing", () => {
-    const sent: string[] = [];
-    expect(() => replayFrames(capture, 2, { send: (frame) => sent.push(frame) })).toThrow(
-      CaptureMismatch,
-    );
-    expect(sent).toEqual([]);
-  });
-
-  it("separates the snapshot-bearing frames from the patches", () => {
-    expect(initialFrames(capture)).toHaveLength(2);
-    expect(patchFrames(capture)).toHaveLength(1);
-    expect(patchFrames(capture)[0]).toContain('"patch"');
+  it("refuses a capture from another protocol version and opens nothing", () => {
+    expect(() => initialEnvelopes(envelopes, 2)).toThrow(CaptureMismatch);
   });
 
   it("separates the recorded envelopes by the messages their chunks carry", () => {
-    expect(initialEnvelopes(envelopes)).toEqual(envelopes.envelopes.slice(0, 2));
+    expect(initialEnvelopes(envelopes, 1)).toEqual(envelopes.envelopes.slice(0, 2));
     expect(patchEnvelopes(envelopes)).toEqual(envelopes.envelopes.slice(2));
   });
 
@@ -73,7 +43,7 @@ describe("replay", () => {
       const sent: string[] = [];
       const serve = (message: string): void => {
         for (const answer of answersTo(message)) sent.push(answer);
-        if (message.includes('"tag":"document"')) sent.push(...initialEnvelopes(envelopes));
+        if (message.includes('"tag":"document"')) sent.push(...initialEnvelopes(envelopes, 1));
       };
       for (const message of client) serve(message);
       return sent;

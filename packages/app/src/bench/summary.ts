@@ -1,11 +1,8 @@
-// One run directory is one fixture measured under one schedule. The summary is
-// what a reader re-derives the verdict from: identity, mode, samples, medians,
-// MADs, the discarded warmups and which paths are comparable.
-import type { MetricFamily } from "./mapping.ts";
-import { mad, median, type Reading } from "./collectors.ts";
-import type { Arm, ConditionName, Window } from "./schedule.ts";
-
-export type Mode = "calibration" | "verdict";
+// One run directory is one fixture measured under the schedule. The summary is
+// what a reader re-derives a regression from: identity, samples, medians, MADs
+// and the discarded warmups.
+import { mad, median, type FixtureFamily, type MetricFamily, type Reading } from "./collectors.ts";
+import type { ConditionName, Window } from "./schedule.ts";
 
 export type RunIdentity = {
   readonly machine: string;
@@ -14,9 +11,8 @@ export type RunIdentity = {
   readonly commit: string;
   readonly branch: string;
   readonly fixture: string;
-  readonly fixtureFamily: string;
+  readonly fixtureFamily: FixtureFamily;
   readonly fixtureDigest: string;
-  readonly mode: Mode;
 };
 
 export type WindowRun = {
@@ -30,29 +26,25 @@ export type RunDirectory = {
 };
 
 export type Sample = {
-  readonly arm: Arm;
   readonly condition: ConditionName;
   readonly repeat: number;
   readonly iteration: number;
-  readonly fixtureFamily: string;
+  readonly fixtureFamily: FixtureFamily;
   readonly metricFamily: MetricFamily;
   readonly value: number;
   readonly unit: "ms" | "bytes";
 };
 
 export type MetricStat = {
-  readonly fixtureFamily: string;
+  readonly fixtureFamily: FixtureFamily;
   readonly metricFamily: MetricFamily;
-  readonly arm: Arm;
   readonly condition: ConditionName;
   readonly samples: number;
   readonly median: number;
   readonly mad: number;
-  readonly comparable: boolean;
 };
 
 export type Summary = {
-  readonly mode: Mode;
   readonly identity: RunIdentity;
   readonly counts: {
     readonly windows: number;
@@ -63,18 +55,13 @@ export type Summary = {
   readonly discarded: readonly Sample[];
 };
 
-export const summarise = (
-  run: RunDirectory,
-  options: { readonly comparable?: ReadonlySet<MetricFamily> } = {},
-): Summary => {
+export const summarise = (run: RunDirectory): Summary => {
   const measured: Sample[] = [];
   const discarded: Sample[] = [];
   for (const windowRun of run.windows) {
     const { window } = windowRun;
-    if (window.arm === null) continue;
     for (const reading of windowRun.readings) {
       const sample: Sample = {
-        arm: window.arm,
         condition: window.condition,
         repeat: window.repeat,
         iteration: window.iteration,
@@ -90,7 +77,7 @@ export const summarise = (
 
   const groups = new Map<string, Sample[]>();
   for (const sample of measured) {
-    const key = `${sample.fixtureFamily}|${sample.metricFamily}|${sample.arm}|${sample.condition}`;
+    const key = `${sample.fixtureFamily}|${sample.metricFamily}|${sample.condition}`;
     const list = groups.get(key) ?? [];
     list.push(sample);
     groups.set(key, list);
@@ -103,17 +90,14 @@ export const summarise = (
     metrics.push({
       fixtureFamily: first.fixtureFamily,
       metricFamily: first.metricFamily,
-      arm: first.arm,
       condition: first.condition,
       samples: values.length,
       median: median(values),
       mad: mad(values),
-      comparable: options.comparable === undefined || options.comparable.has(first.metricFamily),
     });
   }
 
   return {
-    mode: run.identity.mode,
     identity: run.identity,
     counts: {
       windows: run.windows.length,
@@ -125,14 +109,12 @@ export const summarise = (
   };
 };
 
-/** Median and MAD for one metric, arm and condition, or null when unmeasured. */
+/** Median and MAD for one metric and condition, or null when unmeasured. */
 export const statOf = (
   summary: Summary,
   metricFamily: MetricFamily,
-  arm: Arm,
   condition: ConditionName,
 ): MetricStat | null =>
   summary.metrics.find(
-    (stat) =>
-      stat.metricFamily === metricFamily && stat.arm === arm && stat.condition === condition,
+    (stat) => stat.metricFamily === metricFamily && stat.condition === condition,
   ) ?? null;

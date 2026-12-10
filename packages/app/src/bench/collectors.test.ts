@@ -46,6 +46,13 @@ describe("collectors", () => {
     });
   });
 
+  it("makes a negative heap delta unmeasurable, not a small win", () => {
+    // The ported page released one inbound frame's text between the snapshots:
+    // −356,740 B with MAD 0 on every sample of the deciding run.
+    expect(heapDelta({ snapshot: 1400, after: 1000, collections: 2 }).deltaBytes).toBeNaN();
+    expect(heapDelta({ snapshot: 1000, after: 1000, collections: 2 }).deltaBytes).toBe(0);
+  });
+
   it("computes median, MAD and the nearest-rank percentile", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([4, 1, 2, 3])).toBe(2.5);
