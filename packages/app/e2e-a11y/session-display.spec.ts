@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startEditorPage } from "../e2e/preview-server.ts";
+import { startEditorPage } from "../e2e-harness/preview-server.ts";
 import { openPanel } from "./panel.ts";
 
 const value = (key: string, entry: unknown, source = `setup:${key}`) => ({

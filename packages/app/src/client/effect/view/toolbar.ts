@@ -3,7 +3,7 @@
 /**
  * The toolbar's trailing edge: two quick toggles, the issues trigger while
  * something did not expand, and the settings trigger. The shape, the class
- * spellings and the accessible names are today's `toolbar.tsx`, and the glyphs
+ * spellings and the accessible names are the contract's, and the glyphs
  * come from `icons.ts`.
  *
  * The export button is the page's one primary, and it exists only while the

@@ -12,7 +12,7 @@
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 test("the issues action counts, opens from the keyboard, and clears with the last reason", async ({
   page,

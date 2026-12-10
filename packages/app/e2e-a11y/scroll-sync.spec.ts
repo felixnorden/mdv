@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { startEditorPage, type EditorPage } from "../e2e/preview-server.ts";
+import { startEditorPage, type EditorPage } from "../e2e-harness/preview-server.ts";
 
 const paragraphs = 60;
 const lines = Array.from({ length: 20 }, (_, index) => 4 * index + 1);

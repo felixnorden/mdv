@@ -5,7 +5,7 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 test("keeps the declared box and the accessible name for a missing image", async ({ page }) => {
   const copy = copyFixture("fixtures/render-fidelity/images-missing.md");

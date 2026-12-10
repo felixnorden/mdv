@@ -32,7 +32,7 @@ describe("fixture pin", () => {
   it("refuses a provenance record with no origin", () => {
     const verdict = verifyPin({
       bytes: committed.bytes,
-      provenance: { ...committed.provenance, origin: undefined },
+      provenance: (({ origin: _origin, ...rest }) => rest)(committed.provenance),
     });
     expect(verdict.ok).toBe(false);
     if (verdict.ok) return;

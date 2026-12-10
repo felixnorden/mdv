@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EXPORT_FAILURE_STAGES } from "../export/build.ts";
 import { bannerSentence, failureSentence } from "./export-copy.ts";
-import { destinationLine } from "./export-sheet.tsx";
+import { destinationLine } from "./export-destination.ts";
 
 describe("export failure copy", () => {
   it("names every stage in one sentence and no sentence carries a path", () => {

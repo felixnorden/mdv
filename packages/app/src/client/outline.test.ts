@@ -1,8 +1,8 @@
 import type { BlockId, WireBlock } from "@mdv/core/protocol";
 import { describe, expect, it } from "vitest";
 
-import type { HastNode } from "./hast.tsx";
-import { activeOutlineId, outlineOf } from "./outline.ts";
+import type { HastNode } from "./hast-tree.ts";
+import { activeOutlineId, outlineOf } from "./outline-derive.ts";
 
 const block = (
   id: string,

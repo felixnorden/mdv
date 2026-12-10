@@ -503,7 +503,7 @@ export const focusSelectorHere = (selector: string): void => focusSelector(docum
 /** One measured placement, from the page's own trigger. */
 export const placeLayerHere = (trigger: string): Placement | null => placeLayer(document, trigger);
 
-/** The gap between a trigger and its list, matching `system/controls.tsx`'s `LIST_GAP`. */
+/** The gap between a trigger and its list, matching the controls' `LIST_GAP`. */
 const LIST_GAP = 4;
 
 /** One measured placement, or null while the trigger is not in the page. */
@@ -738,7 +738,7 @@ const SHEET_STOPS =
 
 /**
  * The modal sheet's own page rules, as today's page runs them: focus enters on
- * open, the document behind it stops scrolling (today's `main.tsx` effect),
+ * open, the document behind it stops scrolling (the page's own effect),
  * Escape asks its owner to dismiss (a field's own Escape keeps its meaning), Tab
  * wraps only at the two edges, and the trigger takes focus back when the sheet
  * closes. The scrim and the close control are the view's, so no listener is

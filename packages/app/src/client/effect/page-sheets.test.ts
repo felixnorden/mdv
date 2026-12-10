@@ -23,13 +23,14 @@ const sheetsOf = (entry: string): readonly string[] =>
   );
 
 describe("the page sheets", () => {
-  it("loads the same sheets in the same order as today's page", () => {
-    expect(sheetsOf("effect/main.ts")).toEqual(sheetsOf("main.tsx"));
+  it("loads the framework layer, the math sheet and the app rules, in order", () => {
+    // One page, one order: the framework layer, the math sheet the markup needs,
+    // then the app rules that alias both.
+    expect(sheetsOf("effect/main.ts")).toEqual(["daisyui.css", "katex.min.css", "styles.css"]);
   });
 
   it("carries the math sheet the markup needs", () => {
-    // Stated separately, so a shared omission fails here rather than as two
-    // equal, incomplete lists.
+    // Stated separately, so an omission fails here rather than as a shorter list.
     expect(sheetsOf("effect/main.ts")).toContain("katex.min.css");
   });
 });

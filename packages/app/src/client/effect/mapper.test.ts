@@ -1,9 +1,9 @@
 // @effect-diagnostics unstableApiUsage:off
 // effect/ui* is @stability unstable API: the mapper's fidelity is the experiment.
 /**
- * The ported mapper against the React arm's own output. React is imported here
- * as a fixture, never by the ported sources: each case renders the same hast
- * node both ways and compares the tag, the attributes and the text.
+ * The mapper against the React arm's own output, recorded before that arm was
+ * deleted: each case maps the same hast node and compares the tag, the
+ * attributes and the text with the markup React produced for it.
  */
 import { MENTION_ATTR_REASON, type BlockId } from "@mdv/core/protocol";
 import { Effect, Schema } from "effect";
@@ -19,7 +19,7 @@ import type * as View from "effect/ui/View";
 import type { HastElement, HastNode } from "../hast-tree.ts";
 import { nodeView } from "./mapper.ts";
 import { blockView } from "./view/blocks.ts";
-import { reactMarkup, tooltipMarkup } from "./mapper-cases.tsx";
+import { reactMarkup, tooltipMarkup } from "./mapper-golden.ts";
 import { markupTree, testNode, type Tree } from "./markup-token.ts";
 
 const here = path.dirname(new URL(import.meta.url).pathname);

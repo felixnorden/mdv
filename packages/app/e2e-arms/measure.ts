@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 import {
   measureGesture,
   patchMarkCount,
@@ -31,7 +31,6 @@ import { schedule } from "../src/bench/schedule.ts";
 import { summarise, type RunDirectory, type WindowRun } from "../src/bench/summary.ts";
 import { PROTOCOL_VERSION } from "@mdv/core/protocol";
 import type { EnvelopeCapture } from "../src/bench/replay.ts";
-import { pageAddress } from "../src/page-arms.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repo = resolve(here, "../../..");
@@ -277,7 +276,7 @@ export const measure = async (options: Options): Promise<readonly RunDirectory[]
       // recording is what every window replays, so it is taken once per fixture.
       const capture = await captureWindow({
         browser,
-        url: pageAddress(server.url, "effect"),
+        url: server.url,
         poke: async () => {
           appendFileSync(copy.file, "\n\nReplayed patch paragraph.\n");
         },
@@ -296,7 +295,7 @@ export const measure = async (options: Options): Promise<readonly RunDirectory[]
         fixture,
         options,
         browser,
-        url: pageAddress(server.url, "effect"),
+        url: server.url,
         identity,
         capture,
       });

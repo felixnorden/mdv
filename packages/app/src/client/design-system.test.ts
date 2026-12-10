@@ -179,16 +179,6 @@ const motionOffender = (declaration: Declaration): string | null => {
   return reduceOff.has(selector) ? null : "no reduced-motion fallback for this selector";
 };
 
-const clientTsx = (): readonly string[] => {
-  const walk = (dir: string): readonly string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) return walk(full);
-      return entry.name.endsWith(".tsx") && !entry.name.endsWith(".test.tsx") ? [full] : [];
-    });
-  return walk(clientDir);
-};
-
 /**
  * The ported arm's sources. Plain `.ts`, because its markup is a view builder
  * rather than JSX, so the walks above would read none of it.
@@ -275,22 +265,13 @@ describe("the design system's source rules", () => {
     expect(violationsOf(all, motionOffender)).toEqual([]);
   });
 
-  it("draws document controls with the system's stroke glyphs", () => {
-    const source = readFileSync(path.join(clientDir, "blocks.tsx"), "utf8");
+  it("draws document controls with the page's stroke glyphs", () => {
+    const icons = readFileSync(path.join(clientDir, "effect/view/icons.ts"), "utf8");
+    const actions = readFileSync(path.join(clientDir, "effect/view/actions.ts"), "utf8");
 
     // The icon frame owns fill="none" and stroke; a filled glyph is drift.
-    expect(source).not.toContain('fill="currentColor"');
-    expect(source).toContain('from "./system/icons.tsx"');
-  });
-
-  it("draws every system glyph on the one stroke grid", () => {
-    const systemDir = path.join(clientDir, "system");
-    const files = readdirSync(systemDir)
-      .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-      .map((name) => path.join(systemDir, name));
-
-    expect(files.length).toBeGreaterThan(3);
-    expect(glyphViolations(files)).toEqual([]);
+    expect(icons).not.toContain('fill: "currentColor"');
+    expect(actions).toContain('from "./icons.ts"');
   });
 
   it("holds the ported arm's glyphs to the same grid", () => {
@@ -319,11 +300,11 @@ describe("the design system's source rules", () => {
   });
 
   it("builds controls from the system primitives, not daisyUI components", () => {
-    const files = clientTsx();
+    const files = clientEffectSources();
+    // The page writes its classes with `attr("class", …)`, so the walk reads the
+    // built markup; an empty walk would pass without looking at anything.
     expect(files.length).toBeGreaterThan(10);
-    // The port writes its classes with `attr("class", …)`, so one walk covers
-    // both arms and nothing that passed before stops being checked.
-    expect(daisyViolations([...files, ...clientEffectSources()])).toEqual([]);
+    expect(daisyViolations(files)).toEqual([]);
   });
 
   it("reads a class written with attr, not only a JSX className", () => {

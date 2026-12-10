@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage, startPreview } from "../e2e-harness/preview-server.ts";
 
 const REM = 16;
 

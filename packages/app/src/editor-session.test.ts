@@ -95,8 +95,13 @@ const modelOf = (): DocumentModel => ({
 });
 
 const renderWithMentions =
-  (mentionsFor: (text: string) => MentionDiagnostics | undefined) => (text: string) =>
-    Effect.succeed({ ...modelOf(), mentions: mentionsFor(text) });
+  (mentionsFor: (text: string) => MentionDiagnostics | undefined) => (text: string) => {
+    const mentions = mentionsFor(text);
+    return Effect.succeed({
+      ...modelOf(),
+      ...(mentions === undefined ? {} : { mentions }),
+    });
+  };
 
 /** The last handler set the session published; a later `null` clears it. */
 const lastPublished = (published: readonly (PageExportHandlers | null)[]): PageExportHandlers => {

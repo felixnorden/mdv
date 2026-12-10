@@ -32,7 +32,7 @@ const collect = (nodes: readonly HastNode[], found: OutlineEntry[], seen: Set<st
       continue;
     }
 
-    // The document h1 is rendered as h2 (`hast.tsx`), so the rail follows the
+    // The document h1 is rendered as h2, so the rail follows the
     // rendered level: the toolbar owns the page's only h1.
     const level = Number(match[1]) === 1 ? 2 : Number(match[1]);
     const id = node.properties?.id;

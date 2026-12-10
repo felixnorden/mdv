@@ -9,7 +9,7 @@ import { appendFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 const idsOf = (page: import("@playwright/test").Page): Promise<readonly string[]> =>
   page.evaluate(() => {
@@ -29,7 +29,7 @@ test("a one-paragraph edit repaints the document and marks the patch", async ({ 
   const server = await startPreview(copy.file);
 
   try {
-    await page.goto(new URL("effect/index.html?arm=effect", server.url).href);
+    await page.goto(server.url);
     await page.waitForSelector("#preview-document [data-block-id]", { state: "attached" });
 
     const before = await idsOf(page);

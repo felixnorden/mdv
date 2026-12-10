@@ -13,7 +13,7 @@ import {
   parseColor,
 } from "../src/contrast.ts";
 import { PAGE_THEMES } from "../src/client/page-theme.ts";
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 import { chooseCodeTheme, openPanel } from "./panel.ts";
 
 const MINIMUM = 4.5;

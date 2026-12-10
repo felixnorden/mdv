@@ -2,7 +2,7 @@ import type { ExportFormat } from "./store.ts";
 
 /**
  * The destination's base name: the displayed stem plus the chosen extension.
- * It lives beside `export-sheet.tsx` rather than inside it so the ported arm
+ * It lives in its own module rather than inside a view so the page
  * names a destination with today's function and not a copy: the React sheet
  * re-exports it, and every reader of the name now reads one implementation.
  */

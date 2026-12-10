@@ -1,13 +1,15 @@
 /**
- * `check:effect` is the ported arm's own gate, and this file is what keeps it
- * *outside* the root gate until a verdict is recorded: `bun run check` must not
- * reach it, and CI must not run it. Both are read from the files that decide
- * them, so a script edit that quietly folds the ported suite into the root check
+ * `check:effect` is the page's own browser suite — the smoke run and the example
+ * sweep — and this file is what keeps it *outside* the root gate: `bun run check`
+ * must not reach it, and CI must not run it. Both are read from the files that
+ * decide them, so a script edit that quietly folds the suite into the root check
  * fails here.
  *
- * The script itself mirrors `check:a11y` — a build of both pages, then the
- * dedicated runner — because the ported build writes into the same output
- * directory and needs the React pass to have run first.
+ * `check:a11y` is the contract suite; `check:effect` is the page's own. The two
+ * ran against different pages during the experiment, and the swap script that
+ * put the React suite on the ported page (`check:a11y:port`) went with the React
+ * arm: there is one page now, so the suite that was written for the contract
+ * runs on it directly.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -28,38 +30,24 @@ const rootScripts = scriptsOf(path.join(repoRoot, "package.json"));
 const appScripts = scriptsOf(path.join(appDir, "package.json"));
 const workflow = readFileSync(path.join(repoRoot, ".github/workflows/ci.yml"), "utf8");
 
-describe("the ported arm's a11y gate", () => {
-  it("is one committed script, and the root gate never reaches it", () => {
-    expect(rootScripts["check:a11y:port"]).toBe("bun scripts/check-a11y-port.ts");
-    expect(rootScripts.check).not.toContain("check:a11y:port");
-    for (const [name, script] of Object.entries(rootScripts)) {
-      if (name === "check:a11y:port") continue;
-      expect(script, name).not.toContain("check:a11y:port");
-    }
+describe("the contract suite", () => {
+  it("runs on the page at /, with no swap script left behind", () => {
+    expect(appScripts["check:a11y"]).toBe(
+      "bun run build:client && playwright test -c playwright.a11y.config.ts",
+    );
+    expect(rootScripts["check:a11y:port"]).toBeUndefined();
+    expect(readFileSync(path.join(appDir, "playwright.a11y.config.ts"), "utf8")).toContain(
+      'testDir: "e2e-a11y"',
+    );
   });
 
-  it("adds no CI job: it measures a decision, it does not gate a merge", () => {
+  it("runs in CI, and the swap script that put it on another page does not", () => {
+    expect(workflow).toContain("bun run check:a11y");
     expect(workflow).not.toContain("check:a11y:port");
-  });
-
-  it("serves the ported page at / behind the gate's own flag", () => {
-    // The rows compare the page's address and its stored state, so the swap must
-    // keep the address clean and still satisfy the gate exactly.
-    const script = readFileSync(path.join(repoRoot, "scripts/check-a11y-port.ts"), "utf8");
-    expect(script).toContain("location.pathname + ");
-    // The flag joins the query a row asked for instead of replacing it: the
-    // specimen row navigates with `?specimen`, and a flag that overwrote the
-    // search would erase the page it named.
-    expect(script).toContain("location.pathname + location.search");
-    expect(script).toContain('location.search === "" ? "?" : "&"');
-    expect(script).toContain("DOMContentLoaded");
-    expect(script).toContain("playwright.a11y.config.ts");
-    // A run that throws must put the React page back.
-    expect(script).toContain("finally {");
   });
 });
 
-describe("the ported arm's gate", () => {
+describe("the page's own suite", () => {
   it("is its own script on both sides, so it can be run alone", () => {
     expect(appScripts["check:effect"]).toBe(
       "bun run build:client && playwright test -c playwright.effect.config.ts",
@@ -85,9 +73,9 @@ describe("the ported arm's gate", () => {
     expect(workflow).not.toContain("check:effect");
   });
 
-  it("runs the ported specs, the smoke run and the examples among them", () => {
-    // The runner's directory is the ported one, and both report-only specs live
-    // there: the axe smoke and the two-arm comparison over every example file.
+  it("runs the page's specs, the smoke run and the examples among them", () => {
+    // The runner's directory is the page's, and both report-only specs live
+    // there: the axe smoke and the sweep over every example file.
     const config = readFileSync(path.join(appDir, "playwright.effect.config.ts"), "utf8");
     expect(config).toContain('testDir: "e2e-effect"');
     expect(readFileSync(path.join(appDir, "e2e-effect/smoke.spec.ts"), "utf8")).toContain(

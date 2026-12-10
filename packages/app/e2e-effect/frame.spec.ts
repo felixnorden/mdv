@@ -7,14 +7,14 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 test("the ported page paints the frame and the replayed document", async ({ page }) => {
   const copy = copyFixture("fixtures/kitchen-sink.md");
   const server = await startPreview(copy.file);
 
   try {
-    await page.goto(new URL("effect/index.html?arm=effect", server.url).href);
+    await page.goto(server.url);
     await page.waitForSelector(".preview-shell");
 
     // The frame's identities, both of them: the shell the styles key on and the

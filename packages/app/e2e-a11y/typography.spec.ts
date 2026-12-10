@@ -8,7 +8,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 const TYPOGRAPHY = "fixtures/render-fidelity/typography.md";
 const AXE_FIXTURES = [

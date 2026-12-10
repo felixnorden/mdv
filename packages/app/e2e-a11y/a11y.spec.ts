@@ -6,7 +6,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 import { AXE_TAGS } from "./axe-tags.ts";
 import { openPanel, PANEL_TOGGLE } from "./panel.ts";
 

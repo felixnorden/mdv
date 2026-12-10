@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startEditorPage, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage, startPreview } from "../e2e-harness/preview-server.ts";
 import { exportFixture } from "./export-helpers.ts";
 
 const clientBuild = fileURLToPath(new URL("../dist/client", import.meta.url));

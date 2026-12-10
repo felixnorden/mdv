@@ -6,7 +6,7 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 test("math renders with a clean console and no remote request", async ({ page }) => {
   const copy = copyFixture("fixtures/render-fidelity/math.md");

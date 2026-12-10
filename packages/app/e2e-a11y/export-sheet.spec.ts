@@ -12,7 +12,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startEditorPage, startPreview } from "../e2e/preview-server.ts";
+import { startEditorPage, startPreview } from "../e2e-harness/preview-server.ts";
 import { openPanel } from "./panel.ts";
 
 const sourceText = "# Export\n\nOne paragraph with a [link](https://example.com/).\n";

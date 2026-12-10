@@ -2,9 +2,8 @@
 // effect/ui/html is @stability unstable API: the port draws its own glyphs here.
 /**
  * The system's glyphs for the ported arm: the same stroke frame and the same
- * shapes as `system/icons.tsx`, expressed as view builders. `chrome.test.ts`
- * compares every glyph against React's own markup, so a drift is a test
- * failure rather than a second drawing.
+ * shapes the system draws, expressed as view builders. `design-system.test.ts`
+ * walks these files, so a glyph off the stroke grid is a test failure.
  */
 import type { Html } from "effect/ui/html";
 

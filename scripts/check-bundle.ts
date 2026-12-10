@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 /**
- * PF-7's initial-chunk guard, now per entry: one build with the app's real
- * config, each entry closure's gzip figure, and a failure that names the
- * offending chunk and module rather than guessing from minified text.
+ * PF-7's initial-chunk guard: one build with the app's real config, the entry
+ * closure's gzip figure, and a failure that names the offending chunk and module
+ * rather than guessing from minified text.
  *
- * The React figure keeps its tolerance. The ported arm is held to the React
- * figure times the growth guard, and its closure must carry no React module.
- * A changed React closure fails before any re-record: `--record` rewrites
- * `bench/entry-closures.json`, so the change is a decision in the diff.
+ * The page is held to its recorded figure plus a tolerance, and its closure must
+ * carry no React module and no test module. A changed closure fails before any
+ * re-record: `--record` rewrites `bench/entry-closures.json`, so the change is a
+ * decision in the diff.
  *
  * Deliberately outside `check`: it builds. CI runs it after the existing build
  * step. Usage: `bun run check:bundle` and `bun run check:bundle -- --record`.
@@ -24,8 +24,7 @@ import { build } from "vite";
 import {
   closureChanged,
   closureKb,
-  GROWTH_GUARD,
-  INITIAL_JS_KB,
+  closureMatches,
   offendersOf,
   perEntryVerdict,
   REACT_MODULE,
@@ -75,46 +74,26 @@ const reportPlugin = {
   },
 };
 
-// Two passes into one temp directory: the React page with its own config and
-// the ported page with its own, exactly as `bun run build` does. One pass with
-// two inputs hoists shared modules into a chunk both pages fetch, which inflates
-// the React page's initial bytes without a React change.
-for (const config of ["vite.config.ts", "vite.effect.config.ts"]) {
-  await build({
-    configFile: path.join(appDir, config),
-    logLevel: "silent",
-    build: { outDir, emptyOutDir: false },
-    plugins: [reportPlugin],
-  });
-}
+await build({
+  configFile: path.join(appDir, "vite.config.ts"),
+  logLevel: "silent",
+  build: { outDir, emptyOutDir: false },
+  plugins: [reportPlugin],
+});
 
 try {
   const report = readBundle(chunks);
 
   const recorded: RecordedEntries = record
     ? Object.fromEntries(
-        report.entries.map((entry) => {
-          const key = entry.key;
-          const kb = closureKb(report, entry);
-          return [
-            key,
-            // The ported entry records its closure as data, for the budget audit.
-            // Only the React closure is a guard: the port adds modules by plan.
-            key === "effect"
-              ? {
-                  arm: "effect",
-                  recordedKb: kb,
-                  growthFactor: GROWTH_GUARD,
-                  modules: entry.modules,
-                }
-              : {
-                  arm: "react",
-                  recordedKb: INITIAL_JS_KB,
-                  toleranceKb: TOLERANCE_KB,
-                  modules: entry.modules,
-                },
-          ];
-        }),
+        report.entries.map((entry) => [
+          entry.key,
+          {
+            recordedKb: closureKb(report, entry),
+            toleranceKb: TOLERANCE_KB,
+            modules: entry.modules,
+          },
+        ]),
       )
     : (JSON.parse(readFileSync(recordPath, "utf8")) as RecordedEntries);
 
@@ -122,14 +101,13 @@ try {
 
   for (const figure of verdict.figures) {
     console.log(
-      `${figure.arm} (${figure.key}): ${figure.measuredKb.toFixed(1)} KB gzip (limit ${figure.limitKb.toFixed(1)}, recorded ${recorded[figure.key]?.recordedKb.toFixed(1)})`,
+      `${figure.key} (${figure.entry}): ${figure.measuredKb.toFixed(1)} KB gzip (limit ${figure.limitKb.toFixed(1)}, recorded ${recorded[figure.key]?.recordedKb.toFixed(1)})`,
     );
   }
 
-  const ported = report.entries.find((entry) => entry.key === "effect");
-  const reactInPorted = (ported?.modules ?? []).filter((module) => REACT_MODULE.test(module));
-  if (ported !== undefined && reactInPorted.length > 0) {
-    console.error(`React is reachable from the ported entry:\n${reactInPorted.join("\n")}`);
+  const reactInPage = closureMatches(report, REACT_MODULE);
+  if (reactInPage.length > 0) {
+    console.error(`React is reachable from the entry:\n${reactInPage.join("\n")}`);
     process.exitCode = 1;
   }
 
@@ -147,10 +125,10 @@ try {
 
   const change = closureChanged(report, recorded);
   if (record && change.changed) {
-    console.log(`react closure moved: +${change.added.length} -${change.removed.length}`);
+    console.log(`closure moved: +${change.added.length} -${change.removed.length}`);
   } else if (change.changed) {
     console.error(
-      `the React closure changed; re-record with --record after checking why:\n${[
+      `the closure changed; re-record with --record after checking why:\n${[
         ...change.added.map((module) => `+ ${module}`),
         ...change.removed.map((module) => `- ${module}`),
       ].join("\n")}`,

@@ -10,9 +10,9 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { startPreview } from "../e2e/preview-server.ts";
+import { startPreview } from "../e2e-harness/preview-server.ts";
 
-const specimenUrl = (base: string): string => new URL("effect/index.html?specimen", base).href;
+const specimenUrl = (base: string): string => new URL("?specimen", base).href;
 
 test("the specimen mounts on its own address and names itself in the tab", async ({ page }) => {
   const server = await startPreview("fixtures/kitchen-sink.md");

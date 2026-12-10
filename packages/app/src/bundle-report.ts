@@ -5,13 +5,11 @@ import { gzipSync } from "node:zlib";
  * PF-7's initial-chunk guard, as a pure report. The script builds; this module
  * decides. The renderer's weight lives only in chunks fetched after paint.
  *
- * 114.5 KB is the measured initial closure after the mention diagnostics
- * surfaces: the issues card, its count badge, and the hover tooltip. The
- * 111.4 KB figure predates them; before that, 108.8 KB was measured after the
- * page stopped importing the core barrel, and 103.0 KB predated the editor and
- * design surfaces.
+ * The page's own recorded figure lives in `bench/entry-closures.json`, written
+ * by `check:bundle --record`; a key that the record does not name has no budget.
  */
-export const INITIAL_JS_KB = 114.5;
+
+/** How far past the recorded figure the page may drift before the guard fails. */
 export const TOLERANCE_KB = 2;
 
 /** A module that belongs to the renderer, its parser, or the diagram sanitiser. */
@@ -19,9 +17,9 @@ const RENDERER =
   /node_modules\/(?:pele|parse5|hast-util-from-html|hast-util-sanitize|hast-util-to-html)\//u;
 
 /**
- * A test file or its runner. Either entry is shipped to a browser, so a test
- * module that reaches an entry closure is weight the page pays for and a seam
- * the build should have cut.
+ * A test file or its runner. The entry is shipped to a browser, so a test module
+ * that reaches its closure is weight the page pays for and a seam the build
+ * should have cut.
  */
 const TEST_MODULE =
   /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[cm]?[jt]sx?|__snapshots__\/|e2e\/|e2e-a11y\/|e2e-effect\/|e2e-arms\/)|node_modules\/(?:vitest|@effect\/vitest|@playwright\/test|playwright)\//u;
@@ -119,7 +117,7 @@ export const closureMatches = (report: BundleReport, pattern: RegExp): readonly 
       .map((module) => `${entry.entry}: ${module}`),
   );
 
-/** React in the ported entry's closure is the one thing the split must prevent. */
+/** React in the page's closure is a page that has not finished moving. */
 export const REACT_MODULE = /node_modules\/(?:react|react-dom)\//u;
 
 /** A module, not a byte count: the offending chunk and the offending module. */
@@ -131,7 +129,7 @@ export const offendersOf = (report: BundleReport): readonly string[] =>
       .map((module) => `${name}: ${module}`);
   });
 
-/** Every test module either entry ships, as `entry: module`. */
+/** Every test module an entry ships, as `entry: module`. */
 export const testModulesOf = (report: BundleReport): readonly string[] =>
   report.entries.flatMap((entry) =>
     entry.modules
@@ -146,28 +144,21 @@ export type Verdict = { readonly ok: true } | { readonly ok: false; readonly rea
 
 export const budgetVerdict = (input: {
   readonly measuredKb: number;
-  readonly recordedKb?: number;
+  readonly recordedKb: number;
   readonly toleranceKb?: number;
 }): Verdict => {
-  const recorded = input.recordedKb ?? INITIAL_JS_KB;
   const tolerance = input.toleranceKb ?? TOLERANCE_KB;
-  return input.measuredKb <= recorded + tolerance
+  return input.measuredKb <= input.recordedKb + tolerance
     ? { ok: true }
-    : { ok: false, reason: "initial chunk grew" };
+    : { ok: false, reason: "the entry grew past its budget" };
 };
 
-/** The ported arm may grow this much over the React figure, and no more. */
-export const GROWTH_GUARD = 1.15;
-
-/** A recorded budget for one page entry, keyed by the vite html input name. */
+/** A recorded budget for the page entry, keyed by the vite html input name. */
 export type RecordedEntry = {
-  readonly arm: "react" | "effect";
   /** The figure measured when the entry was recorded. */
   readonly recordedKb: number;
-  /** React compares against its figure plus a tolerance; effect ignores this. */
+  /** How far past that figure the guard tolerates. */
   readonly toleranceKb?: number;
-  /** Effect compares against the React figure times this guard. */
-  readonly growthFactor?: number;
   /** The closure recorded with the figure; a changed set fails before a re-record. */
   readonly modules?: readonly string[];
 };
@@ -176,7 +167,6 @@ export type RecordedEntries = Readonly<Record<string, RecordedEntry>>;
 
 export type EntryFigure = {
   readonly key: string;
-  readonly arm: "react" | "effect";
   readonly entry: string;
   readonly measuredKb: number;
   readonly limitKb: number;
@@ -201,12 +191,11 @@ export const closureKb = (report: BundleReport, entry: EntryClosure): number => 
 };
 
 /**
- * Each entry is budgeted on its own: React against its recorded figure plus the
- * tolerance, the ported arm against the React figure times the growth guard. A
- * missing entry fails rather than passing by omission.
+ * Each recorded entry is budgeted on its own: the measured closure against the
+ * recorded figure plus the tolerance. A missing entry fails rather than passing
+ * by omission.
  */
 export const perEntryVerdict = (report: BundleReport, recorded: RecordedEntries): EntryVerdict => {
-  const react = Object.values(recorded).find((entry) => entry.arm === "react");
   const figures: EntryFigure[] = [];
   let reason: string | null = null;
 
@@ -218,16 +207,12 @@ export const perEntryVerdict = (report: BundleReport, recorded: RecordedEntries)
     }
 
     const measuredKb = closureKb(report, closure);
-    const limitKb =
-      budget.arm === "effect" && react !== undefined
-        ? react.recordedKb * (budget.growthFactor ?? GROWTH_GUARD)
-        : budget.recordedKb + (budget.toleranceKb ?? TOLERANCE_KB);
+    const limitKb = budget.recordedKb + (budget.toleranceKb ?? TOLERANCE_KB);
     const within = measuredKb <= limitKb;
     if (!within && reason === null) reason = `${key}: grew past ${limitKb.toFixed(1)} KB`;
 
     figures.push({
       key,
-      arm: budget.arm,
       entry: closure.entry,
       measuredKb,
       limitKb,
@@ -245,9 +230,9 @@ export type ClosureChange = {
   readonly removed: readonly string[];
 };
 
-/** A changed React closure is a decision, not a tolerance: name what moved. */
+/** A changed closure is a decision, not a tolerance: name what moved. */
 export const closureChanged = (report: BundleReport, recorded: RecordedEntries): ClosureChange => {
-  const [key, budget] = Object.entries(recorded).find(([, entry]) => entry.arm === "react") ?? [];
+  const [key, budget] = Object.entries(recorded)[0] ?? [];
   if (key === undefined || budget?.modules === undefined) {
     return { changed: false, added: [], removed: [] };
   }

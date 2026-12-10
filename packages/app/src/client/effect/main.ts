@@ -2,11 +2,8 @@
 // @effect-diagnostics strictEffectProvide:off
 // effect/reactivity is @stability unstable API: the page owns one AtomRegistry.
 /**
- * The ported arm's entry. It is built into production and mounts only when the
- * dev gate is open, so a wrong address paints nothing and says why.
- *
- * This is the arm's only entrypoint, so it is the only place that runs an
- * Effect program and the only place a layer would ever be provided: the frame
+ * The page's entry. It is the only entrypoint, so it is the only place that runs
+ * an Effect program and the only place a layer would ever be provided: the frame
  * needs none beyond the browser host `BrowserHost.mountEffect` builds from the
  * container's own document.
  */
@@ -21,7 +18,6 @@ import { sheetLinks } from "../session.ts";
 import { installImageFallback, installScrollableBlocks } from "../controls.ts";
 import { writeChrome, writeCode, writeLineNumbers, writeSlots, writeView } from "./atoms.ts";
 import { bootOf, environmentOf } from "./environment.ts";
-import { bootPorted, specimenRequested } from "./gate.ts";
 import {
   byId,
   installPageContentActions,
@@ -54,10 +50,16 @@ declare global {
 const container = byId(document, "effect-root");
 const notice = byId(document, "effect-notice");
 
-/** The gate's message, with the notice element bound once. */
+/** The notice element, bound once. */
 const announce = (text: string): void => {
   showNotice(notice, text);
 };
+
+/** The design-system page's own flag, not the page. */
+const SPECIMEN_PARAM = "specimen";
+
+const specimenRequested = (): boolean =>
+  new URLSearchParams(window.location.search).has(SPECIMEN_PARAM);
 
 /**
  * The mount's Scope is the page's, so the tree stays mounted: a mount that
@@ -68,9 +70,8 @@ const pageScope = Scope.makeUnsafe();
 
 /**
  * The design-system page the same instruction keeps: a static review surface
- * with no document and no socket, mounted from the same container so the gate
- * and the entry are one path. It arrives as its own chunk, because the page
- * under measurement never asks for it.
+ * with no document and no socket, mounted from the same container. It arrives as
+ * its own chunk, because the page itself never asks for it.
  */
 const mountSpecimenPage = (target: HTMLElement): void => {
   void import("./specimen.ts").then(({ mountSpecimen }) => {
@@ -176,16 +177,9 @@ const mountPage = (target: HTMLElement): void => {
 };
 
 if (container === null) {
-  announce("the ported page has no #effect-root");
-} else if (specimenRequested(window.location)) {
-  // The design-system page is a review surface, not the experiment: today's
-  // page serves it at this address with no flag, so the ported build does too.
+  announce("the page has no #effect-root");
+} else if (specimenRequested()) {
   mountSpecimenPage(container);
 } else {
-  bootPorted({
-    location: window.location,
-    container,
-    mount: mountPage,
-    notice: announce,
-  });
+  mountPage(container);
 }

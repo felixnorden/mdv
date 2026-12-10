@@ -18,7 +18,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { copyFixture, startEditorPage } from "../e2e/preview-server.ts";
+import { copyFixture, startEditorPage } from "../e2e-harness/preview-server.ts";
 import { AXE_TAGS } from "../e2e-a11y/axe-tags.ts";
 
 type Scan = {
@@ -60,7 +60,7 @@ test("the ported page reports no axe violation over the registered tags", async 
   const server = await startEditorPage({ document: { path: file, text } });
 
   try {
-    await page.goto(new URL("effect/index.html?arm=effect", server.url).href);
+    await page.goto(server.url);
     await page.waitForSelector("[data-block-id]");
     await settle(page);
 

@@ -488,12 +488,12 @@ describe("theme styles", () => {
     const files = componentFiles();
 
     for (const file of [
-      "diagram/region.tsx",
       "diagram/sanitize.ts",
       "diagram/engine.ts",
       "diagram/loader.ts",
       "diagram/state.ts",
-      "blocks.tsx",
+      "effect/view/blocks.ts",
+      "effect/main.ts",
     ]) {
       expect(files, file).toContain(file);
     }

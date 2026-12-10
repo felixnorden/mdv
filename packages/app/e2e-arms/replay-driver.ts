@@ -10,7 +10,6 @@ import {
   patchEnvelopes,
   type EnvelopeCapture,
 } from "../src/bench/replay.ts";
-import { GATE_NOTICE } from "../src/client/effect/gate.ts";
 import { installCollectors } from "./browser-collectors.ts";
 
 export type WindowSession = {
@@ -26,7 +25,7 @@ const RPC_PATH = /\/rpc$/u;
 
 /**
  * The page an address opens, proven before a reading is taken: it paints its own
- * root and carries no gate notice. A wrong address stops the run here.
+ * root. A wrong address stops the run here.
  */
 const assertPage = async (page: Page): Promise<void> => {
   await page.waitForFunction(
@@ -38,8 +37,6 @@ const assertPage = async (page: Page): Promise<void> => {
     undefined,
     { timeout: 30_000 },
   );
-  const notice = await page.locator("#effect-notice").textContent();
-  if ((notice ?? "").includes(GATE_NOTICE)) throw new Error("the window loaded the gate");
   const painted = await page.locator("#effect-root > *").count();
   if (painted === 0) throw new Error("the window painted nothing");
 };

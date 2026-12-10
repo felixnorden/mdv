@@ -8,7 +8,6 @@ import {
   normaliseModule,
   perEntryVerdict,
   REACT_MODULE,
-  INITIAL_JS_KB,
   offendersOf,
   readBundle,
   testModulesOf,
@@ -151,7 +150,6 @@ describe("gzipKb", () => {
 
 describe("budgetVerdict", () => {
   it("fails above the recorded figure plus the tolerance", () => {
-    expect(INITIAL_JS_KB).toBeGreaterThan(0);
     expect(TOLERANCE_KB).toBe(2);
 
     expect(budgetVerdict({ measuredKb: 97.4, recordedKb: 95.4, toleranceKb: 2 })).toEqual({
@@ -159,7 +157,7 @@ describe("budgetVerdict", () => {
     });
     expect(budgetVerdict({ measuredKb: 97.5, recordedKb: 95.4, toleranceKb: 2 })).toEqual({
       ok: false,
-      reason: "initial chunk grew",
+      reason: "the entry grew past its budget",
     });
   });
 });
@@ -172,56 +170,41 @@ const twoEntries = (reactModules: readonly string[], effectModules: readonly str
 
 const recorded = {
   index: {
-    arm: "react" as const,
     recordedKb: 114.5,
     toleranceKb: 2,
     modules: ["src/client/app.tsx"],
   },
-  effect: { arm: "effect" as const, recordedKb: 1.2, growthFactor: 1.15 },
 };
 
 describe("closureMatches", () => {
-  it("finds no React module in the ported entry's closure", () => {
+  it("names the entry that still carries React", () => {
     const report = twoEntries(["node_modules/react/index.js"], ["src/client/effect/main.ts"]);
 
     expect(closureMatches(report, REACT_MODULE)).toEqual([
       "index-a.js: node_modules/react/index.js",
     ]);
-    const ported = report.entries.find((entry) => entry.entry === "effect-b.js");
-    expect(ported?.modules.some((module) => REACT_MODULE.test(module))).toBe(false);
+    const page = report.entries.find((entry) => entry.entry === "effect-b.js");
+    expect(page?.modules.some((module) => REACT_MODULE.test(module))).toBe(false);
   });
 });
 
 describe("perEntryVerdict", () => {
-  it("budgets both entries on their own figures", () => {
+  it("budgets the entry against its recorded figure plus the tolerance", () => {
     const verdict = perEntryVerdict(twoEntries(["src/client/app.tsx"]), recorded);
 
     expect(verdict.ok).toBe(true);
-    expect(verdict.figures.map((figure) => figure.arm)).toEqual(["react", "effect"]);
-    const [react, effect] = verdict.figures;
-    expect(react?.limitKb).toBe(116.5);
-    expect(effect?.limitKb).toBeCloseTo(131.675, 2);
-  });
-
-  it("fails the ported arm above the growth guard", () => {
-    const over = { ...recorded, effect: { ...recorded.effect, growthFactor: 0.0001 } };
-    const verdict = perEntryVerdict(
-      twoEntries(["src/client/app.tsx"], ["src/client/effect/main.ts"]),
-      over,
-    );
-
-    expect(verdict.ok).toBe(false);
-    expect(verdict.reason).toContain("effect");
+    expect(verdict.figures.map((figure) => figure.key)).toEqual(["index"]);
+    expect(verdict.figures[0]?.limitKb).toBe(116.5);
   });
 
   it("fails an entry the build does not have", () => {
     const verdict = perEntryVerdict(
-      readBundle([chunk({ fileName: "index-a.js", isEntry: true })]),
+      readBundle([chunk({ fileName: "other.js", isEntry: true, name: "other" })]),
       recorded,
     );
 
     expect(verdict.ok).toBe(false);
-    expect(verdict.reason).toContain("effect: entry missing");
+    expect(verdict.reason).toContain("index: entry missing");
   });
 });
 

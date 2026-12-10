@@ -1,4 +1,4 @@
-import { encodeServerMessage, type ServerMessage } from "@mdv/core/protocol";
+import { type ServerMessage } from "@mdv/core/protocol";
 
 export type Client = {
   readonly send: (message: ServerMessage) => void;
@@ -15,21 +15,6 @@ export type ClientHub = {
   readonly sendTo: (client: Client, message: ServerMessage) => void;
   readonly closeAll: () => void;
 };
-
-/**
- * The React arm's adapter: a client whose queue holds bytes, because its wire
- * does. The RPC route's sink keeps the message instead; the two queues are
- * separate objects and no route reads the other's copy.
- */
-export const encodedClient = (edges: {
-  readonly frame: (frame: string) => void;
-  readonly close: () => void;
-}): Client => ({
-  send: (message) => {
-    edges.frame(encodeServerMessage(message));
-  },
-  close: edges.close,
-});
 
 /**
  * One place that owns connected sockets, fan-out, and removal of failed

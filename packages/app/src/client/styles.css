@@ -1692,7 +1692,7 @@ a {
   line-height: var(--leading-caption1);
 }
 
-/* A document h1 is demoted to h2 by hast.tsx. This rule is defensive: raw
+/* A document h1 is demoted to h2 by the mapper. This rule is defensive: raw
    HTML that slips through still lands on the reading scale, never on the
    browser's 2em default. */
 .preview-body h1 {

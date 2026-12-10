@@ -23,7 +23,7 @@ export const SKIP_LINK_CLASS = "mdv-skip-link";
 export const STATUS_CLASS = "preview-status";
 export const BADGE_CLASS = "mdv-badge";
 export const BANNER_CLASS = "mdv-banner";
-/** Today's icon-button recipe, as `system/controls.tsx` writes it. */
+/** The icon-button recipe, as the page's controls write it. */
 export const ICON_BUTTON_CLASS = "mdv-button mdv-button--plain mdv-button--icon";
 
 /** Where the skip link lands: the reading surface's own id. */
@@ -225,7 +225,7 @@ export type SwitchOptions<Msg> = {
 };
 
 /**
- * One on/off setting in a list row, as `system/controls.tsx` paints it: the
+ * One on/off setting in a list row, as the page's controls paint it: the
  * label and its description beside a switch role on a real button. The id is
  * the caller's, because a frame on the specimen keeps it across a render.
  */
@@ -300,7 +300,7 @@ export const placementStyle = (placement: Placement): string =>
 
 /**
  * One closed trigger and one listbox, always in the DOM, spelled as today's
- * `system/controls.tsx` spells it: the same ids, the same ARIA relations and the
+ * The page spells it: the same ids, the same ARIA relations and the
  * same rows, so a comparison against React's own `Dropdown` is a comparison a
  * reader could make. The open list carries the trigger's measured rect and no
  * look of its own; every class goes through `attr("class", …)` so the design

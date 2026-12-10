@@ -8,7 +8,7 @@ import { sentenceFor } from "@mdv/core/protocol";
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 

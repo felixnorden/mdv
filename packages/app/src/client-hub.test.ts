@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { encodeServerMessage, type ServerMessage } from "@mdv/core/protocol";
+import { type ServerMessage } from "@mdv/core/protocol";
 
 import { createClientHub, type Client } from "./client-hub.ts";
-import { encodedClient } from "./client-hub.ts";
 
 const ready: ServerMessage = {
   _tag: "ready",
@@ -96,41 +95,5 @@ describe("createClientHub", () => {
 
     for (const client of clients) expect(client.closes).toBe(1);
     expect(hub.size).toBe(0);
-  });
-
-  it("each route keeps its own queue and encodes its own copy", () => {
-    const hub = createClientHub();
-    const react = spyClient();
-    const rpc = spyClient();
-    hub.add(react);
-    hub.add(rpc);
-
-    hub.broadcast(ready);
-
-    // The RPC sink holds the message; the /ws adapter encodes into its queue.
-    const written: string[] = [];
-    const ws = encodedClient({
-      frame: (frame) => written.push(frame),
-      close: () => {},
-    });
-    hub.add(ws);
-    hub.sendTo(ws, ready);
-
-    expect(react.queue).not.toBe(rpc.queue);
-    expect(rpc.queue).toEqual([ready]);
-    expect(react.queue).toEqual([ready]);
-    expect(written).toEqual([encodeServerMessage(ready)]);
-  });
-
-  it("the /ws adapter's bytes equal encodeServerMessage of the same message", () => {
-    const written: string[] = [];
-    const ws = encodedClient({
-      frame: (frame) => written.push(frame),
-      close: () => {},
-    });
-
-    ws.send(ready);
-
-    expect(written).toEqual([encodeServerMessage(ready)]);
   });
 });

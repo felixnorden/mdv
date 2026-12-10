@@ -1,12 +1,11 @@
 import { Schema } from "effect";
 
 import { DEV_PORT } from "./dev-config.ts";
-import { isPageArm, PAGE_ARMS, type PageArm } from "./page-arms.ts";
 
 export type Command =
   | { readonly _tag: "render"; readonly file: string }
-  | { readonly _tag: "preview"; readonly file: string; readonly arm: PageArm }
-  | { readonly _tag: "dev"; readonly file: string; readonly arm: PageArm; readonly port: number }
+  | { readonly _tag: "preview"; readonly file: string }
+  | { readonly _tag: "dev"; readonly file: string; readonly port: number }
   | { readonly _tag: "export"; readonly file: string; readonly destination: string }
   | { readonly _tag: "version" }
   | {
@@ -141,14 +140,12 @@ export const parseArgs = (argv: readonly string[]): Command | UsageError => {
 };
 
 /**
- * `preview <file> [--arm react|effect]`. The arm is the page the server opens:
- * today's entry, or the ported one behind its gate. `dev` takes the same flag
- * for the fixed dev port the Vite proxy reaches, and `--port` because the test
- * harness spawns one server per spec and needs its own address.
+ * `preview <file>` binds a free port and opens the browser; `dev <file>` binds
+ * the fixed dev port the Vite proxy reaches. `dev` takes `--port` because the
+ * test harness spawns one server per spec and needs its own address.
  */
 const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command | UsageError => {
   let file: string | null = null;
-  let arm: PageArm = "react";
   let port = DEV_PORT;
 
   for (let index = 0; index < args.length; index += 1) {
@@ -165,18 +162,6 @@ const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command 
         return UsageError.make({ message: `dev --port needs a port number, received ${value}` });
       }
       port = parsed;
-      index += 1;
-      continue;
-    }
-
-    if (arg === "--arm") {
-      const value = args[index + 1];
-      if (value === undefined || !isPageArm(value)) {
-        return UsageError.make({
-          message: `${command} --arm takes ${PAGE_ARMS.join(" or ")}, received ${value ?? "(nothing)"}`,
-        });
-      }
-      arm = value;
       index += 1;
       continue;
     }
@@ -198,5 +183,5 @@ const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command 
     return UsageError.make({ message: `${command} needs a file argument` });
   }
 
-  return command === "dev" ? { _tag: "dev", file, arm, port } : { _tag: "preview", file, arm };
+  return command === "dev" ? { _tag: "dev", file, port } : { _tag: "preview", file };
 };

@@ -2,10 +2,12 @@
   "$schema": "./node_modules/@effect/tsgo/schema.json",
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["bun", "node"],
-    "resolveJsonModule": true
+    "types": ["bun", "node", "vite/client"],
+    "resolveJsonModule": true,
+    // The kit's types are written for this flag; the page's sources are typed
+    // with it on, and the diagnostics it turns on are fixed rather than off.
+    "exactOptionalPropertyTypes": true
   },
   "include": [
     "src",
@@ -16,9 +18,7 @@
     "e2e-a11y",
     "e2e-arms",
     "e2e-effect",
+    "e2e-harness",
     "../core/src/render/plugins.d.ts"
-  ],
-  // The ported subtree has its own project: two projects may never cover one
-  // file, and it alone enables `exactOptionalPropertyTypes`.
-  "exclude": ["src/client/effect"]
+  ]
 }

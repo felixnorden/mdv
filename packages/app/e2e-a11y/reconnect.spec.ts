@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startEditorPage } from "../e2e/preview-server.ts";
+import { startEditorPage } from "../e2e-harness/preview-server.ts";
 
 const paragraphs = (marker = ""): string =>
   `${["# Reconnect", ...Array.from({ length: 60 }, (_, index) => `Reconnect paragraph ${index + 1}. ${marker}`.trim())].join("\n\n")}\n`;

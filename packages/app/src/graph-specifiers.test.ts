@@ -178,7 +178,7 @@ describe("the runtime graph carries no Node specifier outside the register", () 
   });
 
   it("walks the client entry and finds nothing unregistered", () => {
-    const found = unresolvedSpecifiersOf("packages/app/src/client/main.tsx");
+    const found = unresolvedSpecifiersOf("packages/app/src/client/effect/main.ts");
 
     expect(unregisteredSpecifiers(PLATFORM_RESIDUALS, found)).toEqual([]);
   });

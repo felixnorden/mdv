@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { startEditorPage } from "../e2e/preview-server.ts";
+import { startEditorPage } from "../e2e-harness/preview-server.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const fixtureDir = resolve(here, "../../../fixtures/link-targets");

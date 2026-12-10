@@ -8,7 +8,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { PAGE_THEMES } from "../src/client/page-theme.ts";
-import { copyFixture, startPreview } from "../e2e/preview-server.ts";
+import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
 
 const FLOWCHART = '[data-mdv-diagram="flowchart"][data-mdv-diagram-syntax="mermaid"] svg';
 
@@ -86,8 +86,8 @@ test("diagram colours follow the toggle and keep the drawing node", async ({ pag
     await setTheme(page, "mdv-light");
     const before = await rolesAndShapes(page, FLOWCHART);
     await page.evaluate((selector) => {
-      (window as unknown as { __svg?: Element }).__svg =
-        document.querySelector(selector) ?? undefined;
+      const found = document.querySelector(selector);
+      if (found !== null) (window as unknown as { __svg?: Element }).__svg = found;
     }, FLOWCHART);
 
     await setTheme(page, "mdv-dark");

@@ -16,7 +16,7 @@ const sessionWith = (diagnostics: SessionMessage["diagnostics"]) =>
     scrollMode: "middle",
     smoothScroll: true,
     themeMode: "system",
-    diagnostics,
+    ...(diagnostics === undefined ? {} : { diagnostics }),
   }) satisfies SessionMessage;
 
 describe("levelOf", () => {

@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startEditorPage } from "../e2e/preview-server.ts";
+import { startEditorPage } from "../e2e-harness/preview-server.ts";
 
 const ITERATIONS = 20;
 const BUDGET_MS = 100;
