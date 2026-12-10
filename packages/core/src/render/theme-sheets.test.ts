@@ -25,8 +25,69 @@ const SHEET_DIR = new URL(
 );
 const FIXTURES = new URL("../../../../fixtures/", import.meta.url);
 const LIMIT = 4.5;
-/** One pre foreground per highlighted fence, plus every unpainted token. */
-const RECORDED_FOREGROUND_FALLBACKS = 154;
+const CORPUS = ["render-fidelity/grammar-corpus.md", "kitchen-sink.md"] as const;
+/**
+ * Every corpus fence and the foreground fallbacks it paints: one pre foreground
+ * per highlighted fence, plus every unpainted token. A fence the alias table
+ * does not cover records 0, so a silent skip names itself. The 50 highlighted
+ * fences and their 104 unpainted tokens sum to 154; a failure reports the fence
+ * that moved, not only the total.
+ */
+const RECORDED_BY_FENCE: Readonly<Record<string, number>> = {
+  "grammar-corpus.md#0:typescript": 1,
+  "grammar-corpus.md#1:tsx": 2,
+  "grammar-corpus.md#2:javascript": 5,
+  "grammar-corpus.md#3:jsx": 2,
+  "grammar-corpus.md#4:json": 1,
+  "grammar-corpus.md#5:bash": 1,
+  "grammar-corpus.md#6:markdown": 5,
+  "grammar-corpus.md#7:lua": 1,
+  "grammar-corpus.md#8:yaml": 1,
+  "grammar-corpus.md#9:html": 2,
+  "grammar-corpus.md#10:css": 2,
+  "grammar-corpus.md#11:python": 2,
+  "grammar-corpus.md#12:rust": 1,
+  "grammar-corpus.md#13:go": 1,
+  "grammar-corpus.md#14:sql": 5,
+  "grammar-corpus.md#15:diff": 3,
+  "grammar-corpus.md#16:dockerfile": 3,
+  "grammar-corpus.md#17:viml": 4,
+  "grammar-corpus.md#18:toml": 2,
+  "grammar-corpus.md#19:http": 3,
+  "grammar-corpus.md#20:make": 2,
+  "grammar-corpus.md#21:cmake": 4,
+  "grammar-corpus.md#22:just": 2,
+  "grammar-corpus.md#23:hcl": 1,
+  "grammar-corpus.md#24:terraform": 1,
+  "grammar-corpus.md#25:nix": 1,
+  "grammar-corpus.md#26:ssh-config": 3,
+  "grammar-corpus.md#27:dotenv": 2,
+  "grammar-corpus.md#28:regexp": 5,
+  "grammar-corpus.md#29:systemd": 5,
+  "grammar-corpus.md#30:solidity": 5,
+  "grammar-corpus.md#31:vyper": 3,
+  "grammar-corpus.md#32:cairo": 7,
+  "grammar-corpus.md#33:cadence": 3,
+  "grammar-corpus.md#34:move": 7,
+  "grammar-corpus.md#35:clarity": 1,
+  "grammar-corpus.md#36:wasm": 7,
+  "grammar-corpus.md#37:wit": 2,
+  "grammar-corpus.md#38:hlsl": 7,
+  "grammar-corpus.md#39:glsl": 6,
+  "grammar-corpus.md#40:julia": 2,
+  "grammar-corpus.md#41:r": 6,
+  "grammar-corpus.md#42:matlab": 6,
+  "grammar-corpus.md#43:stata": 3,
+  "grammar-corpus.md#44:sas": 4,
+  "grammar-corpus.md#45:fortran-fixed-form": 3,
+  "grammar-corpus.md#46:fortran-free-form": 4,
+  "kitchen-sink.md#0:typescript": 3,
+  "kitchen-sink.md#1:bash": 1,
+  "kitchen-sink.md#2:json": 1,
+  // The corpus's own unknown-language fence: the renderer paints it as plain
+  // text, and the alias table deliberately does not cover it.
+  "kitchen-sink.md#3:notalang": 0,
+};
 
 const matchesScope = (scope: string, target: string): boolean =>
   scope === target || scope.startsWith(`${target}.`);
@@ -273,16 +334,27 @@ describe("theme sheets", () => {
     ]);
     await highlighter.loadTheme(ROLE_THEME as never);
     const markup: string[] = [];
-    for (const fixture of ["render-fidelity/grammar-corpus.md", "kitchen-sink.md"]) {
+    const perFence: Record<string, number> = {};
+    for (const fixture of CORPUS) {
       const source = readFileSync(new URL(fixture, FIXTURES), "utf8");
+      const name = fixture.split("/").at(-1) ?? fixture;
+      let index = 0;
       for (const match of source.matchAll(/```([a-z0-9-]*)\n([\s\S]*?)```/gu)) {
         const fence = match[1] ?? "";
         const code = match[2] ?? "";
         const lang = aliases[fence] ?? fence;
-        if (!known.has(lang)) continue;
+        // The index counts every fence, so a skip leaves the next key in place.
+        const key = `${name}#${index}:${lang}`;
+        index += 1;
+        if (!known.has(lang)) {
+          perFence[key] = 0;
+          continue;
+        }
         const grammar = await import(`shiki/langs/${lang}.mjs`);
         await highlighter.loadLanguage(grammar.default);
-        markup.push(highlighter.codeToHtml(code, { lang, theme: ROLE_THEME.name }));
+        const html = highlighter.codeToHtml(code, { lang, theme: ROLE_THEME.name });
+        markup.push(html);
+        perFence[key] = Array.from(html.matchAll(/var\(--mdv-foreground\)/gu)).length;
       }
     }
 
@@ -295,10 +367,8 @@ describe("theme sheets", () => {
       [...ROLES].toSorted((a, b) => a.localeCompare(b)),
     );
 
-    const fallbacks = markup.flatMap((html) =>
-      Array.from(html.matchAll(/var\(--mdv-foreground\)/gu)),
-    ).length;
-    expect(fallbacks).toBe(RECORDED_FOREGROUND_FALLBACKS);
+    // The total is the sum of the table; the table is what names a lost fence.
+    expect(perFence).toEqual(RECORDED_BY_FENCE);
   });
 
   it("fails when a committed value drifts", () => {
