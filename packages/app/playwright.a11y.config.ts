@@ -1,13 +1,29 @@
 import { defineConfig } from "@playwright/test";
 
-// One worker: the preview binds one port and the contrast samples must not
-// contend. The files live outside the bench config, so `bench:browser` and its
-// stored baseline are untouched.
+/**
+ * Two projects, one suite. Every spec spawns its own server on an OS-assigned
+ * port, so the bulk runs wide. `editor-latency` asserts a CPU budget, and a
+ * contended tick is a different measurement rather than a faster one, so that
+ * file keeps a worker to itself; `scroll-sync` reads frame steps, which a
+ * contended timer also moves.
+ */
 export default defineConfig({
   testDir: "e2e-a11y",
-  workers: 1,
-  fullyParallel: false,
+  workers: process.env.PW_WORKERS ?? 4,
+  fullyParallel: true,
   timeout: 180_000,
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: ["**/editor-latency.spec.ts", "**/scroll-sync.spec.ts"],
+      use: { browserName: "chromium" },
+    },
+    {
+      name: "timing",
+      workers: 1,
+      testMatch: ["**/editor-latency.spec.ts", "**/scroll-sync.spec.ts"],
+      use: { browserName: "chromium" },
+    },
+  ],
   reporter: [["list"]],
 });

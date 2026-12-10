@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseArgs, UsageError } from "./cli.ts";
+import { DEV_PORT } from "./dev-config.ts";
 import { formatVersion, VERSION_FAILURE } from "./version-report.ts";
 
 describe("parseArgs", () => {
@@ -12,8 +13,23 @@ describe("parseArgs", () => {
     expect(parseArgs(["preview", "a.md"])).toEqual({ _tag: "preview", file: "a.md", arm: "react" });
   });
 
-  it("returns the dev command, on today's page by default", () => {
-    expect(parseArgs(["dev", "a.md"])).toEqual({ _tag: "dev", file: "a.md", arm: "react" });
+  it("returns the dev command, on today's page and the fixed dev port", () => {
+    expect(parseArgs(["dev", "a.md"])).toEqual({
+      _tag: "dev",
+      file: "a.md",
+      arm: "react",
+      port: DEV_PORT,
+    });
+  });
+
+  it("takes the dev port, so a test harness can put each server on its own", () => {
+    expect(parseArgs(["dev", "a.md", "--port", "0"])).toMatchObject({ _tag: "dev", port: 0 });
+    expect(parseArgs(["dev", "--port", "4321", "a.md"])).toMatchObject({ port: 4321 });
+    for (const port of ["70000", "-1", "8.5", "http"]) {
+      expect(parseArgs(["dev", "a.md", "--port", port]), port).toBeInstanceOf(UsageError);
+    }
+    // `preview` opens a browser and binds a free port of its own.
+    expect(parseArgs(["preview", "a.md", "--port", "0"])).toBeInstanceOf(UsageError);
   });
 
   it("takes the ported page's arm, before or after the file", () => {
@@ -26,6 +42,7 @@ describe("parseArgs", () => {
       _tag: "dev",
       file: "a.md",
       arm: "effect",
+      port: DEV_PORT,
     });
     expect(parseArgs(["preview", "a.md", "--arm", "react"])).toEqual({
       _tag: "preview",

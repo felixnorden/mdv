@@ -45,18 +45,25 @@ export const copyFixture = (
   return { file, stop: () => rmSync(dir, { recursive: true, force: true }) };
 };
 
-/** Spawn the app on its fixed dev-only port and read the printed URL. */
+/**
+ * Spawn the app on a port of its own and read the printed URL. `--port 0` asks
+ * the OS for one, so specs that run in parallel never share an address.
+ */
 export const startPreview = async (
   file: string,
   options: { readonly env?: Record<string, string> } = {},
 ): Promise<{ url: string; stop: () => Promise<void> }> => {
-  const child: ChildProcess = spawn("bun", [resolve(here, "../src/main.ts"), "dev", file], {
-    cwd: repo,
-    stdio: ["ignore", "pipe", "pipe"],
-    // A spec that must be deterministic pins the variables it cares about; an
-    // empty value reads as missing, so a developer's token cannot leak in.
-    env: { ...process.env, ...options.env },
-  });
+  const child: ChildProcess = spawn(
+    "bun",
+    [resolve(here, "../src/main.ts"), "dev", file, "--port", "0"],
+    {
+      cwd: repo,
+      stdio: ["ignore", "pipe", "pipe"],
+      // A spec that must be deterministic pins the variables it cares about; an
+      // empty value reads as missing, so a developer's token cannot leak in.
+      env: { ...process.env, ...options.env },
+    },
+  );
   spawnedServers.add(child);
   child.once("exit", () => spawnedServers.delete(child));
 

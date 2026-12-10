@@ -903,3 +903,26 @@ therefore does not depend on the bug staying fixed.
 change one variable; a binary port would also change the replay capture, the a11y rows that read
 `_tag` from JSON frames, and the golden `/ws` frames. A string-codec boundary was rejected on the
 same pass: it moves the JSON into the envelope's unknown holes, so the wire is escaped twice.
+
+## The browser suites run wide (2026-12-08)
+
+**The constraint was an address, not the tests.** All three Playwright configs pinned `workers: 1`
+because the harness spawned `main.ts dev`, which binds the one fixed dev port 4317. `dev` now takes
+`--port`, the harness passes `--port 0` so each spec gets an OS-assigned address, and the fixed port
+stays the default for the human workflow the Vite proxy targets.
+
+**The wall time was one test, not the suite.** `e2e-effect/fixtures.spec.ts` compared all 57 example
+documents inside a single test: 2.3 minutes in one worker. It is now one test per fixture, which the
+runner schedules across workers and which names the failing document instead of the set. The recorder
+stays as one env-gated test (`FIXTURES_RECORD=1`), because it writes one table.
+
+**Two files keep a worker to themselves.** `editor-latency.spec.ts` asserts a CPU budget and
+`scroll-sync.spec.ts` reads frame steps; the a11y config puts both in a `timing` project with
+`workers: 1`, so a contended tick can never be read as a faster one. Everything else is `fullyParallel`.
+
+| suite                           | before  | after           |
+| ------------------------------- | ------- | --------------- |
+| `check:a11y` (React, 131 tests) | 1.3 min | 26 s            |
+| `check:a11y:port` (131 tests)   | 1.3 min | 27 s            |
+| `check:effect` (27 tests)       | 2.8 min | 46 s (83 tests) |
+| `bench:browser` (3 tests)       | 22 s    | 22 s            |

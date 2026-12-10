@@ -64,7 +64,6 @@ import type { UserSheetInput, UserSheets } from "./export/resolver.ts";
 import { defaultClientDir, isCompiled } from "./client-assets.ts";
 import { loopbackOnly, parseArgs, UsageError } from "./cli.ts";
 import { currentVersion, formatVersion, VERSION_FAILURE } from "./version-report.ts";
-import { DEV_PORT } from "./dev-config.ts";
 import { runEditorSession, type PageExportHandlers, type PageHandle } from "./editor-session.ts";
 import { stdinChunks, writeStdout } from "./editor-stdio.ts";
 import { BuildError, ensureClientBuild, preparePreview } from "./lifecycle.ts";
@@ -647,7 +646,7 @@ const httpLayer = BunHttpServer.layer({
       ? editorCommand.port
       : command instanceof UsageError || command._tag !== "dev"
         ? 0
-        : DEV_PORT,
+        : command.port,
 });
 
 const failureMessage = async (effect: Effect.Effect<unknown, Error>): Promise<string | null> => {

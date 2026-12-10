@@ -21,7 +21,7 @@
  * Outside `bun run check`: it needs a build and it spawns one server per file.
  * `FIXTURES_RECORD=1` writes the table to `docs/effect-ui/fixtures-report.json`.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -178,87 +178,98 @@ const read = (page: Page): Promise<Facts> =>
     };
   }, TAGS);
 
-test("every example document paints the same blocks on both pages, diagrams included", async ({
-  browser,
-}) => {
-  test.setTimeout(600_000);
-  const names = examples();
-  // The set is the repository's, so a fixture that appears without a reader, or
-  // disappears with one, moves this number and is re-read rather than ignored.
-  expect(names.length).toBeGreaterThan(50);
-
+/**
+ * One fixture, one server, both pages. Each fixture is its own test so the run
+ * schedules them across workers: the whole-set loop was a single two-minute
+ * test, and the wall time was its length, not the suite's.
+ */
+const compareFixture = async (browser: Browser, name: string): Promise<FixtureRow> => {
+  const source = readFileSync(new URL(`fixtures/${name}`, REPO), "utf8");
   const dir = mkdtempSync(join(tmpdir(), "mdv-fixtures-"));
+  const file = join(dir, "document.md");
+  writeFileSync(file, source);
+  const server = await startPreview(file);
   const ported = await browser.newContext();
   const today = await browser.newContext();
-  const portedPage = await ported.newPage();
-  const todayPage = await today.newPage();
-  const table: { readonly file: string; readonly status: string }[] = [];
-
   try {
-    for (const name of names) {
-      const source = readFileSync(new URL(`fixtures/${name}`, REPO), "utf8");
-      const file = join(dir, "document.md");
-      writeFileSync(file, source);
-      const server = await startPreview(file);
-      try {
-        // A mention fixture refines its document after the first render; the
-        // source names it, so no page has to be guessed at.
-        const refines = /^mention:/mu.test(source);
-        const portedFacts = await fingerprintOf(
-          portedPage,
-          new URL("effect/index.html?arm=effect", server.url).href,
-          refines,
-        );
-        const todayFacts = await fingerprintOf(
-          todayPage,
-          new URL("index.html", server.url).href,
-          refines,
-        );
+    const portedPage = await ported.newPage();
+    const todayPage = await today.newPage();
+    // A mention fixture refines its document after the first render; the
+    // source names it, so no page has to be guessed at.
+    const refines = /^mention:/mu.test(source);
+    const portedFacts = await fingerprintOf(
+      portedPage,
+      new URL("effect/index.html?arm=effect", server.url).href,
+      refines,
+    );
+    const todayFacts = await fingerprintOf(
+      todayPage,
+      new URL("index.html", server.url).href,
+      refines,
+    );
 
-        expect(portedFacts.ids, name).toEqual(todayFacts.ids);
-        expect(portedFacts.text, name).toEqual(todayFacts.text);
-        expect(portedFacts.counts, name).toEqual(todayFacts.counts);
-        expect(portedFacts.controls, name).toEqual(todayFacts.controls);
-        expect(portedFacts.rail, name).toEqual(todayFacts.rail);
-        expect(portedFacts.diagrams, name).toEqual(todayFacts.diagrams);
+    expect(portedFacts.ids, name).toEqual(todayFacts.ids);
+    expect(portedFacts.text, name).toEqual(todayFacts.text);
+    expect(portedFacts.counts, name).toEqual(todayFacts.counts);
+    expect(portedFacts.controls, name).toEqual(todayFacts.controls);
+    expect(portedFacts.rail, name).toEqual(todayFacts.rail);
+    expect(portedFacts.diagrams, name).toEqual(todayFacts.diagrams);
 
-        if (portedFacts.diagrams.length === 0) {
-          // No region, no reason for a diagram line: both pages say nothing
-          // about a diagram.
-          expect(portedFacts.diagramLines, name).toEqual([]);
-          expect(todayFacts.diagramLines, name).toEqual([]);
-          table.push({ file: name, status: "same" });
-        } else {
-          // Both arms draw the region and settle on the same sentence, so the
-          // line is compared in full and must be the renderer's own copy.
-          expect(portedFacts.diagramLines, name).toEqual(todayFacts.diagramLines);
-          for (const line of portedFacts.diagramLines) {
-            expect(
-              SENTENCES.some((sentence) => line.startsWith(sentence)),
-              `${name}: ${line}`,
-            ).toBe(true);
-          }
-          table.push({ file: name, status: "same stamps, same diagram lines" });
-        }
-      } finally {
-        await server.stop();
-      }
+    if (portedFacts.diagrams.length === 0) {
+      // No region, no reason for a diagram line: both pages say nothing about a
+      // diagram.
+      expect(portedFacts.diagramLines, name).toEqual([]);
+      expect(todayFacts.diagramLines, name).toEqual([]);
+      return { file: name, status: "same" };
     }
+    // Both arms draw the region and settle on the same sentence, so the line is
+    // compared in full and must be the renderer's own copy.
+    expect(portedFacts.diagramLines, name).toEqual(todayFacts.diagramLines);
+    for (const line of portedFacts.diagramLines) {
+      expect(
+        SENTENCES.some((sentence) => line.startsWith(sentence)),
+        `${name}: ${line}`,
+      ).toBe(true);
+    }
+    return { file: name, status: "same stamps, same diagram lines" };
   } finally {
     await ported.close();
     await today.close();
+    await server.stop();
     rmSync(dir, { recursive: true, force: true });
   }
+};
+
+type FixtureRow = { readonly file: string; readonly status: string };
+
+const names = examples();
+
+test("the fixture set is the repository's", () => {
+  // A fixture that appears without a reader, or disappears with one, moves this
+  // number and is re-read rather than ignored.
+  expect(names.length).toBeGreaterThan(50);
+});
+
+for (const name of names) {
+  test(`paints ${name} the same on both pages`, async ({ browser }) => {
+    const row = await compareFixture(browser, name);
+    await test.info().attach(`fixtures-report-${name.replaceAll("/", "-")}.json`, {
+      contentType: "application/json",
+      body: JSON.stringify({ table: [row] }, null, 2),
+    });
+  });
+}
+
+test("records the fixture table", async ({ browser }) => {
+  test.skip(process.env.FIXTURES_RECORD !== "1", "set FIXTURES_RECORD=1 to record");
+  test.setTimeout(600_000);
+  const table: FixtureRow[] = [];
+  for (const name of names) table.push(await compareFixture(browser, name));
 
   const report = JSON.stringify({ table }, null, 2);
   await test.info().attach("fixtures-report.json", {
     contentType: "application/json",
     body: report,
   });
-  if (process.env.FIXTURES_RECORD === "1") {
-    writeFileSync(
-      fileURLToPath(new URL("docs/effect-ui/fixtures-report.json", REPO)),
-      `${report}\n`,
-    );
-  }
+  writeFileSync(fileURLToPath(new URL("docs/effect-ui/fixtures-report.json", REPO)), `${report}\n`);
 });
