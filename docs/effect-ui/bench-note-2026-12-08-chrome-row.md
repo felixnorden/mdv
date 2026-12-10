@@ -48,7 +48,8 @@ opens, `Ack` per chunk) and one `Ping` every 5 s.
 re-derived the fixed 25.0 KB headroom as 8.0 KB for the atoms and regions and 17.0 KB for the
 transport. The deciding run's `check:bundle` reads React 115.7 KB of 116.5 KB and the ported entry
 129.5 KB of 131.7 KB: the atoms, the regions and the RPC transport together cost 22.8 KB of the
-25.0 KB total, leaving 2.2 KB.
+25.0 KB total, leaving 2.2 KB. A later chunk split (`08a78a9`) moved the review surface out of the
+entry: 126.5 KB, 19.8 KB of the total, 5.2 KB left.
 
 ## What this note does not say
 

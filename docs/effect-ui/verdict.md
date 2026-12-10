@@ -301,6 +301,14 @@ unmeasurable window is the follow-up; it needs its own run, and the arms stay re
 The chrome row keeps its judged status and carries an exploratory note beside it:
 `docs/effect-ui/bench-note-2026-12-08-chrome-row.md`.
 
+Amendment (2026-12-08, `08a78a9`): the entry no longer carries the review surface. The specimen page
+was statically imported by the page under measurement, so 870 lines of design-system surface sat in
+its first-block closure; a dynamic import moved it to its own chunk. The entry reads **126.5 KB**, the
+split records **19.8 KB of the 25.0 KB total used and 5.2 KB left**, and `bench/entry-closures.json`
+was re-recorded with `check:bundle --record` so the budget audit names the build it measures. Nothing
+else about the run changes: the outcome, the guards and every median above are the ones measured at
+`cf660b0`.
+
 ### Repeats and promotion
 
 `["win", "win", "win", "win"]` — read with the caveat above: the deciding pair is the heap row, and
