@@ -380,6 +380,10 @@ whose cause is already localised: it is per block inside the ported block list (
 row is waived in this record: a reader who trusts the guard reads `loss`, which is what the numbers
 say.
 
+**The two open items.** The first-block gap above and the flaky core test named during the
+cleanup are written up in `docs/effect-ui/handoff-2026-12-10.md`, with the measurement steps and
+the evidence each one needs.
+
 **What follows from it.** The React arm is the one deleted. `cleanup.md` runs §3's "if React loses"
 list, not its "if the port loses" list, and the same file records that this is an owner decision and
 not a scored win. The decision machinery goes (its question is answered), the single-arm regression

@@ -132,3 +132,6 @@ The run followed §3's **"If React loses"** list, by the owner's decision record
 Proof at `190baa5`: `bun run check` 0 (core 589, editor 29, preview 664, design 14); `check:bundle`
 120.8 KB gzip against 122.8; `check:a11y` 131 passed; `check:page` 64 passed, 1 skipped (the
 env-gated recorder); `measure:arms` writes a single-page index and summary.
+
+Two items are open and are not cleanup work: the first-block-paint gap and one core test that failed
+once under load. `docs/effect-ui/handoff-2026-12-10.md` holds both, with reproduction steps.
