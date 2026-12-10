@@ -25,6 +25,17 @@ export default defineConfig({
     emptyOutDir: false,
     rollupOptions: {
       input: { effect: here("./src/client/effect/index.html") },
+      // The ported page's own build, so its optimisation is its own decision.
+      // Its closure is pure modules: nothing registers itself on import, and the
+      // entry's stylesheet imports are emitted by the CSS pipeline before this
+      // runs, which is why both entries still share one CSS hash. A property
+      // read in this closure is a field, never a getter with work in it; the
+      // default keeps those reads only because an unread result might throw.
+      // Saying so costs nothing and holds 5.6 KB gzip. React's build keeps the
+      // defaults, so its bytes cannot move with this change. The price is the
+      // usual one: an import added for its side effect alone would be dropped,
+      // which is why the ported page's browser suites run on every gate.
+      treeshake: { moduleSideEffects: false, propertyReadSideEffects: false },
     },
   },
 });

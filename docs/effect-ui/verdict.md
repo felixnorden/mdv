@@ -301,13 +301,17 @@ unmeasurable window is the follow-up; it needs its own run, and the arms stay re
 The chrome row keeps its judged status and carries an exploratory note beside it:
 `docs/effect-ui/bench-note-2026-12-08-chrome-row.md`.
 
-Amendment (2026-12-08, `08a78a9`): the entry no longer carries the review surface. The specimen page
-was statically imported by the page under measurement, so 870 lines of design-system surface sat in
-its first-block closure; a dynamic import moved it to its own chunk. The entry reads **126.5 KB**, the
-split records **19.8 KB of the 25.0 KB total used and 5.2 KB left**, and `bench/entry-closures.json`
-was re-recorded with `check:bundle --record` so the budget audit names the build it measures. Nothing
-else about the run changes: the outcome, the guards and every median above are the ones measured at
-`cf660b0`.
+Amendment (2026-12-08, `08a78a9` and the build change after it): the entry no longer carries the
+review surface, and the ported build declares its closure pure. The specimen page was statically
+imported by the page under measurement, so 870 lines of design-system surface sat in its first-block
+closure; a dynamic import moved it to its own chunk (126.5 KB). Then the ported build asked the
+bundler for the tree-shaking its closure already satisfies — `moduleSideEffects: false` and
+`propertyReadSideEffects: false` — which holds a further 5.6 KB. The entry reads **120.9 KB**, the
+split records **14.2 KB of the 25.0 KB total used and 10.8 KB left**, and
+`bench/entry-closures.json` was re-recorded with `check:bundle --record` so the budget audit names the
+build it measures. React's build keeps every default, so its bytes cannot move with either change;
+both browser suites re-ran on the new build (83 and 131 rows). Nothing else about the run changes: the
+outcome, the guards and every median above are the ones measured at `cf660b0`.
 
 ### Repeats and promotion
 
