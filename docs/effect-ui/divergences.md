@@ -14,7 +14,7 @@ any row added without a decisions entry, and fails a row whose assertion is
 missing from the suite it names.
 
 **This table was capped at the two exceptions the signed checkpoint agreed**
-(`calibration.md`: "Agreed divergence exceptions: 2"), and
+(two divergence exceptions), and
 `infrastructure.test.ts` fails a third. An absence that cannot be priced with a
 browser assertion, or that arrives after the cap, is recorded in
 `divergence-debts.md` with its owning slice, never here.

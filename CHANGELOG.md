@@ -20,6 +20,9 @@ All notable changes to mdv are recorded here. The format follows
   and their tests, `docs/effect-ui/{mapping,mapping-v2}.md`, and the `check:mapping`, `verdict:arms`
   and `calibration:report` commands.
 - `check:a11y:port` and its swap script, `preview:effect`, `--arm`, and the ported page's dev gate.
+- The experiment's dated records under `docs/effect-ui/`: `decisions.md`, `verdict.md`, `cleanup.md`,
+  `calibration.md`, the bench note, the handoff and the `slice-*.md` verdicts. The figures they
+  carried stay in `bench/arms-summary.json` under `rebased`.
 
 ### Added
 
@@ -27,8 +30,7 @@ All notable changes to mdv are recorded here. The format follows
   collectors and a one-condition schedule with one browser context per window. It is not part of
   `bun run check` and adds no CI job.
 - `measure:arms`, documented in the README and `AGENTS.md`.
-- The committed records under `docs/effect-ui/`, plus the cleanup checklist for the experiment's
-  decision machinery.
+- The surviving records under `docs/effect-ui/`.
 
 ## [0.4.3] - 2026-12-05
 

@@ -8,7 +8,6 @@ branch: feat/effect-ui
 repository: mdv
 status: committed
 design: .qrspi/designs/20261206-effect-ui-v3.md
-record: docs/effect-ui/decisions.md
 ---
 
 # Idiom Rubric: effect-ui

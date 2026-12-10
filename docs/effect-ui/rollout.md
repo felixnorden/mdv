@@ -10,10 +10,11 @@ plan: .qrspi/plans/20261206-effect-ui-v3.md
 # The 1:1 rollout — from scope-selected port to drop-in replacement
 
 The closing run answered the measured question: `inconclusive`, parity on the
-six judged paths, no win (`docs/effect-ui/verdict.md`). The pre-registered rule
-therefore leaves React standing.
+six judged paths, no win. The pre-registered rule therefore leaves React
+standing.
 
-The human has chosen a different objective, recorded in `decisions.md` round 10:
+The human has chosen a different objective, recorded in round 10 of the grilling
+record:
 **the ported page becomes a 1:1 replacement for today's page, and React is
 deleted only after parity is proven.** The justification is the bundle: 70.1 KB
 gzip against 115.6 KB, and React used by no other package. The measured runtime
@@ -123,8 +124,8 @@ The signed checkpoint allowed 2 exceptions. The rollout closed both by
 implementation, so the register is empty, and slice 19 paid the two scope lines
 (`diagram-region` and `export-generation`) instead of re-signing them: no ruling
 stands outside the register for either feature.
-That is a signature from the human, not an author's decision; it is requested in
-`cleanup.md` and recorded in `decisions.md`.
+That is a signature from the human, not an author's decision; it was requested in
+the cleanup checklist and recorded in the grilling record.
 
 ## What 15b settled, and what blocks 15c
 
@@ -281,8 +282,8 @@ and the two scope lines in `divergence-debts.md` are paid rather than excused.
 
 ### After the review
 
-The review's findings moved four things, all recorded in `decisions.md` rounds 26
-and 27. The specimen page now works where today's page works: its rail lands a
+The review's findings moved four things, all recorded in rounds 26 and 27 of the
+grilling record. The specimen page now works where today's page works: its rail lands a
 section, its lists open, move, choose and close, a choice returns focus to its
 trigger, the mode toggle is in both rows, the inspector card paints its
 Appearance group with the real Page theme list, and the export section shows the

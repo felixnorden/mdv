@@ -17,7 +17,6 @@ inputs:
   - packages/app/src/client/main.tsx
   - packages/app/src/server.ts
   - docs/effect-ui/rubric.md
-  - docs/effect-ui/verdict.md
 ---
 
 # The reactive side and the socket: what we built, and what Effect offers
@@ -25,9 +24,9 @@ inputs:
 This note answers two questions. How does the ported arm update the view today, and how does it
 connect? Then: which options raise readability, performance and UX, and what each one costs.
 
-It is a proposal after the verdict, not part of the walked plan. The plan is closed. `verdict.md`
-records `inconclusive`, the rule leaves React standing, and `check:effect` stays outside `bun run
-check` (`src/client/effect/check-effect.test.ts` pins that).
+It is a proposal after the verdict, not part of the walked plan. The plan is closed. The closing
+verdict recorded `inconclusive`, the rule left React standing, and `check:effect` stays outside `bun
+run check` (`src/client/effect/check-effect.test.ts` pins that).
 
 ## Corrected after the grilling session
 
@@ -106,7 +105,7 @@ interface: `afterMessage`, `resolveAppearance`, `beforeMessage`. The entry wires
 (`main.ts:121-155`), and they read `sessionStorage` and `matchMedia` inline. The Model then receives
 `FrameMessage.Received`.
 
-`decisions.md` round 5 records why: `Renderer` runs an update inside `root.send`, a first `seam.ts`
+Round 5 of the grilling record explains why: `Renderer` runs an update inside `root.send`, a first `seam.ts`
 had no consumer and folded twice, so the stream seam was deleted rather than deferred. The plan says
 "do not reintroduce `seam.ts`" and names the shape it declined: _a `Subscription` emitting messages_.
 
@@ -125,7 +124,7 @@ it".
 
 ### 1.5 What performance says
 
-`verdict.md` measured patch latency at parity: `render-1mb × patch-latency` 46.1 ms React vs
+The closing verdict measured patch latency at parity: `render-1mb × patch-latency` 46.1 ms React vs
 46.9 ms flex, both within one MAD; heap is the document, identical to the byte. Patch latency and
 scroll p95 will not move because a view layer changes shape.
 
@@ -241,8 +240,8 @@ is where "more readable" and "better UX" actually meet.
 
 **Cost and risk.** High, and the risk is not in the ported arm:
 
-1. **The wire is shared.** The React arm is the arm every measurement compares against
-   (`verdict.md`: "both arms stay"). RPC means either a second endpoint (`/ws` for React, `/rpc` for
+1. **The wire is shared.** The React arm is the arm every measurement compares against, and the
+   closing verdict kept both arms. RPC means either a second endpoint (`/ws` for React, `/rpc` for
    the ported arm) — two code paths on the server — or a cutover that changes the golden frames and
    `protocol.test.ts`. Neither is free.
 2. **The golden frames pin the encoding** (`protocol.ts`: "Field order is pinned by the committed
