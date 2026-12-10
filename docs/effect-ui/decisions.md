@@ -879,3 +879,27 @@ three obligations down: the fold is `applyServerMessage` imported unmodified
 (dimension 1), the atom writes are the transition's outbound effect (dimension
 2), and region updates are pure model-to-model (dimension 6). Without that
 paragraph a reviewer could score the same code two ways.
+
+## The wire stays JSON (2026-12-08, after the deciding run)
+
+**The question.** The RPC envelope needs a boundary the page's serializer accepts. Shiki's `pre`
+carried an own `data: undefined` member, which JSON cannot hold, and the route hid it with a
+per-frame `JSON.parse(JSON.stringify(...))`. That raised the question of switching the page's wire to
+the framework's binary format, `RpcSerialization.layerSchemaBinary`.
+
+**The measurement.** Swapping both sides to `layerSchemaBinary` and building the client reads 152.1 KB
+gzip for the ported entry against the 131.7 KB ceiling, 20.4 KB over and past the 25.0 KB total. The
+JSON wire reads 129.5 KB. The binary format saves about a fifth of the bytes on a small snapshot
+(233 → 185 B), but a block tree is mostly `hast`, which takes the schema fallback rather than a
+compiled layout, so the byte win is compression and the client pays `effect/encoding/SchemaBinary`.
+
+**The decision.** JSON stays, and the undefined bug is fixed where it is produced instead: the
+highlight boundary drops the member, the route has no round trip, and two tests pin the invariant —
+the real Shiki path in `highlight.test.ts`, and all 28 fidelity fixtures in `golden.test.ts`, which
+cover every other producer (raw HTML, math, images, mentions, diagrams, front matter). The rejection
+therefore does not depend on the bug staying fixed.
+
+**Two further reasons, kept for the record.** Today's page speaks JSON, and an arm comparison may
+change one variable; a binary port would also change the replay capture, the a11y rows that read
+`_tag` from JSON frames, and the golden `/ws` frames. A string-codec boundary was rejected on the
+same pass: it moves the JSON into the envelope's unknown holes, so the wire is escaped twice.
