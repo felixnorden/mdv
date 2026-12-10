@@ -200,7 +200,7 @@ const layerNaming: RuleModule = {
 };
 
 /** Modules the barrel exports as a namespace, so a deep import means drift. */
-const STABLE_EFFECT_MODULES = ["Result", "Option", "Effect", "Schema"];
+const STABLE_EFFECT_MODULES = new Set(["Result", "Option", "Effect", "Schema"]);
 
 const noDeepEffectImport: RuleModule = {
   meta: {
@@ -216,7 +216,7 @@ const noDeepEffectImport: RuleModule = {
       const specifier: unknown = node.source?.value;
       if (typeof specifier !== "string" || !specifier.startsWith("effect/")) return;
       const name = specifier.slice("effect/".length);
-      if (!STABLE_EFFECT_MODULES.includes(name)) return;
+      if (!STABLE_EFFECT_MODULES.has(name)) return;
       context.report({
         node,
         message:
@@ -280,7 +280,7 @@ const unionConstructor: RuleModule = {
 };
 
 /** Discriminant fields whose complete branches belong in a `Match`. */
-const TAGGED_FIELDS = ["kind", "_tag", "type", "status"];
+const TAGGED_FIELDS = new Set(["kind", "_tag", "type", "status"]);
 
 /** True when the statement is a `return value`. */
 const returnsValue = (statement: any): boolean =>
@@ -344,7 +344,7 @@ const matchOverSwitch: RuleModule = {
         if (target?.type !== "MemberExpression" || target.computed === true) return;
         const field: string | undefined =
           target.property?.type === "Identifier" ? target.property.name : undefined;
-        if (field === undefined || !TAGGED_FIELDS.includes(field)) return;
+        if (field === undefined || !TAGGED_FIELDS.has(field)) return;
         if (!isExhaustiveValueSwitch(node)) return;
         context.report({
           node,

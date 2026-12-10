@@ -246,6 +246,7 @@ export const issuesCardView = <Msg>(
  * from the groups so a test can compare the frame against React's own with no
  * children in either arm.
  */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- used once on purpose: it keeps the caller's own event type, so a panel can narrow the events it answers
 export const panelShell = <Msg, Event extends ViewEvent>(
   h: Html.H<Msg>,
   input: {

@@ -40,7 +40,7 @@ export type InteractivityReading = {
 };
 
 const sorted = (values: readonly number[]): readonly number[] =>
-  [...values].sort((left, right) => left - right);
+  values.toSorted((left, right) => left - right);
 
 export const median = (values: readonly number[]): number => {
   if (values.length === 0) return Number.NaN;

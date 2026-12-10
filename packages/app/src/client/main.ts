@@ -74,9 +74,9 @@ const pageScope = Scope.makeUnsafe();
  * its own chunk, because the page itself never asks for it.
  */
 const mountSpecimenPage = (target: HTMLElement): void => {
-  void import("./specimen.ts").then(({ mountSpecimen }) => {
-    mountSpecimen(target).pipe(Scope.provide(pageScope), Effect.runFork);
-  });
+  void import("./specimen.ts").then(({ mountSpecimen }) =>
+    mountSpecimen(target).pipe(Scope.provide(pageScope), Effect.runFork),
+  );
 };
 
 /**

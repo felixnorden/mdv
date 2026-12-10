@@ -31,7 +31,7 @@ export type WireAdditive = {
 };
 
 const sameList = (left: readonly string[], right: readonly string[]): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
+  left.length === right.length && left.every((value, index) => value === right[index]);
 
 export const additiveViolations = (
   baseline: WireBaseline,

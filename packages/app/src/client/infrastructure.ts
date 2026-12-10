@@ -700,8 +700,8 @@ export const installLayerWatch = (watch: LayerWatch): (() => void) => {
 
   const onFollow = (): void => {
     if (kind !== "menu") return;
-    const placement = placeLayer(doc, trigger);
-    if (placement !== null) onRequest({ type: "place", placement });
+    const placed = placeLayer(doc, trigger);
+    if (placed !== null) onRequest({ type: "place", placement: placed });
   };
 
   // The panel hears Escape wherever focus is and takes a focus-out dismissal;

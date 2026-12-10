@@ -125,7 +125,7 @@ const attributeText = (value: unknown): string =>
   typeof value === "string"
     ? value
     : typeof value === "number" || typeof value === "boolean"
-      ? `${String(value)}`
+      ? String(value)
       : "";
 
 /**

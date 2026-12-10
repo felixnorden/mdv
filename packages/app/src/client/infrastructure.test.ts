@@ -75,7 +75,7 @@ describe("the imperative-DOM role", () => {
     // the evidence: a module that grows a call, or a new one that touches the
     // tree, changes a number here and is reviewed.
     expect(
-      Object.fromEntries([...byFile].sort(([left], [right]) => left.localeCompare(right))),
+      Object.fromEntries([...byFile].toSorted(([left], [right]) => left.localeCompare(right))),
     ).toEqual({
       "axes.ts": 4,
       "boot-snippet.ts": 4,

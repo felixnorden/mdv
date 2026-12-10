@@ -118,8 +118,11 @@ export const Toolbar = Html.component({
     },
     // The display's one flag: the atom paints it and the page remembers it.
     LineNumbersToggled: ($) => {
-      const on = !$.reads.lineNumbers;
-      return $.set($.model).run(LineNumbersKey.set(on), WriteLineNumbers.make({ on }));
+      const enabled = !$.reads.lineNumbers;
+      return $.set($.model).run(
+        LineNumbersKey.set(enabled),
+        WriteLineNumbers.make({ on: enabled }),
+      );
     },
     // The sheet opens over the page: the panels yield, the format resets to the
     // session's preference, and no request is in flight.

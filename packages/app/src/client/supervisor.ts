@@ -68,7 +68,7 @@ const subscriptionOf = (
  * `persisted` interrupts the current subscription and runs the first load's
  * path again; a mismatch ends the loop.
  */
-export const supervise = (deps: SupervisorDeps): Effect.Effect<void, never, never> =>
+export const supervise = (deps: SupervisorDeps): Effect.Effect<void> =>
   Effect.scoped(
     Effect.gen(function* () {
       const halted = yield* Ref.make(false);
