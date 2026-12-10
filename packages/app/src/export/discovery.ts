@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { logDirectoryFrom } from "@mdv/core/log-directory";
-import { Effect, FileSystem, Path, Result } from "effect";
+import { Config, Effect, FileSystem, Path, Result } from "effect";
 
 /** One place an engine has been seen. `hint` is the request's own `browser`. */
 export type EngineKind = "hint" | "browser" | "cache" | "developer";
@@ -72,7 +72,9 @@ const developerRows = Effect.fnUntraced(function* (
   if (input.developerCandidates !== undefined) return input.developerCandidates();
 
   const platform = input.platform ?? process.platform;
-  const home = input.home ?? process.env.HOME ?? "";
+  // A provider that cannot answer names no home directory; the read below
+  // already treats an absent cache as no candidates.
+  const home = input.home ?? (yield* Config.String("HOME").pipe(Effect.orElseSucceed(() => "")));
   const base =
     platform === "darwin"
       ? path.join(home, "Library/Caches/ms-playwright")
