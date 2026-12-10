@@ -66,6 +66,7 @@ export const retrySchedule = Schedule.exponential(Duration.millis(250)).pipe(
   // The shared client's own rule, so the two arms cannot drift: attempt 0 is the
   // first retry, 250 ms doubling, capped at 5 s, ±10 % jitter.
   Schedule.modifyDelay(({ attempt }) =>
+    // oxlint-disable-next-line effecttsgo/global-random-in-effect -- the jitter is the shared client's, and `Random` would add a module to a page entry that is 0.5 KB under its budget
     Effect.sync(() => Duration.millis(retryDelay(attempt, Math.random()))),
   ),
 );

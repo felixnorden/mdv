@@ -92,6 +92,9 @@ export default defineConfig({
         "effecttsgo/async-function": "off",
         "effecttsgo/unstable-api-usage": "off",
         "effecttsgo/strict-effect-provide": "off",
+        // A test asserts what a sync codec returns, or that it throws; the
+        // production code keeps the rule, and its four warnings stay visible.
+        "effecttsgo/schema-sync": "off",
       },
     },
     {
