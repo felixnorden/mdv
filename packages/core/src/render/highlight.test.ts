@@ -20,6 +20,21 @@ import {
   type HighlightOptions,
 } from "./highlight.ts";
 
+/** The first value a JSON wire cannot carry, or null. */
+const jsonUnsafe = (value: unknown): string | null => {
+  if (value === undefined) return "undefined";
+  if (typeof value === "number" && !Number.isFinite(value)) return String(value);
+  if (typeof value === "function" || typeof value === "bigint" || typeof value === "symbol") {
+    return typeof value;
+  }
+  if (value === null || typeof value !== "object") return null;
+  for (const child of Object.values(value)) {
+    const problem = jsonUnsafe(child);
+    if (problem !== null) return problem;
+  }
+  return null;
+};
+
 const preElement = (): Element => ({
   type: "element",
   tagName: "pre",
@@ -111,7 +126,7 @@ describe("CodeHighlighting", () => {
       // Shiki's own node carries a `data` member set to `undefined`; the page's
       // RPC boundary encodes the block as JSON, so the member must not survive.
       expect("data" in pre).toBe(false);
-      expect(JSON.parse(JSON.stringify(pre))).toEqual(pre);
+      expect(jsonUnsafe(pre)).toBeNull();
     }).pipe(Effect.provide(CodeHighlighting.layer)),
   );
 

@@ -1,13 +1,14 @@
 // `verdict:arms` — reads the run directories, applies the registered rule and
 // writes the committed machine artefacts. A loss or an inconclusive result is a
 // result, not an error.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { bundleFigures } from "./bundle-figures.ts";
 import { judgeRegister, portableByRegister } from "./comparability.ts";
 import { engine } from "./engine.ts";
 import { loadRegister } from "./mapping.ts";
+import { readRunSet, RunSetError } from "./runs.ts";
 import type { RunDirectory } from "./summary.ts";
 
 const here = import.meta.dirname;
@@ -20,17 +21,15 @@ const closuresPath = resolve(app, "bench/entry-closures.json");
 
 const mode = process.argv.includes("--mode=verdict") ? "verdict" : "calibration";
 
-const runs: RunDirectory[] = [];
-for (const entry of readdirSync(armsDir, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  const file = resolve(armsDir, entry.name, "run.json");
-  if (!existsSync(file)) continue;
-  runs.push(JSON.parse(readFileSync(file, "utf8")) as RunDirectory);
-}
-if (runs.length === 0) {
-  process.stderr.write(`verdict:arms: no runs under ${armsDir}\n`);
-  process.exit(2);
-}
+const runs: readonly RunDirectory[] = (() => {
+  try {
+    return readRunSet({ armsDir, mode });
+  } catch (error) {
+    if (!(error instanceof RunSetError)) throw error;
+    process.stderr.write(`verdict:arms: ${error.message}\n`);
+    return process.exit(2);
+  }
+})();
 
 const bundle = (() => {
   if (!existsSync(closuresPath)) return undefined;

@@ -210,3 +210,150 @@ stability result.
 The rule leaves React standing, as it does for every outcome that is not a win.
 The plan after this record keeps working on the atom graph and the region split:
 a `loss` writes the verdict, and only `check:bundle` stops a slice.
+
+## The deciding run (2026-12-08, `cf660b0`) — atoms, regions, and the RPC transport
+
+The pre-registered rule ran a second time, after Slices 3 to 6 landed: the atom-backed ingest edge,
+the seven regions, the typed `PageRpc` group and its WebSocket, the client transport and the
+supervisor. One run, all four fixtures, both arms, not re-rolled.
+
+### The run
+
+| fact              | value                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| code measured     | `cf660b0` — both pages built and replayed by the same `measure:arms` invocation                                 |
+| machine           | darwin 27.2.0, Apple M1 Max                                                                                     |
+| schedule          | 4 fixtures × 4 repeats, N = 20 unthrottled and N = 10 at 4× CPU, both arms                                      |
+| windows           | 1,024 (4 × 256 per fixture; 2,880 measured samples, no unmeasurable window)                                     |
+| addresses         | each arm at its own page: `/` for React, `/effect/index.html` for the port                                      |
+| capture           | per arm and per wire: React 3 frames, effect 2 RPC chunks, replayed byte for byte                               |
+| fixtures and pins | `render-1mb` `1071a6a5…`, `render-100kb` `3db00c92…`, `kitchen-sink` `bee8c5bf…`, `pinned-document` `1f1b43bc…` |
+| judged paths      | 10 of the register's 12 rows; 2 are not comparable                                                              |
+| outcome           | `loss`                                                                                                          |
+
+### Outcome
+
+**`loss`**, on the first-block-paint guard:
+
+```
+guard:firstBlockPaint: unthrottled 460.2 exceeds 376.3
+```
+
+React's pooled median for `render-1mb × first-block-paint` is 342.1 ms, so the 10 % limit is 376.3 ms.
+The ported arm lands at 460.2 ms. The same gap holds on every fixture:
+
+| path                                | React median        | effect median | ratio       |
+| ----------------------------------- | ------------------- | ------------- | ----------- |
+| `render-1mb × first-block-paint`    | 342.1 / 344.5       | 460.2 / 463.6 | 1.35 / 1.35 |
+| `render-1mb × patch-latency`        | 46.1 / 98.0         | 42.3 / 83.7   | 0.92 / 0.85 |
+| `render-1mb × scroll-p95`           | 33.3 / 33.3         | 33.3 / 33.3   | 1.00 / 1.00 |
+| `render-1mb × gesture-latency`      | 24.5 / 71.6         | 22.6 / 66.3   | 0.92 / 0.93 |
+| `render-100kb × first-block-paint`  | 80.5 / 80.5         | 109.1 / 108.6 | 1.36 / 1.35 |
+| `render-100kb × patch-latency`      | 30.6 / 37.9         | 29.4 / 33.5   | 0.96 / 0.88 |
+| `pinned-document × gesture-latency` | 31.7 / 38.7         | 31.9 / 42.2   | 1.01 / 1.09 |
+| `kitchen-sink × gesture-latency`    | 31.7 / 38.8         | 32.5 / 41.8   | 1.03 / 1.08 |
+| `kitchen-sink × scroll-p95`         | 16.8 / 16.8         | 16.8 / 16.8   | 1.00 / 1.00 |
+| `pinned-document × heap`            | 164,084 / 164,084 B | see below     | n/a         |
+
+Medians are unthrottled / 4× CPU, milliseconds unless marked. Two register rows were never in the
+contest: `pinned-document × first-block-paint` and `kitchen-sink × first-block-paint`, which the
+register leaves unlisted, are recorded `not-comparable`.
+
+The ported page keeps React's patch latency and improves it, matches scroll p95 to the tenth of a
+millisecond, and is 8 % faster at the chrome toggle. It paints its first block 35 % later on all four
+fixtures. That is the one sentence this run adds: the atom edge and the regions reach parity on every
+steady-state path and lose the one path that measures the first render.
+
+The gap is not the wire. Slice 1's corrected run, which still spoke the callback socket, already read
+1.28 on `render-1mb`: the atoms and the RPC transport moved it from 1.28 to 1.35, and the 0.07 is the
+extra decode and ingest the atom graph does before its first paint. The remaining constant is per
+block — 673 blocks cost 28 ms more, 6,733 cost 118 ms more — so it is inside the ported block list, not
+in frame handling. This record does not fix it; it names it as the next experiment.
+
+### The heap row is not a reading
+
+The rule picked `pinned-document × heap` as the hotspot because its room is positive, and the ported
+arm's median is **−356,740 B** with MAD 0, all 80 samples identical. A negative retained-heap delta
+means the two post-GC snapshots are not comparable, so the hotspot choice and the
+`["win","win","win","win"]` repeats line carry no evidence. The outcome is unaffected: the guard stops
+the rule first, and a `win` needs the guard too.
+
+The cause is measured, not guessed. The ported page holds the text of one inbound WebSocket frame
+until the next frame arrives. For `pinned-document` the document is one 359,262-byte text chunk, which
+in V8 is a 718,536-byte two-byte string; a forced collection at first block keeps it alive, and the
+5 s `Ping`/`Pong` round trip releases it — with the `Pong` suppressed, it stays alive indefinitely.
+The harness snapshots before that round trip (at first block) and after it (past the failed export
+gesture's 5 s wait), so the delta is the buffer, not retention. React's last inbound frame on the same
+fixture is 955 bytes, which is why its row is small and stable.
+
+This is a measurement defect in the heap collector, not a page leak. Making a negative delta an
+unmeasurable window is the follow-up; it needs its own run, and the arms stay regardless.
+
+### Guards and bundle
+
+| gate                     | limit                   | measured                          | result |
+| ------------------------ | ----------------------- | --------------------------------- | ------ |
+| first-block paint (10 %) | React × 1.10            | `render-1mb` 460.2 vs 376.3       | breach |
+| click response (10 %)    | React × 1.10            | worst judged gesture 66.3 vs 78.8 | clear  |
+| bundle (15 %)            | 114.5 × 1.15 = 131.7 KB | effect 129.5 KB                   | clear  |
+| React entry (2 KB)       | 114.5 + 2 = 116.5 KB    | 115.7 KB                          | clear  |
+
+The chrome row keeps its judged status and carries an exploratory note beside it:
+`docs/effect-ui/bench-note-2026-12-08-chrome-row.md`.
+
+### Repeats and promotion
+
+`["win", "win", "win", "win"]` — read with the caveat above: the deciding pair is the heap row, and
+that row is not a reading. The rule leaves React standing:
+
+> the runtime verdict is loss, so React stands and nothing re-runs
+
+`promotionInputs` records `{ runtime: "loss", bundle: "ok" }`. No arm is deleted and no slice is
+re-scoped: Slices 3 to 7 are landed, both arms remain, and the React wire, client, bytes and golden
+frames are unchanged.
+
+### Rubric, per slice
+
+No independent reviewer scored Slices 3 to 6, so their rows are `n/e` rather than invented. Slice 7
+scores nothing. The table below extends the earlier record with that fact and with the escape-hatch
+count, which is 29 in `infrastructure.ts` and is asserted by `infrastructure.test.ts`.
+
+| slice | 1 purity | 2 commands | 3 streams | 4 mutation | 5 containment | 6 decomposition | escape hatches | verdict |
+| ----- | -------- | ---------- | --------- | ---------- | ------------- | --------------- | -------------- | ------- |
+| 9     | 1 (hard) | 1 (hard)   | 0         | 1          | 2             | 2               | 4              | pass    |
+| 10    | 2 (hard) | 2 (hard)   | 0         | 2          | 2             | 2               | 6              | pass    |
+| 11    | 2 (hard) | 2 (hard)   | 1         | 1          | 2             | 2               | 4              | pass    |
+| 12    | 2 (hard) | n/e        | n/e       | 1          | n/e           | 2               | 3              | pass    |
+| 13    | 2 (hard) | 2 (hard)   | 1         | 1          | 2             | 2               | 3              | pass    |
+| 14    | 2 (hard) | 2 (hard)   | 1         | 1          | 2             | 2               | 3              | pass    |
+| 3–6   | n/e      | n/e        | n/e       | n/e        | n/e           | n/e             | 29 (total)     | n/e     |
+
+No hard zero was recorded, and no score moves. The idiom answer stays the one above: the code is
+idiomatic where it was reviewed, and this slice adds no new judgement.
+
+### What this run changed, and three defects it exposed
+
+The run is record-only by the plan, and it still moved code, because measuring it exposed three
+defects. Each one is a fix with a test, not a re-scope:
+
+- **Shiki's `pre` was not JSON.** Its `data` member is `undefined`, and the RPC serializer encodes and
+  validates each envelope as JSON, so every code block failed encoding. The boundary carried a per-frame
+  `JSON.parse(JSON.stringify(...))` to hide it, which serialised the whole document twice per frame.
+  `highlight.ts` now drops the member, `page-rpc-route.ts` has no round trip, and
+  `highlight.test.ts` asserts the subtree round-trips through JSON.
+- **`verdict:arms` judged more than one run.** It scanned every directory under `bench/arms/`, so a
+  leftover calibration run from `5606464` entered the pool and the guard read 452.8 ms instead of the
+  current run's 460.2 ms. `readRunSet` now reads `bench/arms/index.json`, which `measure:arms` writes,
+  and refuses an index left by the other mode. The two committed artefacts were regenerated from the
+  one run set, and this record supersedes the first pass at `5d75987`.
+- **The heap delta can be negative.** Described above; not fixed here.
+
+### Encoding: what was rejected, with a number
+
+`RpcSerialization.layerSchemaBinary` was swapped in on both sides and measured: the ported entry went
+from 129.5 KB to **152.1 KB** gzip, over the 131.7 KB ceiling by 20.4 KB and past the 25.0 KB total.
+It saves about a fifth of the wire bytes on a small snapshot (233 → 185 B), but the frames here are
+mostly `hast`, which takes `SchemaBinary`'s schema fallback, and 22.6 KB of client code is not payable.
+A string-codec boundary was rejected too: it moves the JSON into the envelope's unknown holes, so the
+wire is escaped twice. The JSON wire stays, and so does the reason it is right for this experiment:
+today's page speaks JSON, and an arm comparison may change one variable.
