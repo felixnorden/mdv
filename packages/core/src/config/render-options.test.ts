@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { defaultRenderOptions, optionsHash } from "../render/options.ts";
 
+import { Result } from "effect";
+
 import { projectRenderOptions } from "./render-options.ts";
 import { validateConfiguration, type NormalizedConfiguration } from "./validate.ts";
 
@@ -13,8 +15,8 @@ const configOf = (
   values: readonly { readonly key: string; readonly value: unknown; readonly source: string }[],
 ): NormalizedConfiguration => {
   const result = validateConfiguration(values);
-  if (!result.ok) throw new Error(result.rejection.expected);
-  return result.config;
+  if (Result.isFailure(result)) throw new Error(result.failure.expected);
+  return result.success;
 };
 
 /** Bypasses validation to exercise the projection's own type guards. */

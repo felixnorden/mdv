@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -59,8 +60,8 @@ const htmlOf = (image: string): string => {
       scripts: {},
     },
   });
-  if (!built.ok) throw new Error("expected a document");
-  return built.html;
+  if (Result.isFailure(built)) throw new Error("expected a document");
+  return built.success;
 };
 
 describe("self-containment scan", () => {

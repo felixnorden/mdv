@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { toHtml } from "hast-util-to-html";
 import type { Element } from "hast";
 
@@ -33,9 +34,11 @@ export type ExportParts = {
   readonly families?: readonly ExportFamilyBundle[];
 };
 
-export type ExportDocument =
-  | { readonly ok: true; readonly html: string }
-  | { readonly ok: false; readonly reason: "document-script" };
+/** A body the export refuses: script or `javascript:` address in the markup. */
+export type ExportDocumentFailure = { readonly reason: "document-script" };
+
+/** The finished document's HTML, or the reason it was refused. */
+export type ExportDocument = Result.Result<string, ExportDocumentFailure>;
 
 /** One top-level block, ready to wrap, in document order. */
 export type ExportBlock = {
@@ -105,7 +108,7 @@ export const buildExportDocument = (input: {
   const body = input.blocks.map(wrapExportBlock).join("\n");
 
   if (DOCUMENT_SCRIPT.test(body) || JAVASCRIPT_URL.test(body)) {
-    return { ok: false, reason: "document-script" };
+    return Result.fail({ reason: "document-script" });
   }
 
   const title = input.model.title ?? "Markdown export";
@@ -154,5 +157,5 @@ export const buildExportDocument = (input: {
     "",
   ].join("\n");
 
-  return { ok: true, html };
+  return Result.succeed(html);
 };

@@ -8,6 +8,8 @@ import {
   type ConfigValueClass,
 } from "./declaration.ts";
 
+import { Result } from "effect";
+
 /** One resolved key: its value and the carrier spelling that produced it. */
 export type NormalizedValue = {
   readonly value: unknown;
@@ -22,9 +24,10 @@ export type ConfigurationRejection = ConfigRejection & {
   readonly reason: "shape" | "unknown" | "not-sendable" | "type";
 };
 
-export type ConfigurationValidation =
-  | { readonly ok: true; readonly config: NormalizedConfiguration }
-  | { readonly ok: false; readonly rejection: ConfigurationRejection };
+export type ConfigurationValidation = Result.Result<
+  NormalizedConfiguration,
+  ConfigurationRejection
+>;
 
 const declaredBy = new Map(configKeys().map((key) => [key.name, key]));
 
@@ -84,10 +87,9 @@ const entriesOf = (values: unknown): readonly Entry[] | null => {
 export const validateConfiguration = (values: unknown): ConfigurationValidation => {
   const entries = entriesOf(values);
   if (entries === null) {
-    return {
-      ok: false,
-      rejection: rejectionOf("shape", "values", "an array of keyed values", "other", "frame"),
-    };
+    return Result.fail(
+      rejectionOf("shape", "values", "an array of keyed values", "other", "frame"),
+    );
   }
 
   const config = defaults();
@@ -95,47 +97,44 @@ export const validateConfiguration = (values: unknown): ConfigurationValidation 
   for (const entry of entries) {
     const declared = declaredBy.get(entry.key);
     if (declared === undefined) {
-      return {
-        ok: false,
-        rejection: rejectionOf(
+      return Result.fail(
+        rejectionOf(
           "unknown",
           entry.key,
           "a declared key",
           receivedText(entry.value),
           entry.source,
         ),
-      };
+      );
     }
 
     if (declared.container) {
-      return {
-        ok: false,
-        rejection: rejectionOf(
+      return Result.fail(
+        rejectionOf(
           "not-sendable",
           entry.key,
           "a server-owned key",
           receivedText(entry.value),
           entry.source,
         ),
-      };
+      );
     }
 
     if (!sendable(configClassOf(entry.key))) {
-      return {
-        ok: false,
-        rejection: rejectionOf(
+      return Result.fail(
+        rejectionOf(
           "not-sendable",
           entry.key,
           "a server-owned key",
           receivedText(entry.value),
           entry.source,
         ),
-      };
+      );
     }
 
     const failure = validateConfigValue(entry.key, entry.value, entry.source);
     if (failure !== null) {
-      return { ok: false, rejection: { ...failure, reason: "type" } };
+      return Result.fail({ ...failure, reason: "type" });
     }
 
     (config.values as Record<string, NormalizedValue>)[entry.key] = {
@@ -144,7 +143,7 @@ export const validateConfiguration = (values: unknown): ConfigurationValidation 
     };
   }
 
-  return { ok: true, config };
+  return Result.succeed(config);
 };
 
 /** The one message for a rejected frame. */

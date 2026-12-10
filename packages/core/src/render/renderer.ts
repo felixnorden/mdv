@@ -1,6 +1,6 @@
 // @effect-diagnostics schemaNumber:off
 // @effect-diagnostics unstableApiUsage:off
-import { Clock, Context, Effect, Layer, Path, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Path, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import type { ElementContent, Properties } from "hast";
 
@@ -155,6 +155,7 @@ export class Renderer extends Context.Service<
               skeleton.classification.family,
               skeleton.range.endLine - skeleton.range.startLine + 1,
             );
+            const translation = skeleton.translation;
             const diagramHast = yield* (
               skeleton.classification.coverage !== "covered"
                 ? fallbackBody(highlighting, {
@@ -163,12 +164,12 @@ export class Renderer extends Context.Service<
                     failure:
                       skeleton.classification.coverage === "undrawn" ? "undrawn" : "uncovered",
                   })
-                : skeleton.translation !== null && !skeleton.translation.ok
+                : translation !== null && Result.isFailure(translation)
                   ? fallbackBody(highlighting, {
                       classification: skeleton.classification,
                       source: skeleton.source,
                       failure: "untranslatable",
-                      line: skeleton.translation.line,
+                      line: translation.failure.line,
                     })
                   : reservationBody(highlighting, {
                       classification: skeleton.classification,
@@ -184,6 +185,8 @@ export class Renderer extends Context.Service<
                 }),
               ),
             );
+            const translated =
+              translation !== null && Result.isSuccess(translation) ? translation.success : null;
             blocks.push({
               kind: "diagram",
               range: skeleton.range,
@@ -194,15 +197,8 @@ export class Renderer extends Context.Service<
                 syntax: skeleton.classification.syntax,
                 coverage: skeleton.classification.coverage,
                 source: skeleton.source,
-                translated:
-                  skeleton.translation !== null && skeleton.translation.ok
-                    ? skeleton.translation.text
-                    : skeleton.source,
-                ...(skeleton.translation !== null &&
-                skeleton.translation.ok &&
-                skeleton.translation.lines !== undefined
-                  ? { lines: skeleton.translation.lines }
-                  : {}),
+                translated: translated?.text ?? skeleton.source,
+                ...(translated?.lines !== undefined ? { lines: translated.lines } : {}),
               },
             });
             continue;
@@ -287,23 +283,22 @@ const elementNode = (
   children: ElementContent[] = [],
 ): ElementContent => ({ type: "element", tagName, properties, children });
 
-const frontMatterBlock = (
+const frontMatterBlock = Effect.fnUntraced(function* (
   range: Block["range"],
   salt: string,
   problems: readonly MentionProfileProblem[],
-): Effect.Effect<Block, never, Digest.Digest> =>
-  Effect.gen(function* () {
-    // One empty element per document-level cause; a well-formed profile keeps
-    // the block's hast empty and its hash unchanged.
-    const hast: ElementContent[] = problems.map((problem) =>
-      elementNode("span", {
-        [MENTION_ATTR_REASON]: problem.reason,
-        // Only the cause with a list carries it, so `invalid_profile` emits one.
-        ...(problem.known.length === 0 ? {} : { [MENTION_ATTR_KNOWN]: problem.known.join(",") }),
-      }),
-    );
-    return { kind: "frontMatter", range, hash: yield* hashBlock(hast, salt), hast };
-  });
+): Effect.fn.Return<Block, never, Digest.Digest> {
+  // One empty element per document-level cause; a well-formed profile keeps
+  // the block's hast empty and its hash unchanged.
+  const hast: ElementContent[] = problems.map((problem) =>
+    elementNode("span", {
+      [MENTION_ATTR_REASON]: problem.reason,
+      // Only the cause with a list carries it, so `invalid_profile` emits one.
+      ...(problem.known.length === 0 ? {} : { [MENTION_ATTR_KNOWN]: problem.known.join(",") }),
+    }),
+  );
+  return { kind: "frontMatter", range, hash: yield* hashBlock(hast, salt), hast };
+});
 
 /** Resolve every image once, after assembly and before the block is hashed. */
 const resolveAssets = (

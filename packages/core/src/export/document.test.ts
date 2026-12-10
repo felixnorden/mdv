@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -71,8 +72,8 @@ const htmlOf = (input: {
     blocks: input.blocks ?? blocksOf(source),
     parts: input.parts ?? parts,
   });
-  if (!built.ok) throw new Error(`expected a document, got ${built.reason}`);
-  return built.html;
+  if (Result.isFailure(built)) throw new Error(`expected a document, got ${built.failure.reason}`);
+  return built.success;
 };
 
 const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
@@ -129,7 +130,7 @@ describe("export document", () => {
       parts,
     });
 
-    expect(built).toEqual({ ok: false, reason: "document-script" });
+    expect(built).toEqual(Result.fail({ reason: "document-script" }));
   });
 
   it("inlines one bundle per family the model names", () => {

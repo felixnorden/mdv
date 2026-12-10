@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { configKeys } from "./declaration.ts";
@@ -16,15 +17,15 @@ describe("server configuration validation", () => {
       },
     ]);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
 
-    expect(Object.keys(result.config.values)).toHaveLength(nonContainer());
-    expect(result.config.values["render.markdown_it"]).toEqual({
+    expect(Object.keys(result.success.values)).toHaveLength(nonContainer());
+    expect(result.success.values["render.markdown_it"]).toEqual({
       value: { breaks: true },
       source: "setup:render.markdown_it",
     });
-    expect(result.config.values["preview.width"]).toEqual({ value: "1024px", source: "default" });
+    expect(result.success.values["preview.width"]).toEqual({ value: "1024px", source: "default" });
   });
 
   it("a frame replaces the cell, so an omitted key returns to its default", () => {
@@ -32,24 +33,27 @@ describe("server configuration validation", () => {
       { key: "preview.width", value: "1200px", source: "setup:preview.width" },
     ]);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.config.values["preview.width"]?.value).toBe("1200px");
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    expect(result.success.values["preview.width"]?.value).toBe("1200px");
 
     const reverted = validateConfiguration([]);
-    expect(reverted.ok).toBe(true);
-    if (!reverted.ok) return;
-    expect(reverted.config.values["preview.width"]).toEqual({ value: "1024px", source: "default" });
+    expect(Result.isSuccess(reverted)).toBe(true);
+    if (Result.isFailure(reverted)) return;
+    expect(reverted.success.values["preview.width"]).toEqual({
+      value: "1024px",
+      source: "default",
+    });
   });
 
   it("rejects an unknown key and a wrong type with the four fields", () => {
     const unknown = validateConfiguration([
       { key: "preview.invented", value: 1, source: "setup:preview.invented" },
     ]);
-    expect(unknown.ok).toBe(false);
-    if (!unknown.ok) {
-      expect(unknown.rejection.reason).toBe("unknown");
-      expect(unknown.rejection).toEqual({
+    expect(Result.isFailure(unknown)).toBe(true);
+    if (Result.isFailure(unknown)) {
+      expect(unknown.failure.reason).toBe("unknown");
+      expect(unknown.failure).toEqual({
         reason: "unknown",
         key: "preview.invented",
         expected: "a declared key",
@@ -61,9 +65,9 @@ describe("server configuration validation", () => {
     const wrongType = validateConfiguration([
       { key: "scroll.mode", value: "diagonal", source: "setup:scroll.mode" },
     ]);
-    expect(wrongType.ok).toBe(false);
-    if (!wrongType.ok) {
-      expect(wrongType.rejection).toEqual({
+    expect(Result.isFailure(wrongType)).toBe(true);
+    if (Result.isFailure(wrongType)) {
+      expect(wrongType.failure).toEqual({
         reason: "type",
         key: "scroll.mode",
         expected: "middle|top|relative",
@@ -76,13 +80,13 @@ describe("server configuration validation", () => {
   it("rejects a carrier the frame must not carry", () => {
     for (const key of ["export.format", "preview.options", "preview.auto_start"]) {
       const result = validateConfiguration([{ key, value: true, source: "setup:x" }]);
-      expect(result.ok, key).toBe(false);
-      if (!result.ok) {
-        expect(result.rejection.reason, key).toBe("not-sendable");
-        expect(result.rejection.key, key).toBe(key);
-        expect(result.rejection.expected, key).toBe("a server-owned key");
-        expect(result.rejection.received, key).toBe("true");
-        expect(result.rejection.source, key).toBe("setup:x");
+      expect(Result.isFailure(result), key).toBe(true);
+      if (Result.isFailure(result)) {
+        expect(result.failure.reason, key).toBe("not-sendable");
+        expect(result.failure.key, key).toBe(key);
+        expect(result.failure.expected, key).toBe("a server-owned key");
+        expect(result.failure.received, key).toBe("true");
+        expect(result.failure.source, key).toBe("setup:x");
       }
     }
   });
@@ -92,9 +96,9 @@ describe("server configuration validation", () => {
       { key: "theme.page_light", value: "dracula", source: "setup:theme.page_light" },
     ]);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.rejection).toEqual({
+    expect(Result.isSuccess(result)).toBe(false);
+    if (Result.isSuccess(result)) return;
+    expect(result.failure).toEqual({
       reason: "type",
       key: "theme.page_light",
       expected: themeNames("page", "light").join("|"),
@@ -112,9 +116,9 @@ describe("server configuration validation", () => {
       },
     ]);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.config.values["theme.page_dark"]).toEqual({
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    expect(result.success.values["theme.page_dark"]).toEqual({
       value: "catppuccin-mocha",
       source: "g:markdown_viewer_theme_page_dark",
     });
@@ -123,7 +127,7 @@ describe("server configuration validation", () => {
   it("rejects a values member that is not an array", () => {
     const result = validateConfiguration({ preview: { width: "1px" } });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.rejection.reason).toBe("shape");
+    expect(Result.isSuccess(result)).toBe(false);
+    if (Result.isFailure(result)) expect(result.failure.reason).toBe("shape");
   });
 });

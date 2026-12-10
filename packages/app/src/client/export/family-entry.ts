@@ -1,6 +1,6 @@
 // Deep import: the barrel would also pull the renderer's shiki, KaTeX, and
 // markdown-it into every family bundle, which the export frame must parse.
-import { translateFence } from "@mdv/core/diagram/translate";
+import { translateFence, translatedOrSource } from "@mdv/core/diagram/translate";
 
 import { realEngine } from "../diagram/engine.ts";
 import type { DiagramModule } from "../diagram/loader.ts";
@@ -24,7 +24,7 @@ export const installFamily = (family: string, module: DiagramModule): void => {
   const store = (window.__mdvDraw ??= {});
   store[family] = (source, idPrefix, syntax) => {
     const translation = translateFence({ syntax, source });
-    const translated = translation.ok ? translation.text : source;
+    const translated = translatedOrSource(translation, source);
     const markup = sanitizeSvg(realEngine.render(translated, { idPrefix, links: false }).svg);
     if (markup === null) throw new Error(`the ${family} drawing was sanitized away`);
     return markup;

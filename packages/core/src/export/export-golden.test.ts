@@ -1,6 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics asyncFunction:off
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Result } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -129,8 +129,9 @@ const build = async (): Promise<
       .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
       .filter((entry) => entry.html !== "");
     const document = buildExportDocument({ model, options, blocks, parts });
-    if (!document.ok) throw new Error(`the ${name} fixture was refused: ${document.reason}`);
-    built[name] = { html: document.html, model };
+    if (Result.isFailure(document))
+      throw new Error(`the ${name} fixture was refused: ${document.failure.reason}`);
+    built[name] = { html: document.success, model };
   }
 
   return built;

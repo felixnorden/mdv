@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { translateFence } from "./translate.ts";
@@ -8,11 +9,12 @@ describe("translateFence", () => {
 
     const translation = translateFence({ syntax: "sequence-diagrams", source });
 
-    expect(translation).toEqual({
-      ok: true,
-      text: "sequenceDiagram\n  title T\n  A->>B: hello\n  B-->>A: ok",
-      lines: [1, 1, 2, 3],
-    });
+    expect(translation).toEqual(
+      Result.succeed({
+        text: "sequenceDiagram\n  title T\n  A->>B: hello\n  B-->>A: ok",
+        lines: [1, 1, 2, 3],
+      }),
+    );
   });
 
   it("reports an untranslatable construct when a statement is outside the subset", () => {
@@ -20,17 +22,18 @@ describe("translateFence", () => {
 
     const translation = translateFence({ syntax: "sequence-diagrams", source });
 
-    expect(translation).toEqual({ ok: false, failure: "untranslatable", line: 2 });
+    expect(translation).toEqual(Result.fail({ failure: "untranslatable", line: 2 }));
   });
 
   it("keeps a colon inside a message when the statement has one", () => {
     const translation = translateFence({ syntax: "sequence-diagrams", source: "A->B: ratio 3:1" });
 
-    expect(translation).toEqual({
-      ok: true,
-      text: "sequenceDiagram\n  A->>B: ratio 3:1",
-      lines: [1, 1],
-    });
+    expect(translation).toEqual(
+      Result.succeed({
+        text: "sequenceDiagram\n  A->>B: ratio 3:1",
+        lines: [1, 1],
+      }),
+    );
   });
 
   it("reports the source line when a blank line precedes the rejection", () => {
@@ -39,7 +42,7 @@ describe("translateFence", () => {
       source: "title T\n\nnonsense ::= (((\n",
     });
 
-    expect(translation).toEqual({ ok: false, failure: "untranslatable", line: 3 });
+    expect(translation).toEqual(Result.fail({ failure: "untranslatable", line: 3 }));
   });
 
   it("maps a translated sequence line past a blank line back to the fence", () => {
@@ -48,11 +51,12 @@ describe("translateFence", () => {
       source: "title T\n\nA->: hi",
     });
 
-    expect(translation).toEqual({
-      ok: true,
-      text: "sequenceDiagram\n  title T\n  A->>: hi",
-      lines: [1, 1, 3],
-    });
+    expect(translation).toEqual(
+      Result.succeed({
+        text: "sequenceDiagram\n  title T\n  A->>: hi",
+        lines: [1, 1, 3],
+      }),
+    );
   });
 
   it("maps a translated flowchart line past a blank line back to the fence", () => {
@@ -61,11 +65,12 @@ describe("translateFence", () => {
       source: "op=>operation: Do\n\nop->e",
     });
 
-    expect(translation).toEqual({
-      ok: true,
-      text: "flowchart TD\n  op[Do]\n  op --> e",
-      lines: [1, 1, 3],
-    });
+    expect(translation).toEqual(
+      Result.succeed({
+        text: "flowchart TD\n  op[Do]\n  op --> e",
+        lines: [1, 1, 3],
+      }),
+    );
   });
 
   it('rewrites a flowchart node-and-edge list when the syntax is "flowchart"', () => {
@@ -73,11 +78,12 @@ describe("translateFence", () => {
 
     const translation = translateFence({ syntax: "flowchart", source });
 
-    expect(translation).toEqual({
-      ok: true,
-      text: "flowchart TD\n  st([Start])\n  op[Do]\n  st --> op\n  op --> e",
-      lines: [1, 1, 2, 3, 3],
-    });
+    expect(translation).toEqual(
+      Result.succeed({
+        text: "flowchart TD\n  st([Start])\n  op[Do]\n  st --> op\n  op --> e",
+        lines: [1, 1, 2, 3, 3],
+      }),
+    );
   });
 
   it("reports an untranslatable construct when a flowchart statement names no known node", () => {
@@ -85,7 +91,7 @@ describe("translateFence", () => {
 
     const translation = translateFence({ syntax: "flowchart", source });
 
-    expect(translation).toEqual({ ok: false, failure: "untranslatable", line: 2 });
+    expect(translation).toEqual(Result.fail({ failure: "untranslatable", line: 2 }));
   });
 
   it("reports the source line when a flowchart blank line precedes the rejection", () => {
@@ -93,7 +99,7 @@ describe("translateFence", () => {
 
     const translation = translateFence({ syntax: "flowchart", source });
 
-    expect(translation).toEqual({ ok: false, failure: "untranslatable", line: 3 });
+    expect(translation).toEqual(Result.fail({ failure: "untranslatable", line: 3 }));
   });
 
   it("leaves an already-Mermaid flowchart untouched when the syntax is mermaid", () => {
@@ -101,6 +107,6 @@ describe("translateFence", () => {
 
     const translation = translateFence({ syntax: "mermaid", source });
 
-    expect(translation).toEqual({ ok: true, text: source });
+    expect(translation).toEqual(Result.succeed({ text: source }));
   });
 });
