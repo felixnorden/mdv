@@ -5,8 +5,8 @@ only I/O is a dynamic import of a bundled Shiki grammar, theme, or engine WASM,
 which keeps the renderer's output pinned without reading user files. A module
 that needs a server, a user file, or a UI belongs in a consumer.
 
-Read `node_modules/effect/AGENTS.md` before writing Effect code. The repository
-pins Effect 4.
+Read `node_modules/effect/AGENTS.md`, then `docs/effect-conventions.md` at the
+repository root, before writing Effect code. The repository pins Effect 4.
 
 ## Rules
 

@@ -1,8 +1,9 @@
 # AGENTS.md
 
 Read the package's `AGENTS.md` before changing it, and
-`node_modules/effect/AGENTS.md` before writing Effect code. Read the root
-`README.md` when you need install steps, build commands, or the development notes.
+`node_modules/effect/AGENTS.md` followed by `docs/effect-conventions.md` before
+writing Effect code. Read the root `README.md` when you need install steps, build
+commands, or the development notes.
 
 ## Commands
 
