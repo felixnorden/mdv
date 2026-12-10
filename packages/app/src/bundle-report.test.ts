@@ -11,6 +11,7 @@ import {
   INITIAL_JS_KB,
   offendersOf,
   readBundle,
+  testModulesOf,
   TOLERANCE_KB,
   type Chunk,
 } from "./bundle-report.ts";
@@ -77,6 +78,65 @@ describe("offendersOf", () => {
     ]);
 
     expect(offendersOf(report)).toEqual(["index-a.js: node_modules/parse5/dist/index.js"]);
+  });
+});
+
+describe("testModulesOf", () => {
+  it("names a test file that reaches an entry, with the entry that ships it", () => {
+    const report = readBundle([
+      chunk({
+        fileName: "index-a.js",
+        isEntry: true,
+        name: "index",
+        modules: ["packages/app/src/client/atoms.test.ts"],
+      }),
+      chunk({
+        fileName: "effect-b.js",
+        isEntry: true,
+        name: "effect",
+        modules: ["packages/app/src/client/effect/atoms.spec.ts"],
+      }),
+    ]);
+
+    expect(testModulesOf(report)).toEqual([
+      "index-a.js: packages/app/src/client/atoms.test.ts",
+      "effect-b.js: packages/app/src/client/effect/atoms.spec.ts",
+    ]);
+  });
+
+  it("names a runner, an e2e seam and a snapshot once they enter a closure", () => {
+    const report = readBundle([
+      chunk({
+        fileName: "index-a.js",
+        isEntry: true,
+        name: "index",
+        modules: [
+          "node_modules/vitest/dist/index.js",
+          "node_modules/@playwright/test/index.js",
+          "packages/app/e2e/preview-server.ts",
+          "packages/app/src/render/__snapshots__/golden.test.ts.snap.js",
+        ],
+      }),
+    ]);
+
+    expect(testModulesOf(report)).toHaveLength(4);
+  });
+
+  it("says nothing about a closure that only ships page code", () => {
+    const report = readBundle([
+      chunk({
+        fileName: "index-a.js",
+        isEntry: true,
+        name: "index",
+        modules: [
+          "packages/app/src/client/atoms.ts",
+          "node_modules/effect/dist/Effect.js",
+          "packages/app/bench/arms-summary.json",
+        ],
+      }),
+    ]);
+
+    expect(testModulesOf(report)).toEqual([]);
   });
 });
 

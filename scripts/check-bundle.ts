@@ -30,6 +30,7 @@ import {
   perEntryVerdict,
   REACT_MODULE,
   readBundle,
+  testModulesOf,
   TOLERANCE_KB,
   type Chunk,
   type RecordedEntries,
@@ -129,6 +130,12 @@ try {
   const reactInPorted = (ported?.modules ?? []).filter((module) => REACT_MODULE.test(module));
   if (ported !== undefined && reactInPorted.length > 0) {
     console.error(`React is reachable from the ported entry:\n${reactInPorted.join("\n")}`);
+    process.exitCode = 1;
+  }
+
+  const shippedTests = testModulesOf(report);
+  if (shippedTests.length > 0) {
+    console.error(`a test module is reachable from an entry:\n${shippedTests.join("\n")}`);
     process.exitCode = 1;
   }
 

@@ -18,6 +18,14 @@ export const TOLERANCE_KB = 2;
 const RENDERER =
   /node_modules\/(?:pele|parse5|hast-util-from-html|hast-util-sanitize|hast-util-to-html)\//u;
 
+/**
+ * A test file or its runner. Either entry is shipped to a browser, so a test
+ * module that reaches an entry closure is weight the page pays for and a seam
+ * the build should have cut.
+ */
+const TEST_MODULE =
+  /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[cm]?[jt]sx?|__snapshots__\/|e2e\/|e2e-a11y\/|e2e-effect\/|e2e-arms\/)|node_modules\/(?:vitest|@effect\/vitest|@playwright\/test|playwright)\//u;
+
 export type Chunk = {
   readonly fileName: string;
   readonly isEntry: boolean;
@@ -122,6 +130,14 @@ export const offendersOf = (report: BundleReport): readonly string[] =>
       .filter((module) => RENDERER.test(module))
       .map((module) => `${name}: ${module}`);
   });
+
+/** Every test module either entry ships, as `entry: module`. */
+export const testModulesOf = (report: BundleReport): readonly string[] =>
+  report.entries.flatMap((entry) =>
+    entry.modules
+      .filter((module) => TEST_MODULE.test(module))
+      .map((module) => `${entry.entry}: ${module}`),
+  );
 
 /** The initial closure, gzipped. The script prints it to one decimal place. */
 export const gzipKb = (bytes: Uint8Array): number => gzipSync(bytes).length / 1024;
