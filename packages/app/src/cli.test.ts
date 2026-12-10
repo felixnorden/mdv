@@ -1,8 +1,12 @@
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { parseArgs, UsageError } from "./cli.ts";
 import { DEV_PORT } from "./dev-config.ts";
 import { formatVersion, VERSION_FAILURE } from "./version-report.ts";
+
+/** The refusal's sentence. A parse returns either a command or the error. */
+const refusalOf = (value: unknown): string => (Schema.is(UsageError)(value) ? value.message : "");
 
 describe("parseArgs", () => {
   it("returns the render command", () => {
@@ -54,7 +58,7 @@ describe("parseArgs", () => {
     const result = parseArgs(["export", "a.md"]);
 
     expect(result).toBeInstanceOf(UsageError);
-    expect(result instanceof UsageError ? result.message : "").toContain("destination");
+    expect(refusalOf(result)).toContain("destination");
   });
 
   it("returns the version command", () => {
@@ -102,8 +106,8 @@ describe("parseArgs", () => {
     const result = parseArgs(["editor", "--log-file"]);
 
     expect(result).toBeInstanceOf(UsageError);
-    expect(result instanceof UsageError ? result.message : "").toContain("--log-file");
-    expect(result instanceof UsageError ? result.message : "").not.toContain("\n");
+    expect(refusalOf(result)).toContain("--log-file");
+    expect(refusalOf(result)).not.toContain("\n");
   });
 
   it("parses --host, --port, --expose and --log-file", () => {
@@ -121,7 +125,7 @@ describe("parseArgs", () => {
   it("refuses a non-loopback host with one message naming PT-5", () => {
     const result = parseArgs(["editor", "--host", "0.0.0.0"]);
     expect(result).toBeInstanceOf(UsageError);
-    const message = result instanceof UsageError ? result.message : "";
+    const message = refusalOf(result);
     expect(message).toContain("PT-5");
     expect(message).toContain("0.0.0.0");
   });
@@ -129,7 +133,7 @@ describe("parseArgs", () => {
   it("refuses an exposure request with the same wording", () => {
     const result = parseArgs(["editor", "--expose"]);
     expect(result).toBeInstanceOf(UsageError);
-    const message = result instanceof UsageError ? result.message : "";
+    const message = refusalOf(result);
     expect(message).toContain("PT-5");
     expect(message).toContain("--expose");
   });
@@ -138,7 +142,7 @@ describe("parseArgs", () => {
     const result = parseArgs(["render"]);
 
     expect(result).toBeInstanceOf(UsageError);
-    expect(result instanceof UsageError ? result.message : "").toContain("file");
-    expect(result instanceof UsageError ? result.message : "").not.toContain("\n");
+    expect(refusalOf(result)).toContain("file");
+    expect(refusalOf(result)).not.toContain("\n");
   });
 });

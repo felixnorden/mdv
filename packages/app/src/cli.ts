@@ -63,21 +63,21 @@ const editorArgs = (args: readonly string[]): Command | UsageError => {
     }
     if (arg === "--log-file") {
       const value = valueAfter(args, index, "--log-file");
-      if (value instanceof UsageError) return value;
+      if (Schema.is(UsageError)(value)) return value;
       logFile = value;
       index += 1;
       continue;
     }
     if (arg === "--host") {
       const value = valueAfter(args, index, "--host");
-      if (value instanceof UsageError) return value;
+      if (Schema.is(UsageError)(value)) return value;
       host = value;
       index += 1;
       continue;
     }
     if (arg === "--port") {
       const value = valueAfter(args, index, "--port");
-      if (value instanceof UsageError) return value;
+      if (Schema.is(UsageError)(value)) return value;
       const parsed = Number(value);
       if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
         return UsageError.make({ message: `editor --port needs a port number, received ${value}` });
@@ -156,7 +156,7 @@ const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command 
         return UsageError.make({ message: `${command} does not take --port; it binds a free one` });
       }
       const value = valueAfter(args, index, "--port");
-      if (value instanceof UsageError) return value;
+      if (Schema.is(UsageError)(value)) return value;
       const parsed = Number(value);
       if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
         return UsageError.make({ message: `dev --port needs a port number, received ${value}` });

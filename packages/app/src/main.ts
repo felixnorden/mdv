@@ -37,6 +37,7 @@ import {
   Path,
   Ref,
   Result,
+  Schema,
   Scope,
 } from "effect";
 import * as FileSystem from "effect/FileSystem";
@@ -567,7 +568,7 @@ const runEditor = Effect.fnUntraced(function* (
 
 const command = parseArgs(process.argv.slice(2));
 
-const editorCommand = command instanceof UsageError || command._tag !== "editor" ? null : command;
+const editorCommand = Schema.is(UsageError)(command) || command._tag !== "editor" ? null : command;
 
 if (editorCommand !== null) {
   const refused = loopbackOnly(editorCommand.host, editorCommand.expose);
@@ -604,7 +605,7 @@ const httpLayer = BunHttpServer.layer({
   port:
     editorCommand !== null
       ? editorCommand.port
-      : command instanceof UsageError || command._tag !== "dev"
+      : Schema.is(UsageError)(command) || command._tag !== "dev"
         ? 0
         : command.port,
 });
@@ -690,7 +691,7 @@ const run = async (): Promise<string | null> => {
   // The parse already produced the page's own sentence, so printing it needs no
   // layer: building one here would spend the spawn budget before the refusal
   // exists, and ED-8 asks for the refusal first.
-  if (command instanceof UsageError) return command.message;
+  if (Schema.is(UsageError)(command)) return command.message;
 
   return await Match.value(command).pipe(
     Match.tag("version", () => {

@@ -10,7 +10,7 @@
  * same subscription the first load used, so the snapshot's values replace the
  * graph's rather than patching it.
  */
-import { Duration, Effect, Queue, Ref, Stream } from "effect";
+import { Duration, Effect, Queue, Ref, Schema, Stream } from "effect";
 
 import { PageVersionMismatch } from "@mdv/core/page-rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
@@ -55,7 +55,7 @@ const subscriptionOf = (
     // The mismatch is a banner and the end: no retry, no second sentence.
     Effect.catchIf(
       (error: SubscriptionError): error is PageVersionMismatch =>
-        error instanceof PageVersionMismatch,
+        Schema.is(PageVersionMismatch)(error),
       (mismatch) =>
         Effect.sync(() => deps.read(mismatchFrame(mismatch))).pipe(
           Effect.andThen(Ref.set(halted, true)),
