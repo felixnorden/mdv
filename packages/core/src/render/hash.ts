@@ -11,15 +11,14 @@ import { toHtml } from "hast-util-to-html";
  * The digest service, not `Bun.hash`: the bytes are the ones the synchronous
  * `node:crypto` version hashed, so every block id keeps its value.
  */
-export const hashBlock = (
+export const hashBlock = Effect.fnUntraced(function* (
   hast: readonly ElementContent[],
   optionsHash: string,
-): Effect.Effect<string, never, Digest.Digest> =>
-  Effect.gen(function* () {
-    const digest = yield* Digest.Digest;
-    const hex = yield* digest.digestHex(
-      Digest.sha256,
-      new TextEncoder().encode(`${toHtml([...hast])}\u0000${optionsHash}`),
-    );
-    return hex.slice(0, 16);
-  });
+): Effect.fn.Return<string, never, Digest.Digest> {
+  const digest = yield* Digest.Digest;
+  const hex = yield* digest.digestHex(
+    Digest.sha256,
+    new TextEncoder().encode(`${toHtml([...hast])}\u0000${optionsHash}`),
+  );
+  return hex.slice(0, 16);
+});

@@ -85,43 +85,41 @@ const frameOf = (request: ExportSlotRequest, destination: string): ExportMessage
  * export request means. The job keeps its own admission, so a second request is
  * refused there and not here.
  */
-export const runExportSlot = (
+export const runExportSlot = Effect.fnUntraced(function* (
   deps: ExportSlotDeps,
   request: ExportSlotRequest,
   report: (observation: ExportObservation) => Effect.Effect<void>,
   cancel: Effect.Effect<void> = Effect.never,
-): Effect.Effect<ExportObservation, ExportFailure, ExportServices> =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
+): Effect.fn.Return<ExportObservation, ExportFailure, ExportServices> {
+  const path = yield* Path.Path;
 
-    const target = yield* resolveExportTarget({
-      argument: request.destination,
-      sourcePath: request.sourcePath,
-      configuredFormat: request.format,
-    });
-    if ("message" in target) {
-      return yield* ExportFailure.make({ stage: "document", message: target.message });
-    }
-
-    const jobDeps: ExportJobDeps = {
-      ...deps,
-      build: (input, stage) => deps.build({ request, sourceBytes: input.sourceBytes }, stage),
-    };
-
-    const result = yield* runExportJob(
-      jobDeps,
-      frameOf(request, target.destination),
-      (progress) =>
-        report({ _tag: "progress", stage: progress.stage, fraction: progress.fraction }),
-      cancel,
-    );
-
-    const observation: ExportObservation = {
-      _tag: "result",
-      outcome: result.outcome,
-      fileName: path.basename(result.path),
-      format: result.format,
-    };
-    yield* report(observation);
-    return observation;
+  const target = yield* resolveExportTarget({
+    argument: request.destination,
+    sourcePath: request.sourcePath,
+    configuredFormat: request.format,
   });
+  if ("message" in target) {
+    return yield* ExportFailure.make({ stage: "document", message: target.message });
+  }
+
+  const jobDeps: ExportJobDeps = {
+    ...deps,
+    build: (input, stage) => deps.build({ request, sourceBytes: input.sourceBytes }, stage),
+  };
+
+  const result = yield* runExportJob(
+    jobDeps,
+    frameOf(request, target.destination),
+    (progress) => report({ _tag: "progress", stage: progress.stage, fraction: progress.fraction }),
+    cancel,
+  );
+
+  const observation: ExportObservation = {
+    _tag: "result",
+    outcome: result.outcome,
+    fileName: path.basename(result.path),
+    format: result.format,
+  };
+  yield* report(observation);
+  return observation;
+});

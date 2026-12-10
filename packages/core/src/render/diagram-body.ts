@@ -42,30 +42,29 @@ export type ReservationInput = {
  * a runtime failure. The source appears twice on the wire (payload and hidden
  * `<pre>`) because both readers read the DOM (D19).
  */
-export const reservationBody = (
+export const reservationBody = Effect.fnUntraced(function* (
   highlighting: SourceHighlighter,
   input: ReservationInput,
-): Effect.Effect<ElementContent[], HighlightError> =>
-  Effect.gen(function* () {
-    const source = yield* sourceShell(highlighting, input.source);
+): Effect.fn.Return<ElementContent[], HighlightError> {
+  const source = yield* sourceShell(highlighting, input.source);
 
-    return [
-      element(
-        "div",
-        {
-          dataMdvDiagram: input.classification.family,
-          dataMdvDiagramSyntax: input.classification.syntax,
-          dataMdvDiagramCoverage: input.classification.coverage,
-          dataMdvReservation: String(input.floor),
-          style: `min-height:${input.floor}px`,
-        },
-        [
-          element("div", { dataMdvDiagramState: "pending" }),
-          { ...source, properties: { ...source.properties, hidden: true } },
-        ],
-      ),
-    ];
-  });
+  return [
+    element(
+      "div",
+      {
+        dataMdvDiagram: input.classification.family,
+        dataMdvDiagramSyntax: input.classification.syntax,
+        dataMdvDiagramCoverage: input.classification.coverage,
+        dataMdvReservation: String(input.floor),
+        style: `min-height:${input.floor}px`,
+      },
+      [
+        element("div", { dataMdvDiagramState: "pending" }),
+        { ...source, properties: { ...source.properties, hidden: true } },
+      ],
+    ),
+  ];
+});
 
 export type FallbackInput = {
   readonly classification: Classification;
@@ -75,28 +74,27 @@ export type FallbackInput = {
 };
 
 /** Uncovered, undrawn, or untranslatable: the source, then exactly one sentence. */
-export const fallbackBody = (
+export const fallbackBody = Effect.fnUntraced(function* (
   highlighting: SourceHighlighter,
   input: FallbackInput,
-): Effect.Effect<ElementContent[], HighlightError> =>
-  Effect.gen(function* () {
-    const source = yield* sourceShell(highlighting, input.source);
+): Effect.fn.Return<ElementContent[], HighlightError> {
+  const source = yield* sourceShell(highlighting, input.source);
 
-    return [
-      element(
-        "div",
-        {
-          dataMdvDiagramFallback: input.failure,
-          dataMdvDiagram: input.classification.family,
-          dataMdvDiagramSyntax: input.classification.syntax,
-          dataMdvDiagramCoverage: input.classification.coverage,
-        },
-        [
-          source,
-          element("p", { dataMdvDiagramError: "true" }, [
-            textNode(sentenceFor(input.failure, input.line)),
-          ]),
-        ],
-      ),
-    ];
-  });
+  return [
+    element(
+      "div",
+      {
+        dataMdvDiagramFallback: input.failure,
+        dataMdvDiagram: input.classification.family,
+        dataMdvDiagramSyntax: input.classification.syntax,
+        dataMdvDiagramCoverage: input.classification.coverage,
+      },
+      [
+        source,
+        element("p", { dataMdvDiagramError: "true" }, [
+          textNode(sentenceFor(input.failure, input.line)),
+        ]),
+      ],
+    ),
+  ];
+});

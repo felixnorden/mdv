@@ -91,19 +91,18 @@ const spawnBun = (argv: readonly string[]): Effect.Effect<EngineProcess> =>
     };
   });
 
-const waitForPort = (
+const waitForPort = Effect.fnUntraced(function* (
   deps: CaptureDeps,
   profileDir: string,
   clock: CaptureClock,
-): Effect.Effect<ActivePort, CaptureError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const read = deps.readActivePort ?? readActivePort;
-    while (true) {
-      const active = yield* read(profileDir);
-      if (active !== null) return active;
-      yield* clock.sleep(25);
-    }
-  });
+): Effect.fn.Return<ActivePort, CaptureError, FileSystem.FileSystem | Path.Path> {
+  const read = deps.readActivePort ?? readActivePort;
+  while (true) {
+    const active = yield* read(profileDir);
+    if (active !== null) return active;
+    yield* clock.sleep(25);
+  }
+});
 
 const evaluate = (cdp: CdpSession, expression: string, sessionId: string) =>
   cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId);
@@ -187,87 +186,86 @@ const runCdp = (
  * and closes what it opened. Every step is inside one deadline; a timeout
  * names the stage it was in. The profile directory is removed on every exit.
  */
-export const capturePdf = (
+export const capturePdf = Effect.fnUntraced(function* (
   deps: CaptureDeps,
   input: CaptureInput,
-): Effect.Effect<Uint8Array, CaptureError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const clock = deps.clock ?? liveClock;
-    const stage = yield* Ref.make<"launch" | "load" | "print">("launch");
-    const started = yield* clock.now();
-    const deadline = started + input.deadlineMs;
+): Effect.fn.Return<Uint8Array, CaptureError, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const clock = deps.clock ?? liveClock;
+  const stage = yield* Ref.make<"launch" | "load" | "print">("launch");
+  const started = yield* clock.now();
+  const deadline = started + input.deadlineMs;
 
-    const profileDir =
-      deps.profileDir ??
-      (yield* fileSystem.makeTempDirectory({ prefix: "mdv-export-" }).pipe(
-        Effect.mapError(() =>
-          CaptureError.make({
-            stage: "launch",
-            message: "no temporary profile could be created",
-          }),
-        ),
-      ));
-
-    const timeout = <A, E, R>(
-      effect: Effect.Effect<A, E, R>,
-      at?: "launch" | "load" | "print",
-    ): Effect.Effect<A, E | CaptureError, R> =>
-      Effect.raceFirst(
-        effect,
-        Effect.gen(function* () {
-          const left = deadline - (yield* clock.now());
-          if (left > 0) yield* clock.sleep(left);
-          return yield* CaptureError.make({
-            stage: at ?? (yield* Ref.get(stage)),
-            message: "the engine did not finish before the export deadline",
-          });
+  const profileDir =
+    deps.profileDir ??
+    (yield* fileSystem.makeTempDirectory({ prefix: "mdv-export-" }).pipe(
+      Effect.mapError(() =>
+        CaptureError.make({
+          stage: "launch",
+          message: "no temporary profile could be created",
         }),
-      );
+      ),
+    ));
 
-    const spawn = deps.spawn ?? spawnBun;
-    const connect = deps.connect ?? connectCdp;
-
-    const body = Effect.scoped(
+  const timeout = <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    at?: "launch" | "load" | "print",
+  ): Effect.Effect<A, E | CaptureError, R> =>
+    Effect.raceFirst(
+      effect,
       Effect.gen(function* () {
-        yield* Effect.acquireRelease(
-          spawn(
-            engineArgv({
-              executable: input.executable,
-              profileDir,
-              platform: deps.platform ?? process.platform,
-            }),
-          ),
-          (process) => process.kill.pipe(Effect.orElseSucceed(() => undefined)),
-        );
-
-        const active = yield* timeout(waitForPort(deps, profileDir, clock), "launch");
-        const cdp = yield* Effect.acquireRelease(
-          timeout(
-            connect(endpointOf(active)).pipe(
-              Effect.mapError(() =>
-                CaptureError.make({
-                  stage: "launch",
-                  message: "the engine's debugging socket did not open",
-                }),
-              ),
-            ),
-            "launch",
-          ),
-          (session) => session.close.pipe(Effect.orElseSucceed(() => undefined)),
-        );
-
-        return yield* timeout(runCdp(cdp, input, clock, stage));
+        const left = deadline - (yield* clock.now());
+        if (left > 0) yield* clock.sleep(left);
+        return yield* CaptureError.make({
+          stage: at ?? (yield* Ref.get(stage)),
+          message: "the engine did not finish before the export deadline",
+        });
       }),
     );
 
-    return yield* body.pipe(
-      Effect.ensuring(
-        fileSystem
-          .remove(profileDir, { recursive: true })
-          .pipe(Effect.orElseSucceed(() => undefined)),
-      ),
-    );
-  });
+  const spawn = deps.spawn ?? spawnBun;
+  const connect = deps.connect ?? connectCdp;
+
+  const body = Effect.scoped(
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(
+        spawn(
+          engineArgv({
+            executable: input.executable,
+            profileDir,
+            platform: deps.platform ?? process.platform,
+          }),
+        ),
+        (process) => process.kill.pipe(Effect.orElseSucceed(() => undefined)),
+      );
+
+      const active = yield* timeout(waitForPort(deps, profileDir, clock), "launch");
+      const cdp = yield* Effect.acquireRelease(
+        timeout(
+          connect(endpointOf(active)).pipe(
+            Effect.mapError(() =>
+              CaptureError.make({
+                stage: "launch",
+                message: "the engine's debugging socket did not open",
+              }),
+            ),
+          ),
+          "launch",
+        ),
+        (session) => session.close.pipe(Effect.orElseSucceed(() => undefined)),
+      );
+
+      return yield* timeout(runCdp(cdp, input, clock, stage));
+    }),
+  );
+
+  return yield* body.pipe(
+    Effect.ensuring(
+      fileSystem
+        .remove(profileDir, { recursive: true })
+        .pipe(Effect.orElseSucceed(() => undefined)),
+    ),
+  );
+});
 
 export type CaptureFailure = CaptureError;

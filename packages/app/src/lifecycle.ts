@@ -17,13 +17,12 @@ export const ensureClientBuild = <R>(deps: {
  * The fail-fast order: render first (a startup render failure exits before
  * binding), then make sure the client build exists, then start serving.
  */
-export const preparePreview = <A, ERender, EStart, R>(deps: {
+export const preparePreview = Effect.fnUntraced(function* <A, ERender, EStart, R>(deps: {
   readonly render: () => Effect.Effect<void, ERender, R>;
   readonly ensureClient: Effect.Effect<void, BuildError, R>;
   readonly start: () => Effect.Effect<A, EStart, R>;
-}): Effect.Effect<A, ERender | BuildError | EStart, R> =>
-  Effect.gen(function* () {
-    yield* deps.render();
-    yield* deps.ensureClient;
-    return yield* deps.start();
-  });
+}): Effect.fn.Return<A, ERender | BuildError | EStart, R> {
+  yield* deps.render();
+  yield* deps.ensureClient;
+  return yield* deps.start();
+});

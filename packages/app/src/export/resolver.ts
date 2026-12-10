@@ -194,30 +194,29 @@ const readText = (
   fileSystem.readFileString(path).pipe(Effect.mapError(() => ResolveError.make({ message })));
 
 /** The built client sheet's file, from the one `<link rel="stylesheet">`. */
-const clientSheetPath = (
+const clientSheetPath = Effect.fnUntraced(function* (
   clientDir: string,
   path: Path.Path,
   fileSystem: FileSystem.FileSystem,
-): Effect.Effect<string, ResolveError> =>
-  Effect.gen(function* () {
-    const html = yield* readText(
-      fileSystem,
-      path.join(clientDir, "index.html"),
-      `client build is missing beside ${clientDir}; run bun run build`,
-    );
-    const link = /<link\b[^>]*>/giu;
-    for (const tag of html.matchAll(link)) {
-      if (!/\brel\s*=\s*"stylesheet"/iu.test(tag[0])) continue;
-      const href = /\bhref\s*=\s*"([^"]+)"/iu.exec(tag[0]);
-      if (href === null) continue;
-      const address = href[1] ?? "";
-      if (isRemoteSource(address) || address.startsWith("data:")) continue;
-      return path.join(clientDir, address.replace(/^\/+/u, ""));
-    }
-    return yield* ResolveError.make({
-      message: `client build in ${clientDir} names no stylesheet; run bun run build`,
-    });
+): Effect.fn.Return<string, ResolveError> {
+  const html = yield* readText(
+    fileSystem,
+    path.join(clientDir, "index.html"),
+    `client build is missing beside ${clientDir}; run bun run build`,
+  );
+  const link = /<link\b[^>]*>/giu;
+  for (const tag of html.matchAll(link)) {
+    if (!/\brel\s*=\s*"stylesheet"/iu.test(tag[0])) continue;
+    const href = /\bhref\s*=\s*"([^"]+)"/iu.exec(tag[0]);
+    if (href === null) continue;
+    const address = href[1] ?? "";
+    if (isRemoteSource(address) || address.startsWith("data:")) continue;
+    return path.join(clientDir, address.replace(/^\/+/u, ""));
+  }
+  return yield* ResolveError.make({
+    message: `client build in ${clientDir} names no stylesheet; run bun run build`,
   });
+});
 
 const sheetIdOf = (options: ExportOptions, mode: "light" | "dark"): string =>
   options.codeSheets[mode] ?? (mode === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME);
@@ -226,183 +225,181 @@ const tokenSheetPath = (clientDir: string, id: string, path: Path.Path): string 
   path.join(clientDir, "theme-sheets", `${id}.css`);
 
 /** One `@font-face`, its first `src`, and no alternatives. */
-const embedFonts = (
+const embedFonts = Effect.fnUntraced(function* (
   css: string,
   baseDir: string,
   /** A build-root sheet's absolute `url(/assets/…)`; `null` keeps a user path. */
   absoluteRoot: string | null,
   read: ReadFile,
   path: Path.Path,
-): Effect.Effect<string> =>
-  Effect.gen(function* () {
-    const blocks = [...css.matchAll(/@font-face\s*\{[^}]*\}/giu)];
-    let output = "";
-    let cursor = 0;
+): Effect.fn.Return<string> {
+  const blocks = [...css.matchAll(/@font-face\s*\{[^}]*\}/giu)];
+  let output = "";
+  let cursor = 0;
 
-    for (const block of blocks) {
-      const start = block.index ?? cursor;
-      output += css.slice(cursor, start);
-      cursor = start + block[0].length;
+  for (const block of blocks) {
+    const start = block.index ?? cursor;
+    output += css.slice(cursor, start);
+    cursor = start + block[0].length;
 
-      const declaration = /\bsrc\s*:/iu.exec(block[0]);
-      if (declaration === null) {
-        output += block[0];
-        continue;
-      }
-
-      // A data URL's own `;base64` is part of the value, so the declaration
-      // ends at a `;` or `}` only outside parentheses.
-      const valueStart = declaration.index + declaration[0].length;
-      let depth = 0;
-      let valueEnd = valueStart;
-      for (; valueEnd < block[0].length; valueEnd += 1) {
-        const character = block[0][valueEnd];
-        if (character === "(") depth += 1;
-        else if (character === ")") depth = Math.max(0, depth - 1);
-        else if ((character === ";" || character === "}") && depth === 0) break;
-      }
-      const value = block[0].slice(valueStart, valueEnd);
-      const replaceValue = (replacement: string): string =>
-        `${block[0].slice(0, valueStart)}${replacement}${block[0].slice(valueEnd)}`;
-
-      const first = /url\(\s*["']?([^"')]+)["']?\s*\)/iu.exec(value);
-      if (first === null) {
-        output += block[0];
-        continue;
-      }
-      const address = first[1] ?? "";
-
-      // Keep one source. A build that already inlined its first source keeps
-      // that one; a readable file becomes data; a missing file drops the face.
-      const oneSource = /url\(\s*["']?[^"')]+["']?\s*\)(?:\s*format\([^)]*\))?/iu.exec(value);
-      if (address.startsWith("data:")) {
-        output += replaceValue(oneSource?.[0] ?? "");
-        continue;
-      }
-
-      const file = address.startsWith("/")
-        ? absoluteRoot === null
-          ? address
-          : path.join(absoluteRoot, address.replace(/^\/+/u, ""))
-        : path.resolve(baseDir, address);
-      const bytes = yield* Effect.result(read(file));
-      if (bytes._tag === "Failure") continue;
-
-      const extension = path.extname(file).toLowerCase();
-      const mime = FONT_MIME[extension];
-      if (mime === undefined) {
-        output += block[0];
-        continue;
-      }
-      output += replaceValue(
-        `url(${dataUrl(mime, bytes.success)}) format("${FONT_FORMAT[extension] ?? "woff2"}")`,
-      );
+    const declaration = /\bsrc\s*:/iu.exec(block[0]);
+    if (declaration === null) {
+      output += block[0];
+      continue;
     }
 
-    return output + css.slice(cursor);
-  });
+    // A data URL's own `;base64` is part of the value, so the declaration
+    // ends at a `;` or `}` only outside parentheses.
+    const valueStart = declaration.index + declaration[0].length;
+    let depth = 0;
+    let valueEnd = valueStart;
+    for (; valueEnd < block[0].length; valueEnd += 1) {
+      const character = block[0][valueEnd];
+      if (character === "(") depth += 1;
+      else if (character === ")") depth = Math.max(0, depth - 1);
+      else if ((character === ";" || character === "}") && depth === 0) break;
+    }
+    const value = block[0].slice(valueStart, valueEnd);
+    const replaceValue = (replacement: string): string =>
+      `${block[0].slice(0, valueStart)}${replacement}${block[0].slice(valueEnd)}`;
 
-const resolveImage = (
+    const first = /url\(\s*["']?([^"')]+)["']?\s*\)/iu.exec(value);
+    if (first === null) {
+      output += block[0];
+      continue;
+    }
+    const address = first[1] ?? "";
+
+    // Keep one source. A build that already inlined its first source keeps
+    // that one; a readable file becomes data; a missing file drops the face.
+    const oneSource = /url\(\s*["']?[^"')]+["']?\s*\)(?:\s*format\([^)]*\))?/iu.exec(value);
+    if (address.startsWith("data:")) {
+      output += replaceValue(oneSource?.[0] ?? "");
+      continue;
+    }
+
+    const file = address.startsWith("/")
+      ? absoluteRoot === null
+        ? address
+        : path.join(absoluteRoot, address.replace(/^\/+/u, ""))
+      : path.resolve(baseDir, address);
+    const bytes = yield* Effect.result(read(file));
+    if (bytes._tag === "Failure") continue;
+
+    const extension = path.extname(file).toLowerCase();
+    const mime = FONT_MIME[extension];
+    if (mime === undefined) {
+      output += block[0];
+      continue;
+    }
+    output += replaceValue(
+      `url(${dataUrl(mime, bytes.success)}) format("${FONT_FORMAT[extension] ?? "woff2"}")`,
+    );
+  }
+
+  return output + css.slice(cursor);
+});
+
+const resolveImage = Effect.fnUntraced(function* (
   node: Element,
   context: Context,
-): Effect.Effect<ElementContent, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const authored = stringProperty(node.properties, AUTHORED_SOURCE_PROPERTY) ?? "";
-    const source = authored === "" ? stringProperty(node.properties, "src") : authored;
-    if (source === null) return node;
+): Effect.fn.Return<ElementContent, never, FileSystem.FileSystem | Path.Path> {
+  const authored = stringProperty(node.properties, AUTHORED_SOURCE_PROPERTY) ?? "";
+  const source = authored === "" ? stringProperty(node.properties, "src") : authored;
+  if (source === null) return node;
 
-    const classification = classifyImageSource(source, context.renderOptions, context.path);
+  const classification = classifyImageSource(source, context.renderOptions, context.path);
 
-    if (classification.outcome === "data") return node;
+  if (classification.outcome === "data") return node;
 
-    if (classification.outcome === "relative" || classification.outcome === "rootReference") {
-      const root =
-        classification.outcome === "rootReference"
-          ? context.input.roots.imageRoot
-          : context.input.roots.sourceRoot;
-      const prefix = classification.outcome === "rootReference" ? "/image-root/" : "/local/";
-      const urlPath =
-        classification.outcome === "rootReference"
-          ? (stringProperty(node.properties, "src") ?? `${prefix}${source}`)
-          : `${prefix}${source}`;
+  if (classification.outcome === "relative" || classification.outcome === "rootReference") {
+    const root =
+      classification.outcome === "rootReference"
+        ? context.input.roots.imageRoot
+        : context.input.roots.sourceRoot;
+    const prefix = classification.outcome === "rootReference" ? "/image-root/" : "/local/";
+    const urlPath =
+      classification.outcome === "rootReference"
+        ? (stringProperty(node.properties, "src") ?? `${prefix}${source}`)
+        : `${prefix}${source}`;
 
-      if (root === null) {
-        return placeholderOf({
-          authored: source,
-          resolvedPath: source,
-          properties: node.properties,
-        });
-      }
-
-      const resolved = yield* Effect.result(resolveAsset(root, urlPath, prefix));
-      const attempted = context.path.resolve(root, urlPath.slice(prefix.length));
-
-      if (resolved._tag === "Failure") {
-        return placeholderOf({
-          authored: source,
-          resolvedPath: attempted,
-          properties: node.properties,
-          failure: attempted,
-        });
-      }
-
-      const bytes = yield* Effect.result(context.read(resolved.success));
-      if (bytes._tag === "Failure") {
-        return placeholderOf({
-          authored: source,
-          resolvedPath: resolved.success,
-          properties: node.properties,
-          failure: resolved.success,
-        });
-      }
-
-      return {
-        ...node,
-        properties: {
-          ...node.properties,
-          src: dataUrl((yield* assetPolicy(resolved.success)).contentType, bytes.success),
-        },
-      };
-    }
-
-    if (!context.input.allowRemote) {
+    if (root === null) {
       return placeholderOf({
         authored: source,
-        resolvedPath: remotePathOf(source),
+        resolvedPath: source,
         properties: node.properties,
-        keepAuthored: false,
       });
     }
 
-    context.remote.fetched = true;
-    const remaining = REMOTE_BUDGET_MS - context.remote.elapsed;
-    if (remaining <= 0) return node;
+    const resolved = yield* Effect.result(resolveAsset(root, urlPath, prefix));
+    const attempted = context.path.resolve(root, urlPath.slice(prefix.length));
 
-    const started = yield* Clock.currentTimeMillis;
-    const answer = yield* Effect.timeoutOption(
-      context.fetchImage(source),
-      `${Math.min(REMOTE_IMAGE_TIMEOUT_MS, remaining)} millis`,
-    );
-    const finished = yield* Clock.currentTimeMillis;
-    context.remote.elapsed += Math.max(0, finished - started);
-
-    if (Option.isNone(answer)) {
-      context.remote.timeouts += 1;
-      return node;
+    if (resolved._tag === "Failure") {
+      return placeholderOf({
+        authored: source,
+        resolvedPath: attempted,
+        properties: node.properties,
+        failure: attempted,
+      });
     }
 
-    const image = answer.value;
-    if (image === null) return node;
+    const bytes = yield* Effect.result(context.read(resolved.success));
+    if (bytes._tag === "Failure") {
+      return placeholderOf({
+        authored: source,
+        resolvedPath: resolved.success,
+        properties: node.properties,
+        failure: resolved.success,
+      });
+    }
 
-    const contentType =
-      image.contentType ??
-      IMAGE_MIME[context.path.extname(new URL(source).pathname).toLowerCase()] ??
-      "application/octet-stream";
     return {
       ...node,
-      properties: { ...node.properties, src: dataUrl(contentType, image.bytes) },
+      properties: {
+        ...node.properties,
+        src: dataUrl((yield* assetPolicy(resolved.success)).contentType, bytes.success),
+      },
     };
-  });
+  }
+
+  if (!context.input.allowRemote) {
+    return placeholderOf({
+      authored: source,
+      resolvedPath: remotePathOf(source),
+      properties: node.properties,
+      keepAuthored: false,
+    });
+  }
+
+  context.remote.fetched = true;
+  const remaining = REMOTE_BUDGET_MS - context.remote.elapsed;
+  if (remaining <= 0) return node;
+
+  const started = yield* Clock.currentTimeMillis;
+  const answer = yield* Effect.timeoutOption(
+    context.fetchImage(source),
+    `${Math.min(REMOTE_IMAGE_TIMEOUT_MS, remaining)} millis`,
+  );
+  const finished = yield* Clock.currentTimeMillis;
+  context.remote.elapsed += Math.max(0, finished - started);
+
+  if (Option.isNone(answer)) {
+    context.remote.timeouts += 1;
+    return node;
+  }
+
+  const image = answer.value;
+  if (image === null) return node;
+
+  const contentType =
+    image.contentType ??
+    IMAGE_MIME[context.path.extname(new URL(source).pathname).toLowerCase()] ??
+    "application/octet-stream";
+  return {
+    ...node,
+    properties: { ...node.properties, src: dataUrl(contentType, image.bytes) },
+  };
+});
 
 /** A placeholder the renderer made names a path, never a remote address. */
 const resolvePlaceholder = (node: Element, context: Context): Element => {
@@ -483,95 +480,92 @@ const revealReservedSource = (nodes: readonly ElementContent[]): readonly Elemen
  * parts the document builder assembles. The only place an address becomes
  * content or disappears; every local read passes `resolveAsset`.
  */
-export const resolveDocument = (
+export const resolveDocument = Effect.fnUntraced(function* (
   input: ResolveInput,
-): Effect.Effect<ResolvedParts, ResolveError, Path.Path | FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
+): Effect.fn.Return<ResolvedParts, ResolveError, Path.Path | FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
 
-    const read: ReadFile =
-      input.read ??
-      ((target) =>
-        fileSystem
-          .readFile(target)
-          .pipe(Effect.mapError(() => ReadFailure.make({ path: target }))));
-    const fetchImage = input.fetchImage ?? defaultFetch;
+  const read: ReadFile =
+    input.read ??
+    ((target) =>
+      fileSystem.readFile(target).pipe(Effect.mapError(() => ReadFailure.make({ path: target }))));
+  const fetchImage = input.fetchImage ?? defaultFetch;
 
-    const clientFile = yield* clientSheetPath(input.clientDir, path, fileSystem);
-    const clientRaw = yield* readText(
-      fileSystem,
-      clientFile,
-      `the built client sheet ${clientFile} is unreadable`,
-    );
-    const tokenFile = tokenSheetPath(
-      input.clientDir,
-      sheetIdOf(input.options, input.options.printTheme),
-      path,
-    );
-    const tokenRaw = yield* readText(
-      fileSystem,
-      tokenFile,
-      `the code theme sheet ${tokenFile} is missing; run bun run build`,
-    );
+  const clientFile = yield* clientSheetPath(input.clientDir, path, fileSystem);
+  const clientRaw = yield* readText(
+    fileSystem,
+    clientFile,
+    `the built client sheet ${clientFile} is unreadable`,
+  );
+  const tokenFile = tokenSheetPath(
+    input.clientDir,
+    sheetIdOf(input.options, input.options.printTheme),
+    path,
+  );
+  const tokenRaw = yield* readText(
+    fileSystem,
+    tokenFile,
+    `the code theme sheet ${tokenFile} is missing; run bun run build`,
+  );
 
-    const clientCss = yield* embedFonts(
-      clientRaw,
-      path.dirname(clientFile),
-      input.clientDir,
-      read,
-      path,
-    );
-    const tokenCss = yield* embedFonts(
-      tokenRaw,
-      path.dirname(tokenFile),
-      input.clientDir,
-      read,
-      path,
-    );
+  const clientCss = yield* embedFonts(
+    clientRaw,
+    path.dirname(clientFile),
+    input.clientDir,
+    read,
+    path,
+  );
+  const tokenCss = yield* embedFonts(
+    tokenRaw,
+    path.dirname(tokenFile),
+    input.clientDir,
+    read,
+    path,
+  );
 
-    const userCss: ExportUserSheet[] = [];
-    const markdown = input.userSheets?.markdown ?? null;
-    const code = input.userSheets?.code ?? null;
-    if (markdown !== null) {
-      userCss.push({
-        slot: "user-markdown",
-        css: yield* embedFonts(markdown.css, markdown.dir, null, read, path),
-      });
-    }
-    if (code !== null) {
-      userCss.push({
-        slot: "user-code",
-        css: yield* embedFonts(code.css, code.dir, null, read, path),
-      });
-    }
+  const userCss: ExportUserSheet[] = [];
+  const markdown = input.userSheets?.markdown ?? null;
+  const code = input.userSheets?.code ?? null;
+  if (markdown !== null) {
+    userCss.push({
+      slot: "user-markdown",
+      css: yield* embedFonts(markdown.css, markdown.dir, null, read, path),
+    });
+  }
+  if (code !== null) {
+    userCss.push({
+      slot: "user-code",
+      css: yield* embedFonts(code.css, code.dir, null, read, path),
+    });
+  }
 
-    const context: Context = {
-      input,
-      renderOptions: {
-        imageRoot: input.roots.imageRoot,
-        allowRemote: input.allowRemote,
-      },
-      fetchImage,
-      read,
-      path,
-      remote: { fetched: false, timeouts: 0, elapsed: 0 },
-    };
+  const context: Context = {
+    input,
+    renderOptions: {
+      imageRoot: input.roots.imageRoot,
+      allowRemote: input.allowRemote,
+    },
+    fetchImage,
+    read,
+    path,
+    remote: { fetched: false, timeouts: 0, elapsed: 0 },
+  };
 
-    const blocks: ExportBlock[] = [];
-    for (const block of input.model.blocks) {
-      const source = block.diagram === undefined ? block.hast : revealReservedSource(block.hast);
-      const resolved = yield* resolveNodes(source, context);
-      const html = toHtml([...resolved]);
-      if (html !== "") blocks.push({ id: block.hash, html });
-    }
+  const blocks: ExportBlock[] = [];
+  for (const block of input.model.blocks) {
+    const source = block.diagram === undefined ? block.hast : revealReservedSource(block.hast);
+    const resolved = yield* resolveNodes(source, context);
+    const html = toHtml([...resolved]);
+    if (html !== "") blocks.push({ id: block.hash, html });
+  }
 
-    return {
-      blocks,
-      clientCss,
-      tokenCss,
-      userCss,
-      fetchedRemote: context.remote.fetched,
-      remoteTimeouts: context.remote.timeouts,
-    };
-  });
+  return {
+    blocks,
+    clientCss,
+    tokenCss,
+    userCss,
+    fetchedRemote: context.remote.fetched,
+    remoteTimeouts: context.remote.timeouts,
+  };
+});

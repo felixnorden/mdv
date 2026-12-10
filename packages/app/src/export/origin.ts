@@ -24,39 +24,38 @@ const forbidden = (): HttpServerResponse.HttpServerResponse =>
  * One loopback origin, one route, one token, closed with the job. It serves the
  * built document and nothing else, and shares no state with a preview row.
  */
-export const startExportOrigin = (input: {
+export const startExportOrigin = Effect.fnUntraced(function* (input: {
   readonly document: Uint8Array;
   readonly token: string;
-}): Effect.Effect<ExportOrigin, never, HttpServer.HttpServer | HttpPlatform.HttpPlatform> =>
-  Effect.gen(function* () {
-    const app = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const parsed = new URL(request.url, "http://127.0.0.1");
-      if (parsed.pathname !== "/") return notFound();
+}): Effect.fn.Return<ExportOrigin, never, HttpServer.HttpServer | HttpPlatform.HttpPlatform> {
+  const app = Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const parsed = new URL(request.url, "http://127.0.0.1");
+    if (parsed.pathname !== "/") return notFound();
 
-      const provided = parsed.searchParams.get("token");
-      const origin = Option.getOrNull(Headers.get(request.headers, "origin"));
-      if (!tokenAndOriginMatch({ expected: input.token, provided, origin })) {
-        return forbidden();
-      }
+    const provided = parsed.searchParams.get("token");
+    const origin = Option.getOrNull(Headers.get(request.headers, "origin"));
+    if (!tokenAndOriginMatch({ expected: input.token, provided, origin })) {
+      return forbidden();
+    }
 
-      return HttpServerResponse.uint8Array(input.document, {
-        contentType: "text/html; charset=utf-8",
-        headers: {
-          "cache-control": "no-store",
-          "x-content-type-options": "nosniff",
-        },
-      });
+    return HttpServerResponse.uint8Array(input.document, {
+      contentType: "text/html; charset=utf-8",
+      headers: {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      },
     });
-
-    const serveScope = yield* Scope.make();
-    yield* (yield* HttpServer.HttpServer)
-      .serve(app)
-      .pipe(Effect.provideService(Scope.Scope, serveScope));
-
-    const base = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address));
-    return {
-      url: `${base}/?token=${encodeURIComponent(input.token)}`,
-      close: Scope.close(serveScope, Exit.void),
-    };
   });
+
+  const serveScope = yield* Scope.make();
+  yield* (yield* HttpServer.HttpServer)
+    .serve(app)
+    .pipe(Effect.provideService(Scope.Scope, serveScope));
+
+  const base = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address));
+  return {
+    url: `${base}/?token=${encodeURIComponent(input.token)}`,
+    close: Scope.close(serveScope, Exit.void),
+  };
+});

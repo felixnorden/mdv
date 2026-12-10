@@ -8,12 +8,11 @@ import { Digest } from "effect/crypto";
  */
 export type StylesheetSlot = "markdown" | "code";
 
-export const stylesheetAddress = (
+export const stylesheetAddress = Effect.fnUntraced(function* (
   slot: StylesheetSlot,
   bytes: Uint8Array,
-): Effect.Effect<string, never, Digest.Digest> =>
-  Effect.gen(function* () {
-    const digest = yield* Digest.Digest;
-    const hex = yield* digest.digestHex(Digest.sha256, bytes);
-    return `/stylesheet/${slot}/${hex.slice(0, 16)}`;
-  });
+): Effect.fn.Return<string, never, Digest.Digest> {
+  const digest = yield* Digest.Digest;
+  const hex = yield* digest.digestHex(Digest.sha256, bytes);
+  return `/stylesheet/${slot}/${hex.slice(0, 16)}`;
+});

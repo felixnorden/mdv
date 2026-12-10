@@ -37,39 +37,38 @@ const unknownExtension = (argument: string): string =>
  * configured default supplies it. The result is a path, never a file operation:
  * the adapter never stat's or opens the destination.
  */
-export const resolveExportTarget = (
+export const resolveExportTarget = Effect.fnUntraced(function* (
   input: ExportTargetInput,
-): Effect.Effect<ExportTarget | ExportRefusal, never, Path.Path> =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
+): Effect.fn.Return<ExportTarget | ExportRefusal, never, Path.Path> {
+  const path = yield* Path.Path;
 
-    if (input.sourcePath === "") return { message: unnamed };
+  if (input.sourcePath === "") return { message: unnamed };
 
-    const configured = configuredOf(input.configuredFormat);
-    const directory = path.dirname(input.sourcePath);
+  const configured = configuredOf(input.configuredFormat);
+  const directory = path.dirname(input.sourcePath);
 
-    if (input.argument === null || input.argument === "") {
-      const stem = path.basename(input.sourcePath, path.extname(input.sourcePath));
-      return {
-        destination: path.resolve(directory, `${stem}.${configured}`),
-        format: configured,
-      };
-    }
+  if (input.argument === null || input.argument === "") {
+    const stem = path.basename(input.sourcePath, path.extname(input.sourcePath));
+    return {
+      destination: path.resolve(directory, `${stem}.${configured}`),
+      format: configured,
+    };
+  }
 
-    const named = path.isAbsolute(input.argument)
-      ? path.resolve(input.argument)
-      : path.resolve(directory, input.argument);
-    const extension = path.extname(named);
+  const named = path.isAbsolute(input.argument)
+    ? path.resolve(input.argument)
+    : path.resolve(directory, input.argument);
+  const extension = path.extname(named);
 
-    if (extension === "") {
-      return {
-        destination: path.resolve(directory, `${input.argument}.${configured}`),
-        format: configured,
-      };
-    }
+  if (extension === "") {
+    return {
+      destination: path.resolve(directory, `${input.argument}.${configured}`),
+      format: configured,
+    };
+  }
 
-    const format = formatOf(extension);
-    if (format === null) return { message: unknownExtension(input.argument) };
+  const format = formatOf(extension);
+  if (format === null) return { message: unknownExtension(input.argument) };
 
-    return { destination: named, format };
-  });
+  return { destination: named, format };
+});

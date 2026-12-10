@@ -55,24 +55,25 @@ export const quoteCharacters = (quotes: string): string[] =>
  * `JSON.stringify`, whose key order depends on how the record was built.
  * Nine members: `xhtmlOut` is decoded, validated, and provably inert.
  */
-export const optionsHash = (options: RenderOptions): Effect.Effect<string, never, Digest.Digest> =>
-  Effect.gen(function* () {
-    const digest = yield* Digest.Digest;
-    const hex = yield* digest.digestHex(
-      Digest.sha256,
-      new TextEncoder().encode(
-        [
-          options.html,
-          options.linkify,
-          options.breaks,
-          options.typographer,
-          options.quotes,
-          options.langPrefix,
-          options.tocListType,
-          String(options.imageRoot),
-          options.allowRemote,
-        ].join("\u0000"),
-      ),
-    );
-    return hex.slice(0, 16);
-  });
+export const optionsHash = Effect.fnUntraced(function* (
+  options: RenderOptions,
+): Effect.fn.Return<string, never, Digest.Digest> {
+  const digest = yield* Digest.Digest;
+  const hex = yield* digest.digestHex(
+    Digest.sha256,
+    new TextEncoder().encode(
+      [
+        options.html,
+        options.linkify,
+        options.breaks,
+        options.typographer,
+        options.quotes,
+        options.langPrefix,
+        options.tocListType,
+        String(options.imageRoot),
+        options.allowRemote,
+      ].join("\u0000"),
+    ),
+  );
+  return hex.slice(0, 16);
+});

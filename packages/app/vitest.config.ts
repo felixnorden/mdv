@@ -25,7 +25,7 @@ export default defineConfig({
         "src/browser.ts",
         "src/dev-config.ts",
         "src/editor-stdio.ts",
-        "src/client/main.tsx",
+        "src/client/main.ts",
       ],
     },
   },

@@ -40,58 +40,57 @@ const missing = (message: string): AssetRejected =>
  * real-path check is what rejects a symlink escape; the segment check rejects
  * encoded traversal before the file system sees it.
  */
-export const resolveAsset = (
+export const resolveAsset = Effect.fnUntraced(function* (
   root: string,
   urlPath: string,
-  prefix = "/local/",
-): Effect.Effect<string, AssetRejected, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
+  prefix: string = "/local/",
+): Effect.fn.Return<string, AssetRejected, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
 
-    const withoutQuery = urlPath.split("?")[0] ?? "";
-    const pathname = withoutQuery.split("#")[0] ?? "";
-    if (!pathname.startsWith(prefix)) {
-      return yield* reject(403, "traversal", "not a local asset path");
-    }
+  const withoutQuery = urlPath.split("?")[0] ?? "";
+  const pathname = withoutQuery.split("#")[0] ?? "";
+  if (!pathname.startsWith(prefix)) {
+    return yield* reject(403, "traversal", "not a local asset path");
+  }
 
-    const encoded = pathname.slice(prefix.length);
-    if (/%(?:2f|5c)/iu.test(encoded)) {
-      return yield* reject(403, "traversal", "encoded separator");
-    }
+  const encoded = pathname.slice(prefix.length);
+  if (/%(?:2f|5c)/iu.test(encoded)) {
+    return yield* reject(403, "traversal", "encoded separator");
+  }
 
-    const decoded = decodePath(encoded);
-    if (decoded === null) {
-      return yield* reject(403, "traversal", "invalid encoding");
-    }
+  const decoded = decodePath(encoded);
+  if (decoded === null) {
+    return yield* reject(403, "traversal", "invalid encoding");
+  }
 
-    const segments = decoded.replaceAll("\\", "/").split("/");
-    if (segments.some((segment) => segment === "..")) {
-      return yield* reject(403, "traversal", "parent segment");
-    }
+  const segments = decoded.replaceAll("\\", "/").split("/");
+  if (segments.some((segment) => segment === "..")) {
+    return yield* reject(403, "traversal", "parent segment");
+  }
 
-    const relative = segments.filter((segment) => segment !== "" && segment !== ".").join("/");
-    if (relative === "") {
-      return yield* reject(404, "missing", "no asset path");
-    }
+  const relative = segments.filter((segment) => segment !== "" && segment !== ".").join("/");
+  if (relative === "") {
+    return yield* reject(404, "missing", "no asset path");
+  }
 
-    const realOf = (target: string, message: string): Effect.Effect<string, AssetRejected> =>
-      fileSystem.realPath(target).pipe(Effect.mapError(() => missing(message)));
+  const realOf = (target: string, message: string): Effect.Effect<string, AssetRejected> =>
+    fileSystem.realPath(target).pipe(Effect.mapError(() => missing(message)));
 
-    const resolvedRoot = yield* realOf(root, "missing root");
+  const resolvedRoot = yield* realOf(root, "missing root");
 
-    const candidate = path.resolve(resolvedRoot, relative);
-    if (!contains(resolvedRoot, candidate, path.sep)) {
-      return yield* reject(403, "traversal", "outside the root");
-    }
+  const candidate = path.resolve(resolvedRoot, relative);
+  if (!contains(resolvedRoot, candidate, path.sep)) {
+    return yield* reject(403, "traversal", "outside the root");
+  }
 
-    const real = yield* realOf(candidate, "missing file");
+  const real = yield* realOf(candidate, "missing file");
 
-    if (!contains(resolvedRoot, real, path.sep)) {
-      return yield* reject(403, "symlinkEscape", "symlink leaves the root");
-    }
-    return real;
-  });
+  if (!contains(resolvedRoot, real, path.sep)) {
+    return yield* reject(403, "symlinkEscape", "symlink leaves the root");
+  }
+  return real;
+});
 
 export type AssetPolicy = {
   readonly contentType: string;
@@ -117,23 +116,22 @@ const policyOf = (extension: string): AssetPolicy =>
 export const assetPolicy = (file: string): Effect.Effect<AssetPolicy, never, Path.Path> =>
   Effect.map(Path.Path, (path) => policyOf(path.extname(file).toLowerCase()));
 
-export const localAssetResponse = (
+export const localAssetResponse = Effect.fnUntraced(function* (
   file: string,
-): Effect.Effect<
+): Effect.fn.Return<
   HttpServerResponse.HttpServerResponse,
   PlatformError,
   HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
-> =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
-    const policy = yield* assetPolicy(file);
-    const headers: Record<string, string> = {
-      "x-content-type-options": "nosniff",
-    };
-    if (!policy.inline) {
-      headers["content-disposition"] = `attachment; filename="${path.basename(file)}"`;
-    }
-    return yield* HttpServerResponse.file(file, { contentType: policy.contentType }).pipe(
-      Effect.map((response) => HttpServerResponse.setHeaders(response, headers)),
-    );
-  });
+> {
+  const path = yield* Path.Path;
+  const policy = yield* assetPolicy(file);
+  const headers: Record<string, string> = {
+    "x-content-type-options": "nosniff",
+  };
+  if (!policy.inline) {
+    headers["content-disposition"] = `attachment; filename="${path.basename(file)}"`;
+  }
+  return yield* HttpServerResponse.file(file, { contentType: policy.contentType }).pipe(
+    Effect.map((response) => HttpServerResponse.setHeaders(response, headers)),
+  );
+});

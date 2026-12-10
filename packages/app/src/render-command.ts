@@ -57,31 +57,31 @@ const formatDocument = (document: DocumentModel): string[] => {
   ];
 };
 
-export const runRender = (
+export const runRender = Effect.fnUntraced(function* (
   deps: RenderCommandDeps,
-): Effect.Effect<
+): Effect.fn.Return<
   DocumentModel,
   ReadError | RenderError,
   Renderer | Digest.Digest | FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const readFile = deps.readFile ?? readFileFromDisk;
-    const source = yield* readFile(deps.file);
-    const renderer = yield* Renderer;
-    const document = yield* renderer.render(source, defaultRenderOptions);
+> {
+  const readFile = deps.readFile ?? readFileFromDisk;
+  const source = yield* readFile(deps.file);
+  const renderer = yield* Renderer;
+  const document = yield* renderer.render(source, defaultRenderOptions);
 
-    for (const line of formatDocument(document)) deps.write(line);
-    // The CLI has no configuration source, so both printing commands reduce at the default.
-    for (const line of diagnosticLines(document.mentions ?? EMPTY_MENTION_DIAGNOSTICS, "summary")) {
-      deps.writeError(line);
-    }
-    return document;
-  });
+  for (const line of formatDocument(document)) deps.write(line);
+  // The CLI has no configuration source, so both printing commands reduce at the default.
+  for (const line of diagnosticLines(document.mentions ?? EMPTY_MENTION_DIAGNOSTICS, "summary")) {
+    deps.writeError(line);
+  }
+  return document;
+});
 
-const readFileFromDisk = (path: string): Effect.Effect<string, ReadError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    return yield* fileSystem
-      .readFileString(path)
-      .pipe(Effect.mapError((error) => ReadError.make({ path, message: error.message })));
-  });
+const readFileFromDisk = Effect.fnUntraced(function* (
+  path: string,
+): Effect.fn.Return<string, ReadError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(path)
+    .pipe(Effect.mapError((error) => ReadError.make({ path, message: error.message })));
+});

@@ -105,25 +105,27 @@ export class PreviewSession extends Context.Service<
         });
 
         /** The second pass: only the source still current when it finishes is applied. */
-        const refine = (source: string, version: string): Effect.Effect<void> =>
-          Effect.gen(function* () {
-            const before = yield* Ref.get(contentHash);
-            if (before !== version) return;
+        const refine = Effect.fnUntraced(function* (
+          source: string,
+          version: string,
+        ): Effect.fn.Return<void> {
+          const before = yield* Ref.get(contentHash);
+          if (before !== version) return;
 
-            const refined = yield* Effect.result(
-              deps.refine(source).pipe(Effect.provideContext(platform)),
+          const refined = yield* Effect.result(
+            deps.refine(source).pipe(Effect.provideContext(platform)),
+          );
+          const current = yield* Ref.get(contentHash);
+          if (current !== version) return;
+          if (Result.isFailure(refined)) {
+            yield* Queue.offer(
+              output,
+              ErrorMessageSchema.make({ stage: "render", message: refined.failure.message }),
             );
-            const current = yield* Ref.get(contentHash);
-            if (current !== version) return;
-            if (Result.isFailure(refined)) {
-              yield* Queue.offer(
-                output,
-                ErrorMessageSchema.make({ stage: "render", message: refined.failure.message }),
-              );
-              return;
-            }
-            yield* applyDocument(refined.success);
-          });
+            return;
+          }
+          yield* applyDocument(refined.success);
+        });
 
         const handleSnapshot = Effect.fnUntraced(function* (snapshot: SourceSnapshot) {
           const previous = yield* Ref.get(contentHash);

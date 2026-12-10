@@ -67,34 +67,33 @@ const sinkOf = (hub: ClientHub, queue: Queue.Queue<ServerMessage>): Client => ({
  * cursor. The stale-cursor rule is the same one `handleClientFrame` applies: a
  * page is stranded only before its first snapshot, or behind it.
  */
-const firstFrames = (
+const firstFrames = Effect.fnUntraced(function* (
   deps: PageRpcDeps,
-): Effect.Effect<ReadonlyArray<ServerMessage>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const session = yield* deps.currentSession;
-    const snapshot = yield* deps.currentSnapshot;
-    const frames: ServerMessage[] = [
-      {
-        _tag: "ready",
-        protocolVersion: PROTOCOL_VERSION,
-        title: deps.title,
-        fileName: deps.fileName,
-      },
-    ];
-    if (session !== null) frames.push(session);
-    if (snapshot === null) return frames;
-    frames.push(snapshot);
-    // Only a snapshot replays a cursor; a patch on a fresh page has none.
-    const stamped = Match.value(snapshot).pipe(
-      Match.tag("snapshot", (current) => current),
-      Match.orElse(() => null),
-    );
-    if (stamped === null) return frames;
-    const cursor = yield* deps.currentCursor;
-    if (cursor === null || cursor.seq >= stamped.seq) return frames;
-    frames.push({ ...cursor, seq: stamped.seq });
-    return frames;
-  });
+): Effect.fn.Return<ReadonlyArray<ServerMessage>, never, FileSystem.FileSystem | Path.Path> {
+  const session = yield* deps.currentSession;
+  const snapshot = yield* deps.currentSnapshot;
+  const frames: ServerMessage[] = [
+    {
+      _tag: "ready",
+      protocolVersion: PROTOCOL_VERSION,
+      title: deps.title,
+      fileName: deps.fileName,
+    },
+  ];
+  if (session !== null) frames.push(session);
+  if (snapshot === null) return frames;
+  frames.push(snapshot);
+  // Only a snapshot replays a cursor; a patch on a fresh page has none.
+  const stamped = Match.value(snapshot).pipe(
+    Match.tag("snapshot", (current) => current),
+    Match.orElse(() => null),
+  );
+  if (stamped === null) return frames;
+  const cursor = yield* deps.currentCursor;
+  if (cursor === null || cursor.seq >= stamped.seq) return frames;
+  frames.push({ ...cursor, seq: stamped.seq });
+  return frames;
+});
 
 /** A frame after which no further frame of the same export can arrive. */
 const isTerminal = (message: ServerMessage): boolean =>
@@ -124,7 +123,7 @@ const exportStream = (queue: Queue.Queue<ServerMessage>) =>
   );
 
 /** The export conversation, as the frames the page already speaks. */
-const exportFrames = (
+const exportFrames = Effect.fnUntraced(function* (
   handlers: PageExportHandlers,
   input: {
     readonly format: "pdf" | "html";
@@ -132,33 +131,32 @@ const exportFrames = (
     readonly codeThemeDark: string | null;
   },
   queue: Queue.Queue<ServerMessage>,
-): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    // The request starts the job and returns; its frames arrive later, on the
-    // connection that asked. The exporter forks its job as a child of the
-    // caller, so this fiber stays alive until the export's terminal frame, and
-    // the stream ends at that same frame.
-    const done = yield* Deferred.make<void>();
-    const send = (message: ServerMessage): void => {
-      Queue.offerUnsafe(queue, message);
-      if (isTerminal(message)) Deferred.doneUnsafe(done, Exit.void);
-    };
-    yield* handlers
-      .request({
-        format: input.format,
-        codeThemeLight: input.codeThemeLight,
-        codeThemeDark: input.codeThemeDark,
-        send,
-      })
-      .pipe(
-        // The stream's cancellation is the page's Cancel: the job stops, and its
-        // own result answers a requester that is already gone.
-        Effect.onInterrupt(() => handlers.cancel(send).pipe(Effect.ignore, Effect.asVoid)),
-        // A defect is the export's failure: the page prints its sentence.
-        Effect.catchCause(() => Effect.sync(() => send(pageError(exportFailed)))),
-      );
-    yield* Deferred.await(done);
-  });
+): Effect.fn.Return<void> {
+  // The request starts the job and returns; its frames arrive later, on the
+  // connection that asked. The exporter forks its job as a child of the
+  // caller, so this fiber stays alive until the export's terminal frame, and
+  // the stream ends at that same frame.
+  const done = yield* Deferred.make<void>();
+  const send = (message: ServerMessage): void => {
+    Queue.offerUnsafe(queue, message);
+    if (isTerminal(message)) Deferred.doneUnsafe(done, Exit.void);
+  };
+  yield* handlers
+    .request({
+      format: input.format,
+      codeThemeLight: input.codeThemeLight,
+      codeThemeDark: input.codeThemeDark,
+      send,
+    })
+    .pipe(
+      // The stream's cancellation is the page's Cancel: the job stops, and its
+      // own result answers a requester that is already gone.
+      Effect.onInterrupt(() => handlers.cancel(send).pipe(Effect.ignore, Effect.asVoid)),
+      // A defect is the export's failure: the page prints its sentence.
+      Effect.catchCause(() => Effect.sync(() => send(pageError(exportFailed)))),
+    );
+  yield* Deferred.await(done);
+});
 
 /**
  * The group's handlers. `document` registers a sink and serves its queue;

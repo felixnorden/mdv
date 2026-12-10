@@ -26,52 +26,53 @@ export type FrameSource = {
  * events. The content-hash gate is the same one the file source gets from
  * `coalesce`.
  */
-export const createFrameSource = (options: {
+export const createFrameSource = Effect.fnUntraced(function* (options: {
   readonly render: (
     source: string,
   ) => Effect.Effect<DocumentModel, RenderError, import("effect/crypto").Digest.Digest>;
   readonly refine: (
     source: string,
   ) => Effect.Effect<DocumentModel, RenderError, import("effect/crypto").Digest.Digest>;
-}): Effect.Effect<FrameSource, never, Path.Path | Digest.Digest> =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
-    // The one hash the document path needs, captured so the push effect asks
-    // for nothing from the ambient context.
-    const digest = yield* Digest.Digest;
-    const events = yield* Queue.unbounded<CoalesceEvent>();
-    const snapshot = yield* Ref.make<SourceSnapshot | null>(null);
-    const root = yield* Ref.make<RootState>({ set: false, dir: null });
+}): Effect.fn.Return<FrameSource, never, Path.Path | Digest.Digest> {
+  const path = yield* Path.Path;
+  // The one hash the document path needs, captured so the push effect asks
+  // for nothing from the ambient context.
+  const digest = yield* Digest.Digest;
+  const events = yield* Queue.unbounded<CoalesceEvent>();
+  const snapshot = yield* Ref.make<SourceSnapshot | null>(null);
+  const root = yield* Ref.make<RootState>({ set: false, dir: null });
 
-    const deps: PreviewSessionDeps = {
-      events: Stream.fromQueue(events),
-      read: () =>
-        Effect.gen(function* () {
-          const held = yield* Ref.get(snapshot);
-          return held ?? { source: "", contentHash: "" };
-        }),
-      // The first push is always a change.
-      initial: null,
-      render: options.render,
-      refine: options.refine,
-    };
-
-    const push = (document: DocumentMessage, force = false): Effect.Effect<void> =>
+  const deps: PreviewSessionDeps = {
+    events: Stream.fromQueue(events),
+    read: () =>
       Effect.gen(function* () {
-        const contentHash = yield* hashSource(document.text).pipe(
-          Effect.provideService(Digest.Digest, digest),
-        );
-        yield* Ref.set(root, {
-          set: true,
-          dir: document.path === "" ? null : path.dirname(document.path),
-        });
-        const previous = yield* Ref.get(snapshot);
-        if (!force && previous !== null && previous.contentHash === contentHash) return;
+        const held = yield* Ref.get(snapshot);
+        return held ?? { source: "", contentHash: "" };
+      }),
+    // The first push is always a change.
+    initial: null,
+    render: options.render,
+    refine: options.refine,
+  };
 
-        const next = { source: document.text, contentHash };
-        yield* Ref.set(snapshot, next);
-        yield* Queue.offer(events, { _tag: "source", snapshot: next });
-      });
+  const push = Effect.fnUntraced(function* (
+    document: DocumentMessage,
+    force: boolean = false,
+  ): Effect.fn.Return<void> {
+    const contentHash = yield* hashSource(document.text).pipe(
+      Effect.provideService(Digest.Digest, digest),
+    );
+    yield* Ref.set(root, {
+      set: true,
+      dir: document.path === "" ? null : path.dirname(document.path),
+    });
+    const previous = yield* Ref.get(snapshot);
+    if (!force && previous !== null && previous.contentHash === contentHash) return;
 
-    return { deps, push, localRoot: Ref.get(root).pipe(Effect.map((state) => state.dir)) };
+    const next = { source: document.text, contentHash };
+    yield* Ref.set(snapshot, next);
+    yield* Queue.offer(events, { _tag: "source", snapshot: next });
   });
+
+  return { deps, push, localRoot: Ref.get(root).pipe(Effect.map((state) => state.dir)) };
+});
