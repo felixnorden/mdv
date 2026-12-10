@@ -51,13 +51,6 @@ const pageError = (message: string): ServerMessage => ({
   message,
 });
 
-/**
- * The wire's JSON boundary: a block's `hast` is opaque to the page and may hold
- * an `undefined` member, which the serializer refuses; one round trip per frame
- * makes every frame plain JSON, at the arm's own boundary.
- */
-const jsonFrame = (message: ServerMessage): ServerMessage => JSON.parse(JSON.stringify(message));
-
 /** One queued connection: the stream reads what the hub writes. */
 const sinkOf = (hub: ClientHub, queue: Queue.Queue<ServerMessage>): Client => ({
   send: (message) => {
@@ -188,7 +181,6 @@ export const pageRpcHandlers = (deps: PageRpcDeps) =>
           deps.hub.add(client);
           for (const frame of yield* firstFrames(deps)) Queue.offerUnsafe(queue, frame);
           return Stream.fromQueue(queue).pipe(
-            Stream.map(jsonFrame),
             Stream.ensuring(Effect.sync(() => deps.hub.remove(client))),
           );
         }),

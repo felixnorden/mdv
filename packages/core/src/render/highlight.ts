@@ -301,6 +301,17 @@ const findPre = (root: Root): Element | null => {
 };
 
 /**
+ * Shiki's `pre` carries a `data` member whose value is `undefined`. No JSON wire
+ * can hold it, so it would fail the page's encoding; a block is unchanged by its
+ * absence.
+ */
+const withoutUndefinedData = (pre: Element): Element => {
+  if (pre.data !== undefined) return pre;
+  const { data: _data, ...rest } = pre;
+  return rest;
+};
+
+/**
  * Highlighting is core's one I/O site: it dynamically imports bundled grammars,
  * themes, and the Oniguruma WASM engine.
  */
@@ -345,7 +356,7 @@ export class CodeHighlighting extends Context.Service<
       if (pre === null) {
         return yield* HighlightError.make({ message: "highlighter returned no pre element" });
       }
-      return pre;
+      return withoutUndefinedData(pre);
     });
 
     const preload = Effect.fn("CodeHighlighting.preload")(function* (

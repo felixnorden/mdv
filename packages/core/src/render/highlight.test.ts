@@ -103,6 +103,18 @@ describe("CodeHighlighting", () => {
     }).pipe(Effect.provide(CodeHighlighting.layer)),
   );
 
+  it.effect("returns a subtree a JSON wire can carry", () =>
+    Effect.gen(function* () {
+      const highlighting = yield* CodeHighlighting;
+      const pre = yield* highlighting.highlight({ code: "const x = 1;", lang: "typescript" });
+
+      // Shiki's own node carries a `data` member set to `undefined`; the page's
+      // RPC boundary encodes the block as JSON, so the member must not survive.
+      expect("data" in pre).toBe(false);
+      expect(JSON.parse(JSON.stringify(pre))).toEqual(pre);
+    }).pipe(Effect.provide(CodeHighlighting.layer)),
+  );
+
   it.effect("names no theme in the class", () =>
     Effect.gen(function* () {
       const highlighting = yield* CodeHighlighting;
