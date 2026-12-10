@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { installImageFallback } from "./controls.ts";
+import { installImageFallback } from "./content-actions.ts";
 import {
   placeholderFor,
   placeholderFrom,

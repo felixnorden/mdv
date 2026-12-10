@@ -93,13 +93,13 @@ describe("testModulesOf", () => {
         fileName: "effect-b.js",
         isEntry: true,
         name: "effect",
-        modules: ["packages/app/src/client/effect/atoms.spec.ts"],
+        modules: ["packages/app/src/client/atoms.spec.ts"],
       }),
     ]);
 
     expect(testModulesOf(report)).toEqual([
       "index-a.js: packages/app/src/client/atoms.test.ts",
-      "effect-b.js: packages/app/src/client/effect/atoms.spec.ts",
+      "effect-b.js: packages/app/src/client/atoms.spec.ts",
     ]);
   });
 
@@ -178,7 +178,7 @@ const recorded = {
 
 describe("closureMatches", () => {
   it("names the entry that still carries React", () => {
-    const report = twoEntries(["node_modules/react/index.js"], ["src/client/effect/main.ts"]);
+    const report = twoEntries(["node_modules/react/index.js"], ["src/client/main.ts"]);
 
     expect(closureMatches(report, REACT_MODULE)).toEqual([
       "index-a.js: node_modules/react/index.js",

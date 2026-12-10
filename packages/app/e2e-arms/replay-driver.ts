@@ -30,14 +30,14 @@ const RPC_PATH = /\/rpc$/u;
 const assertPage = async (page: Page): Promise<void> => {
   await page.waitForFunction(
     () => {
-      const container = document.querySelector("#effect-root");
-      const notice = document.querySelector("#effect-notice")?.textContent?.trim() ?? "";
+      const container = document.querySelector("#root");
+      const notice = document.querySelector("#notice")?.textContent?.trim() ?? "";
       return (container?.childElementCount ?? 0) > 0 || notice.length > 0;
     },
     undefined,
     { timeout: 30_000 },
   );
-  const painted = await page.locator("#effect-root > *").count();
+  const painted = await page.locator("#root > *").count();
   if (painted === 0) throw new Error("the window painted nothing");
 };
 

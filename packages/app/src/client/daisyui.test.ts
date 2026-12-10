@@ -9,7 +9,7 @@ import { PAGE_THEMES } from "./page-theme.ts";
 
 const clientDir = fileURLToPath(new URL(".", import.meta.url));
 const entryCss = readFileSync(path.join(clientDir, "daisyui.css"), "utf8");
-const entrySource = readFileSync(path.join(clientDir, "effect/main.ts"), "utf8");
+const entrySource = readFileSync(path.join(clientDir, "main.ts"), "utf8");
 
 const PLUGIN_BLOCK = /@plugin\s+"daisyui"\s*\{([\s\S]*?)\}/u;
 const THEME_BLOCK = /@plugin\s+"daisyui\/theme"\s*\{([\s\S]*?)\}/gu;
@@ -227,9 +227,9 @@ describe("daisyui.css", () => {
 
 describe("the page entry", () => {
   it("imports the app stylesheet after the framework entry and after KaTeX", () => {
-    const entry = entrySource.indexOf('"../daisyui.css"');
+    const entry = entrySource.indexOf('"./daisyui.css"');
     const katex = entrySource.indexOf('"katex/dist/katex.min.css"');
-    const app = entrySource.indexOf('"../styles.css"');
+    const app = entrySource.indexOf('"./styles.css"');
 
     expect(entry).toBeGreaterThanOrEqual(0);
     expect(app).toBeGreaterThan(entry);

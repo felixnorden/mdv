@@ -17,7 +17,7 @@
     "e2e",
     "e2e-a11y",
     "e2e-arms",
-    "e2e-effect",
+    "e2e",
     "e2e-harness",
     "../core/src/render/plugins.d.ts"
   ]

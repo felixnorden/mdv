@@ -22,7 +22,7 @@ const RENDERER =
  * should have cut.
  */
 const TEST_MODULE =
-  /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[cm]?[jt]sx?|__snapshots__\/|e2e\/|e2e-a11y\/|e2e-effect\/|e2e-arms\/)|node_modules\/(?:vitest|@effect\/vitest|@playwright\/test|playwright)\//u;
+  /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[cm]?[jt]sx?|__snapshots__\/|e2e\/|e2e-a11y\/|e2e\/|e2e-arms\/)|node_modules\/(?:vitest|@effect\/vitest|@playwright\/test|playwright)\//u;
 
 export type Chunk = {
   readonly fileName: string;

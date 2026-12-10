@@ -1,559 +1,152 @@
-// @effect-diagnostics asyncFunction:off
-// @effect-diagnostics strictEffectProvide:off
-import { CodeHighlighting, defaultRenderOptions, MentionResolver, Renderer } from "@mdv/core";
-import { Effect, Layer } from "effect";
-import { readFileSync } from "node:fs";
+// @effect-diagnostics unstableApiUsage:off
+// effect/ui* is @stability unstable API: the controls are the port's own markup.
+/**
+ * The control vocabulary's evidence, on the framework's own test host: each
+ * control arrives with its existing recipe token, its accessible name, and no
+ * inline style. The host renders the real `h`, so this proves what the browser
+ * will show rather than what a double recorded.
+ */
+import { Effect, Schema } from "effect";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Locator, TestHost } from "effect/ui/testing";
 import { describe, expect, it } from "vitest";
 
-import { handleContentClick, type ControlDeps } from "./controls.ts";
-import { testPlatform } from "../test-platform.ts";
+import {
+  BADGE_CLASS,
+  BANNER_CLASS,
+  ICON_BUTTON_CLASS,
+  READING_SURFACE,
+  SKIP_LINK_CLASS,
+  STATUS_CLASS,
+  bannerLandmark,
+  countBadge,
+  iconButton,
+  skipLink,
+  statusRegion,
+} from "./controls.ts";
 
-type ClickTarget = Parameters<typeof handleContentClick>[0]["target"];
+const Pressed = UiSchema.TaggedEnum({ Settings: {} });
 
-const targetOf = (control: unknown): ClickTarget => control;
-
-/** A code control: a block-level cluster whose icon flashes the state. */
-const fence = (text: string) => {
-  const attributes = new Map<string, string>();
-  const code = { textContent: text };
-  const block = {
-    querySelector: (selector: string) => (selector === "code" ? code : null),
-  };
-  const button: Record<string, unknown> = {
-    getAttribute: () => null,
-    setAttribute: (name: string, value: string) => {
-      attributes.set(name, value);
-    },
-    removeAttribute: (name: string) => {
-      attributes.delete(name);
-    },
-    querySelector: () => null,
-  };
-  button["closest"] = (selector: string) =>
-    selector === "[data-mdv-copy-code]" ? button : selector === "[data-block-id]" ? block : null;
-  return { button, code, block, attributes };
-};
-
-const table = (rows: readonly (readonly string[])[]) => {
-  const attributes = new Map<string, string>();
-  const block = {
-    querySelectorAll: (selector: string) =>
-      selector === "tr"
-        ? rows.map((cells) => ({
-            querySelectorAll: (inner: string) =>
-              inner === "td, th" ? cells.map((text) => ({ textContent: text })) : [],
-          }))
-        : [],
-  };
-  const button: Record<string, unknown> = {
-    getAttribute: () => null,
-    setAttribute: (name: string, value: string) => {
-      attributes.set(name, value);
-    },
-    removeAttribute: (name: string) => {
-      attributes.delete(name);
-    },
-    querySelector: () => null,
-  };
-  button["closest"] = (selector: string) =>
-    selector === "[data-mdv-copy-table]" ? button : selector === "[data-block-id]" ? block : null;
-  return { button, block, attributes };
-};
-
-/** An icon control: the flash swaps the glyph attribute. */
-const iconControl = (selector: string, attribute: string, value: string) => {
-  const attributes = new Map<string, string>();
-  const button: Record<string, unknown> = {
-    getAttribute: (name: string) => (name === attribute ? value : (attributes.get(name) ?? null)),
-    setAttribute: (name: string, next: string) => {
-      attributes.set(name, next);
-    },
-    removeAttribute: (name: string) => {
-      attributes.delete(name);
-    },
-    querySelector: () => null,
-  };
-  button["closest"] = (candidate: string) => (candidate === selector ? button : null);
-  return { button, attributes };
-};
-
-/** A diagram control: its payload is the hidden source `<pre>`'s code text. */
-const diagramControl = (text: string, blockElement: boolean = true) => {
-  const attributes = new Map<string, string>();
-  const code = { textContent: text };
-  const block = {
-    querySelector: (selector: string) => (selector === "code" ? code : null),
-  };
-  const button: Record<string, unknown> = {
-    getAttribute: () => null,
-    setAttribute: (name: string, value: string) => attributes.set(name, value),
-    removeAttribute: (name: string) => attributes.delete(name),
-    querySelector: () => null,
-  };
-  button["closest"] = (selector: string) =>
-    selector === "[data-mdv-copy-diagram]"
-      ? button
-      : selector === "[data-block-id]" && blockElement
-        ? block
-        : null;
-  return { button, attributes, code };
-};
-
-const clipboardSpy = (fail = false) => {
-  const writes: string[] = [];
-  return {
-    writes,
-    clipboard: {
-      writeText: async (text: string) => {
-        writes.push(text);
-        if (fail) throw new Error("denied");
-      },
-    },
-  };
-};
-
-const fakeTimers = () => {
-  const pending = new Map<number, { callback: () => void; ms: number }>();
-  let next = 1;
-  return {
-    pending,
-    timers: {
-      setTimeout: (callback: () => void, ms: number) => {
-        const handle = next;
-        next += 1;
-        pending.set(handle, {
-          callback: () => {
-            pending.delete(handle);
-            callback();
-          },
-          ms,
-        });
-        return handle;
-      },
-      clearTimeout: (handle: unknown) => {
-        pending.delete(handle as number);
-      },
-    },
-  };
-};
-
-const depsOf = (
-  clipboard: ControlDeps["clipboard"],
-  timers: ControlDeps["timers"],
-  status: { textContent: string | null } = { textContent: null },
-  location: { readonly href: string } = { href: "http://127.0.0.1:1/" },
-  sendLink: (href: string) => void = () => {},
-): ControlDeps => ({
-  clipboard,
-  location,
-  status,
-  timers,
-  sendLink,
+/** One header with every control, mounted on the test host. */
+const Probe = Html.component({
+  name: "ControlsProbe",
+  props: Schema.Struct({ count: Schema.Finite }),
+  model: Schema.Finite,
+  message: Pressed,
+}).make({
+  init: ($) => $.props.count,
+  update: ($) => $,
+  view: (h, count) =>
+    h.header.attr("role", "banner").children(
+      skipLink(h),
+      statusRegion(h),
+      bannerLandmark(h, { tone: "error", children: "The export failed." }),
+      countBadge(h, count),
+      iconButton(h, {
+        label: "Settings",
+        title: "Settings",
+        children: [h.span.attr("data-icon", "settings").children("⚙")],
+        on: Pressed.Settings(),
+      }),
+      // A toggle states its state; a plain action has no attribute at all.
+      iconButton(h, {
+        label: "Line numbers",
+        pressed: true,
+        children: [h.span.attr("data-icon", "numbers").children("#")],
+        on: Pressed.Settings(),
+      }),
+    ),
 });
 
-const linkIntent = () => {
-  const sent: string[] = [];
-  return { sent, sendLink: (href: string) => sent.push(href) };
+type Facts = {
+  readonly skip: { readonly tag: string | undefined; readonly attrs: Record<string, string> };
+  readonly status: Record<string, string>;
+  readonly banner: Record<string, string>;
+  readonly badge: Record<string, string> | undefined;
+  readonly button: { readonly attrs: Record<string, string>; readonly text: string };
+  readonly toggle: Record<string, string>;
 };
 
-/** A click target that only knows the one anchor selector it is built for. */
-const anchorTarget = (getAttribute: (name: string) => string | null) => ({
-  closest: (selector: string) =>
-    selector === "[data-mdv-link='markdown']" ? { getAttribute } : null,
-});
+/** A node's attributes, with the framework's optionality flattened for a test. */
+const attrsOf = (node: TestHost.TestNode): Record<string, string> =>
+  node._tag === "Element"
+    ? Object.fromEntries(Object.entries(node.attrs).filter(([, value]) => value !== undefined))
+    : {};
 
-const headingIdsOf = (hast: readonly unknown[]): string[] => {
-  const ids: string[] = [];
-  const walk = (node: unknown): void => {
-    if (typeof node !== "object" || node === null) return;
-    const record = node as {
-      readonly type?: string;
-      readonly tagName?: string;
-      readonly properties?: { readonly id?: unknown };
-      readonly children?: readonly unknown[];
+const factsOf = (count: number) =>
+  Effect.gen(function* () {
+    const root = yield* TestHost.mount(Probe, { count });
+    const skip = root.get(Locator.className(SKIP_LINK_CLASS));
+    const status = root.get(Locator.className(STATUS_CLASS));
+    const banner = root.get(Locator.className(BANNER_CLASS));
+    const badge = root.query(Locator.className(BADGE_CLASS));
+    const buttons = root.all(Locator.attr("class", /mdv-button--icon/u));
+    const button = buttons[0];
+    if (button === undefined) throw new Error("the icon button did not render");
+    return {
+      skip: { tag: skip.tag, attrs: attrsOf(skip) },
+      status: attrsOf(status),
+      banner: attrsOf(banner),
+      badge: badge?._tag === "Element" ? attrsOf(badge) : undefined,
+      button: { attrs: attrsOf(button), text: Locator.textOf(button) },
+      toggle: attrsOf(buttons[1] ?? button),
     };
-    if (
-      record.type === "element" &&
-      /^h[2-6]$/u.test(record.tagName ?? "") &&
-      typeof record.properties?.id === "string"
-    ) {
-      ids.push(record.properties.id);
-    }
-    for (const child of record.children ?? []) walk(child);
-  };
-  for (const node of hast) walk(node);
-  return ids;
-};
+  }).pipe(Effect.scoped, Effect.provide(TestHost.layer()));
 
-describe("handleContentClick", () => {
-  it("copies the code element's exact text", async () => {
-    const source = readFileSync(
-      new URL("../../../../fixtures/render-fidelity/code-controls.md", import.meta.url),
-      "utf8",
-    );
-    const fences = [...source.matchAll(/```ts\n([\s\S]*?)```/gu)].map((match) => match[1] ?? "");
-    const expected = fences.find((text) => text.split("\n").filter(Boolean).length === 3) ?? "";
-    expect(expected).toBe("const x = 1;\nconst y = 2;\nconst z = 3;\n");
+const run = (count: number): Promise<Facts> => Effect.runPromise(factsOf(count));
 
-    const { button } = fence(expected);
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
+describe("the gap controls", () => {
+  it("keeps the skip link first, pointing at the reading surface", async () => {
+    const facts = await run(3);
 
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(writes).toEqual([expected]);
+    expect(facts.skip.tag).toBe("a");
+    expect(facts.skip.attrs["class"]).toBe(SKIP_LINK_CLASS);
+    expect(facts.skip.attrs["href"]).toBe(READING_SURFACE);
+    // No inline style anywhere: the recipe's sheet owns the look.
+    expect(facts.skip.attrs["style"]).toBeUndefined();
   });
 
-  it("ignores a click that is not on a control", () => {
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
+  it("keeps the status region polite, off-screen chrome with no text of its own", async () => {
+    const facts = await run(3);
 
-    handleContentClick({ target: { closest: () => null } }, depsOf(clipboard, timers));
-
-    expect(writes).toEqual([]);
+    expect(facts.status["class"]).toBe(STATUS_CLASS);
+    expect(facts.status["aria-live"]).toBe("polite");
+    expect(facts.status["style"]).toBeUndefined();
   });
 
-  it("sends one link for a marked reference and prevents navigation", () => {
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const { sent, sendLink } = linkIntent();
-    let prevented = 0;
-    const target = anchorTarget((name) => (name === "href" ? "/local/doc.md" : null));
+  it("keeps the alert recipe and its error tone", async () => {
+    const facts = await run(3);
 
-    handleContentClick(
-      { target: targetOf(target), preventDefault: () => (prevented += 1) },
-      depsOf(clipboard, timers, undefined, undefined, sendLink),
-    );
-
-    expect(sent).toEqual(["/local/doc.md"]);
-    expect(prevented).toBe(1);
-    expect(writes).toEqual([]);
+    expect(facts.banner["role"]).toBe("alert");
+    expect(facts.banner["class"]).toBe(`${BANNER_CLASS} ${BANNER_CLASS}--error`);
+    expect(facts.banner["style"]).toBeUndefined();
   });
 
-  it("leaves a click on an unmarked local reference untouched", () => {
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const { sent, sendLink } = linkIntent();
-    let prevented = 0;
+  it("hides the count from assistive tech, and renders nothing at zero", async () => {
+    const shown = await run(3);
+    const hidden = await run(0);
 
-    handleContentClick(
-      {
-        target: { closest: () => null },
-        preventDefault: () => (prevented += 1),
-      },
-      depsOf(clipboard, timers, undefined, undefined, sendLink),
-    );
-
-    expect(sent).toEqual([]);
-    expect(prevented).toBe(0);
-    expect(writes).toEqual([]);
+    expect(shown.badge?.["aria-hidden"]).toBe("true");
+    expect(shown.badge?.["class"]).toBe(BADGE_CLASS);
+    // Zero is no badge at all, not an empty one.
+    expect(hidden.badge).toBeUndefined();
   });
 
-  it("lets a copy control inside a block win over the intent branch", async () => {
-    const expected = "const x = 1;";
-    const { button } = fence(expected);
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const { sent, sendLink } = linkIntent();
-    const target = {
-      closest: (selector: string) =>
-        selector === "[data-mdv-link='markdown']"
-          ? { getAttribute: () => "/local/doc.md" }
-          : (button as { closest(selector: string): unknown }).closest(selector),
-    };
+  it("gives the kit button its recipe, its accessible name and no inline style", async () => {
+    const facts = await run(3);
 
-    handleContentClick(
-      { target: targetOf(target) },
-      depsOf(clipboard, timers, undefined, undefined, sendLink),
-    );
-    await Promise.resolve();
-
-    expect(writes).toEqual([expected]);
-    expect(sent).toEqual([]);
-  });
-
-  it("sends nothing for a marked reference whose href was removed", () => {
-    const { clipboard } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const { sent, sendLink } = linkIntent();
-    let prevented = 0;
-    const target = anchorTarget(() => null);
-
-    handleContentClick(
-      { target: targetOf(target), preventDefault: () => (prevented += 1) },
-      depsOf(clipboard, timers, undefined, undefined, sendLink),
-    );
-
-    expect(sent).toEqual([]);
-    expect(prevented).toBe(1);
-  });
-
-  it("copies a table as tab-separated rows", async () => {
-    const { button } = table([
-      ["a", "b"],
-      ["c", "d"],
-    ]);
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(writes).toEqual(["a\tb\nc\td"]);
-  });
-
-  it("copies the heading's absolute URL, built from the existing id", async () => {
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", "same-1");
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(writes).toEqual(["http://127.0.0.1:1/#same-1"]);
-  });
-
-  it("keeps a query string and replaces an existing fragment", async () => {
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", "same-1");
-
-    handleContentClick(
-      { target: targetOf(button) },
-      depsOf(
-        clipboard,
-        timers,
-        { textContent: null },
-        {
-          href: "http://127.0.0.1:1/?file=a.md#old",
-        },
-      ),
-    );
-    await Promise.resolve();
-
-    expect(writes).toEqual(["http://127.0.0.1:1/?file=a.md#same-1"]);
-  });
-
-  it("gives duplicate headings two different URLs", async () => {
-    const source = readFileSync(
-      new URL("../../../../fixtures/render-fidelity/duplicate-headings.md", import.meta.url),
-      "utf8",
-    );
-    const document = await Effect.runPromise(
-      Effect.gen(function* () {
-        const renderer = yield* Renderer;
-        return yield* renderer.render(source, defaultRenderOptions);
-      }).pipe(
-        Effect.provide([
-          Renderer.layer.pipe(
-            Layer.provide(
-              Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, testPlatform),
-            ),
-          ),
-          testPlatform,
-        ]),
-      ),
-    );
-    const ids = headingIdsOf(document.blocks.flatMap((block) => block.hast));
-    const duplicates = ids.filter((id) => id.startsWith("same"));
-    expect(duplicates).toHaveLength(2);
-
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const deps = depsOf(clipboard, timers);
-    for (const id of duplicates) {
-      const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", id);
-      handleContentClick({ target: targetOf(button) }, deps);
-    }
-    await Promise.resolve();
-
-    expect(writes).toEqual(duplicates.map((id) => `http://127.0.0.1:1/#${id}`));
-    expect(new Set(writes).size).toBe(2);
-  });
-
-  it("copies only the fence the clicked button belongs to", async () => {
-    const first = fence("first\n");
-    const second = fence("second\n");
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-
-    handleContentClick({ target: targetOf(second.button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(writes).toEqual(["second\n"]);
-    expect(first.attributes.has("data-mdv-state")).toBe(false);
-  });
-
-  it("separates a failure from an empty payload", async () => {
-    const { button, attributes } = fence("code\n");
-    const { clipboard } = clipboardSpy(true);
-    const { timers } = fakeTimers();
-    const status = { textContent: null };
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(attributes.get("data-mdv-state")).toBe("failed");
-    expect(status.textContent).toBe("Copy failed");
-
-    const empty = fence("");
-    const emptyClipboard = clipboardSpy();
-    const emptyStatus = { textContent: null };
-    handleContentClick(
-      { target: targetOf(empty.button) },
-      depsOf(emptyClipboard.clipboard, timers, emptyStatus),
-    );
-    await Promise.resolve();
-
-    expect(empty.attributes.get("data-mdv-state")).toBe("empty");
-    expect(emptyStatus.textContent).toBe("Nothing to copy");
-    expect(emptyClipboard.writes).toEqual([]);
-  });
-
-  it("flashes copied on success and restores it when the timer fires", async () => {
-    const { button, attributes } = fence("code\n");
-    const { clipboard } = clipboardSpy();
-    const { timers, pending } = fakeTimers();
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(attributes.get("data-mdv-state")).toBe("copied");
-    // The flash and the 4s status clear both schedule a timer.
-    expect(pending.size).toBe(2);
-
-    const [entry] = [...pending.values()];
-    entry?.callback();
-    expect(attributes.has("data-mdv-state")).toBe(false);
-  });
-
-  it("swaps the icon glyph on success and restores it when the timer fires", async () => {
-    const { button, attributes } = iconControl(
-      "[data-mdv-copy-link]",
-      "data-mdv-copy-link",
-      "same-1",
-    );
-    const { clipboard } = clipboardSpy();
-    const { timers, pending } = fakeTimers();
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(attributes.get("data-mdv-state")).toBe("copied");
-
-    const [entry] = [...pending.values()];
-    entry?.callback();
-    expect(attributes.has("data-mdv-state")).toBe(false);
-  });
-
-  it("shows the alert state on the icon control when the write fails", async () => {
-    const { button, attributes } = iconControl(
-      "[data-mdv-copy-link]",
-      "data-mdv-copy-link",
-      "same-1",
-    );
-    const { clipboard } = clipboardSpy(true);
-    const { timers } = fakeTimers();
-    const status = { textContent: null };
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(attributes.get("data-mdv-state")).toBe("failed");
-    expect(status.textContent).toBe("Copy failed");
-  });
-
-  it("does not restore a newer flash with an older generation", async () => {
-    const { button, attributes } = fence("code\n");
-    const { clipboard } = clipboardSpy();
-    const { timers, pending } = fakeTimers();
-    const deps = depsOf(clipboard, timers);
-
-    handleContentClick({ target: targetOf(button) }, deps);
-    await Promise.resolve();
-    const [first] = [...pending.values()];
-
-    handleContentClick({ target: targetOf(button) }, deps);
-    await Promise.resolve();
-    expect(pending.size).toBe(3);
-
-    first?.callback();
-    expect(attributes.get("data-mdv-state")).toBe("copied");
-  });
-
-  it("announces copy success and clears the live region after four seconds", async () => {
-    const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", "same-1");
-    const { clipboard } = clipboardSpy();
-    const { timers, pending } = fakeTimers();
-    const status = { textContent: null as string | null };
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
-    await Promise.resolve();
-
-    expect(status.textContent).toBe("Copied link");
-
-    const clear = [...pending.values()].find((entry) => entry.ms === 4000);
-    clear?.callback();
-    expect(status.textContent).toBe("");
-  });
-
-  it("lets only the latest announcement clear the live region", async () => {
-    const { button } = iconControl("[data-mdv-copy-link]", "data-mdv-copy-link", "same-1");
-    const { clipboard } = clipboardSpy();
-    const { timers, pending } = fakeTimers();
-    const status = { textContent: null as string | null };
-    const deps = depsOf(clipboard, timers, status);
-
-    handleContentClick({ target: targetOf(button) }, deps);
-    await Promise.resolve();
-    const firstClear = [...pending.values()].find((entry) => entry.ms === 4000);
-
-    handleContentClick({ target: targetOf(button) }, deps);
-    await Promise.resolve();
-    firstClear?.callback();
-    expect(status.textContent).toBe("Copied link");
-  });
-
-  it("writes the hidden source when the diagram control is clicked", async () => {
-    const source = "flowchart TD\n  A --> B";
-    const { button } = diagramControl(source);
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(writes).toEqual([source]);
-  });
-
-  it("reports nothing to copy when the block is gone", async () => {
-    const { button } = diagramControl("flowchart TD\n", false);
-    const { clipboard, writes } = clipboardSpy();
-    const { timers } = fakeTimers();
-    const status = { textContent: null as string | null };
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers, status));
-    await Promise.resolve();
-
-    expect(writes).toEqual([]);
-    expect(status.textContent).toBe("Nothing to copy");
-  });
-
-  it("flashes copied when the clipboard resolves", async () => {
-    const { button, attributes } = diagramControl("flowchart TD\n");
-    const { clipboard } = clipboardSpy();
-    const { timers, pending } = fakeTimers();
-
-    handleContentClick({ target: targetOf(button) }, depsOf(clipboard, timers));
-    await Promise.resolve();
-
-    expect(attributes.get("data-mdv-state")).toBe("copied");
-
-    const [entry] = [...pending.values()];
-    entry?.callback();
-    expect(attributes.has("data-mdv-state")).toBe(false);
+    // The recipe is today's trio, character for character.
+    expect(facts.button.attrs["class"]).toBe(ICON_BUTTON_CLASS);
+    expect(facts.button.attrs["aria-label"]).toBe("Settings");
+    expect(facts.button.attrs["title"]).toBe("Settings");
+    expect(facts.button.attrs["type"]).toBe("button");
+    expect(facts.button.attrs["style"]).toBeUndefined();
+    // The caller's icon is the child; the name is the label, not the glyph.
+    expect(facts.button.text).toBe("⚙");
+    // A plain action carries no pressed state; a toggle states it.
+    expect(facts.button.attrs["aria-pressed"]).toBeUndefined();
+    expect(facts.toggle["aria-pressed"]).toBe("true");
+    expect(facts.toggle["title"]).toBeUndefined();
   });
 });

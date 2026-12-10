@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installScrollableBlocks } from "./controls.ts";
+import { installScrollableBlocks } from "./content-actions.ts";
 
 /**
  * A scroll box is reconciled from DOM geometry and a mutation callback, so the

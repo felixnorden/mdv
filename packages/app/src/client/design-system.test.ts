@@ -180,17 +180,17 @@ const motionOffender = (declaration: Declaration): string | null => {
 };
 
 /**
- * The ported arm's sources. Plain `.ts`, because its markup is a view builder
- * rather than JSX, so the walks above would read none of it.
+ * The page's sources. Plain `.ts`, because its markup is a view builder rather
+ * than JSX, so a walk for `.tsx` would read none of it.
  */
-const clientEffectSources = (): readonly string[] => {
+const pageSources = (): readonly string[] => {
   const walk = (dir: string): readonly string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) return walk(full);
       return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [full] : [];
     });
-  return walk(path.join(clientDir, "effect"));
+  return walk(clientDir);
 };
 
 /** daisyUI's component classes: the system owns these recipes now. */
@@ -266,19 +266,23 @@ describe("the design system's source rules", () => {
   });
 
   it("draws document controls with the page's stroke glyphs", () => {
-    const icons = readFileSync(path.join(clientDir, "effect/view/icons.ts"), "utf8");
-    const actions = readFileSync(path.join(clientDir, "effect/view/actions.ts"), "utf8");
+    const icons = readFileSync(path.join(clientDir, "view/icons.ts"), "utf8");
+    const actions = readFileSync(path.join(clientDir, "view/actions.ts"), "utf8");
 
     // The icon frame owns fill="none" and stroke; a filled glyph is drift.
     expect(icons).not.toContain('fill: "currentColor"');
     expect(actions).toContain('from "./icons.ts"');
   });
 
-  it("holds the ported arm's glyphs to the same grid", () => {
-    const files = clientEffectSources();
+  it("holds the page's glyphs to the one stroke grid", () => {
+    // The page builds its glyphs from `view/icons.ts`, so the frame is declared
+    // once — and no other page source may write an `<svg>` of its own. The
+    // diagram sanitiser is the one allowed list, not a drawing.
+    const icons = readFileSync(path.join(clientDir, "view/icons.ts"), "utf8");
+    expect(icons).toContain('viewBox: "0 0 24 24"');
+    expect(icons).toContain('fill: "none"');
 
-    // The port writes markup, so the rule has to walk it; an empty walk would
-    // pass this test without looking at anything.
+    const files = pageSources().filter((file) => !file.includes(`${path.sep}diagram${path.sep}`));
     expect(files.length).toBeGreaterThan(3);
     expect(glyphViolations(files)).toEqual([]);
   });
@@ -300,7 +304,7 @@ describe("the design system's source rules", () => {
   });
 
   it("builds controls from the system primitives, not daisyUI components", () => {
-    const files = clientEffectSources();
+    const files = pageSources();
     // The page writes its classes with `attr("class", …)`, so the walk reads the
     // built markup; an empty walk would pass without looking at anything.
     expect(files.length).toBeGreaterThan(10);

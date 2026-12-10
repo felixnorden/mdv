@@ -18,7 +18,7 @@
     "test:coverage": "vitest run --coverage",
     "preview": "bun src/main.ts preview",
     "check:a11y": "bun run build:client && playwright test -c playwright.a11y.config.ts",
-    "check:effect": "bun run build:client && playwright test -c playwright.effect.config.ts"
+    "check:page": "bun run build:client && playwright test -c playwright.config.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:",

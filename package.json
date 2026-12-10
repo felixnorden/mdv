@@ -46,12 +46,12 @@
     "skills:check": "bun scripts/check-skills.mjs",
     "preview": "bun packages/app/src/main.ts preview",
     "check:a11y": "bun run --filter '@mdv/preview' check:a11y",
-    "check:effect": "bun run --filter '@mdv/preview' check:effect",
     "themes:generate": "bun scripts/generate-theme-sheets.ts",
     "editor:health": "bun scripts/editor-health.ts",
     "editor:protocol": "bun scripts/editor-protocol.ts",
     "export:bench": "bun run build && bun scripts/export-bench.ts",
-    "export:regression": "bun run build && bun scripts/pdf-regression.ts"
+    "export:regression": "bun run build && bun scripts/pdf-regression.ts",
+    "check:page": "bun run --filter '@mdv/preview' check:page"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",

@@ -492,8 +492,8 @@ describe("theme styles", () => {
       "diagram/engine.ts",
       "diagram/loader.ts",
       "diagram/state.ts",
-      "effect/view/blocks.ts",
-      "effect/main.ts",
+      "view/blocks.ts",
+      "main.ts",
     ]) {
       expect(files, file).toContain(file);
     }
