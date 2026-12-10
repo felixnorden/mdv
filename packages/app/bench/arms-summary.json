@@ -2661,5 +2661,113 @@
   "promotionInputs": {
     "runtime": "loss",
     "bundle": "ok"
+  },
+  "rebased": {
+    "metric": "first-block-paint",
+    "reading": "the first frame after the first block attached (two requestAnimationFrame calls from the attach), not the MutationObserver callback the recorded figures read",
+    "why": "the attach callback runs at the end of the task that inserted the block, so the tab-stop sweep's first layout sat inside the reading; the sweep moves the reading 163 ms on render-1mb and its own paint by 8 ms",
+    "measuredTree": "1e2ffc7 with the collector change in the working tree (packages/app/e2e-arms/browser-collectors.ts)",
+    "machine": "darwin 27.2.0, Apple M1 Max",
+    "schedule": "4 fixtures, 4 repeats, N = 20 unthrottled, one condition (85 windows per fixture)",
+    "baselines": [
+      {
+        "fixture": "fixtures/generated/1mb.md",
+        "fixtureFamily": "render-1mb",
+        "fixtureDigest": "1071a6a53c19a0f3b31f9e63ec4a7d3d56bf54b13839e8f1f4170fa84f1e9c54",
+        "samples": 80,
+        "median": 507.55000000447035,
+        "mad": 7.450000010430813,
+        "attachReading": 460.2
+      },
+      {
+        "fixture": "fixtures/generated/100kb.md",
+        "fixtureFamily": "render-100kb",
+        "fixtureDigest": "3db00c92e7113f5faa826a33a91f3d13f8ad1405a96dc4699a45a5c111b929f0",
+        "samples": 80,
+        "median": 123.39999999850988,
+        "mad": 3.649999998509884,
+        "attachReading": 109.1
+      },
+      {
+        "fixture": "fixtures/kitchen-sink.md",
+        "fixtureFamily": "kitchen-sink",
+        "fixtureDigest": "bee8c5bf12ed7da080cfd16aeab0b8640b21e0f8491d067d993e96fc4042979d",
+        "samples": 80,
+        "median": 91,
+        "mad": 1.4000000059604645,
+        "attachReading": 78.1
+      },
+      {
+        "fixture": "fixtures/pinned/design.md",
+        "fixtureFamily": "pinned-document",
+        "fixtureDigest": "1f1b43bc3398930043cd8c58723faf06acf1640df41aa2f0693575d0f671989c",
+        "samples": 80,
+        "median": 130.20000000298023,
+        "mad": 2.75,
+        "attachReading": 115.4
+      }
+    ],
+    "guards": {
+      "percent": 0.1,
+      "limits": { "render-1mb": 558.3050000049174, "render-100kb": 135.73999999836086 }
+    },
+    "unchanged": [
+      {
+        "fixtureFamily": "render-1mb",
+        "metricFamily": "patch-latency",
+        "samples": 80,
+        "median": 43.45000000298023,
+        "mad": 4.049999997019768,
+        "recorded": 42.3
+      },
+      {
+        "fixtureFamily": "render-1mb",
+        "metricFamily": "gesture-latency",
+        "samples": 80,
+        "median": 25.25,
+        "mad": 2.0500000044703484,
+        "recorded": 22.6
+      },
+      {
+        "fixtureFamily": "render-1mb",
+        "metricFamily": "scroll-p95",
+        "samples": 80,
+        "median": 33.299999999999955,
+        "mad": 0,
+        "recorded": 33.3
+      },
+      {
+        "fixtureFamily": "render-100kb",
+        "metricFamily": "patch-latency",
+        "samples": 80,
+        "median": 28.599999994039536,
+        "mad": 4.299999997019768,
+        "recorded": 29.4
+      },
+      {
+        "fixtureFamily": "kitchen-sink",
+        "metricFamily": "gesture-latency",
+        "samples": 80,
+        "median": 31.899999998509884,
+        "mad": 1.0000000074505806,
+        "recorded": 32.5
+      },
+      {
+        "fixtureFamily": "kitchen-sink",
+        "metricFamily": "scroll-p95",
+        "samples": 80,
+        "median": 16.799999999999272,
+        "mad": 9.094947017729282e-13,
+        "recorded": 16.8
+      },
+      {
+        "fixtureFamily": "pinned-document",
+        "metricFamily": "gesture-latency",
+        "samples": 80,
+        "median": 31.450000002980232,
+        "mad": 0.9500000029802322,
+        "recorded": 31.9
+      }
+    ]
   }
 }

@@ -165,7 +165,12 @@ const readingsFor = async (input: {
     });
   };
 
-  add("first-block-paint", render.firstBlockPaint, "ms", { fcp: render.fcp, lcp: render.lcp });
+  add("first-block-paint", render.firstBlockPaint, "ms", {
+    fcp: render.fcp,
+    lcp: render.lcp,
+    // The attach timestamp stays beside the paint the reading now follows.
+    attach: render.firstBlockAttach,
+  });
 
   if (fixture.patch) {
     const patches = replayPatches(session);

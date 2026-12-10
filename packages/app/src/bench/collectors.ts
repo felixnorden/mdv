@@ -10,6 +10,9 @@ export const FIXTURE_FAMILIES = [
 export type FixtureFamily = (typeof FIXTURE_FAMILIES)[number];
 
 export const METRIC_FAMILIES = [
+  // The first frame after the first block attached, not the attach itself: the
+  // attach callback runs at the end of the inserting task, so unrelated work in
+  // that task would otherwise move the reading without moving the paint.
   "first-block-paint",
   "gesture-latency",
   "patch-latency",

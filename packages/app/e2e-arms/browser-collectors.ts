@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 
 export type RenderReading = {
   readonly firstBlockPaint: number;
+  readonly firstBlockAttach: number;
   readonly fcp: number;
   readonly lcp: number;
 };
@@ -12,7 +13,7 @@ export type RenderReading = {
 const INIT = `
 (() => {
   if (window.__arms) return;
-  const arms = { firstBlockAt: null, fcp: 0, lcp: 0, longtasks: [], events: [] };
+  const arms = { firstBlockAt: null, firstBlockPaintedAt: null, fcp: 0, lcp: 0, longtasks: [], events: [] };
   window.__arms = arms;
   try {
     new PerformanceObserver((list) => {
@@ -37,13 +38,27 @@ const INIT = `
       for (const entry of list.getEntries()) arms.events.push({ startTime: entry.startTime, duration: entry.duration });
     }).observe({ type: "event", buffered: true, durationThreshold: 16 });
   } catch {}
+  // The attach timestamp is not a paint: the observer callback runs at the end of
+  // the task that inserted the block, so work in that task (a sweep, a layout)
+  // delays it without delaying the block. The reading is taken in the frame
+  // after the one that painted the block.
+  const painted = () => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (arms.firstBlockPaintedAt === null) arms.firstBlockPaintedAt = performance.now();
+      }),
+    );
+  };
+  const record = () => {
+    if (arms.firstBlockAt !== null) return;
+    if (document.querySelector("[data-block-id]") === null) return;
+    arms.firstBlockAt = performance.now();
+    painted();
+  };
   const start = () => {
-    const observer = new MutationObserver(() => {
-      if (arms.firstBlockAt !== null) return;
-      if (document.querySelector("[data-block-id]") !== null) arms.firstBlockAt = performance.now();
-    });
+    const observer = new MutationObserver(record);
     observer.observe(document, { childList: true, subtree: true });
-    if (document.querySelector("[data-block-id]") !== null) arms.firstBlockAt = performance.now();
+    record();
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start, { once: true });
@@ -66,11 +81,20 @@ export const readRender = async (page: Page): Promise<RenderReading> =>
   page.evaluate(() => {
     const arms = (
       window as unknown as {
-        __arms: { firstBlockAt: number | null; fcp: number; lcp: number };
+        __arms: {
+          firstBlockAt: number | null;
+          firstBlockPaintedAt: number | null;
+          fcp: number;
+          lcp: number;
+        };
       }
     ).__arms;
+    const attach = arms.firstBlockAt ?? Number.NaN;
     return {
-      firstBlockPaint: arms.firstBlockAt ?? Number.NaN,
+      // A frame that never arrived falls back to the attach, and the reading
+      // equals the old one for that sample.
+      firstBlockPaint: arms.firstBlockPaintedAt ?? attach,
+      firstBlockAttach: attach,
       fcp: arms.fcp,
       lcp: arms.lcp,
     };
