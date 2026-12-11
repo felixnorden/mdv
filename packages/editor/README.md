@@ -6,6 +6,9 @@ member, the start order, the cursor fraction and the health field order;
 `bun run editor:protocol` runs a second adapter written from that document.
 Both adapters keep the same commands:
 
+This page calls the editor-side code an adapter. A plugin manager installs one as
+a plugin, and a Vim plugin directory is the directory that goes on `runtimepath`.
+
 - `:MarkdownPreview` opens a preview, or refreshes an open one
 - `:MarkdownPreviewStop` closes it
 - `:MarkdownPreviewToggle` opens or closes it
@@ -23,7 +26,7 @@ The preview commands exist buffer-locally in a configured filetype
 
 Add the plugin directory to `runtimepath`: the repository root for Neovim,
 `packages/editor/vim` for Vim. The server can be a compiled binary
-in the plugin's gitignored `bin/` directory, or a checkout run with Bun. Every
+in the adapter's gitignored `bin/` directory, or a checkout run with Bun. Every
 snippet below uses `~/development/markdown-viewer` as the checkout path; change
 it to yours.
 
@@ -32,7 +35,7 @@ it to yours.
 One file under `lua/plugins/` returns the spec below; `opts` is the whole
 configuration, so the rest of this page's table needs no second call.
 
-The plugin survives any load order. If it loads after a Markdown buffer's
+The adapter survives any load order. If it loads after a Markdown buffer's
 `FileType` event, it sweeps the loaded buffers and gives each configured one the
 commands, so `lazy = true` with only a key mapping works.
 
@@ -87,7 +90,7 @@ commands, so `lazy = true` with only a key mapping works.
 `config` function lazy does not call `setup(opts)` for you, so forward the table
 yourself: `config = function(_, opts) require("markdown_viewer").setup(opts) end`.
 
-`main` is exact: it must name the module, never the dashed spec name. The plugin
+`main` is exact: it must name the module, never the dashed spec name. The adapter
 ships `lua/mdv.lua` and `lua/markdown-viewer.lua`, one-line entry points
 returning the real module, so `opts` works under the repository name (`mdv`) or
 `name = "markdown-viewer"` without `main`. Set `main` yourself for any other
@@ -95,7 +98,7 @@ spec name.
 
 ### vim-plug
 
-Neovim, in `init.vim` or `init.lua`'s `vim.cmd` block. The plugin adapter is
+Neovim, in `init.vim` or `init.lua`'s `vim.cmd` block. The Neovim adapter is
 enough; the Vim adapter beside it is for Vim only.
 
 ```vim
@@ -135,13 +138,13 @@ let g:markdown_viewer_theme_code_dark = 'catppuccin-mocha'
 ```
 
 On Windows, `do` cannot run `./install.sh` from `cmd.exe`. Run
-`:MarkdownViewerInstall` after the plugin loads; it finds Git for Windows and
+`:MarkdownViewerInstall` after the adapter loads; it finds Git for Windows and
 runs the script.
 
 ### Vim and Neovim packages
 
 Link or clone the adapter into a package directory, then load it. Values must
-exist before the plugin loads, because the commands, the filetype autocmd, and
+exist before the adapter loads, because the commands, the filetype autocmd, and
 the first `session` frame all read the normalized configuration at that moment.
 
 ```vim
@@ -293,7 +296,8 @@ before attaching the files to the GitHub Release.
 The install hook fetches these files; extracting one by hand into
 `bin/` at the repository root works too. A downloaded artifact is not notarized, but it
 arrives through `curl`, so macOS sets no quarantine flag and Gatekeeper stays
-quiet.
+quiet. `MDV_TARGET=bun-<os>-<arch>` compiles one target, and `MDV_ARCHIVE_DIR`
+also writes that target's tarball and `.sha256`.
 
 ## Server discovery
 

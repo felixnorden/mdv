@@ -26,7 +26,8 @@ The design system's static rules run alone through:
 bun run check:design
 ```
 
-The effect-ui regression bench has its own command. It measures the page against a pinned fixture
+The effect-ui regression bench has its own command, `bun run measure:arms`. It measures the page
+against a pinned fixture
 and writes a committed record; it is not part of `bun run check` and adds no CI job.
 
 Do not add npm, pnpm, or a second lockfile.
@@ -51,5 +52,6 @@ Do not add npm, pnpm, or a second lockfile.
 The interface follows `design.md`. Read it before changing chrome, a control, or
 the reading surface. Colours live in `packages/app/src/client/daisyui.css`; sizes
 come from the tokens in `styles.css`. Do not add a control recipe outside
-`packages/app/src/client/system/`. `bun run check:design` proves the scales,
+`packages/app/src/client/controls.ts`, `packages/app/src/client/view/`, or
+`packages/app/src/client/regions/`. `bun run check:design` proves the scales,
 motion, and focus rules from source.

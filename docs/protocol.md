@@ -29,9 +29,9 @@ would also move the replay capture, the a11y rows that read `_tag` from JSON
 frames, and the golden frames. The run is dated 2026-12-08 and recorded in commit
 `d6529ea`.
 
-The `undefined` member that raised the question — Shiki's `pre` carried an own
-`data: undefined` — is dropped at the highlight boundary instead, with two tests
-pinning it: the real Shiki path in `highlight.test.ts`, and all 28 fidelity
+The `undefined` member that raised the question is Shiki's `pre` carrying an
+own `data: undefined`. It is dropped at the highlight boundary instead, with two
+tests pinning it: the real Shiki path in `highlight.test.ts`, and all 28 fidelity
 fixtures. A frame member must therefore be JSON-serializable; the encoder rejects
 `undefined` and every other value JSON cannot hold.
 

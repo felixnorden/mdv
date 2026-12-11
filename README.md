@@ -41,82 +41,19 @@ server for your platform, so Neovim and Vim users need no Node, Bun, or npm.
 
 Artifacts exist for macOS and Linux (arm64, x64) and Windows (x64).
 
-lazy.nvim runs `build.lua` when the spec has no `build`. It finds a POSIX shell,
-including Git for Windows, so the hook also works from a Windows GUI. vim-plug
-and packer run `./install.sh` from their `do` or `run` hook; if that fails, run
-`:MarkdownViewerInstall` once after the plugin loads.
+Quickstart from a checkout:
 
-### lazy.nvim, LazyVim
-
-Add this to `lua/plugins/markdown.lua`:
-
-```lua
-return {
-  {
-    "felixnorden/mdv",
-    version = "*", -- newest release tag; pin "v0.5.0" instead if you prefer
-    cmd = {
-      "MarkdownPreview",
-      "MarkdownExport",
-      "MarkdownViewerInstall",
-      "MarkdownViewerHealth",
-    },
-    keys = {
-      { "<leader>cp", ft = "markdown", "<cmd>MarkdownPreviewToggle<cr>", desc = "Preview markdown" },
-      { "<leader>ce", ft = "markdown", "<cmd>MarkdownExport<cr>", desc = "Export as PDF" },
-    },
-    opts = {
-      theme = { page_dark = "catppuccin-mocha" },
-    },
-  },
-}
+```sh
+git clone https://github.com/felixnorden/mdv
+cd mdv
+./install.sh
 ```
 
-`opts` is optional. Without it the page follows the system light or dark mode.
+Then open a Markdown file and run `:MarkdownPreview`.
 
-Working on the plugin itself? Point `dir` at the checkout instead of using the
-repository name:
-
-```lua
-{ dir = "~/development/markdown-viewer", ... }
-```
-
-### vim-plug, Neovim
-
-```vim
-call plug#begin()
-Plug 'felixnorden/mdv', { 'do': './install.sh', 'tag': 'v0.5.0' }
-call plug#end()
-
-lua << EOF
-require("markdown_viewer").setup({
-  theme = { page_dark = "catppuccin-mocha" },
-})
-EOF
-```
-
-### vim-plug, Vim
-
-Vim has no `setup{}`. The same settings arrive as variables, set before the
-plugin loads. The Vim adapter is in `packages/editor/vim`, so it installs from a
-checkout rather than from the plugin root:
-
-```vim
-let g:markdown_viewer_theme_page_dark = 'catppuccin-mocha'
-
-call plug#begin()
-Plug '~/development/markdown-viewer/packages/editor/vim', { 'do': './install.sh' }
-call plug#end()
-```
-
-### Vim packages and other managers
-
-`pack/*/start` needs no command. An `opt` package needs `packadd mdv`. Set any
-`g:markdown_viewer_*` variables above the `packadd` line, because the plugin
-reads its configuration when it loads.
-
-For Neovim, the package is the repository root. For Vim, it is
-`packages/editor/vim`.
+[`packages/editor/README.md`](packages/editor/README.md#install) holds the manager
+specs: lazy.nvim and LazyVim, vim-plug for Neovim and for Vim, and the Vim
+package layout.
 
 ### Check it worked
 
@@ -214,21 +151,11 @@ Every key has a default. An empty `setup{}` is a complete configuration: theme
 mode follows the system, text is 16px in a 1024px frame, exports are A4 PDF with
 the header on, remote images are allowed, and logging is `warn`.
 
-The full table (setup path, Vim variable, admitted values, default) is in
-[`packages/editor/README.md`](packages/editor/README.md#configure). The theme
-keys are the ones most people change:
-
-| Key                | Values                                                                                                                                         |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `theme.mode`       | `system` (default), `light`, `dark`                                                                                                            |
-| `theme.page_light` | `mdv-light`, `catppuccin-latte`, `corporate`, `garden`                                                                                         |
-| `theme.page_dark`  | `mdv-dark`, `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dim`, `dracula`                                                  |
-| `theme.code_light` | `github-light`, `github-light-default`, `github-light-high-contrast`, `light-plus`                                                             |
-| `theme.code_dark`  | `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark-plus`, `github-dark-default`, `github-dark-high-contrast`, `slack-dark` |
-| `theme.print`      | `light` (default), `dark` (export only)                                                                                                        |
-
-A name is refused when it is not in its own scheme: `catppuccin-latte` is a
-light page theme, so setting it as `page_dark` warns once and behaves as absent.
+The full table (setup path, Vim variable, admitted values, default) and the
+theme names for both schemes are in
+[`packages/editor/README.md`](packages/editor/README.md#configure). A name is
+refused when it is not in its own scheme: `catppuccin-latte` is a light page
+theme, so setting it as `page_dark` warns once and behaves as absent.
 
 ## Build from source
 
@@ -252,35 +179,9 @@ bin/client/                 # the page, built by Vite
 `build:server` rebuilds the client only when a source file is newer than
 `dist/client/index.html`, so a stale page cannot ship.
 
-`./install.sh` does the same thing for a plugin manager. It downloads a release
-tarball first. Force the local build instead:
-
-```sh
-MDV_BUILD_FROM_SOURCE=1 ./install.sh
-```
-
-Useful variables:
-
-| Variable                | Effect                                                  |
-| ----------------------- | ------------------------------------------------------- |
-| `MDV_BUILD_FROM_SOURCE` | `1` skips the download and builds from the checkout     |
-| `MDV_CACHE_DIR`         | Tarball cache; an empty value disables it               |
-| `MDV_INSTALL_DIR`       | Where the binary and `client/` land                     |
-| `MDV_VERSION`           | Download a specific release instead of the latest       |
-| `MDV_TARGET`            | `bun-linux-arm64` and similar: cross-compile one target |
-| `MDV_ARCHIVE_DIR`       | Also write `mdv-<os>-<arch>.tar.gz` plus `.sha256`      |
-
-A repeat run fetches only the release checksum. The installed digest is kept in
-`bin/.mdv-sha256`; when the fresh checksum matches it, the hook stops. The
-tarball is cached under the platform cache directory (`~/Library/Caches/mdv` on
-macOS, `~/.cache/mdv` elsewhere), so a fresh checkout reuses it. Set
-`MDV_CACHE_DIR` to move the cache, or set it to an empty value to disable it.
-When the checksum cannot be fetched, an installed server stays in place.
-
-Pushing a `v*` tag runs `.github/workflows/release.yml`. It runs the test gate,
-builds five artifacts (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`,
-`win32-x64`), renders a code fence with the Linux binary, verifies the
-checksums, and attaches everything to a GitHub Release.
+The install hook, its environment variables, the release workflow, and server
+discovery are documented in
+[`packages/editor/README.md`](packages/editor/README.md).
 
 ## Development
 

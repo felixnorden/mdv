@@ -1,9 +1,11 @@
 #!/usr/bin/env bun
 /**
- * A row whose pointer does not resolve is a claim with no evidence. Read the
- * §1.1 tables in `docs/requirements.md`, collect every backticked path, and
- * resolve each against the repository root and the source-convention roots the
- * document already uses.
+ * A claim whose pointer does not resolve is a claim with no evidence. Read the
+ * `### Done` table and the `### Evidence` bullets under it in
+ * `docs/requirements.md`, collect every backticked path, and resolve each
+ * against the repository root and the source-convention roots the document
+ * already uses. Dated notes and prose sit outside the scan, because they record
+ * history rather than live evidence.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -50,10 +52,23 @@ const looksLikePath = (value: string): boolean => {
 const resolves = (value: string): boolean =>
   candidates.some((base) => existsSync(path.resolve(root, base, value)));
 
+/** Table rows and bullet items, with the indented lines that continue a bullet. */
+const evidenceLines = (section: string): readonly string[] => {
+  const kept: string[] = [];
+  let inItem = false;
+  for (const line of section.split("\n")) {
+    const trimmed = line.trimStart();
+    const starts = trimmed.startsWith("|") || trimmed.startsWith("- ");
+    const continues = inItem && line.startsWith("  ") && trimmed !== "";
+    inItem = starts || continues;
+    if (starts || continues) kept.push(line);
+  }
+  return kept;
+};
+
 const pointersOf = (section: string): ReadonlySet<string> => {
   const pointers = new Set<string>();
-  for (const line of section.split("\n")) {
-    if (!line.trimStart().startsWith("|")) continue;
+  for (const line of evidenceLines(section)) {
     for (const match of line.matchAll(/`([^`]+)`/g)) {
       const value = (match[1] ?? "").trim();
       if (looksLikePath(value)) pointers.add(value);
@@ -64,8 +79,7 @@ const pointersOf = (section: string): ReadonlySet<string> => {
 
 const editorScriptsOf = (section: string): ReadonlySet<string> => {
   const names = new Set<string>();
-  for (const line of section.split("\n")) {
-    if (!line.trimStart().startsWith("|")) continue;
+  for (const line of evidenceLines(section)) {
     for (const cell of line.matchAll(/`([^`]+)`/g)) {
       for (const match of (cell[1] ?? "").matchAll(/editor:[A-Za-z0-9:_-]+/g)) {
         names.add(match[0]);
@@ -81,9 +95,13 @@ const missingEditorScripts = (
 ): readonly string[] => [...names].filter((name) => !(name in scripts));
 
 const text = readFileSync(requirementsPath, "utf8");
-const start = text.indexOf("## 1.1 Implementation status");
-const end = text.indexOf("## 2. Baseline analysis");
-const section = start >= 0 && end > start ? text.slice(start, end) : "";
+const start = text.indexOf("### Done");
+const end = text.indexOf("### Configuration keys");
+if (start < 0 || end <= start) {
+  console.error("FAIL the `### Done` and `### Configuration keys` markers are missing");
+  process.exit(1);
+}
+const section = text.slice(start, end);
 const pointers = pointersOf(section);
 const editorScripts = editorScriptsOf(section);
 const rootPackage = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
