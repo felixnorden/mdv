@@ -231,7 +231,7 @@ reads better than a nest when three calls chain on one value:
 
 ```ts
 const toPosix = Str.replaceAll("\\", "/");
-const segments = toPosix(decoded).split("/");
+const segments = pipe(decoded, toPosix, Str.split("/"));
 
 const slug = pipe(heading, Str.trim, Str.toLowerCase, Str.replace(/\s+/gu, "-"));
 ```
@@ -254,7 +254,9 @@ A conversion that changes the shape of the result says so:
 - `Str.localeCompare` returns an `Ordering` of `-1`, `0` or `1`, so it is a
   comparison, not a distance.
 - `Num.clamp({ minimum, maximum })` and `Num.between({ minimum, maximum })`
-  replace nested `Math.min`/`Math.max` and range guards.
+  replace nested `Math.min`/`Math.max` and range guards. `clamp` answers the
+  minimum for `NaN`, so a non-finite value lands on the floor rather than on
+  `NaN`; where that matters, guard the input instead of relying on the clamp.
 
 ## Test a law with an `Arbitrary`
 
@@ -282,9 +284,11 @@ platform globals that Effect replaces. They are warnings, so the gate stays
 green while the findings are worked down.
 
 Do not switch a rule off to silence a finding. Fix the code, or write the reason
-beside the rule in `oxlint.config.ts`. The rules that are off carry their reason
-there: `missing-pipeable-signature` (plain exported helpers with no pipe call
-site), and the test-only shapes in the `overrides` block.
+beside the rule in `oxlint.config.ts`. The `overrides` block is the index of what
+is off and why: the five scopes (scripts, the measurement harness, the
+`page.evaluate` bodies in `packages/app/e2e`, the two protocol encoders, the
+CLI's stdout), `missing-pipeable-signature` (plain exported helpers with no pipe
+call site), and the test-only shapes.
 
 `effect-tsgo patch --typescript --oxlint` in the root `postinstall` puts the
 same diagnostics in `tsc`, so `bun run check:types` and the editor agree with
