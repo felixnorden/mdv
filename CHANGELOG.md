@@ -10,6 +10,14 @@ All notable changes to mdv are recorded here. The format follows
 
 - The page is the effect-ui port. Its client subtree is `packages/app/src/client/`, its entry is
   `src/client/index.html`, one Vite build emits it, and its browser suite is `check:page`.
+- The Effect conventions are enforced: `oxlint.config.ts` extends the `style`, `correctness`,
+  `antipattern`, `effectNative` and `recommended` presets with six local rules, and
+  `docs/effect-conventions.md` records the idiom `AGENTS.md` points at.
+- A refusal is a `Result` value, not a `{ ok }` union: the translator, the configuration check, the
+  export document, the export job, the bench and the diagram engine carry their failure in the type.
+- Collections, strings, numbers and records go through Effect's `Arr`, `Str`, `Num` and `Rec`, and the
+  session paths read the clock from the runtime (`Clock.currentTimeMillis`, `DateTime`, and
+  `performance.now` for the quiet window).
 - `MDV_DEBUG_MENTIONS` reads the spellings `Config.Boolean` accepts (`1`, `true`, `yes`, `on`, `y`), not
   `1` alone. The match is case-sensitive, so `TRUE` is a value it cannot read, and such a value reads
   as off rather than failing the lookup.
