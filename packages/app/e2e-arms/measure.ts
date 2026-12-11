@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Array as Arr, Result } from "effect";
+import { Result } from "effect";
 import { chromium, type Browser } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
@@ -22,6 +22,7 @@ import {
 import { collectHeap, openCdp, throttle } from "./cdp.ts";
 import { captureWindow, openReplayed, replayPatches, type WindowSession } from "./replay-driver.ts";
 import {
+  FIXTURE_FAMILIES,
   heapDelta,
   interactivityReading,
   scrollReading,
@@ -97,12 +98,15 @@ const GESTURES = [
 const gestureSelectorsFor = (fixture: FixtureConfig): readonly (readonly [string, string])[] =>
   fixture.family === "render-1mb" ? [["inspector", "[data-inspector-toggle]"]] : GESTURES;
 
-const familiesOf = (): readonly FixtureFamily[] => Arr.map(FIXTURES, (fixture) => fixture.family);
-
-/** The flag reading is a `Result` so a test can hold it; the script turns it into a throw. */
+/**
+ * The flag reading is a `Result` so a test can hold it; the script turns it into a
+ * throw. The count comes from the collectors' list, not from `FIXTURES`, so a
+ * family added there without a config is refused below instead of vanishing from
+ * the accepted set.
+ */
 const parse = (argv: readonly string[]): MeasureOptions =>
   Result.getOrThrowWith((message: string) => new Error(`measure:arms: ${message}`))(
-    measureOptionsOf(argv, familiesOf()),
+    measureOptionsOf(argv, FIXTURE_FAMILIES),
   );
 
 const git = (args: readonly string[]): string => {

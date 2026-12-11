@@ -87,4 +87,15 @@ describe("measureOptionsOf", () => {
       );
     }
   });
+
+  it("refuses a flag given no value rather than reading it as zero", () => {
+    // `FiniteFromString` reads `""` as `0`, the way `Number("")` does.
+    expect(refusalOf(["--iterations="])).toBe("--iterations needs a value");
+    expect(refusalOf(["--settle="])).toBe("--settle needs a value");
+  });
+
+  it("refuses the families before the counts", () => {
+    expect(refusalOf(["--iterations=abc", "--fixtures=designn"])).toContain("--fixtures=designn");
+    expect(refusalOf(["--fixtures=designn", "--settle=x"])).toContain("--fixtures=designn");
+  });
 });

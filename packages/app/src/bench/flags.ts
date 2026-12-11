@@ -20,6 +20,9 @@ export type MeasureOptions = {
 
 /** A whole number of at least `minimum`, or the refusal that names the flag. */
 const wholeNumber = (flag: string, raw: string, minimum: number): Result.Result<number, string> => {
+  // `FiniteFromString` reads `""` as `0`, the way `Number("")` does, so the
+  // empty value is refused here: a dropped number is a typo, not a zero.
+  if (raw === "") return Result.fail(`--${flag} needs a value`);
   const decoded = Schema.decodeOption(
     Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(minimum)),
   )(raw);
@@ -71,12 +74,10 @@ export const measureOptionsOf = (
   Result.gen(function* () {
     const flags = flagsOf(argv);
     const named = flags("fixtures");
+    // One refusal at a time, and the fields are read in the order the object
+    // lists them, so the message answers the argument that comes first here.
+    const fixtures = named === undefined ? families : yield* chosenFamilies(named, families);
     const iterations = yield* optionalWholeNumber(flags, "iterations", 0);
     const settleMs = yield* wholeNumber("settle", flags("settle") ?? "150", 0);
-    return {
-      fixtures: named === undefined ? families : yield* chosenFamilies(named, families),
-      iterations,
-      build: !argv.includes("--no-build"),
-      settleMs,
-    };
+    return { fixtures, iterations, build: !argv.includes("--no-build"), settleMs };
   });
