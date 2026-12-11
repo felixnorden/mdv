@@ -258,6 +258,25 @@ A conversion that changes the shape of the result says so:
   minimum for `NaN`, so a non-finite value lands on the floor rather than on
   `NaN`; where that matters, guard the input instead of relying on the clamp.
 
+## Parse text with a schema, not with a guard
+
+A value read out of text — a file line, a DOM attribute — is decoded, not
+asserted. `Schema.decodeOption` answers the value or nothing, and the schema
+carries the shape and the range:
+
+```ts
+const PortFromString = Schema.FiniteFromString.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 65535 }),
+);
+const portOf = Schema.decodeOption(PortFromString);
+```
+
+`FiniteFromString` reads the line the way `Number` does, so a filter states what
+the format has to hold rather than leaving a lenient parse behind an `if`.
+`packages/app/src/client/scroll-anchor.ts` decodes a `data-block-id` the same way:
+a page that wrote something else gets no offset, not a throw.
+
 ## Test a law with an `Arbitrary`
 
 Use a property test when the claim holds for every input of a pure function: a

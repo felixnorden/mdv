@@ -37,6 +37,13 @@ describe("readActivePort", () => {
     });
   });
 
+  it("reads the highest port a socket can bind", async () => {
+    await expect(readOf("65535\n/devtools/browser/abc")).resolves.toEqual({
+      port: 65535,
+      browserPath: "/devtools/browser/abc",
+    });
+  });
+
   it("keeps the port when the file's lines end the Windows way", async () => {
     await expect(readOf("4131\r\n/devtools/browser/abc\r\n")).resolves.toEqual({
       port: 4131,
@@ -45,10 +52,10 @@ describe("readActivePort", () => {
   });
 
   it("refuses a port that is not a whole number in range", async () => {
-    // `Num.parse` reads a numeric literal, so `0x10` arrives as 16 and a form
-    // like `4131.5` as a fraction. Only the fraction can name no endpoint; the
-    // reader keeps the integer and the range, which is what a port has to be.
+    // `FiniteFromString` reads the line the way `Number` does, so `0x10` arrives
+    // as 16; the filter pins the integer and the range, which is what a port has.
     await expect(readOf("4131.5\n/devtools/browser/abc")).resolves.toBeNull();
+    await expect(readOf("70000\n/devtools/browser/abc")).resolves.toBeNull();
     await expect(readOf("0\n/devtools/browser/abc")).resolves.toBeNull();
     await expect(readOf("-1\n/devtools/browser/abc")).resolves.toBeNull();
   });

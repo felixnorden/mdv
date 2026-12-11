@@ -6,7 +6,6 @@ import {
   Effect,
   Exit,
   FileSystem,
-  Number as Num,
   Option,
   Path,
   Queue,
@@ -38,7 +37,18 @@ export type ActivePort = {
   readonly browserPath: string;
 };
 
-/** Line 1 is the port, line 2 the browser path; a half-written file is null. */
+/**
+ * Line 1 is the port, line 2 the browser path; a half-written file is null.
+ * A port is a whole number the URL can carry: the string schema reads the line
+ * the way `Number` does — a numeric literal is a number — so the filter states
+ * what the file has to hold, an integer between 1 and 65535.
+ */
+const PortFromString = Schema.FiniteFromString.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 65535 }),
+);
+const portOf = Schema.decodeOption(PortFromString);
+
 export const readActivePort = Effect.fnUntraced(function* (
   profileDir: string,
 ): Effect.fn.Return<ActivePort | null, never, FileSystem.FileSystem | Path.Path> {
@@ -48,18 +58,8 @@ export const readActivePort = Effect.fnUntraced(function* (
     .readFileString(path.join(profileDir, "DevToolsActivePort"))
     .pipe(Effect.orElseSucceed(() => ""));
   const [portLine, browserPath = ""] = Str.split(text, "\n");
-  // `Num.parse` reads the whole line, so `4131abc` is absent, not `4131`. It
-  // also accepts a fraction and a hex form, so the integer check stays: a port
-  // is a whole number below the URL that carries it.
-  const port = Num.parse(portLine);
-  if (
-    Option.isNone(port) ||
-    !Number.isInteger(port.value) ||
-    port.value <= 0 ||
-    Str.trim(browserPath) === ""
-  ) {
-    return null;
-  }
+  const port = portOf(portLine);
+  if (Option.isNone(port) || Str.trim(browserPath) === "") return null;
   return { port: port.value, browserPath: Str.trim(browserPath) };
 });
 
