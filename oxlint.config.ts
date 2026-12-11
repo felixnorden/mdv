@@ -235,6 +235,28 @@ export default defineConfig({
       rules: { "effecttsgo/process-env": "off" },
     },
     {
+      // The encode side of a typed message cannot fail: the value is already the
+      // schema's type. `Schema.encodeEffect` would make `encodeFrame` and the
+      // bench's byte measurement effectful — both are pure by design — for an
+      // error no caller can reach, and 44 test sites name these functions. The
+      // decode side returns a `Result`, which is where a failure can come from.
+      files: ["packages/core/src/protocol.ts", "packages/core/src/editor-protocol.ts"],
+      rules: { "effecttsgo/schema-sync": "off" },
+    },
+    {
+      // A `page.evaluate` body is serialised and run inside the page, where the
+      // page's globals are all there is: no `effect` module, no `Arr`, no `Str`.
+      // The specs also hold Node-side steps, so the scope is the file rather
+      // than the callback.
+      files: ["packages/app/e2e/**"],
+      rules: {
+        "effecttsgo/prefer-effect-array": "off",
+        "effecttsgo/prefer-effect-number": "off",
+        "effecttsgo/prefer-effect-record": "off",
+        "effecttsgo/prefer-effect-string": "off",
+      },
+    },
+    {
       // Scripts read subprocess output, poll processes in order and print their
       // progress: they run outside any Effect runtime, so the native set has no
       // API to point them at. `packages/editor/tests/**` sits beside them.
