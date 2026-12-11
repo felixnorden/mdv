@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Array as Arr, Schema } from "effect";
+import { Array as Arr, Schema, String as Str } from "effect";
 import MarkdownIt from "markdown-it";
 import { describe, expect } from "vitest";
 
@@ -31,6 +31,17 @@ describe("parseImageSize", () => {
   it("ignores a zero or negative side", () => {
     expect(parseImageSize("=0x80")).toEqual({ width: null, height: 80 });
     expect(parseImageSize("=-1x80")).toEqual({ width: null, height: 80 });
+  });
+
+  it("ignores a count too large for the attribute to carry", () => {
+    // The digits are unbounded, so this reads as `Infinity`; a plain `> 0`
+    // would have written `width="Infinity"`.
+    expect(parseImageSize(`=${Str.repeat("9", 400)}x80`)).toEqual({ width: null, height: 80 });
+    expect(parseImageSize("=9007199254740992x80")).toEqual({ width: null, height: 80 });
+    expect(parseImageSize("=9007199254740991x80")).toEqual({
+      width: 9007199254740991,
+      height: 80,
+    });
   });
 
   it("returns null for anything else", () => {

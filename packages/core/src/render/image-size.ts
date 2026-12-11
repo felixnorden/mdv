@@ -1,4 +1,4 @@
-import { Option, String as Str } from "effect";
+import { Option, Schema, String as Str } from "effect";
 import type { StateInline } from "markdown-it";
 
 export type ImageSize = { readonly width: number | null; readonly height: number | null };
@@ -9,16 +9,27 @@ const SIZE_SPEC = /^=\s*(-?\d+)?\s*(?:x\s*(-?\d+)?)?$/u;
 const charCodeAt = (source: string, index: number): number =>
   Option.getOrElse(Str.charCodeAt(source, index), () => Number.NaN);
 
-const positiveOrNull = (value: number | null): number | null =>
-  value !== null && value > 0 ? value : null;
+/**
+ * A pixel count the DOM can carry: a positive whole number and nothing above
+ * what an integer holds. The digits are unbounded, so a long spec reads as
+ * `Infinity`, which a plain `> 0` would have written into the attribute.
+ */
+const PixelsFromString = Schema.FiniteFromString.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+);
+const pixelsOf = Schema.decodeOption(PixelsFromString);
+
+const pixelsOrNull = (digits: string | undefined): number | null =>
+  digits === undefined ? null : Option.getOrNull(pixelsOf(digits));
 
 /** `=W`, `=WxH`, `=Wx`, `=xH`; a bare number is a width; null for anything else. */
 export const parseImageSize = (spec: string): ImageSize | null => {
   const match = SIZE_SPEC.exec(Str.trim(spec));
   if (match === null) return null;
 
-  const width = positiveOrNull(match[1] === undefined ? null : Number(match[1]));
-  const height = positiveOrNull(match[2] === undefined ? null : Number(match[2]));
+  const width = pixelsOrNull(match[1]);
+  const height = pixelsOrNull(match[2]);
 
   return width === null && height === null ? null : { width, height };
 };
