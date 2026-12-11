@@ -1,7 +1,7 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import { CodeHighlighting, defaultRenderOptions, MentionResolver, Renderer } from "@mdv/core";
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, Option, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -39,9 +39,9 @@ const table = (rows: readonly (readonly string[])[]) => {
   const block = {
     querySelectorAll: (selector: string) =>
       selector === "tr"
-        ? rows.map((cells) => ({
+        ? Arr.map(rows, (cells) => ({
             querySelectorAll: (inner: string) =>
-              inner === "td, th" ? cells.map((text) => ({ textContent: text })) : [],
+              inner === "td, th" ? Arr.map(cells, (text) => ({ textContent: text })) : [],
           }))
         : [],
   };
@@ -191,8 +191,14 @@ describe("handleContentClick", () => {
       new URL("../../../../fixtures/render-fidelity/code-controls.md", import.meta.url),
       "utf8",
     );
-    const fences = [...source.matchAll(/```ts\n([\s\S]*?)```/gu)].map((match) => match[1] ?? "");
-    const expected = fences.find((text) => text.split("\n").filter(Boolean).length === 3) ?? "";
+    const fences = Arr.map(
+      [...Str.matchAll(source, /```ts\n([\s\S]*?)```/gu)],
+      (match) => match[1] ?? "",
+    );
+    const expected = Option.getOrElse(
+      Arr.findFirst(fences, (text) => Arr.filter(Str.split(text, "\n"), Boolean).length === 3),
+      () => "",
+    );
     expect(expected).toBe("const x = 1;\nconst y = 2;\nconst z = 3;\n");
 
     const { button } = fence(expected);
@@ -355,8 +361,8 @@ describe("handleContentClick", () => {
         ]),
       ),
     );
-    const ids = headingIdsOf(document.blocks.flatMap((block) => block.hast));
-    const duplicates = ids.filter((id) => id.startsWith("same"));
+    const ids = headingIdsOf(Arr.flatMap(document.blocks, (block) => block.hast));
+    const duplicates = Arr.filter(ids, (id) => Str.startsWith(id, "same"));
     expect(duplicates).toHaveLength(2);
 
     const { clipboard, writes } = clipboardSpy();
@@ -368,7 +374,7 @@ describe("handleContentClick", () => {
     }
     await Promise.resolve();
 
-    expect(writes).toEqual(duplicates.map((id) => `http://127.0.0.1:1/#${id}`));
+    expect(writes).toEqual(Arr.map(duplicates, (id) => `http://127.0.0.1:1/#${id}`));
     expect(new Set(writes).size).toBe(2);
   });
 
@@ -495,7 +501,9 @@ describe("handleContentClick", () => {
 
     expect(status.textContent).toBe("Copied link");
 
-    const clear = [...pending.values()].find((entry) => entry.ms === 4000);
+    const clear = Option.getOrUndefined(
+      Arr.findFirst([...pending.values()], (entry) => entry.ms === 4000),
+    );
     clear?.callback();
     expect(status.textContent).toBe("");
   });
@@ -509,7 +517,9 @@ describe("handleContentClick", () => {
 
     handleContentClick({ target: targetOf(button) }, deps);
     await Promise.resolve();
-    const firstClear = [...pending.values()].find((entry) => entry.ms === 4000);
+    const firstClear = Option.getOrUndefined(
+      Arr.findFirst([...pending.values()], (entry) => entry.ms === 4000),
+    );
 
     handleContentClick({ target: targetOf(button) }, deps);
     await Promise.resolve();

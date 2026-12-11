@@ -1,3 +1,5 @@
+import { Option, String as Str } from "effect";
+
 import type { ExportFormat } from "./store.ts";
 
 /**
@@ -10,7 +12,7 @@ export const destinationLine = (input: {
   readonly fileName: string;
   readonly format: ExportFormat;
 }): string => {
-  const dot = input.fileName.lastIndexOf(".");
-  const stem = dot <= 0 ? input.fileName : input.fileName.slice(0, dot);
+  const dot = Option.getOrElse(Str.lastIndexOf(input.fileName, "."), () => -1);
+  const stem = dot <= 0 ? input.fileName : Str.slice(input.fileName, 0, dot);
   return `${stem}.${input.format}`;
 };

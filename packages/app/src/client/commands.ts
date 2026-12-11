@@ -12,7 +12,7 @@
  * because the update paints what the function computed; the rest are silent,
  * and what a reader sees after a toggle is the next render.
  */
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 import { Command, Component } from "effect/ui";
 
 import { EXPORT_FORMATS, SessionSchema } from "@mdv/core/protocol";
@@ -167,8 +167,12 @@ export const choosePageTheme = <Msg>(
 
 /** The display from the model's two ids, or null if a stored id is not offered. */
 const displayOf = (ids: { readonly light: string; readonly dark: string }): Display | null => {
-  const light = optionsForMode("light").find((option) => option.id === ids.light);
-  const dark = optionsForMode("dark").find((option) => option.id === ids.dark);
+  const light = Option.getOrUndefined(
+    Arr.findFirst(optionsForMode("light"), (option) => option.id === ids.light),
+  );
+  const dark = Option.getOrUndefined(
+    Arr.findFirst(optionsForMode("dark"), (option) => option.id === ids.dark),
+  );
   return light === undefined || dark === undefined ? null : { light, dark, lineNumbers: false };
 };
 

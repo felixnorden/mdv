@@ -12,6 +12,7 @@
  * `infrastructure.ts`'s, installed while it is open; this module paints only.
  */
 import type { ExportStage } from "@mdv/core/protocol";
+import { Array as Arr, Number as Num } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -43,9 +44,10 @@ const STARTING = "Starting…";
 const stageText = (stage: ExportStage | null): string =>
   stage === null ? STARTING : stageSentence(stage);
 
+const clampFraction = Num.clamp({ minimum: 0, maximum: 1 });
+
 /** Clamp one fraction to a whole percent, as today's bar states its value. */
-const percentageOf = (fraction: number): number =>
-  Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+const percentageOf = (fraction: number): number => Math.round(clampFraction(fraction) * 100);
 
 /** The bar's own record: the exporter's stage and the fraction it reported. */
 export type ExportProgress = { readonly stage: ExportStage; readonly fraction: number };
@@ -117,7 +119,7 @@ const idleBody = <Msg>(h: Html.H<Msg>, input: ExportViewInput<Msg>): View.Conten
       value: input.format,
       data: {},
       disabled: input.cancelling,
-      options: FORMATS.map((format) => ({
+      options: Arr.map(FORMATS, (format) => ({
         value: format.value,
         label: format.label,
         content: format.label,

@@ -9,7 +9,7 @@
  * slots go through `WriteAxes`, `WriteSheets` and the theme choosers, and the
  * card closes through `ChromeSettled`.
  */
-import { Match, Schema } from "effect";
+import { Array as Arr, Match, Option, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -107,7 +107,10 @@ const closedCard = (returnFocus: boolean) =>
 
 /** One offered value per axis; `null` is a value the control never offers. */
 const offered = <Preset extends string>(presets: readonly Preset[], value: string): Preset | null =>
-  presets.find((preset) => preset === value) ?? null;
+  Option.getOrElse(
+    Arr.findFirst(presets, (preset) => preset === value),
+    () => null,
+  );
 
 export const SettingsPanel = Html.component({
   name: "PreviewSettingsPanel",

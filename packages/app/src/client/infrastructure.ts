@@ -6,6 +6,8 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
+import { Array as Arr, Option, String as Str } from "effect";
+
 import { handleContentClick, type ControlDeps } from "./content-actions.ts";
 import type { SheetLink } from "./session.ts";
 import { syncThemeSheets } from "./theme-sheets.ts";
@@ -365,16 +367,19 @@ const IMPERATIVE = [
 export const imperativeCalls = (
   sources: readonly { readonly file: string; readonly text: string }[],
 ): readonly ImperativeHit[] =>
-  sources.flatMap((source) =>
-    source.text.split("\n").flatMap((text, index) => {
+  Arr.flatMap(sources, (source) =>
+    Arr.flatMap(Str.split(source.text, "\n"), (text, index) => {
       // The pattern table above is source, not a call site.
-      const trimmed = text.trim();
-      if (trimmed.startsWith("/") || trimmed.startsWith("*")) return [];
-      return IMPERATIVE.filter((pattern) => pattern.test(text)).map(() => ({
-        file: source.file,
-        line: index + 1,
-        call: trimmed,
-      }));
+      const trimmed = Str.trim(text);
+      if (Str.startsWith(trimmed, "/") || Str.startsWith(trimmed, "*")) return [];
+      return Arr.map(
+        Arr.filter(IMPERATIVE, (pattern) => pattern.test(text)),
+        () => ({
+          file: source.file,
+          line: index + 1,
+          call: trimmed,
+        }),
+      );
     }),
   );
 
@@ -529,7 +534,10 @@ export const selectedOptionIndex = (trigger: HTMLElement): number => {
   const value = trigger.getAttribute("data-value");
   const list = trigger.parentElement?.querySelector(".mdv-dropdown__popup");
   const options = [...(list?.querySelectorAll("[data-option-value]") ?? [])];
-  const index = options.findIndex((option) => option.getAttribute("data-option-value") === value);
+  const index = Option.getOrElse(
+    Arr.findFirstIndex(options, (option) => option.getAttribute("data-option-value") === value),
+    () => -1,
+  );
   return Math.max(0, index);
 };
 
@@ -830,7 +838,7 @@ const rowAt = (target: EventTarget | null): Element | null =>
 /** A row's id: its href without the fragment marker. */
 const rowId = (row: Element | null): string | null => {
   const href = row?.getAttribute("href") ?? "";
-  return href.startsWith("#") ? href.slice(1) : null;
+  return Str.startsWith(href, "#") ? Str.slice(href, 1) : null;
 };
 
 /**

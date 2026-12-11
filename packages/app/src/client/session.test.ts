@@ -1,4 +1,5 @@
 import type { SessionMessage } from "@mdv/core/protocol";
+import { Array as Arr, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { defaultDisplay, type Display } from "./display.ts";
@@ -122,8 +123,14 @@ describe("session display", () => {
         display({ light: { id: "light", label: "Light", type: "light" } }),
         sessionOf({ codeCss: "/stylesheet/code/aaaaaaaaaaaaaaaa" }),
       );
-      const codeIndex = links.findIndex((link) => link.slot === "code");
-      const themeIndex = links.findIndex((link) => link.slot === theme);
+      const codeIndex = Option.getOrElse(
+        Arr.findFirstIndex(links, (link) => link.slot === "code"),
+        () => -1,
+      );
+      const themeIndex = Option.getOrElse(
+        Arr.findFirstIndex(links, (link) => link.slot === theme),
+        () => -1,
+      );
       expect(codeIndex).toBeGreaterThan(themeIndex);
       expect(links.at(-1)?.slot).toBe("code");
     }
@@ -132,6 +139,6 @@ describe("session display", () => {
   it("a null stylesheet address renders no link", () => {
     const links = sheetLinks(display(), sessionOf({ markdownCss: null, codeCss: null }));
 
-    expect(links.map((link) => link.slot)).toEqual(["light", "dark"]);
+    expect(Arr.map(links, (link) => link.slot)).toEqual(["light", "dark"]);
   });
 });

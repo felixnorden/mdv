@@ -1,9 +1,10 @@
+import { Record as Rec } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { readPresets, SCALE_KEY, setPreset, WIDTH_KEY, type Presets } from "./view-presets.ts";
 
 const fakeStorage = (values: Record<string, string> = {}) => {
-  const data = new Map(Object.entries(values));
+  const data = new Map(Rec.toEntries(values));
   const writes: Array<readonly [string, string]> = [];
 
   const storage = {

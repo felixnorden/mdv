@@ -10,6 +10,7 @@ import {
   type WireBlock,
   reasonScope,
 } from "@mdv/core/protocol";
+import { Array as Arr, String as Str } from "effect";
 
 import { readTree, type HastChildren, type HastElement } from "./hast-tree.ts";
 
@@ -52,7 +53,7 @@ const isReason = (value: unknown): value is DiagnosticReason =>
 const rankOf = (reason: DiagnosticReason): number => DIAGNOSTIC_REASONS.indexOf(reason);
 
 const knownOf = (value: unknown): readonly string[] =>
-  typeof value === "string" ? value.split(",").filter((name) => name !== "") : [];
+  typeof value === "string" ? Arr.filter(Str.split(value, ","), (name) => name !== "") : [];
 
 const walk = (nodes: HastChildren, visit: (node: HastElement) => void): void => {
   for (const node of nodes) {
@@ -94,7 +95,7 @@ export const diagnosticsView = (state: {
       counts.set(reason, (counts.get(reason) ?? 0) + 1);
 
       if (reasonScope(reason) === "document") {
-        if (!documentLines.some((line) => line.reason === reason)) {
+        if (!Arr.some(documentLines, (line) => line.reason === reason)) {
           documentLines.push({ reason, known: knownOf(properties[MENTION_ATTR_KNOWN]) });
         }
         return;
@@ -105,14 +106,14 @@ export const diagnosticsView = (state: {
       const raw = properties[MENTION_ATTR_SOURCE];
       const kind = properties[MENTION_ATTR_KIND];
       if (typeof raw !== "string" || typeof kind !== "string") return;
-      const key = [raw, kind, reason].join("\u0000");
+      const key = Arr.join([raw, kind, reason], "\u0000");
       if (seen.has(key)) return;
       seen.add(key);
       identities.push({ raw, kind, reason });
     });
   }
 
-  const lines = [...counts.entries()].flatMap(([reason, count]) =>
+  const lines = Arr.flatMap([...counts.entries()], ([reason, count]) =>
     count === 0 || reasonScope(reason) === "document" ? [] : [{ reason, count }],
   );
 

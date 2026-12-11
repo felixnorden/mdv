@@ -1,6 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Match, Path } from "effect";
+import { Effect, Match, Path, String as Str } from "effect";
 
 export type ExportFormat = "pdf" | "html";
 
@@ -19,7 +19,7 @@ export type ExportTargetInput = {
 };
 
 const formatOf = (value: string): ExportFormat | null =>
-  Match.value(value.toLowerCase()).pipe(
+  Match.value(Str.toLowerCase(value)).pipe(
     Match.when(".pdf", () => "pdf" as const),
     Match.when(".html", () => "html" as const),
     Match.orElse(() => null),

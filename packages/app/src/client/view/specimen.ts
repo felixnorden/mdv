@@ -16,7 +16,7 @@
  * token's size and leading, so `e2e-a11y/design-system.spec.ts` can compare the
  * ported page with the one it replaces.
  */
-import { Schema } from "effect";
+import { Array as Arr, Schema } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -143,7 +143,7 @@ const SWATCHES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /** The inspector's page themes: the shipped light group, as the panel lists it. */
-const PAGE_THEMES: readonly DropdownOption[] = pageThemesFor("light").map((theme) => ({
+const PAGE_THEMES: readonly DropdownOption[] = Arr.map(pageThemesFor("light"), (theme) => ({
   value: theme.name,
   label: theme.label,
 }));
@@ -218,7 +218,7 @@ const listView = (
       open,
       active: model.active,
       count: input.options.length,
-      values: input.options.map((option) => option.value),
+      values: Arr.map(input.options, (option) => option.value),
       trigger: specimenTriggerOf(input.menu),
     }),
   });
@@ -232,7 +232,7 @@ const typeSection = (h: Html.H<FrameMessage>) =>
     "Type",
     [
       h.div.children(
-        ...TYPE_STYLES.map(([label, size, leading]) =>
+        ...Arr.map(TYPE_STYLES, ([label, size, leading]) =>
           h.div
             .attr("class", "specimen__type-row")
             .children(
@@ -257,7 +257,7 @@ const colourSection = (h: Html.H<FrameMessage>) =>
       h.div
         .attr("class", "specimen__grid")
         .children(
-          ...SWATCHES.map(([label, token]) =>
+          ...Arr.map(SWATCHES, ([label, token]) =>
             h.div
               .attr("class", "specimen__swatch")
               .children(
@@ -371,7 +371,7 @@ const fieldsSection = (h: Html.H<FrameMessage>, model: SpecimenModel) =>
           label: "Reading width",
           value: "normal" satisfies Presets["width"],
           data: {},
-          options: WIDTH_PRESETS.map((preset) => ({
+          options: Arr.map(WIDTH_PRESETS, (preset) => ({
             value: preset,
             label: WIDTH_LABELS[preset],
             content: widthGlyph(h, WIDTH_GLYPHS[preset]),
@@ -515,7 +515,7 @@ const chromeSection = (h: Html.H<FrameMessage>, model: SpecimenModel) =>
                   label: "Font scale",
                   value: "normal" satisfies Presets["scale"],
                   data: {},
-                  options: SCALE_PRESETS.map((preset) => ({
+                  options: Arr.map(SCALE_PRESETS, (preset) => ({
                     value: preset,
                     label: SCALE_LABELS[preset],
                     content: h.span

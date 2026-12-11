@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -127,7 +128,9 @@ describe("contrastRatio", () => {
       foreground: "--mdv-foreground",
       background: "--mdv-background",
     });
-    expect(DECLARED_TEXT_PAIRS.some((pair) => pair.background === "--color-code-bg")).toBe(false);
+    expect(Arr.some(DECLARED_TEXT_PAIRS, (pair) => pair.background === "--color-code-bg")).toBe(
+      false,
+    );
   });
 
   it("declares the focus ring against both page surfaces", () => {

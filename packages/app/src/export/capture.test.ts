@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Layer, Ref } from "effect";
+import { Array as Arr, Effect, Layer, Option, Ref, String as Str } from "effect";
 import { describe, expect } from "vitest";
 
 import { capturePdf, type CaptureDeps, type CaptureInput } from "./capture.ts";
@@ -36,11 +36,11 @@ const sessionDouble = (
     if (method === "Target.attachToTarget") return Effect.succeed({ sessionId: "s1" });
     if (method === "Runtime.evaluate") {
       const expression = typeof params.expression === "string" ? params.expression : "";
-      if (expression.startsWith("document.documentElement.getAttribute")) {
+      if (Str.startsWith(expression, "document.documentElement.getAttribute")) {
         if (readiness === "never") return Effect.never;
         return Effect.succeed({ result: { value: readiness === "failed" ? "failed" : "ready" } });
       }
-      if (expression.startsWith("(document.querySelector")) {
+      if (Str.startsWith(expression, "(document.querySelector")) {
         return Effect.succeed({ result: { value: asset } });
       }
       return Effect.succeed({ result: { value: "ready" } });
@@ -131,7 +131,9 @@ describe("capture", () => {
   it.effect("asks for the document's page box and supplies no margin", () =>
     Effect.gen(function* () {
       const run = yield* harness();
-      const print = run.recorded.calls.find((call) => call.method === "Page.printToPDF");
+      const print = Option.getOrUndefined(
+        Arr.findFirst(run.recorded.calls, (call) => call.method === "Page.printToPDF"),
+      );
 
       expect(print).toBeDefined();
       expect(print!.params.preferCSSPageSize).toBe(true);
@@ -152,13 +154,17 @@ describe("capture", () => {
   it.effect("passes header and footer templates only when the options ask", () =>
     Effect.gen(function* () {
       const withHeader = yield* harness({ header: true, footer: false });
-      const first = withHeader.recorded.calls.find((call) => call.method === "Page.printToPDF");
+      const first = Option.getOrUndefined(
+        Arr.findFirst(withHeader.recorded.calls, (call) => call.method === "Page.printToPDF"),
+      );
       expect(first!.params.displayHeaderFooter).toBe(true);
       expect(String(first!.params.headerTemplate)).toContain("notes.md");
       expect(String(first!.params.footerTemplate)).not.toContain("date");
 
       const neither = yield* harness({ header: false, footer: false });
-      const second = neither.recorded.calls.find((call) => call.method === "Page.printToPDF");
+      const second = Option.getOrUndefined(
+        Arr.findFirst(neither.recorded.calls, (call) => call.method === "Page.printToPDF"),
+      );
       expect(second!.params.displayHeaderFooter).toBe(false);
       expect(second!.params).not.toHaveProperty("headerTemplate");
       expect(second!.params).not.toHaveProperty("footerTemplate");

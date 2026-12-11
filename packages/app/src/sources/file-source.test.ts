@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Fiber, Layer, Queue, Stream } from "effect";
+import { Effect, Fiber, Layer, Queue, Stream, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
@@ -110,7 +110,7 @@ describe("fileSource", () => {
   });
 
   it.effect("emits one snapshot when the platform reports a change to the file", () => {
-    const hex = "a".repeat(64);
+    const hex = Str.repeat("a", 64);
 
     return Effect.gen(function* () {
       const queue = yield* Queue.unbounded<FileSystem.WatchEvent>();

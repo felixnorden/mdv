@@ -3,7 +3,7 @@
 import { it } from "@effect/vitest";
 import { validateConfiguration, type NormalizedConfiguration } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Deferred, Effect, Layer, Ref, Result } from "effect";
+import { Array as Arr, Deferred, Effect, Layer, Ref, Result } from "effect";
 import { describe, expect } from "vitest";
 
 import { testPlatform } from "../test-platform.ts";
@@ -91,7 +91,7 @@ describe("export slot", () => {
         }),
       );
 
-      expect(h.writes.map((write) => write.destination)).toEqual(["/docs/a.html"]);
+      expect(Arr.map(h.writes, (write) => write.destination)).toEqual(["/docs/a.html"]);
       expect(result).toEqual({
         _tag: "result",
         outcome: "written",
@@ -123,7 +123,7 @@ describe("export slot", () => {
         { _tag: "progress", stage: "discover", fraction: fractionFor("discover") },
         { _tag: "progress", stage: "print", fraction: fractionFor("print") },
       ]);
-      expect(reports.filter((observation) => observation._tag === "result")).toHaveLength(1);
+      expect(Arr.filter(reports, (observation) => observation._tag === "result")).toHaveLength(1);
     }).pipe(Effect.provide(layer)),
   );
 

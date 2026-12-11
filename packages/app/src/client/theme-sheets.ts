@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect";
+
 import type { SheetLink, SheetSlot } from "./session.ts";
 
 const SLOT_ATTRIBUTE = "data-slot";
@@ -39,9 +41,9 @@ const linkFor = (doc: HeadDocument, slot: SheetSlot): Element => {
  * in the wanted order is enough, and an already-correct head is left alone.
  */
 const arrange = (doc: HeadDocument, links: readonly SheetLink[]): void => {
-  const wanted = links.map((entry) => entry.slot);
-  const current = liveLinks(doc).map(slotOf);
-  if (wanted.join() === current.join()) return;
+  const wanted = Arr.map(links, (entry) => entry.slot);
+  const current = Arr.map(liveLinks(doc), (element) => slotOf(element) ?? "");
+  if (Arr.join(wanted, ",") === Arr.join(current, ",")) return;
 
   for (const slot of wanted) {
     const link = doc.querySelector(selectorFor(slot));
@@ -59,7 +61,7 @@ const arrange = (doc: HeadDocument, links: readonly SheetLink[]): void => {
  * its link.
  */
 export const syncThemeSheets = (doc: HeadDocument, links: readonly SheetLink[]): void => {
-  const wanted = new Set<string>(links.map((entry) => entry.slot));
+  const wanted = new Set<string>(Arr.map(links, (entry) => entry.slot));
 
   for (const element of liveLinks(doc)) {
     const slot = slotOf(element);

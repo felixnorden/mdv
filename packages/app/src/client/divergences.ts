@@ -7,7 +7,7 @@
  * The slice author writes entries; the reviewer checks them and never writes
  * one, so the register cannot be widened by the party it protects.
  */
-import { Result } from "effect";
+import { Array as Arr, Result, String as Str, pipe } from "effect";
 
 export type Divergence = {
   readonly id: string;
@@ -29,27 +29,31 @@ const CELLS = 5;
 
 /** One markdown table, read cell by cell. A header or a rule row carries no entry. */
 const rowsOf = (markdown: string, cells: number, name: string): readonly (readonly string[])[] =>
-  markdown
-    .split("\n")
-    .filter((line) => line.startsWith("|"))
-    .map((line) =>
-      line
-        .slice(1, -1)
-        .split("|")
-        .map((cell) => cell.trim().replaceAll("`", "")),
-    )
-    .filter((row) => row.every((cell) => !/^-+$/u.test(cell)))
-    .filter((row) => row[0] !== "id")
-    .map((row) => {
+  pipe(
+    markdown,
+    Str.split("\n"),
+    Arr.filter((line) => Str.startsWith(line, "|")),
+    Arr.map((line) =>
+      pipe(
+        line,
+        Str.slice(1, -1),
+        Str.split("|"),
+        Arr.map((cell) => Str.replaceAll(Str.trim(cell), "`", "")),
+      ),
+    ),
+    Arr.filter((row) => Arr.every(row, (cell) => !/^-+$/u.test(cell))),
+    Arr.filter((row) => row[0] !== "id"),
+    Arr.map((row) => {
       if (row.length !== cells) {
-        throw new Error(`a ${name} row has ${String(row.length)} cells: ${row.join(" | ")}`);
+        throw new Error(`a ${name} row has ${String(row.length)} cells: ${Arr.join(row, " | ")}`);
       }
       return row;
-    });
+    }),
+  );
 
 /** The register's table, row by row. A header or a rule row carries no entry. */
 export const parseDivergences = (markdown: string): readonly Divergence[] =>
-  rowsOf(markdown, CELLS, "divergence").map(([id, area, reason, assertion, source]) => ({
+  Arr.map(rowsOf(markdown, CELLS, "divergence"), ([id, area, reason, assertion, source]) => ({
     id: id,
     area: area,
     reason: reason,
@@ -87,7 +91,8 @@ export type DebtsCheck = Result.Result<readonly DivergenceDebt[], DebtRefusal>;
 /** The debts document's table, row by row. */
 export const parseDebts = (markdown: string): readonly DivergenceDebt[] =>
   // The scope lines below are a different table with a different shape.
-  rowsOf(markdown.split(/^## Scope decisions/mu)[0] ?? "", CELLS, "debt").map(
+  Arr.map(
+    rowsOf(Str.split(markdown, /^## Scope decisions/mu)[0], CELLS, "debt"),
     ([id, differs, owner, fixture, assertion]) => ({
       id: id,
       differs: differs,
@@ -124,7 +129,7 @@ export type ScopeLine = {
 /** The scope lines below the debts table, read with their own four columns. */
 export const parseScopeLines = (markdown: string): readonly ScopeLine[] => {
   const tail = /^## Scope decisions[\s\S]*$/mu.exec(markdown)?.[0] ?? "";
-  return rowsOf(tail, 4, "scope").map(([id, differs, scope, assertion]) => ({
+  return Arr.map(rowsOf(tail, 4, "scope"), ([id, differs, scope, assertion]) => ({
     id: id,
     differs: differs,
     scope: scope,

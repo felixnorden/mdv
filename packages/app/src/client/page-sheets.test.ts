@@ -7,13 +7,15 @@
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import { Array as Arr, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 const client = import.meta.dirname;
 
 /** Every unassigned import, in source order, reduced to its file name. */
 const sheetsOf = (entry: string): readonly string[] =>
-  [...readFileSync(join(client, entry), "utf8").matchAll(/^import\s+"([^"]+\.css)";$/gmu)].map(
+  Arr.map(
+    [...Str.matchAll(readFileSync(join(client, entry), "utf8"), /^import\s+"([^"]+\.css)";$/gmu)],
     (match) => basename(match[1]),
   );
 

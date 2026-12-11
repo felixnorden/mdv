@@ -27,6 +27,7 @@ import type {
 } from "@mdv/core/protocol";
 import { EXPORT_OPTION_KEYS } from "@mdv/core/export";
 import {
+  Array as Arr,
   Cause,
   Context,
   Deferred,
@@ -35,10 +36,13 @@ import {
   Fiber,
   Layer,
   Option,
+  Order,
   Path,
   Queue,
   Scope,
   Stream,
+  String as Str,
+  pipe,
 } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
@@ -86,7 +90,7 @@ const mentionsOf = (count: number): MentionDiagnostics => ({
 const diagnosticsFrames = (
   written: readonly ServerToEditorMessage[],
 ): readonly DiagnosticsMessage[] =>
-  written.filter((message): message is DiagnosticsMessage => message._tag === "diagnostics");
+  Arr.filter(written, (message): message is DiagnosticsMessage => message._tag === "diagnostics");
 
 const modelOf = (): DocumentModel => ({
   title: null,
@@ -106,8 +110,8 @@ const renderWithMentions =
 
 /** The last handler set the session published; a later `null` clears it. */
 const lastPublished = (published: readonly (PageExportHandlers | null)[]): PageExportHandlers => {
-  const handlers = published.findLast(
-    (candidate): candidate is PageExportHandlers => candidate !== null,
+  const handlers = Option.getOrUndefined(
+    Arr.findLast(published, (candidate): candidate is PageExportHandlers => candidate !== null),
   );
   if (handlers === undefined) throw new Error("the session published no page export handlers");
   return handlers;
@@ -145,12 +149,12 @@ const modelOfWithText = (text: string): DocumentModel => ({
 
 const textOf = (node: unknown): string => {
   if (typeof node === "string") return node;
-  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (Arr.isArray(node)) return Arr.join(Arr.map(node, textOf), "");
   if (node === null || typeof node !== "object") return "";
   const value = (node as { readonly value?: unknown }).value;
   if (typeof value === "string") return value;
   const children = (node as { readonly children?: unknown }).children;
-  return Array.isArray(children) ? children.map(textOf).join("") : "";
+  return Arr.isArray(children) ? Arr.join(Arr.map(children, textOf), "") : "";
 };
 
 /** The default bound page, for a custom `startPage` that has nothing to record. */
@@ -166,7 +170,7 @@ const fakePage = (): PageHandle => ({
 });
 
 const concat = (frames: readonly Uint8Array[]): Uint8Array => {
-  const length = frames.reduce((total, frame) => total + frame.length, 0);
+  const length = Arr.reduce(frames, 0, (total, frame) => total + frame.length);
   const result = new Uint8Array(length);
   let offset = 0;
   for (const frame of frames) {
@@ -371,7 +375,7 @@ describe("runEditorSession", () => {
         runSession({
           chunks: [[encodeFrame(documentOf("# hello\n"))]],
           sinkGate: (line) =>
-            line.startsWith("end reason=")
+            Str.startsWith(line, "end reason=")
               ? Deferred.succeed(reached, undefined).pipe(Effect.andThen(Deferred.await(gate)))
               : Effect.void,
         }),
@@ -408,7 +412,7 @@ describe("runEditorSession", () => {
         },
         expect.objectContaining({ _tag: "ready" }),
       ]);
-      expect(run.written.filter((message) => message._tag === "open")).toHaveLength(1);
+      expect(Arr.filter(run.written, (message) => message._tag === "open")).toHaveLength(1);
     }),
   );
 
@@ -423,7 +427,9 @@ describe("runEditorSession", () => {
           }),
       });
 
-      const open = run.written.find((message) => message._tag === "open");
+      const open = Option.getOrUndefined(
+        Arr.findFirst(run.written, (message) => message._tag === "open"),
+      );
       expect(open).toBeDefined();
       expect(open !== undefined && "line" in open).toBe(false);
       expect(open !== undefined && "window" in open).toBe(false);
@@ -444,13 +450,13 @@ describe("runEditorSession", () => {
           }),
       });
 
-      const opens = run.written.filter((message) => message._tag === "open");
-      expect(opens.map((message) => (message._tag === "open" ? message.path : null))).toEqual([
+      const opens = Arr.filter(run.written, (message) => message._tag === "open");
+      expect(Arr.map(opens, (message) => (message._tag === "open" ? message.path : null))).toEqual([
         "/docs/first.md",
         "/docs/second.md",
       ]);
-      expect(run.written.filter((message) => message._tag === "ready")).toHaveLength(1);
-      expect(run.written.filter((message) => message._tag === "error")).toHaveLength(0);
+      expect(Arr.filter(run.written, (message) => message._tag === "ready")).toHaveLength(1);
+      expect(Arr.filter(run.written, (message) => message._tag === "error")).toHaveLength(0);
       expect(run.renders).toHaveLength(1);
     }),
   );
@@ -462,13 +468,21 @@ describe("runEditorSession", () => {
       const before = yield* Clock.currentTimeMillis;
       const run = yield* runSession({ chunks: [[encodeFrame(documentOf("# hello\n"))]] });
 
-      const bind = run.lines.find((line) => line.startsWith("bind "));
-      const value = Number(bind?.match(/epochMs=(\d+)/)?.[1]);
+      const bindLine = Arr.findFirst(run.lines, (line) => Str.startsWith(line, "bind "));
+      const bind = Option.getOrUndefined(bindLine);
+      const value = Number(
+        pipe(
+          bindLine,
+          Option.flatMap((line) => Str.match(line, /epochMs=(\d+)/)),
+          Option.map((match) => match[1]),
+          Option.getOrUndefined,
+        ),
+      );
 
       expect(bind).toBeDefined();
       expect(Number.isInteger(value)).toBe(true);
       expect(value).toBeGreaterThanOrEqual(before);
-      expect(run.lines.join("\n")).not.toContain("http");
+      expect(Arr.join(run.lines, "\n")).not.toContain("http");
     }),
   );
 
@@ -584,7 +598,7 @@ describe("runEditorSession", () => {
           ],
         });
 
-        expect(run.written.map((message) => message._tag)).toEqual(["ready", "exportResult"]);
+        expect(Arr.map(run.written, (message) => message._tag)).toEqual(["ready", "exportResult"]);
         const result = run.written.at(-1);
         expect(result?._tag === "exportResult" ? result.outcome : null).toBe("written");
         expect(run.pushes).toHaveLength(1);
@@ -627,7 +641,7 @@ describe("runEditorSession", () => {
           }),
       });
 
-      expect(run.written.map((message) => message._tag)).toEqual([
+      expect(Arr.map(run.written, (message) => message._tag)).toEqual([
         "ready",
         "exportProgress",
         "exportResult",
@@ -672,8 +686,11 @@ describe("runEditorSession", () => {
         expect(requested[0]?.destination).toBeNull();
         expect(requested[0]?.browser).toBeNull();
         const options = requested[0]?.options as readonly { readonly key: string }[];
-        expect(options.map((entry) => entry.key)).toContain("export.format");
-        expect(frames.map((message) => message._tag)).toEqual(["exportProgress", "exportResult"]);
+        expect(Arr.map(options, (entry) => entry.key)).toContain("export.format");
+        expect(Arr.map(frames, (message) => message._tag)).toEqual([
+          "exportProgress",
+          "exportResult",
+        ]);
         expect(frames.at(-1)).toEqual({
           _tag: "exportResult",
           outcome: "written",
@@ -733,9 +750,9 @@ describe("runEditorSession", () => {
         dark: "catppuccin-mocha",
       });
       const options = request?.options as readonly { readonly key: string }[];
-      expect(options.map((entry) => entry.key)).toEqual([...EXPORT_OPTION_KEYS]);
-      expect(options.map((entry) => entry.key)).not.toContain("theme.page_light");
-      expect(options.some((entry) => entry.key === "pageCodeThemes")).toBe(false);
+      expect(Arr.map(options, (entry) => entry.key)).toEqual([...EXPORT_OPTION_KEYS]);
+      expect(Arr.map(options, (entry) => entry.key)).not.toContain("theme.page_light");
+      expect(Arr.some(options, (entry) => entry.key === "pageCodeThemes")).toBe(false);
     }),
   );
 
@@ -836,7 +853,7 @@ describe("runEditorSession", () => {
         fileName: "a.html",
         format: "html",
       });
-      expect(run.written.map((message) => message._tag)).toEqual(["ready"]);
+      expect(Arr.map(run.written, (message) => message._tag)).toEqual(["ready"]);
     }),
   );
 
@@ -899,18 +916,25 @@ describe("runEditorSession", () => {
       });
 
       expect(attempts).toEqual([{ cancelled: true }, { cancelled: false }]);
-      expect(run.written.map((message) => message._tag).toSorted()).toEqual(
-        ["error", "exportProgress", "exportResult", "ready"].toSorted(),
-      );
       expect(
-        run.written
-          .filter((message) => message._tag === "error")
-          .map((message) => (message._tag === "error" ? message.message : "")),
+        Arr.sort(
+          Arr.map(run.written, (message) => message._tag),
+          Order.String,
+        ),
+      ).toEqual(Arr.sort(["error", "exportProgress", "exportResult", "ready"], Order.String));
+      expect(
+        pipe(
+          run.written,
+          Arr.filter((message) => message._tag === "error"),
+          Arr.map((message) => (message._tag === "error" ? message.message : "")),
+        ),
       ).toEqual(["Markdown Viewer: an export is already running."]);
       expect(
-        run.written
-          .filter((message) => message._tag === "exportResult")
-          .map((message) => (message._tag === "exportResult" ? message.outcome : "")),
+        pipe(
+          run.written,
+          Arr.filter((message) => message._tag === "exportResult"),
+          Arr.map((message) => (message._tag === "exportResult" ? message.outcome : "")),
+        ),
       ).toEqual(["cancelled"]);
     }),
   );
@@ -975,7 +999,7 @@ describe("runEditorSession", () => {
         },
       ]);
       expect(outcome).toEqual(["released"]);
-      expect(run.written.map((message) => message._tag)).toEqual(["ready", "exportResult"]);
+      expect(Arr.map(run.written, (message) => message._tag)).toEqual(["ready", "exportResult"]);
       const result = run.written.at(-1);
       expect(result?._tag === "exportResult" ? result.outcome : null).toBe("written");
     }),
@@ -1029,7 +1053,7 @@ describe("runEditorSession", () => {
         message: "Markdown Viewer: no export is running.",
       });
       expect(outcome).toEqual(["released"]);
-      expect(page.map((message) => message._tag)).toEqual(["exportResult"]);
+      expect(Arr.map(page, (message) => message._tag)).toEqual(["exportResult"]);
       const result = page.at(-1);
       expect(result?._tag === "exportResult" ? result.outcome : null).toBe("written");
     }),
@@ -1057,18 +1081,20 @@ describe("runEditorSession", () => {
         sinkSuffix: "MARKER-7f3a",
       });
 
-      const frames = run.written
-        .map((message) => {
+      const frames = pipe(
+        run.written,
+        Arr.map((message) => {
           if (message._tag === "ready")
             return `${message._tag} ${message.sessionId} ${message.url}`;
           if (message._tag === "open") return `${message._tag} ${message.path}`;
           if (message._tag === "error")
             return `${message._tag} ${message.stage} ${message.message}`;
           return message._tag;
-        })
-        .join(" ");
+        }),
+        Arr.join(" "),
+      );
 
-      expect(run.lines.join("\n")).toContain("MARKER-7f3a");
+      expect(Arr.join(run.lines, "\n")).toContain("MARKER-7f3a");
       expect(frames).not.toContain("MARKER-7f3a");
     }),
   );
@@ -1105,7 +1131,7 @@ describe("runEditorSession", () => {
 
       expect(run.written).toHaveLength(1);
       expect(run.written[0]).toMatchObject({ _tag: "error", stage: "render" });
-      expect(run.written.some((message) => message._tag === "ready")).toBe(false);
+      expect(Arr.some(run.written, (message) => message._tag === "ready")).toBe(false);
       expect(run.reason).toBe("render");
     }),
   );
@@ -1119,7 +1145,7 @@ describe("runEditorSession", () => {
 
       expect(run.written).toHaveLength(1);
       expect(run.written[0]).toMatchObject({ _tag: "error", stage: "client" });
-      expect(run.written.some((message) => message._tag === "ready")).toBe(false);
+      expect(Arr.some(run.written, (message) => message._tag === "ready")).toBe(false);
       expect(run.reason).toBe("client");
     }),
   );
@@ -1160,11 +1186,11 @@ describe("runEditorSession", () => {
         render: (text) =>
           Effect.succeed({
             ...modelOf(),
-            title: text.includes("two") ? "Notes B" : null,
+            title: Str.includes(text, "two") ? "Notes B" : null,
           }),
       });
 
-      const rebound = run.sessions.filter((member) => member.fileName === "b.md");
+      const rebound = Arr.filter(run.sessions, (member) => member.fileName === "b.md");
       expect(rebound).toHaveLength(1);
       expect(rebound[0]?.title).toBe("Notes B");
       expect(run.sessions[0]?.fileName).toBe("a.md");
@@ -1176,12 +1202,12 @@ describe("runEditorSession", () => {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# first\n"))], [encodeFrame(documentOf("# boom\n"))]],
         render: (text) =>
-          text.includes("boom")
+          Str.includes(text, "boom")
             ? Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "boom" }))
             : Effect.succeed(modelOf()),
       });
 
-      expect(run.written.map((message) => message._tag)).toEqual(["ready", "error"]);
+      expect(Arr.map(run.written, (message) => message._tag)).toEqual(["ready", "error"]);
       expect(run.written[1]).toMatchObject({ stage: "render" });
       expect(run.pushes).toHaveLength(1);
       expect(run.reason).toBe("eof");
@@ -1237,7 +1263,7 @@ describe("runEditorSession", () => {
       expect(run.cursors).toEqual([
         { _tag: "cursor", blockId: "b2", line: 7, fraction: 0.5, seq: 1 },
       ]);
-      expect(run.written.map((message) => message._tag)).toEqual(["ready"]);
+      expect(Arr.map(run.written, (message) => message._tag)).toEqual(["ready"]);
     }),
   );
 
@@ -1259,7 +1285,7 @@ describe("runEditorSession", () => {
 
       expect(run.renders).toHaveLength(1);
       expect(run.cursors).toHaveLength(0);
-      expect(run.written.map((message) => message._tag)).toEqual(["ready"]);
+      expect(Arr.map(run.written, (message) => message._tag)).toEqual(["ready"]);
     }),
   );
 
@@ -1381,9 +1407,13 @@ describe("runEditorSession", () => {
       expect(run.ready._tag).toBe("ready");
       expect(run.current?._tag).toBe("snapshot");
       if (run.current?._tag === "snapshot") {
-        expect(run.current.blocks.map((block) => textOf(block.hast)).join(" ")).toContain(
-          "from the buffer",
-        );
+        expect(
+          pipe(
+            run.current.blocks,
+            Arr.map((block) => textOf(block.hast)),
+            Arr.join(" "),
+          ),
+        ).toContain("from the buffer");
       }
 
       rmSync(clientDir, { recursive: true, force: true });
@@ -1476,8 +1506,10 @@ describe("runEditorSession", () => {
         chunks: [[encodeFrame(documentOf("# one\n"))]],
       });
 
-      yield* until(() => run.written.some((message) => message._tag === "error"));
-      expect(run.written.find((message) => message._tag === "error")).toMatchObject({
+      yield* until(() => Arr.some(run.written, (message) => message._tag === "error"));
+      expect(
+        Option.getOrUndefined(Arr.findFirst(run.written, (message) => message._tag === "error")),
+      ).toMatchObject({
         _tag: "error",
         stage: "render",
         message: "refine boom",
@@ -1774,7 +1806,7 @@ describe("runEditorSession", () => {
         stylesheet: () => Effect.succeed(null),
       });
 
-      const errors = run.written.filter((message) => message._tag === "error");
+      const errors = Arr.filter(run.written, (message) => message._tag === "error");
       expect(errors).toHaveLength(1);
       const [error] = errors;
       expect(error?._tag === "error" ? error.stage : null).toBe("config");
@@ -1798,7 +1830,7 @@ describe("runEditorSession", () => {
         ],
       });
 
-      const errors = run.written.filter((message) => message._tag === "error");
+      const errors = Arr.filter(run.written, (message) => message._tag === "error");
       expect(errors).toHaveLength(1);
       expect(errors[0]?._tag === "error" ? errors[0].message : "").toContain("server.port");
       expect(errors[0]?._tag === "error" ? errors[0].message : "").toContain("next start");
@@ -1815,7 +1847,7 @@ describe("runEditorSession", () => {
         chunks: [[encodeFrame(documentOf("# hello\n"))], [frame], [frame], [frame]],
       });
 
-      const errors = run.written.filter((message) => message._tag === "error");
+      const errors = Arr.filter(run.written, (message) => message._tag === "error");
       expect(errors).toHaveLength(1);
       expect(errors[0]?._tag === "error" ? errors[0].message : "").toContain("preview.combine");
       expect(errors[0]?._tag === "error" ? errors[0].message : "").toContain("next start");
@@ -1864,7 +1896,7 @@ describe("runEditorSession", () => {
         ],
       });
 
-      const errors = run.written.filter((message) => message._tag === "error");
+      const errors = Arr.filter(run.written, (message) => message._tag === "error");
       expect(errors).toHaveLength(1);
       expect(errors[0]?._tag === "error" ? errors[0].stage : null).toBe("config");
       expect(errors[0]?._tag === "error" ? errors[0].message : "").toBe(

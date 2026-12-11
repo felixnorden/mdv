@@ -8,6 +8,7 @@ import type {
   SnapshotMessage,
   WireBlock,
 } from "@mdv/core/protocol";
+import { Array as Arr, Number as Num } from "effect";
 
 import type { BannerTone } from "./banner-tone.ts";
 import { exportedSentence } from "./export-copy.ts";
@@ -131,7 +132,7 @@ export const cancelExport = (state: PreviewState): PreviewState =>
 
 /** The bar never regresses and never leaves 0–1 (grilled 62). */
 const fractionOf = (slice: ExportSlice, frame: number): number => {
-  const clamped = Math.min(1, Math.max(0, frame));
+  const clamped = Num.clamp({ minimum: 0, maximum: 1 })(frame);
   return Math.max(slice.progress?.fraction ?? 0, clamped);
 };
 
@@ -238,8 +239,8 @@ const applySnapshot = (state: PreviewState, message: SnapshotMessage): PreviewSt
   ...state,
   title: message.title,
   lastSeq: message.seq,
-  order: message.blocks.map((block) => block.id),
-  blocks: new Map(message.blocks.map((block) => [block.id, block] as const)),
+  order: Arr.map(message.blocks, (block) => block.id),
+  blocks: new Map(Arr.map(message.blocks, (block) => [block.id, block] as const)),
   banner: null,
 });
 

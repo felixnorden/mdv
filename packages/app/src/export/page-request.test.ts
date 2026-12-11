@@ -1,4 +1,5 @@
 import { exportOptionEntries, exportOptionsOf, withPageCodeTheme } from "@mdv/core/export";
+import { Array as Arr } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { NormalizedConfiguration } from "@mdv/core/config";
@@ -26,7 +27,7 @@ describe("the page request's option envelope", () => {
       "export.page_size": { value: "Letter", source: "file:.markdown-viewer/config.toml" },
     });
 
-    expect(projected.map((entry) => entry.key)).toEqual([
+    expect(Arr.map(projected, (entry) => entry.key)).toEqual([
       "export.footer",
       "export.format",
       "export.header",
@@ -57,10 +58,10 @@ describe("the page request's option envelope", () => {
     });
 
     // The envelope keeps its nine entries; only one sheet id moved.
-    expect(entries.map((entry) => entry.key)).toHaveLength(9);
+    expect(Arr.map(entries, (entry) => entry.key)).toHaveLength(9);
     expect(supplied.codeSheets.light).toBe("github-light");
     expect(supplied.codeSheets.dark).toBeNull();
-    expect(entries.some((entry) => entry.key === "pageCodeThemes")).toBe(false);
+    expect(Arr.some(entries, (entry) => entry.key === "pageCodeThemes")).toBe(false);
   });
 
   it("carries a wrong value through, so the export's own validation names its four fields", () => {

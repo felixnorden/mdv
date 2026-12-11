@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { parseArgs, UsageError } from "./cli.ts";
@@ -79,7 +79,7 @@ describe("parseArgs", () => {
     expect(
       formatVersion({ packageVersion: null, bunVersion: "1.4.2", editorProtocolVersion: 1 }),
     ).toBeNull();
-    expect(VERSION_FAILURE.split("\n")).toHaveLength(1);
+    expect(Str.split(VERSION_FAILURE, "\n")).toHaveLength(1);
   });
 
   it("returns the editor command with no file", () => {

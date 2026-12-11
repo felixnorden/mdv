@@ -5,6 +5,8 @@
  * `outline.ts` and the ported rail's mount both wrap `watchOutline`, so the two
  * arms measure the same way.
  */
+import { Array as Arr } from "effect";
+
 import { activeOutlineId, type OutlineEntry } from "./outline-derive.ts";
 
 /** How far below the toolbar's bottom edge a heading counts as read. */
@@ -21,7 +23,7 @@ const headingTop = (id: string): number =>
 export const activeFromLayout = (entries: readonly OutlineEntry[]): string | null => {
   const toolbar = document.querySelector(".mdv-toolbar");
   const line = (toolbar?.getBoundingClientRect().bottom ?? 0) + READING_LINE;
-  const positions = entries.map((entry) => ({ id: entry.id, top: headingTop(entry.id) }));
+  const positions = Arr.map(entries, (entry) => ({ id: entry.id, top: headingTop(entry.id) }));
   return activeOutlineId(positions, line);
 };
 

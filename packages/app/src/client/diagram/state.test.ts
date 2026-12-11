@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Array as Arr, Order, Result, Struct } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { diagramState, initialState, type DiagramState } from "./state.ts";
@@ -45,7 +45,12 @@ describe("diagramState", () => {
       line: 4,
     });
 
-    expect(Object.keys(next).toSorted()).toEqual(["_tag", "failure", "generation", "line"]);
+    expect(Arr.sort(Struct.keys(next), Order.String)).toEqual([
+      "_tag",
+      "failure",
+      "generation",
+      "line",
+    ]);
   });
 
   it("ignores a repeated resolution when the generation is settled", () => {

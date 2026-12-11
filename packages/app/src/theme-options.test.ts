@@ -1,4 +1,5 @@
 import { readdirSync } from "node:fs";
+import { Array as Arr, Option, Order, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./client/theme-defaults.ts";
@@ -6,21 +7,27 @@ import { THEME_OPTIONS } from "./client/theme-options.ts";
 
 const SHEET_DIR = new URL("./client/public/theme-sheets/", import.meta.url);
 
-const shipped = readdirSync(SHEET_DIR)
-  .filter((file) => file.endsWith(".css"))
-  .map((file) => file.slice(0, -".css".length))
-  .toSorted((a, b) => a.localeCompare(b));
+const shipped = Arr.sort(
+  Arr.map(
+    Arr.filter(readdirSync(SHEET_DIR), (file) => Str.endsWith(file, ".css")),
+    (file) => Str.slice(file, 0, -".css".length),
+  ),
+  Order.String,
+);
 
 describe("THEME_OPTIONS", () => {
   it("ships one option per committed sheet, in both directions", () => {
-    const ids = THEME_OPTIONS.map((option) => option.id).toSorted((a, b) => a.localeCompare(b));
+    const ids = Arr.sort(
+      Arr.map(THEME_OPTIONS, (option) => option.id),
+      Order.String,
+    );
 
     expect(ids).toEqual(shipped);
   });
 
   it("carries a label and a mode for every option", () => {
     for (const option of THEME_OPTIONS) {
-      expect(option.label.trim().length).toBeGreaterThan(0);
+      expect(Str.trim(option.label).length).toBeGreaterThan(0);
       expect(["light", "dark"]).toContain(option.type);
     }
   });
@@ -30,7 +37,9 @@ describe("THEME_OPTIONS", () => {
       [DEFAULT_LIGHT_THEME, "light"],
       [DEFAULT_DARK_THEME, "dark"],
     ] as const) {
-      const option = THEME_OPTIONS.find((entry) => entry.id === id);
+      const option = Option.getOrUndefined(
+        Arr.findFirst(THEME_OPTIONS, (entry) => entry.id === id),
+      );
       expect(option).toBeDefined();
       expect(option?.type).toBe(type);
     }

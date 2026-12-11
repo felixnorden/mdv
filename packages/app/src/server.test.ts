@@ -9,7 +9,7 @@ import {
 } from "@mdv/core/protocol";
 import { stylesheetAddress } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Effect, Exit, Layer, Option, Schema, Stream } from "effect";
+import { Array as Arr, Effect, Exit, Layer, Option, Schema, Stream } from "effect";
 import { Digest } from "effect/crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -313,7 +313,7 @@ describe("pageRpcHandlers", () => {
     });
     deps.hub.broadcast(rpcCursor(9));
 
-    expect((await read).map((frame) => frame._tag)).toEqual(["ready", "snapshot", "cursor"]);
+    expect(Arr.map(await read, (frame) => frame._tag)).toEqual(["ready", "snapshot", "cursor"]);
   });
 
   it("document refuses a protocol the server does not speak", async () => {
@@ -337,7 +337,7 @@ describe("pageRpcHandlers", () => {
       pageRpcHandlers(fresh).document({ protocolVersion: PROTOCOL_VERSION }),
       3,
     );
-    expect(first.map((frame) => frame._tag)).toEqual(["ready", "snapshot", "cursor"]);
+    expect(Arr.map(first, (frame) => frame._tag)).toEqual(["ready", "snapshot", "cursor"]);
     expect(first[2]).toEqual(rpcCursor(1));
 
     const level = rpcDeps({ currentCursor: Effect.succeed(rpcCursor(1)) });
@@ -345,7 +345,7 @@ describe("pageRpcHandlers", () => {
       pageRpcHandlers(level).document({ protocolVersion: PROTOCOL_VERSION }),
       2,
     );
-    expect(second.map((frame) => frame._tag)).toEqual(["ready", "snapshot"]);
+    expect(Arr.map(second, (frame) => frame._tag)).toEqual(["ready", "snapshot"]);
   });
 
   it("followLink calls the link effect once and types its rejection", async () => {

@@ -9,7 +9,7 @@ import {
   Renderer,
   type RenderError,
 } from "@mdv/core";
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Schema, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 
@@ -33,24 +33,30 @@ export type RenderCommandDeps = {
 const PREVIEW_LENGTH = 60;
 
 const preview = (html: string): string =>
-  html.length <= PREVIEW_LENGTH ? html : `${html.slice(0, PREVIEW_LENGTH)}…`;
+  html.length <= PREVIEW_LENGTH ? html : `${Str.slice(html, 0, PREVIEW_LENGTH)}…`;
 
 const formatDocument = (document: DocumentModel): string[] => {
-  const rows = document.blocks.map((block, index) =>
-    [
-      String(index + 1).padStart(4),
-      `${block.range.startLine}-${block.range.endLine}`.padEnd(9),
-      block.kind.padEnd(13),
-      block.hash,
-      `"${preview(blockToHtml(block))}"`,
-    ].join("  "),
+  const rows = Arr.map(document.blocks, (block, index) =>
+    Arr.join(
+      [
+        Str.padStart(String(index + 1), 4),
+        Str.padEnd(`${block.range.startLine}-${block.range.endLine}`, 9),
+        Str.padEnd(block.kind, 13),
+        block.hash,
+        `"${preview(blockToHtml(block))}"`,
+      ],
+      "  ",
+    ),
   );
 
   return [
     `title: ${document.title ?? "(none)"}`,
     `optionsHash: ${document.optionsHash}`,
     `blocks: ${document.blocks.length}`,
-    ["  #", "range".padEnd(9), "kind".padEnd(13), "hash".padEnd(16), "html"].join("  "),
+    Arr.join(
+      ["  #", Str.padEnd("range", 9), Str.padEnd("kind", 13), Str.padEnd("hash", 16), "html"],
+      "  ",
+    ),
     ...rows,
     "--- html ---",
     documentToHtml(document),

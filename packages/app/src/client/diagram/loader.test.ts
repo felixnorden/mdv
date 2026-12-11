@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FAMILY_TABLE } from "@mdv/core/protocol";
 import { describe, expect, it, vi } from "vitest";
+import { Array as Arr, Order, Record as Rec, String as Str, pipe } from "effect";
 
 import type { DiagramModule } from "./loader.ts";
 import { createLoader, MODULES } from "./loader.ts";
@@ -87,46 +88,60 @@ describe("load", () => {
 const clientDir = fileURLToPath(new URL("..", import.meta.url));
 
 const walk = (directory: string): string[] =>
-  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  Arr.flatMap(readdirSync(directory, { withFileTypes: true }), (entry) => {
     const full = path.join(directory, entry.name);
     return entry.isDirectory() ? walk(full) : [full];
   });
 
 const sources = (): { path: string; source: string }[] =>
-  walk(clientDir)
-    .filter(
+  pipe(
+    walk(clientDir),
+    Arr.filter(
       (file) =>
-        (file.endsWith(".ts") || file.endsWith(".tsx")) &&
-        !file.endsWith(".test.ts") &&
-        !file.endsWith(".test.tsx"),
-    )
-    .map((file) => ({ path: path.relative(clientDir, file), source: readFileSync(file, "utf8") }));
+        (Str.endsWith(file, ".ts") || Str.endsWith(file, ".tsx")) &&
+        !Str.endsWith(file, ".test.ts") &&
+        !Str.endsWith(file, ".test.tsx"),
+    ),
+    Arr.map((file) => ({
+      path: path.relative(clientDir, file),
+      source: readFileSync(file, "utf8"),
+    })),
+  );
 
 describe("the lazy boundary", () => {
   it("registers exactly the table's covered families when both sets are read", () => {
-    const covered = FAMILY_TABLE.filter((row) => row.coverage === "covered").map((row) => row.name);
+    const covered = Arr.map(
+      Arr.filter(FAMILY_TABLE, (row) => row.coverage === "covered"),
+      (row) => row.name,
+    );
 
-    expect(Object.keys(MODULES).toSorted()).toEqual(covered.toSorted());
+    expect(Arr.sort(Rec.keys(MODULES), Order.String)).toEqual(Arr.sort(covered, Order.String));
   });
 
   it("names the renderer's diagram entries only in the loader when the client directory is scanned", () => {
-    const offenders = sources()
-      .filter((file) => file.path !== path.join("diagram", "loader.ts"))
-      .filter((file) => file.source.includes("pele/diagrams/"))
-      .map((file) => file.path);
+    const offenders = pipe(
+      sources(),
+      Arr.filter((file) => file.path !== path.join("diagram", "loader.ts")),
+      Arr.filter((file) => Str.includes(file.source, "pele/diagrams/")),
+      Arr.map((file) => file.path),
+    );
 
     expect(offenders).toEqual([]);
   });
 
   it("imports the renderer or the sanitiser only from the diagram directory", () => {
-    const offenders = sources()
-      .filter((file) => !file.path.startsWith(`diagram${path.sep}`) && file.path !== "diagram")
-      .filter((file) =>
-        ["pele/", "hast-util-from-html", "hast-util-sanitize"].some((needle) =>
-          file.source.includes(needle),
+    const offenders = pipe(
+      sources(),
+      Arr.filter(
+        (file) => !Str.startsWith(file.path, `diagram${path.sep}`) && file.path !== "diagram",
+      ),
+      Arr.filter((file) =>
+        Arr.some(["pele/", "hast-util-from-html", "hast-util-sanitize"], (needle) =>
+          Str.includes(file.source, needle),
         ),
-      )
-      .map((file) => file.path);
+      ),
+      Arr.map((file) => file.path),
+    );
 
     expect(offenders).toEqual([]);
   });

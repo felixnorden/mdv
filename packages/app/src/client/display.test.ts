@@ -1,3 +1,5 @@
+import { Array as Arr, Record as Rec } from "effect";
+
 import { describe, expect, it } from "vitest";
 
 import { codeSlotOf } from "./appearance.ts";
@@ -14,7 +16,7 @@ import {
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./theme-defaults.ts";
 
 const fakeStorage = (values: Record<string, string> = {}) => {
-  const data = new Map(Object.entries(values));
+  const data = new Map(Rec.toEntries(values));
   const writes: Array<readonly [string, string]> = [];
 
   const storage = {
@@ -191,7 +193,8 @@ describe("optionsForMode", () => {
       expect(options.length).toBeGreaterThan(0);
       for (const option of options) expect(option.type).toBe(mode);
       expect(
-        options.some(
+        Arr.some(
+          options,
           (option) => option.id === (mode === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME),
         ),
       ).toBe(true);

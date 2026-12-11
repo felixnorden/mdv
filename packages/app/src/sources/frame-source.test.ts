@@ -3,7 +3,7 @@
 import { layer } from "@effect/vitest";
 import { DocumentSession, type DocumentModel } from "@mdv/core";
 import { EDITOR_PROTOCOL_VERSION, type DocumentMessage } from "@mdv/core/editor-protocol";
-import { Effect, Fiber, Layer, Ref, Stream } from "effect";
+import { Array as Arr, Effect, Fiber, Layer, Number as Num, Ref, Stream } from "effect";
 import { expect } from "vitest";
 
 import { testPlatform } from "../test-platform.ts";
@@ -44,9 +44,9 @@ layer(testPlatform)("createFrameSource", (tests) => {
 
       const events = yield* source.deps.events.pipe(Stream.take(2), Stream.runCollect);
 
-      expect(events.map((event) => (event._tag === "source" ? event.snapshot.source : ""))).toEqual(
-        ["# one\n", "# two\n"],
-      );
+      expect(
+        Arr.map(events, (event) => (event._tag === "source" ? event.snapshot.source : "")),
+      ).toEqual(["# one\n", "# two\n"]);
     }),
   );
 
@@ -58,7 +58,7 @@ layer(testPlatform)("createFrameSource", (tests) => {
       });
       const seen = yield* Ref.make(0);
       const fiber = yield* source.deps.events.pipe(
-        Stream.runForEach(() => Ref.update(seen, (count) => count + 1)),
+        Stream.runForEach(() => Ref.update(seen, Num.increment)),
         Effect.forkChild,
       );
 

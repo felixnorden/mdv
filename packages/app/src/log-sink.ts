@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, String as Str } from "effect";
 
 const TRUNCATION_NOTE = "log truncated\n";
 
@@ -18,7 +18,7 @@ export type LogSinkDeps<E = never, R = never> = {
 
 /** `<cacheDir>/markdown-viewer/<pid>.log` when no `--log-file` is given. */
 export const logFilePath = (deps: { readonly directory: string; readonly pid: number }): string =>
-  `${deps.directory.replace(/[\\/]+$/, "")}/${deps.pid}.log`;
+  `${Str.replace(deps.directory, /[\\/]+$/, "")}/${deps.pid}.log`;
 
 /**
  * One writer, one destination, one cap. A line that would push the file past

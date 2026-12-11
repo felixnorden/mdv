@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, String as Str } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,7 +66,9 @@ describe("output writer", () => {
 
       expect(result._tag).toBe("Failure");
       expect(existsSync(destination)).toBe(false);
-      expect(readdirSync(dir).filter((name) => name.startsWith(".mdv-export-"))).toEqual([]);
+      expect(Arr.filter(readdirSync(dir), (name) => Str.startsWith(name, ".mdv-export-"))).toEqual(
+        [],
+      );
     }).pipe(Effect.provide(layer)),
   );
 

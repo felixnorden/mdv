@@ -15,7 +15,7 @@ import {
   readinessScript,
   type ExportOptions,
 } from "@mdv/core/export";
-import { Effect, FileSystem, Path, Result, Schema } from "effect";
+import { Array as Arr, Effect, FileSystem, Path, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
 
 import { resolveDocument, type FetchRemoteImage, type UserSheets } from "./resolver.ts";
@@ -111,7 +111,7 @@ export const buildHtmlExport = Effect.fnUntraced(function* (
   if (Result.isFailure(families)) {
     return yield* ExportFailure.make({
       stage: "build",
-      message: `Markdown Viewer: the export's diagram bundle for ${families.failure.missing.join(", ")} is missing; run bun run build.`,
+      message: `Markdown Viewer: the export's diagram bundle for ${Arr.join(families.failure.missing, ", ")} is missing; run bun run build.`,
     });
   }
 

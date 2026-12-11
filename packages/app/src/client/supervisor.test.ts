@@ -5,7 +5,7 @@
  * snapshot's values replace the graph's; and a version mismatch is one banner,
  * after which nothing resubscribes.
  */
-import { Duration, Effect, Fiber, Stream } from "effect";
+import { Array as Arr, Duration, Effect, Fiber, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { PageVersionMismatch } from "@mdv/core/page-rpc";
@@ -92,7 +92,7 @@ describe("the document supervisor", () => {
     await Effect.runPromise(observe(seen.run, 40));
 
     expect(seen.calls.length).toBeGreaterThanOrEqual(2);
-    const tags = seen.reads.map((message) => message._tag);
+    const tags = Arr.map(seen.reads, (message) => message._tag);
     // Each subscription's frames arrive in the order the wire sent them.
     expect(tags.slice(0, 4)).toEqual(["ready", "snapshot", "ready", "snapshot"]);
     expect(seen.reads[1]).toEqual(snapshot(1, "Doc 0"));
@@ -118,7 +118,7 @@ describe("the document supervisor", () => {
 
     expect(seen.calls).toEqual([0, 1]);
     // The second snapshot is a snapshot, not a patch: the values replaced.
-    expect(seen.reads.map((message) => message._tag)).toEqual(["snapshot", "snapshot"]);
+    expect(Arr.map(seen.reads, (message) => message._tag)).toEqual(["snapshot", "snapshot"]);
     expect(seen.reads[1]).toEqual(snapshot(2, "Doc 1"));
   });
 

@@ -1,4 +1,5 @@
 import { EDITOR_PROTOCOL_VERSION } from "@mdv/core/editor-protocol";
+import { Array as Arr } from "effect";
 
 /** The three values the version mode prints, in one fixed order. */
 export interface VersionValues {
@@ -17,7 +18,9 @@ export const formatVersion = (values: VersionValues): string | null => {
     line("bun", values.bunVersion),
     line("wire", values.editorProtocolVersion),
   ];
-  return lines.every((entry) => entry !== null) ? lines.join("\n") : null;
+  return Arr.every(lines, (entry): entry is string => entry !== null)
+    ? Arr.join(lines, "\n")
+    : null;
 };
 
 /** The values this process can resolve; absent values stay `null`. */

@@ -6,6 +6,7 @@
  *
  * Nothing here imports React or the framework's view layer.
  */
+import { Array as Arr, Option, Record as Rec, String as Str } from "effect";
 import { isRecord } from "./hast-tree.ts";
 
 /** Properties the page maps. Everything else, including `on*`, is dropped. */
@@ -40,20 +41,25 @@ export const ALLOWED_PROPERTIES = new Set([
 export const BOOLEAN_PROPERTIES = new Set(["checked", "disabled", "hidden"]);
 
 /** dataFootnotes → data-footnotes, ariaHidden → aria-hidden, ariaLabel → aria-label. */
-export const toHyphenated = (key: string): string =>
-  key.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`);
+export const toHyphenated = (key: string): string => Str.snakeToKebab(Str.camelToSnake(key));
+
+/**
+ * A property name as the key style objects use: `background-color` →
+ * `backgroundColor`, and a vendor prefix keeps the capital the dash gave it:
+ * `-webkit-transform` → `WebkitTransform`.
+ */
+const camelCaseProperty = (name: string): string =>
+  Str.startsWith(name, "-") ? Str.pascalCase(name) : Str.camelCase(name);
 
 export const parseStyle = (value: string): Record<string, string> => {
   const style: Record<string, string> = {};
-  for (const declaration of value.split(";")) {
-    const separator = declaration.indexOf(":");
+  for (const declaration of Str.split(value, ";")) {
+    const separator = Option.getOrElse(Str.indexOf(declaration, ":"), () => -1);
     if (separator === -1) continue;
-    const name = declaration.slice(0, separator).trim();
-    const raw = declaration.slice(separator + 1).trim();
+    const name = Str.trim(Str.slice(declaration, 0, separator));
+    const raw = Str.trim(Str.slice(declaration, separator + 1));
     if (name === "" || raw === "") continue;
-    const property = name.startsWith("--")
-      ? name
-      : name.replace(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase());
+    const property = Str.startsWith(name, "--") ? name : camelCaseProperty(name);
     style[property] = raw;
   }
   return style;
@@ -65,8 +71,8 @@ export const toReactProperties = (
 ): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
 
-  for (const [key, value] of Object.entries(properties)) {
-    if (key.startsWith("on")) continue;
+  for (const [key, value] of Rec.toEntries(properties)) {
+    if (Str.startsWith(key, "on")) continue;
 
     // The sanitizer emits camelCase for both families, so both are rewritten.
     if (/^(?:aria|data)[A-Z]/u.test(key)) {
@@ -75,7 +81,12 @@ export const toReactProperties = (
     }
 
     if (key === "class" || key === "className") {
-      const joined = Array.isArray(value) ? value.join(" ") : value;
+      const joined = Arr.isArray(value)
+        ? Arr.join(
+            Arr.map(value, (item) => String(item)),
+            " ",
+          )
+        : value;
       if (typeof joined === "string" && joined !== "") result.className = joined;
       continue;
     }
@@ -86,7 +97,7 @@ export const toReactProperties = (
       continue;
     }
 
-    if (key.startsWith("data-") || key.startsWith("aria-")) {
+    if (Str.startsWith(key, "data-") || Str.startsWith(key, "aria-")) {
       result[key] = value;
       continue;
     }
@@ -139,7 +150,7 @@ export const domAttributes = (
 ): Record<string, string | undefined> => {
   const result: Record<string, string | undefined> = {};
 
-  for (const [key, value] of Object.entries(toReactProperties(properties))) {
+  for (const [key, value] of Rec.toEntries(toReactProperties(properties))) {
     if (value === undefined || value === null) continue;
 
     // A React prop name back to the attribute the DOM carries.
@@ -158,12 +169,13 @@ export const domAttributes = (
     }
     if (key === "style") {
       const declarations = isRecord(value)
-        ? Object.entries(value)
-            .map(
-              ([name, raw]) =>
-                `${name.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}:${attributeText(raw)}`,
-            )
-            .join(";")
+        ? Arr.join(
+            Arr.map(
+              Rec.toEntries(value),
+              ([name, raw]) => `${toHyphenated(name)}:${attributeText(raw)}`,
+            ),
+            ";",
+          )
         : "";
       if (declarations !== "") result.style = declarations;
       continue;
@@ -189,14 +201,15 @@ const PASS_THROUGH_SCHEMES = ["http:", "https:", "mailto:"];
 const EXTERNAL_SCHEMES = ["http:", "https:"];
 
 const isExternalReference = (href: string): boolean =>
-  EXTERNAL_SCHEMES.some((scheme) => href.toLowerCase().startsWith(scheme));
+  Arr.some(EXTERNAL_SCHEMES, (scheme) => Str.startsWith(Str.toLowerCase(href), scheme));
 
 /** SS-7 names `doc.md`; AS-4's non-Markdown cases stay out. */
 export const MARKDOWN_EXTENSIONS = [".md", ".markdown"] as const;
 
 export const isMarkdownRoute = (route: string): boolean => {
-  const path = route.split("#")[0].split("?")[0].toLowerCase();
-  return MARKDOWN_EXTENSIONS.some((extension) => path.endsWith(extension));
+  const withoutFragment = Str.split(route, "#")[0];
+  const path = Str.toLowerCase(Str.split(withoutFragment, "?")[0]);
+  return Arr.some(MARKDOWN_EXTENSIONS, (extension) => Str.endsWith(path, extension));
 };
 
 /** Core owns the reference shape; the page owns the route that serves it. */
@@ -208,30 +221,30 @@ const IMAGE_ROOT_PREFIX = "/image-root/";
  * local route; an escaping, absolute, or drive-path reference is dropped.
  */
 export const mapReference = (attribute: "src" | "href", value: string): string | null => {
-  if (value.startsWith("#")) return value;
-  if (value.startsWith("//")) return value;
-  if (PASS_THROUGH_SCHEMES.some((scheme) => value.toLowerCase().startsWith(scheme))) {
+  if (Str.startsWith(value, "#")) return value;
+  if (Str.startsWith(value, "//")) return value;
+  if (Arr.some(PASS_THROUGH_SCHEMES, (scheme) => Str.startsWith(Str.toLowerCase(value), scheme))) {
     return value;
   }
   if (attribute === "src" && /^data:image\//iu.test(value)) return value;
-  if (value.startsWith(IMAGE_ROOT_PREFIX)) return mapRootReference(value);
+  if (Str.startsWith(value, IMAGE_ROOT_PREFIX)) return mapRootReference(value);
   // Any other scheme (`javascript:`, `data:text/html`, `vbscript:`) never
   // becomes a route.
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/u.test(value)) return null;
 
-  const hashIndex = value.indexOf("#");
-  const beforeHash = hashIndex === -1 ? value : value.slice(0, hashIndex);
-  const fragment = hashIndex === -1 ? "" : value.slice(hashIndex);
-  const queryIndex = beforeHash.indexOf("?");
-  const rawPath = queryIndex === -1 ? beforeHash : beforeHash.slice(0, queryIndex);
-  const query = queryIndex === -1 ? "" : beforeHash.slice(queryIndex);
+  const hashIndex = Option.getOrElse(Str.indexOf(value, "#"), () => -1);
+  const beforeHash = hashIndex === -1 ? value : Str.slice(value, 0, hashIndex);
+  const fragment = hashIndex === -1 ? "" : Str.slice(value, hashIndex);
+  const queryIndex = Option.getOrElse(Str.indexOf(beforeHash, "?"), () => -1);
+  const rawPath = queryIndex === -1 ? beforeHash : Str.slice(beforeHash, 0, queryIndex);
+  const query = queryIndex === -1 ? "" : Str.slice(beforeHash, queryIndex);
 
   if (rawPath === "") return null;
-  if (rawPath.startsWith("/")) return null;
+  if (Str.startsWith(rawPath, "/")) return null;
   if (/^[a-zA-Z]:[\\/]/u.test(rawPath)) return null;
 
   const normalized: string[] = [];
-  for (const segment of rawPath.replaceAll("\\", "/").split("/")) {
+  for (const segment of Str.split(Str.replaceAll(rawPath, "\\", "/"), "/")) {
     if (segment === "" || segment === ".") continue;
 
     let decoded: string;
@@ -241,7 +254,7 @@ export const mapReference = (attribute: "src" | "href", value: string): string |
       return null;
     }
 
-    if (decoded.includes("/") || decoded.includes("\\")) return null;
+    if (Str.includes(decoded, "/") || Str.includes(decoded, "\\")) return null;
     if (decoded === ".") continue;
     if (decoded === "..") {
       if (normalized.length === 0) return null;
@@ -252,21 +265,21 @@ export const mapReference = (attribute: "src" | "href", value: string): string |
   }
 
   if (normalized.length === 0) return null;
-  return `/local/${normalized.join("/")}${query}${fragment}`;
+  return `/local/${Arr.join(normalized, "/")}${query}${fragment}`;
 };
 
 /** The same segment rules as a relative source, applied inside the image root. */
 const mapRootReference = (value: string): string | null => {
-  const hashIndex = value.indexOf("#");
-  const beforeHash = hashIndex === -1 ? value : value.slice(0, hashIndex);
-  const fragment = hashIndex === -1 ? "" : value.slice(hashIndex);
-  const queryIndex = beforeHash.indexOf("?");
-  const rawPath = queryIndex === -1 ? beforeHash : beforeHash.slice(0, queryIndex);
-  const query = queryIndex === -1 ? "" : beforeHash.slice(queryIndex);
-  if (rawPath.includes("\\") || /%(?:2f|5c)/iu.test(rawPath)) return null;
+  const hashIndex = Option.getOrElse(Str.indexOf(value, "#"), () => -1);
+  const beforeHash = hashIndex === -1 ? value : Str.slice(value, 0, hashIndex);
+  const fragment = hashIndex === -1 ? "" : Str.slice(value, hashIndex);
+  const queryIndex = Option.getOrElse(Str.indexOf(beforeHash, "?"), () => -1);
+  const rawPath = queryIndex === -1 ? beforeHash : Str.slice(beforeHash, 0, queryIndex);
+  const query = queryIndex === -1 ? "" : Str.slice(beforeHash, queryIndex);
+  if (Str.includes(rawPath, "\\") || /%(?:2f|5c)/iu.test(rawPath)) return null;
 
   const segments: string[] = [];
-  for (const segment of rawPath.slice(IMAGE_ROOT_PREFIX.length).split("/")) {
+  for (const segment of Str.split(Str.slice(rawPath, IMAGE_ROOT_PREFIX.length), "/")) {
     if (segment === "" || segment === ".") continue;
 
     let decoded: string;
@@ -276,14 +289,14 @@ const mapRootReference = (value: string): string | null => {
       return null;
     }
 
-    if (decoded.includes("/") || decoded.includes("\\")) return null;
+    if (Str.includes(decoded, "/") || Str.includes(decoded, "\\")) return null;
     if (decoded === ".") continue;
     if (decoded === "..") return null;
     segments.push(decoded);
   }
 
   if (segments.length === 0) return null;
-  return `${IMAGE_ROOT_PREFIX}${segments.join("/")}${query}${fragment}`;
+  return `${IMAGE_ROOT_PREFIX}${Arr.join(segments, "/")}${query}${fragment}`;
 };
 
 export const withMappedReferences = (
@@ -306,7 +319,7 @@ export const withMappedReferences = (
       if (isExternalReference(mapped)) {
         next.target = "_blank";
         next.rel = "noopener noreferrer";
-      } else if (mapped.startsWith("/local/") && isMarkdownRoute(mapped)) {
+      } else if (Str.startsWith(mapped, "/local/") && isMarkdownRoute(mapped)) {
         next["data-mdv-link"] = "markdown";
       }
     }

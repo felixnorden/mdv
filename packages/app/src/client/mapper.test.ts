@@ -6,7 +6,7 @@
  * attributes and the text with the markup React produced for it.
  */
 import { MENTION_ATTR_REASON, type BlockId } from "@mdv/core/protocol";
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Record as Rec, Schema, String as Str } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -45,8 +45,8 @@ type Shape = {
 };
 
 const attrsOf = (node: Locator.Node): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(node.attrs ?? {}).filter(([, value]) => value !== undefined) as [
+  Rec.fromEntries(
+    Arr.filter(Rec.toEntries(node.attrs ?? {}), ([, value]) => value !== undefined) as [
       string,
       string,
     ][],
@@ -95,7 +95,7 @@ const reactShape = (node: HastNode): Shape => {
   // The tag comes from React's own markup, so the demotion is compared, not
   // restated here. React 19 hoists an image preload, so a `<link>` is skipped.
   const open = /<([a-z0-9]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/u.exec(
-    markup.replace(/^<link[^>]*>/u, ""),
+    Str.replace(markup, /^<link[^>]*>/u, ""),
   );
   if (open === null) throw new Error(`no open tag in ${markup}`);
   const tag = open[1];
@@ -106,7 +106,7 @@ const reactShape = (node: HastNode): Shape => {
     attrs[match[1]] = match[2];
     match = pattern.exec(open[2] ?? "");
   }
-  return { tag, attrs, text: markup.replace(/<[^>]*>/gu, "") };
+  return { tag, attrs, text: Str.replace(markup, /<[^>]*>/gu, "") };
 };
 
 const element = (
@@ -136,7 +136,7 @@ describe("the mapper against the React arm", () => {
     const react = markupTree(reactMarkup(node));
     expect(port).toEqual(react);
     expect(port.tag).toBe("p");
-    expect(port.children.map((child) => child.tag)).toEqual([
+    expect(Arr.map(port.children, (child) => child.tag)).toEqual([
       "#text",
       "strong",
       "#text",
@@ -233,7 +233,7 @@ describe("the mapper against the React arm", () => {
 
     // The anchor and the hidden tooltip carry today's own recipe, not just
     // today's sentences.
-    expect(mounted.tree.children.map((child) => child.tag)).toEqual(["span"]);
+    expect(Arr.map(mounted.tree.children, (child) => child.tag)).toEqual(["span"]);
     const anchor = mounted.tree.children[0];
     expect(anchor?.attrs["class"]).toBe("mdv-tooltip-anchor");
     expect(react).toContain('class="mdv-tooltip-anchor"');

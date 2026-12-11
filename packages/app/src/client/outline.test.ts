@@ -1,4 +1,5 @@
 import type { BlockId, WireBlock } from "@mdv/core/protocol";
+import { Array as Arr } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { HastNode } from "./hast-tree.ts";
@@ -28,8 +29,8 @@ const heading = (id: string, tagName: string, text: string, blockId = id): WireB
 
 const outlineOfBlocks = (...blocks: readonly WireBlock[]) =>
   outlineOf(
-    blocks.map((wireBlock) => wireBlock.id),
-    new Map(blocks.map((wireBlock) => [wireBlock.id, wireBlock])),
+    Arr.map(blocks, (wireBlock) => wireBlock.id),
+    new Map(Arr.map(blocks, (wireBlock) => [wireBlock.id, wireBlock])),
   );
 
 describe("outlineOf", () => {

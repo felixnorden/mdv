@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { DocumentSession, RenderError, type DocumentModel } from "@mdv/core";
-import { Deferred, Effect, Fiber, Layer, Queue, Stream } from "effect";
+import { Array as Arr, Deferred, Effect, Fiber, Layer, Queue, Stream, String as Str } from "effect";
 import { describe, expect } from "vitest";
 
 import type { CoalesceEvent } from "./coalesce.ts";
@@ -18,7 +18,7 @@ const documentOf = (
   optionsHash: "options",
   headings: [],
   ...(options.mentionsPending === true ? { mentionsPending: true } : {}),
-  blocks: hashes.map((hash, index) => ({
+  blocks: Arr.map(hashes, (hash, index) => ({
     kind: "paragraph",
     range: { startLine: index + 1, endLine: index + 1 },
     hash,
@@ -32,7 +32,7 @@ const sourceEvent = (source: string, contentHash: string): CoalesceEvent => ({
 });
 
 const render = (documents: Readonly<Record<string, DocumentModel>>) => (source: string) =>
-  source.includes("RENDER_FAIL")
+  Str.includes(source, "RENDER_FAIL")
     ? Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "boom" }))
     : Effect.succeed(documents[source] ?? documentOf([source]));
 
@@ -142,7 +142,7 @@ describe("PreviewSession", () => {
       yield* Deferred.succeed(releaseFirst, undefined);
 
       const updates = yield* Fiber.join(fiber);
-      expect(updates.map((update) => update._tag)).toEqual(["snapshot", "patch", "patch"]);
+      expect(Arr.map(updates, (update) => update._tag)).toEqual(["snapshot", "patch", "patch"]);
       const newest = updates[1];
       const refined = updates[2];
       if (newest?._tag !== "patch" || refined?._tag !== "patch") {

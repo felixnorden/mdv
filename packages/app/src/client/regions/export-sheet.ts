@@ -9,7 +9,7 @@
  * outcome atom's equality keeps a repeated written value quiet, and the polite
  * region the toolbar paints carries the sentence.
  */
-import { Match, Schema } from "effect";
+import { Array as Arr, Match, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -58,7 +58,7 @@ const on = (event: SheetEvent): SheetMessage =>
 const sheetWatch = sheetWatchFor(on);
 
 const isFormat = (value: string): value is (typeof FORMATS)[number] =>
-  FORMATS.some((format) => format === value);
+  Arr.some(FORMATS, (format) => format === value);
 
 export const ExportSheet = Html.component({
   name: "PreviewExportSheet",

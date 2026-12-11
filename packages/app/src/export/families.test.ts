@@ -3,7 +3,7 @@
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import type { DocumentModel } from "@mdv/core";
-import { Effect, Layer, Result } from "effect";
+import { Array as Arr, Effect, Layer, Result } from "effect";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ const modelWith = (families: readonly string[]): DocumentModel => ({
   title: null,
   optionsHash: "x",
   headings: [],
-  blocks: families.map((family, index) => ({
+  blocks: Arr.map(families, (family, index) => ({
     range: { startLine: index + 1, endLine: index + 1 },
     kind: "diagram" as const,
     hash: `h${index}`,
@@ -52,7 +52,7 @@ describe("export family bundles", () => {
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.families).toEqual(["flowchart", "sequence"]);
-        expect(result.success.bundles.map((bundle) => bundle.name)).toEqual([
+        expect(Arr.map(result.success.bundles, (bundle) => bundle.name)).toEqual([
           "flowchart",
           "sequence",
         ]);

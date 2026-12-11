@@ -1,3 +1,4 @@
+import { Record as Rec } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { resolveAppearance, type ConfiguredAppearance } from "./appearance.ts";
@@ -13,7 +14,7 @@ const LIGHT_STAMP = `${PAGE_THEME_LIGHT_KEY}-stamp`;
 const CODE_DARK_STAMP = `${CODE_THEME_DARK_KEY}-stamp`;
 
 const fakeStorage = (values: Record<string, string> = {}) => {
-  const data = new Map(Object.entries(values));
+  const data = new Map(Rec.toEntries(values));
 
   const storage = {
     getItem: (key: string) => data.get(key) ?? null,

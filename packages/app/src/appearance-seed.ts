@@ -1,4 +1,5 @@
 import type { SessionMessage } from "@mdv/core/protocol";
+import { Array as Arr } from "effect";
 
 /**
  * The appearance a page can know before its first frame: the mode and the four
@@ -24,7 +25,7 @@ export const APPEARANCE_SEED_TOKEN = '"__MDV_APPEARANCE__"';
 const name = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === "object" && value !== null && !Arr.isArray(value);
 
 const modeOf = (value: unknown): AppearanceSeed["mode"] =>
   value === "system" || value === "light" || value === "dark" ? value : null;
@@ -66,4 +67,7 @@ export const normalizeSeed = (value: unknown): AppearanceSeed | null => {
  * substitution pattern.
  */
 export const seedHtml = (html: string, seed: AppearanceSeed | null): string =>
-  seed === null ? html : html.replace(APPEARANCE_SEED_TOKEN, () => JSON.stringify(seed));
+  seed === null
+    ? html
+    : // oxlint-disable-next-line effecttsgo/prefer-effect-string -- the replacement is a function on purpose; a string replacement would read `$` in a theme name as a pattern
+      html.replace(APPEARANCE_SEED_TOKEN, () => JSON.stringify(seed));

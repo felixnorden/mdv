@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect";
+
 export const WIDTH_KEY = "preview-width";
 export const SCALE_KEY = "preview-scale";
 
@@ -14,10 +16,10 @@ export type Presets = {
 };
 
 const isWidth = (value: string | null): value is WidthPreset =>
-  WIDTH_PRESETS.some((preset) => preset === value);
+  Arr.some(WIDTH_PRESETS, (preset) => preset === value);
 
 const isScale = (value: string | null): value is ScalePreset =>
-  SCALE_PRESETS.some((preset) => preset === value);
+  Arr.some(SCALE_PRESETS, (preset) => preset === value);
 
 /** Enumerated values only; each axis falls back on its own. */
 export const readPresets = (deps: { readonly storage: Storage }): Presets => {

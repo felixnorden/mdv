@@ -1,5 +1,5 @@
 import { MENTION_ADAPTERS, type MentionLookupRequest } from "@mdv/core";
-import { ConfigProvider, Effect } from "effect";
+import { Array as Arr, ConfigProvider, Effect, Option, String as Str } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { httpMentionTransport } from "./mention-transport.ts";
@@ -101,9 +101,10 @@ describe("httpMentionTransport", () => {
       const { impl } = fakeFetch(404, { message: "Unknown User", code: 10013 });
       await send(impl, adapter.request(KEY, "token"));
 
-      const lines = spy.mock.calls
-        .map((call) => String(call[0]))
-        .filter((line) => line.includes("mdv mentions:"));
+      const lines = Arr.filter(
+        Arr.map(spy.mock.calls, (call) => String(call[0])),
+        (line) => Str.includes(line, "mdv mentions:"),
+      );
       expect(lines).toEqual([]);
     } finally {
       spy.mockRestore();
@@ -118,12 +119,14 @@ describe("httpMentionTransport", () => {
       const { impl } = fakeFetch(404, { message: "Unknown User", code: 10013 });
       await send(impl, adapter.request(KEY, "secret-token"));
 
-      const lines = spy.mock.calls.map((call) => String(call[0]));
-      expect(lines.some((line) => line.includes("-> request"))).toBe(true);
-      const response = lines.find((line) => line.includes("-> 404"));
+      const lines = Arr.map(spy.mock.calls, (call) => String(call[0]));
+      expect(Arr.some(lines, (line) => Str.includes(line, "-> request"))).toBe(true);
+      const response = Option.getOrUndefined(
+        Arr.findFirst(lines, (line) => Str.includes(line, "-> 404")),
+      );
       expect(response).toContain("Unknown User");
       expect(response).toContain("ms");
-      expect(lines.join("\n")).not.toContain("secret-token");
+      expect(Arr.join(lines, "\n")).not.toContain("secret-token");
     } finally {
       vi.unstubAllEnvs();
       spy.mockRestore();
@@ -138,9 +141,9 @@ describe("httpMentionTransport", () => {
       const { impl } = fakeFetch(401, { message: "secret-token" });
       await send(impl, adapter.request(KEY, "secret-token"));
 
-      const lines = spy.mock.calls.map((call) => String(call[0]));
-      expect(lines.join("\n")).not.toContain("secret-token");
-      expect(lines.join("\n")).toContain("[redacted]");
+      const lines = Arr.map(spy.mock.calls, (call) => String(call[0]));
+      expect(Arr.join(lines, "\n")).not.toContain("secret-token");
+      expect(Arr.join(lines, "\n")).toContain("[redacted]");
     } finally {
       vi.unstubAllEnvs();
       spy.mockRestore();
@@ -162,7 +165,10 @@ describe("httpMentionTransport", () => {
 
       await send(impl, adapter.request(KEY, "token"));
 
-      const lines = spy.mock.calls.map((call) => String(call[0])).join("\n");
+      const lines = Arr.join(
+        Arr.map(spy.mock.calls, (call) => String(call[0])),
+        "\n",
+      );
       expect(lines).toContain("body read error: body broken");
       expect(lines).toContain("-> 500 failed");
     } finally {
@@ -185,9 +191,10 @@ describe("httpMentionTransport", () => {
         transport.lookup(adapter.request({ ...KEY, id: "223456789012345678" }, "token")),
       );
 
-      const lines = spy.mock.calls
-        .map((call) => String(call[0]))
-        .filter((line) => line.includes("mention ids"));
+      const lines = Arr.filter(
+        Arr.map(spy.mock.calls, (call) => String(call[0])),
+        (line) => Str.includes(line, "mention ids"),
+      );
       expect(lines).toHaveLength(1);
       expect(lines[0]).toContain("discord.com");
       expect(lines[0]).toContain("discord");

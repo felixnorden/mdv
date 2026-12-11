@@ -1,5 +1,5 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Match, Path, Schema } from "effect";
+import { Array as Arr, Effect, Match, Path, Schema, String as Str, pipe } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -22,7 +22,7 @@ const reject = (
   Effect.fail(AssetRejected.make({ status, reason, message }));
 
 const contains = (root: string, candidate: string, separator: string): boolean =>
-  candidate === root || candidate.startsWith(`${root}${separator}`);
+  candidate === root || Str.startsWith(candidate, `${root}${separator}`);
 
 const decodePath = (encoded: string): string | null => {
   try {
@@ -48,13 +48,13 @@ export const resolveAsset = Effect.fnUntraced(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  const withoutQuery = urlPath.split("?")[0] ?? "";
-  const pathname = withoutQuery.split("#")[0] ?? "";
-  if (!pathname.startsWith(prefix)) {
+  const withoutQuery = Str.split(urlPath, "?")[0];
+  const pathname = Str.split(withoutQuery, "#")[0];
+  if (!Str.startsWith(pathname, prefix)) {
     return yield* reject(403, "traversal", "not a local asset path");
   }
 
-  const encoded = pathname.slice(prefix.length);
+  const encoded = Str.slice(pathname, prefix.length);
   if (/%(?:2f|5c)/iu.test(encoded)) {
     return yield* reject(403, "traversal", "encoded separator");
   }
@@ -64,12 +64,16 @@ export const resolveAsset = Effect.fnUntraced(function* (
     return yield* reject(403, "traversal", "invalid encoding");
   }
 
-  const segments = decoded.replaceAll("\\", "/").split("/");
-  if (segments.some((segment) => segment === "..")) {
+  const segments: readonly string[] = pipe(decoded, Str.replaceAll("\\", "/"), Str.split("/"));
+  const hasParent = Arr.some(segments, (segment) => segment === "..");
+  if (hasParent) {
     return yield* reject(403, "traversal", "parent segment");
   }
 
-  const relative = segments.filter((segment) => segment !== "" && segment !== ".").join("/");
+  const relative = Arr.join(
+    Arr.filter(segments, (segment) => segment !== "" && segment !== "."),
+    "/",
+  );
   if (relative === "") {
     return yield* reject(404, "missing", "no asset path");
   }
@@ -114,7 +118,7 @@ const policyOf = (extension: string): AssetPolicy =>
  * instead of running on the loopback origin.
  */
 export const assetPolicy = (file: string): Effect.Effect<AssetPolicy, never, Path.Path> =>
-  Effect.map(Path.Path, (path) => policyOf(path.extname(file).toLowerCase()));
+  Effect.map(Path.Path, (path) => policyOf(Str.toLowerCase(path.extname(file))));
 
 export const localAssetResponse = Effect.fnUntraced(function* (
   file: string,

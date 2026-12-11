@@ -8,7 +8,7 @@ import {
   type ExportStage,
 } from "@mdv/core/editor-protocol";
 import { exportOptionsOf } from "@mdv/core/export";
-import { Effect, FileSystem, Path, Ref, Result } from "effect";
+import { Effect, FileSystem, Path, Ref, Result, String as Str } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import type * as HttpServer from "effect/http/HttpServer";
@@ -215,7 +215,7 @@ export const runExportJob = Effect.fnUntraced(function* (
                     deadlineMs: remaining,
                     header,
                     footer,
-                    pageName: request.path.split("/").at(-1) ?? request.path,
+                    pageName: Str.split(request.path, "/").at(-1) ?? request.path,
                   }),
                 );
                 if (Result.isSuccess(attempt)) return attempt.success;

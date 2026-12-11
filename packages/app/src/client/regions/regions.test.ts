@@ -10,7 +10,7 @@
  * document prop, no region reaches `infrastructure.ts`, and every atom write
  * names the atom module's own mutation function.
  */
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, String as Str } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { TestHost } from "effect/ui/testing";
 import { readFileSync, readdirSync } from "node:fs";
@@ -40,9 +40,13 @@ beforeAll(() => {
 
 /** Every region source, as the scans read them. */
 const regionSources = (): readonly { readonly file: string; readonly text: string }[] =>
-  readdirSync(here)
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-    .map((name) => ({ file: name, text: readFileSync(path.join(here, name), "utf8") }));
+  Arr.map(
+    Arr.filter(
+      readdirSync(here),
+      (name) => Str.endsWith(name, ".ts") && !Str.endsWith(name, ".test.ts"),
+    ),
+    (name) => ({ file: name, text: readFileSync(path.join(here, name), "utf8") }),
+  );
 
 /** The layers every region mount needs: the test host and one registry. */
 const layers = (registry: AtomRegistry.AtomRegistry) =>

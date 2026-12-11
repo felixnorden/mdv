@@ -8,6 +8,7 @@
  *
  * It never parses Markdown: the tree arrives decoded on the wire.
  */
+import { Array as Arr } from "effect";
 import type { Html } from "effect/ui/html";
 import type * as View from "effect/ui/View";
 
@@ -40,14 +41,16 @@ export const elementView = <Msg>(
     .attrs(domAttributes(withMappedReferences(node.tagName, node.properties ?? {})));
   const element: View.Content<Msg> = VOID_ELEMENTS.has(node.tagName)
     ? builder
-    : builder.children(...(node.children ?? []).flatMap((child) => nodeParts(h, child, decorate)));
+    : builder.children(
+        ...Arr.flatMap(node.children ?? [], (child) => nodeParts(h, child, decorate)),
+      );
   return decorate === undefined ? element : decorate(node, element);
 };
 
 /** `Array.isArray` does not narrow a readonly array, so the test is a predicate. */
 export const isParts = <Msg>(
   value: View.Content<Msg> | readonly View.Content<Msg>[],
-): value is readonly View.Content<Msg>[] => Array.isArray(value);
+): value is readonly View.Content<Msg>[] => Arr.isArray(value);
 
 /** One node, as the parts it paints: one element, or a control beside it. */
 export const nodeParts = <Msg>(

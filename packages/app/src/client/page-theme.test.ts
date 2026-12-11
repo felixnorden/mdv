@@ -1,3 +1,4 @@
+import { Array as Arr, Record as Rec, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { pageSlotOf } from "./appearance.ts";
@@ -20,7 +21,7 @@ import {
 const SCHEMES: readonly PageThemeScheme[] = ["light", "dark"];
 
 const fakeStorage = (values: Record<string, string> = {}) => {
-  const data = new Map(Object.entries(values));
+  const data = new Map(Rec.toEntries(values));
   const writes: Array<readonly [string, string]> = [];
   const removals: string[] = [];
 
@@ -44,12 +45,12 @@ const fakeStorage = (values: Record<string, string> = {}) => {
   return { storage, writes, removals, data };
 };
 
-const darkSystem = (query: string) => ({ matches: query.includes("dark") });
-const lightSystem = (query: string) => ({ matches: !query.includes("dark") });
+const darkSystem = (query: string) => ({ matches: Str.includes(query, "dark") });
+const lightSystem = (query: string) => ({ matches: !Str.includes(query, "dark") });
 
 describe("PAGE_THEMES", () => {
   it("offers ten page themes in a pinned catalogue order", () => {
-    expect(PAGE_THEMES.map((theme) => theme.name)).toEqual([
+    expect(Arr.map(PAGE_THEMES, (theme) => theme.name)).toEqual([
       "mdv-light",
       "catppuccin-latte",
       "corporate",
@@ -61,20 +62,20 @@ describe("PAGE_THEMES", () => {
       "dim",
       "dracula",
     ]);
-    expect(new Set(PAGE_THEMES.map((theme) => theme.name)).size).toBe(PAGE_THEMES.length);
+    expect(new Set(Arr.map(PAGE_THEMES, (theme) => theme.name)).size).toBe(PAGE_THEMES.length);
     for (const scheme of SCHEMES) {
-      expect(pageThemesFor(scheme).every((theme) => theme.scheme === scheme)).toBe(true);
+      expect(Arr.every(pageThemesFor(scheme), (theme) => theme.scheme === scheme)).toBe(true);
     }
   });
 
   it("names each scheme's themes in catalogue order", () => {
-    expect(pageThemesFor("light").map((theme) => theme.name)).toEqual([
+    expect(Arr.map(pageThemesFor("light"), (theme) => theme.name)).toEqual([
       "mdv-light",
       "catppuccin-latte",
       "corporate",
       "garden",
     ]);
-    expect(pageThemesFor("dark").map((theme) => theme.name)).toEqual([
+    expect(Arr.map(pageThemesFor("dark"), (theme) => theme.name)).toEqual([
       "mdv-dark",
       "catppuccin-frappe",
       "catppuccin-macchiato",
@@ -85,7 +86,7 @@ describe("PAGE_THEMES", () => {
   });
 
   it("carries every generated label, including the spelt flavours", () => {
-    expect(PAGE_THEMES.map((theme) => theme.label)).toEqual([
+    expect(Arr.map(PAGE_THEMES, (theme) => theme.label)).toEqual([
       "Light",
       "Catppuccin Latte",
       "Corporate",
@@ -97,7 +98,7 @@ describe("PAGE_THEMES", () => {
       "Dim",
       "Dracula",
     ]);
-    expect(PAGE_THEMES.every((theme) => theme.label.length > 0)).toBe(true);
+    expect(Arr.every(PAGE_THEMES, (theme) => theme.label.length > 0)).toBe(true);
   });
 });
 

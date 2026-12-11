@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Cause, Effect, Fiber, Queue, Ref, Stream } from "effect";
+import { Array as Arr, Cause, Effect, Fiber, Number as Num, Queue, Ref, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { describe, expect } from "vitest";
 
@@ -26,7 +26,7 @@ describe("coalesce", () => {
       const reads = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          yield* Ref.update(reads, (value) => value + 1);
+          yield* Ref.update(reads, Num.increment);
           return { source: "x", contentHash: "h" };
         });
 
@@ -51,7 +51,7 @@ describe("coalesce", () => {
       const reads = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          const count = yield* Ref.updateAndGet(reads, (value) => value + 1);
+          const count = yield* Ref.updateAndGet(reads, Num.increment);
           return { source: `s${count}`, contentHash: `h${count}` };
         });
 
@@ -79,7 +79,7 @@ describe("coalesce", () => {
       const reads = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          yield* Ref.update(reads, (value) => value + 1);
+          yield* Ref.update(reads, Num.increment);
           return { source: "x", contentHash: "same" };
         });
 
@@ -106,7 +106,7 @@ describe("coalesce", () => {
       const calls = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          const call = yield* Ref.updateAndGet(calls, (value) => value + 1);
+          const call = yield* Ref.updateAndGet(calls, Num.increment);
           if (call === 1) return yield* missingError;
           return { source: "x", contentHash: "h" };
         });
@@ -135,7 +135,7 @@ describe("coalesce", () => {
       const calls = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          const call = yield* Ref.updateAndGet(calls, (value) => value + 1);
+          const call = yield* Ref.updateAndGet(calls, Num.increment);
           if (call === 1) return yield* permissionError;
           return { source: "x", contentHash: "h" };
         });
@@ -152,7 +152,7 @@ describe("coalesce", () => {
       yield* TestClock.adjust("40 millis");
 
       const result = yield* Fiber.join(fiber);
-      expect(result.map((entry) => entry._tag)).toEqual(["readError", "source"]);
+      expect(Arr.map(result, (entry) => entry._tag)).toEqual(["readError", "source"]);
     }),
   );
 
@@ -162,7 +162,7 @@ describe("coalesce", () => {
       const calls = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          const call = yield* Ref.updateAndGet(calls, (value) => value + 1);
+          const call = yield* Ref.updateAndGet(calls, Num.increment);
           yield* Effect.sleep("100 millis");
           return { source: `s${call}`, contentHash: `h${call}` };
         });
@@ -185,7 +185,7 @@ describe("coalesce", () => {
       const result = yield* Fiber.join(fiber);
       const count = yield* Ref.get(calls);
       expect(count).toBe(2);
-      expect(result.map((entry) => entry._tag === "source" && entry.snapshot.source)).toEqual([
+      expect(Arr.map(result, (entry) => entry._tag === "source" && entry.snapshot.source)).toEqual([
         "s1",
         "s2",
       ]);
@@ -197,7 +197,7 @@ describe("coalesce", () => {
       const reads = yield* Ref.make(0);
       const read = () =>
         Effect.gen(function* () {
-          yield* Ref.update(reads, (value) => value + 1);
+          yield* Ref.update(reads, Num.increment);
           return { source: "x", contentHash: `h${yield* Ref.get(reads)}` };
         });
 

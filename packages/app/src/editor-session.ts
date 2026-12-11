@@ -31,6 +31,7 @@ import type {
 } from "@mdv/core/protocol";
 import { EMPTY_MENTION_DIAGNOSTICS, ErrorMessageSchema, diagnosticLines } from "@mdv/core/protocol";
 import {
+  Array as Arr,
   Clock,
   Deferred,
   Effect,
@@ -38,11 +39,14 @@ import {
   Fiber,
   FileSystem,
   Match,
+  Order,
   Path,
   Queue,
   Result,
   Schema,
   Stream,
+  Struct,
+  String as Str,
 } from "effect";
 import { Digest } from "effect/crypto";
 
@@ -231,7 +235,7 @@ const classChanged = (
   next: NormalizedConfiguration,
   valueClass: "render" | "page-display",
 ): boolean =>
-  configKeys().some((key) => {
+  Arr.some(configKeys(), (key) => {
     if (key.container || configClassOf(key.name) !== valueClass) return false;
     return !Equal.equals(valueOf(previous, key.name), valueOf(next, key.name));
   });
@@ -271,7 +275,7 @@ const valueIdOf = (value: unknown): string => {
   if (value === null || value === undefined) return "nil";
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (Array.isArray(value)) return `[${value.length}]`;
+  if (Arr.isArray(value)) return `[${value.length}]`;
   return "{object}";
 };
 
@@ -415,7 +419,7 @@ export const runEditorSession = Effect.fnUntraced(function* (
     message: ConfigurationMessage,
   ): Effect.fn.Return<void, never, Digest.Digest> {
     const raw: unknown = message.values;
-    if (!Array.isArray(raw)) {
+    if (!Arr.isArray(raw)) {
       yield* send(errorFrame("config", "invalid configuration: values is not an array"));
       return;
     }
@@ -474,11 +478,14 @@ export const runEditorSession = Effect.fnUntraced(function* (
     const record = lastModel?.mentions ?? EMPTY_MENTION_DIAGNOSTICS;
     const level = diagnosticsLevelOf(configuration);
     const lines = diagnosticLines(record, level);
-    const signature = [
-      level,
-      ...Object.keys(record.counts).toSorted(),
-      ...record.documentLevel.map((cause) => cause.reason),
-    ].join("|");
+    const signature = Arr.join(
+      [
+        level,
+        ...Arr.sort(Struct.keys(record.counts), Order.String),
+        ...Arr.map(record.documentLevel, (cause) => cause.reason),
+      ],
+      "|",
+    );
 
     if (lines.length === 0) {
       lastDiagnostics = null;
@@ -682,7 +689,7 @@ export const runEditorSession = Effect.fnUntraced(function* (
   const destinationNameOf = (sourcePath: string, format: "pdf" | "html"): string => {
     const name = paths.basename(sourcePath);
     const extension = paths.extname(name);
-    return `${extension === "" ? name : name.slice(0, -extension.length)}.${format}`;
+    return `${extension === "" ? name : Str.slice(name, 0, -extension.length)}.${format}`;
   };
 
   /**

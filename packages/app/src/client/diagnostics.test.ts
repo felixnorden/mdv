@@ -1,4 +1,5 @@
 import type { BlockId, WireBlock } from "@mdv/core/protocol";
+import { Array as Arr } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { diagnosticsView } from "./diagnostics.ts";
@@ -52,8 +53,8 @@ const frontMatter = (id: string, children: readonly Record<string, unknown>[]): 
 
 const viewOf = (blocks: readonly WireBlock[], level: "off" | "summary" | "full" = "summary") =>
   diagnosticsView({
-    order: blocks.map((block) => block.id),
-    blocks: new Map(blocks.map((block) => [block.id, block])),
+    order: Arr.map(blocks, (block) => block.id),
+    blocks: new Map(Arr.map(blocks, (block) => [block.id, block])),
     level,
   });
 

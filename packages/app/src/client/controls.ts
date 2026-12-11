@@ -9,6 +9,7 @@
  * Nothing from `effect/ui/kit` leaves this module: callers pass `h` and a
  * message, and get an element builder back.
  */
+import { Array as Arr, Option } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type * as Mount from "effect/ui/Mount";
@@ -82,9 +83,13 @@ export const buttonView = <Msg>(h: Html.H<Msg>, options: ButtonOptions<Msg>) =>
   })
     .attr(
       "class",
-      ["mdv-button", `mdv-button--${options.variant}`, options.class]
-        .filter((token) => token !== undefined && token !== "")
-        .join(" "),
+      Arr.join(
+        Arr.filter(
+          ["mdv-button", `mdv-button--${options.variant}`, options.class],
+          (token): token is string => token !== undefined && token !== "",
+        ),
+        " ",
+      ),
     )
     .attrs({
       ...(options.controls === undefined ? {} : { "aria-controls": options.controls }),
@@ -196,7 +201,7 @@ export const segmentedView = <Msg>(
       .attr("class", SEGMENTED_CLASS)
       .attrs(options.data)
       .children(
-        ...options.options.map((option) =>
+        ...Arr.map(options.options, (option) =>
           Button(h, {
             onPress: options.on(option.value),
             props: { disabled: options.disabled === true },
@@ -312,7 +317,10 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
   const valueId = `${id}-value`;
   const selected = Math.max(
     0,
-    options.options.findIndex((option) => option.value === options.value),
+    Option.getOrElse(
+      Arr.findFirstIndex(options.options, (option) => option.value === options.value),
+      () => -1,
+    ),
   );
   const current = options.options[selected];
   const trigger = h.button
@@ -347,7 +355,7 @@ export const dropdownView = <Msg>(h: Html.H<Msg>, options: DropdownOptions<Msg>)
     })
     .attr("class", "mdv-dropdown__popup")
     .children(
-      ...options.options.map((option, index) =>
+      ...Arr.map(options.options, (option, index) =>
         h.div
           .attrs({
             id: `${id}-${String(index)}`,

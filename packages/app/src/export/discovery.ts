@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { logDirectoryFrom } from "@mdv/core/log-directory";
-import { Config, Effect, FileSystem, Path, Result } from "effect";
+import { Array as Arr, Config, Effect, FileSystem, Order, Path, pipe, Result } from "effect";
 
 /** One place an engine has been seen. `hint` is the request's own `browser`. */
 export type EngineKind = "hint" | "browser" | "cache" | "developer";
@@ -76,6 +76,10 @@ const cacheDirectory = Effect.fnUntraced(function* (
   }).dir;
 });
 
+const newestFirst = Order.flip(
+  Order.mapInput(Order.Number, (row: { readonly revision: number }) => row.revision),
+);
+
 /**
  * The developer cache is read-only and never written. Revisions sort highest
  * first, because the newest installed shell is the one the bench last used.
@@ -106,11 +110,15 @@ const developerRows = Effect.fnUntraced(function* (
   const binary = platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell";
 
   const entries = yield* fileSystem.readDirectory(base).pipe(Effect.orElseSucceed(() => []));
-  const revisions = entries
-    .map((entry) => /^chromium_headless_shell-(\d+)$/u.exec(entry))
-    .filter((match): match is RegExpExecArray => match !== null)
-    .map((match) => ({ entry: match[0], revision: Number(match[1]) }))
-    .toSorted((left, right) => right.revision - left.revision);
+  const revisions = Arr.sort(
+    pipe(
+      entries,
+      Arr.map((entry) => /^chromium_headless_shell-(\d+)$/u.exec(entry)),
+      Arr.filter((match): match is RegExpExecArray => match !== null),
+      Arr.map((match) => ({ entry: match[0], revision: Number(match[1]) })),
+    ),
+    newestFirst,
+  );
 
   const found: string[] = [];
   for (const { entry } of revisions) {
@@ -125,11 +133,14 @@ const developerRows = Effect.fnUntraced(function* (
 });
 
 const refusal = (rows: readonly EngineCandidate[]): string =>
-  [
-    "Markdown Viewer: no print engine was found. Tried:",
-    ...rows.map((row) => `  ${row.path} (missing)`),
-    "install a browser (Chrome, Chromium, Edge, or Brave), or wait for the downloader.",
-  ].join("\n");
+  Arr.join(
+    [
+      "Markdown Viewer: no print engine was found. Tried:",
+      ...Arr.map(rows, (row) => `  ${row.path} (missing)`),
+      "install a browser (Chrome, Chromium, Edge, or Brave), or wait for the downloader.",
+    ],
+    "\n",
+  );
 
 /**
  * The catalogue, in probe order: the request's own browser first, then the
@@ -154,9 +165,9 @@ export const engineRows = Effect.fnUntraced(function* (
 
   return [
     ...hint,
-    ...platformRows.map((entry) => ({ path: entry, kind: "browser" as const })),
+    ...Arr.map(platformRows, (entry) => ({ path: entry, kind: "browser" as const })),
     { path: cache, kind: "cache" as const },
-    ...developer.map((entry) => ({ path: entry, kind: "developer" as const })),
+    ...Arr.map(developer, (entry) => ({ path: entry, kind: "developer" as const })),
   ];
 });
 

@@ -1,3 +1,4 @@
+import { Array as Arr, Option } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -36,7 +37,7 @@ const contract = JSON.parse(
   readFileSync(new URL("../../../../fixtures/placeholder-cases.json", import.meta.url), "utf8"),
 ) as Contract;
 
-const clientCases = contract.cases.filter((entry) => entry.producer === "client");
+const clientCases = Arr.filter(contract.cases, (entry) => entry.producer === "client");
 
 type FakeImage = {
   readonly attributes: Record<string, string>;
@@ -162,8 +163,12 @@ describe("installImageFallback", () => {
         listeners.push({ type, listener, capture: useCapture });
       },
       removeEventListener: (type: string, listener: EventListener) => {
-        const index = listeners.findIndex(
-          (entry) => entry.listener === listener && entry.type === type,
+        const index = Option.getOrElse(
+          Arr.findFirstIndex(
+            listeners,
+            (entry) => entry.listener === listener && entry.type === type,
+          ),
+          () => -1,
         );
         if (index !== -1) listeners.splice(index, 1);
       },

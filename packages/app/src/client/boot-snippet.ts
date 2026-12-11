@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect";
+
 import { COLOR_MODE_ATTRIBUTE } from "./axes.ts";
 import {
   COLOR_MODE_KEY,
@@ -11,7 +13,10 @@ import { SCALE_KEY, SCALE_PRESETS, WIDTH_KEY, WIDTH_PRESETS } from "./view-prese
 const json = (value: unknown): string => JSON.stringify(value);
 
 const namesFor = (scheme: PageThemeScheme): readonly string[] =>
-  PAGE_THEMES.filter((theme) => theme.scheme === scheme).map((theme) => theme.name);
+  Arr.map(
+    Arr.filter(PAGE_THEMES, (theme) => theme.scheme === scheme),
+    (theme) => theme.name,
+  );
 
 /**
  * The <head> script: no imports, no framework, must run before first paint.

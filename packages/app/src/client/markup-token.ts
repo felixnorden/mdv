@@ -6,6 +6,7 @@
  * difference is a difference a reader could see. Test support only — no ported
  * source imports this module.
  */
+import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
 import type { TestHost } from "effect/ui/testing";
 
 /** One node of either arm, flattened for comparison. */
@@ -18,15 +19,18 @@ export type Tree = {
 /** The ported arm's own tree, as the test host paints it. */
 export const testNode = (node: TestHost.TestNode): Tree | null => {
   if (node._tag === "Text")
-    return node.text.trim() === ""
+    return Str.trim(node.text) === ""
       ? null
       : { tag: "#text", attrs: { text: node.text }, children: [] };
   return {
     tag: node.tag,
-    attrs: Object.fromEntries(
-      Object.entries(node.attrs).filter(([, value]) => value !== undefined),
+    attrs: Rec.fromEntries(
+      Arr.filter(Rec.toEntries(node.attrs), ([, value]) => value !== undefined),
     ),
-    children: node.children.map(testNode).filter((child): child is Tree => child !== null),
+    children: Arr.filter(
+      Arr.map(node.children, testNode),
+      (child): child is Tree => child !== null,
+    ),
   };
 };
 
@@ -49,28 +53,28 @@ export const markupTree = (markup: string): Tree => {
   let index = 0;
 
   const readNode = (): Tree => {
-    if (markup.startsWith("<!--", index)) {
-      index = markup.indexOf("-->", index) + 3;
+    if (Str.startsWith(markup, "<!--", index)) {
+      index = Option.getOrElse(Str.indexOf(markup, "-->", index), () => -1) + 3;
       return readNode();
     }
     if (markup[index] !== "<") {
-      const end = markup.indexOf("<", index);
-      const value = markup.slice(index, end === -1 ? undefined : end);
+      const end = Option.getOrElse(Str.indexOf(markup, "<", index), () => -1);
+      const value = Str.slice(markup, index, end === -1 ? undefined : end);
       index = end === -1 ? markup.length : end;
       return { tag: "#text", attrs: { text: value }, children: [] };
     }
-    const close = markup.indexOf(">", index);
-    const open = markup.slice(index + 1, close);
+    const close = Option.getOrElse(Str.indexOf(markup, ">", index), () => -1);
+    const open = Str.slice(markup, index + 1, close);
     index = close + 1;
-    const selfClosing = open.endsWith("/");
-    const space = open.search(/\s/u);
-    const tag = (space === -1 ? open : open.slice(0, space)).replace(/\/$/u, "");
-    const attrs = readAttrs(space === -1 ? "" : open.slice(space));
+    const selfClosing = Str.endsWith(open, "/");
+    const space = Option.getOrElse(Str.search(open, /\s/u), () => -1);
+    const tag = Str.replace(space === -1 ? open : Str.slice(open, 0, space), /\/$/u, "");
+    const attrs = readAttrs(space === -1 ? "" : Str.slice(open, space));
     // React 19's image preload is not part of the element under test.
     if (tag === "link") return readNode();
     const children: Tree[] = [];
     if (!selfClosing) {
-      while (index < markup.length && !markup.startsWith(`</${tag}>`, index)) {
+      while (index < markup.length && !Str.startsWith(markup, `</${tag}>`, index)) {
         children.push(readNode());
       }
       index += `</${tag}>`.length;
@@ -78,7 +82,10 @@ export const markupTree = (markup: string): Tree => {
     return {
       tag,
       attrs,
-      children: children.filter((child) => child.tag !== "#text" || child.attrs.text.trim() !== ""),
+      children: Arr.filter(
+        children,
+        (child) => child.tag !== "#text" || Str.trim(child.attrs.text) !== "",
+      ),
     };
   };
 
@@ -106,22 +113,24 @@ export const normalizeIds = (node: Tree): Tree => {
   const collect = (current: Tree): void => {
     const id = current.attrs["id"];
     if (id !== undefined && !order.has(id)) order.set(id, `#${String(order.size + 1)}`);
-    current.children.forEach(collect);
+    Arr.forEach(current.children, collect);
   };
   collect(node);
   const rename = (value: string): string =>
-    value
-      .split(" ")
-      .map((part) => order.get(part) ?? part)
-      .join(" ");
+    pipe(
+      value,
+      Str.split(" "),
+      Arr.map((part) => order.get(part) ?? part),
+      Arr.join(" "),
+    );
   const rewrite = (current: Tree): Tree => ({
     tag: current.tag,
-    attrs: Object.fromEntries(
-      Object.entries(current.attrs).map(([name, value]) =>
+    attrs: Rec.fromEntries(
+      Arr.map(Rec.toEntries(current.attrs), ([name, value]): readonly [string, string] =>
         (ID_ATTRS as readonly string[]).includes(name) ? [name, rename(value)] : [name, value],
       ),
     ),
-    children: current.children.map(rewrite),
+    children: Arr.map(current.children, rewrite),
   });
   return rewrite(node);
 };

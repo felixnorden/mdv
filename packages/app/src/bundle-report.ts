@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { gzipSync } from "node:zlib";
 
-import { Result } from "effect";
+import { Array as Arr, Option, Order, Record as Rec, Result, String as Str } from "effect";
 
 /**
  * PF-7's initial-chunk guard, as a pure report. The script builds; this module
@@ -55,26 +55,29 @@ export type BundleReport = {
   readonly chunks: readonly Chunk[];
 };
 
+/** The index a slice starts at, or `-1` when the marker is absent. */
+const indexOrMinusOne = Option.getOrElse((): number => -1);
+
 /**
  * A module id that survives a worktree, a machine and the package manager's
  * layout: repo-relative for our sources, `node_modules/...` for a dependency.
  * Without this the recorded closure is a path on the recorder's disk.
  */
 export const normaliseModule = (id: string): string => {
-  const dependency = id.lastIndexOf("/node_modules/");
-  if (dependency !== -1) return id.slice(dependency + 1);
+  const dependency = indexOrMinusOne(Str.lastIndexOf(id, "/node_modules/"));
+  if (dependency !== -1) return Str.slice(id, dependency + 1);
 
-  const app = id.lastIndexOf("/packages/app/");
-  if (app !== -1) return id.slice(app + 1);
+  const app = indexOrMinusOne(Str.lastIndexOf(id, "/packages/app/"));
+  if (app !== -1) return Str.slice(id, app + 1);
 
-  const repo = id.lastIndexOf("/packages/");
-  if (repo !== -1) return id.slice(repo + 1);
+  const repo = indexOrMinusOne(Str.lastIndexOf(id, "/packages/"));
+  if (repo !== -1) return Str.slice(id, repo + 1);
 
   return id;
 };
 
 export const readBundle = (chunks: readonly Chunk[]): BundleReport => {
-  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk] as const));
+  const byName = new Map(Arr.map(chunks, (chunk) => [chunk.fileName, chunk] as const));
   const initial = new Set<string>();
 
   const closureOf = (root: string): string[] => {
@@ -100,7 +103,10 @@ export const readBundle = (chunks: readonly Chunk[]): BundleReport => {
       entry: chunk.fileName,
       key: chunk.name ?? entryKeyOf(chunk.fileName),
       chunks: closure,
-      modules: closure.flatMap((name) => byName.get(name)?.modules ?? []).map(normaliseModule),
+      modules: Arr.map(
+        Arr.flatMap(closure, (name) => byName.get(name)?.modules ?? []),
+        normaliseModule,
+      ),
     });
   }
 
@@ -109,14 +115,18 @@ export const readBundle = (chunks: readonly Chunk[]): BundleReport => {
 
 /** The modules one entry's closure carries. */
 export const modulesOf = (report: BundleReport, entry: string): readonly string[] =>
-  report.entries.find((candidate) => candidate.entry === entry)?.modules ?? [];
+  Option.match(
+    Arr.findFirst(report.entries, (candidate) => candidate.entry === entry),
+    { onNone: () => [], onSome: (found) => found.modules },
+  );
 
 /** Every `entry: module` line whose module matches `pattern`. */
 export const closureMatches = (report: BundleReport, pattern: RegExp): readonly string[] =>
-  report.entries.flatMap((entry) =>
-    entry.modules
-      .filter((module) => pattern.test(module))
-      .map((module) => `${entry.entry}: ${module}`),
+  Arr.flatMap(report.entries, (entry) =>
+    Arr.map(
+      Arr.filter(entry.modules, (module) => pattern.test(module)),
+      (module) => `${entry.entry}: ${module}`,
+    ),
   );
 
 /** React in the page's closure is a page that has not finished moving. */
@@ -124,19 +134,23 @@ export const REACT_MODULE = /node_modules\/(?:react|react-dom)\//u;
 
 /** A module, not a byte count: the offending chunk and the offending module. */
 export const offendersOf = (report: BundleReport): readonly string[] =>
-  report.initial.flatMap((name) => {
-    const chunk = report.chunks.find((candidate) => candidate.fileName === name);
-    return (chunk?.modules ?? [])
-      .filter((module) => RENDERER.test(module))
-      .map((module) => `${name}: ${module}`);
+  Arr.flatMap(report.initial, (name) => {
+    const chunk = Option.getOrUndefined(
+      Arr.findFirst(report.chunks, (candidate) => candidate.fileName === name),
+    );
+    return Arr.map(
+      Arr.filter(chunk?.modules ?? [], (module) => RENDERER.test(module)),
+      (module) => `${name}: ${module}`,
+    );
   });
 
 /** Every test module an entry ships, as `entry: module`. */
 export const testModulesOf = (report: BundleReport): readonly string[] =>
-  report.entries.flatMap((entry) =>
-    entry.modules
-      .filter((module) => TEST_MODULE.test(module))
-      .map((module) => `${entry.entry}: ${module}`),
+  Arr.flatMap(report.entries, (entry) =>
+    Arr.map(
+      Arr.filter(entry.modules, (module) => TEST_MODULE.test(module)),
+      (module) => `${entry.entry}: ${module}`,
+    ),
   );
 
 /** The initial closure, gzipped. The script prints it to one decimal place. */
@@ -183,13 +197,18 @@ export type EntryVerdict = {
   readonly reason: string | null;
 };
 
-export const entryKeyOf = (fileName: string): string =>
-  fileName.replace(/^.*\//u, "").replace(/-[^-]+\.js$/u, "");
+const basenameOf = Str.replace(/^.*\//u, "");
+const withoutHash = Str.replace(/-[^-]+\.js$/u, "");
+
+export const entryKeyOf = (fileName: string): string => withoutHash(basenameOf(fileName));
 
 /** The gzipped bytes of one entry's closure, as the script measures it. */
 export const closureKb = (report: BundleReport, entry: EntryClosure): number => {
-  const byName = new Map(report.chunks.map((chunk) => [chunk.fileName, chunk] as const));
-  const code = entry.chunks.map((name) => byName.get(name)?.code ?? "").join("\n");
+  const byName = new Map(Arr.map(report.chunks, (chunk) => [chunk.fileName, chunk] as const));
+  const code = Arr.join(
+    Arr.map(entry.chunks, (name) => byName.get(name)?.code ?? ""),
+    "\n",
+  );
   return gzipKb(Buffer.from(code));
 };
 
@@ -202,8 +221,10 @@ export const perEntryVerdict = (report: BundleReport, recorded: RecordedEntries)
   const figures: EntryFigure[] = [];
   let reason: string | null = null;
 
-  for (const [key, budget] of Object.entries(recorded)) {
-    const closure = report.entries.find((candidate) => candidate.key === key);
+  for (const [key, budget] of Rec.toEntries(recorded)) {
+    const closure = Option.getOrUndefined(
+      Arr.findFirst(report.entries, (candidate) => candidate.key === key),
+    );
     if (closure === undefined) {
       if (reason === null) reason = `${key}: entry missing from the build`;
       continue;
@@ -235,16 +256,24 @@ export type ClosureChange = {
 
 /** A changed closure is a decision, not a tolerance: name what moved. */
 export const closureChanged = (report: BundleReport, recorded: RecordedEntries): ClosureChange => {
-  const [key, budget] = Object.entries(recorded)[0] ?? [];
+  const [key, budget] = Rec.toEntries(recorded)[0] ?? [];
   if (key === undefined || budget?.modules === undefined) {
     return { changed: false, added: [], removed: [] };
   }
 
-  const closure = report.entries.find((candidate) => candidate.key === key);
+  const closure = Option.getOrUndefined(
+    Arr.findFirst(report.entries, (candidate) => candidate.key === key),
+  );
   const recordedSet = new Set(budget.modules);
   const measuredSet = new Set(closure?.modules ?? []);
-  const added = [...measuredSet].filter((module) => !recordedSet.has(module)).toSorted();
-  const removed = [...recordedSet].filter((module) => !measuredSet.has(module)).toSorted();
+  const added = Arr.sort(
+    Arr.filter([...measuredSet], (module) => !recordedSet.has(module)),
+    Order.String,
+  );
+  const removed = Arr.sort(
+    Arr.filter([...recordedSet], (module) => !measuredSet.has(module)),
+    Order.String,
+  );
 
   return { changed: added.length > 0 || removed.length > 0, added, removed };
 };

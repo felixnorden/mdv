@@ -1,3 +1,5 @@
+import { Array as Arr, String as Str } from "effect";
+
 import { replaceWithPlaceholder, type PlaceholderFactory } from "./placeholder.ts";
 
 /** An image that finished before the listener was installed. */
@@ -62,7 +64,10 @@ const scrollerOf = (
   return null;
 };
 
-const SCROLLER_SELECTOR = SCROLLERS.map(({ selector }) => selector).join(", ");
+const SCROLLER_SELECTOR = Arr.join(
+  Arr.map(SCROLLERS, ({ selector }) => selector),
+  ", ",
+);
 const MARKER = "data-mdv-scroll";
 /** The names this function wrote on one element, so only those come back off. */
 const OWNER = "data-mdv-scroll-own";
@@ -107,9 +112,9 @@ const mark = (element: HTMLElement, source: Element, label: string): void => {
       element.setAttribute("aria-label", label);
       added.push("aria-label");
     }
-    element.setAttribute(OWNER, added.join(" "));
+    element.setAttribute(OWNER, Arr.join(added, " "));
     element.setAttribute(MARKER, "true");
-  } else if ((element.getAttribute(OWNER) ?? "").includes("aria-label")) {
+  } else if (Str.includes(element.getAttribute(OWNER) ?? "", "aria-label")) {
     // The kind can change in place, so the name this function wrote follows it.
     element.setAttribute("aria-label", label);
   }
@@ -119,7 +124,7 @@ const mark = (element: HTMLElement, source: Element, label: string): void => {
 /** Remove only the attributes this function wrote. */
 const unmark = (element: HTMLElement): void => {
   sources.delete(element);
-  for (const name of (element.getAttribute(OWNER) ?? "").split(" ")) {
+  for (const name of Str.split(element.getAttribute(OWNER) ?? "", " ")) {
     if (name === "") continue;
     if (name === "tabindex") restoreTabIndex(element);
     else element.removeAttribute(name);
@@ -275,10 +280,13 @@ const rowsOf = (block: Element | null): string | null => {
   const rows = block?.querySelectorAll("tr") ?? [];
   if (rows.length === 0) return null;
 
-  const lines = [...rows].map((row) =>
-    [...row.querySelectorAll("td, th")].map((cell) => (cell.textContent ?? "").trim()).join("\t"),
+  const lines = Arr.map([...rows], (row) =>
+    Arr.join(
+      Arr.map([...row.querySelectorAll("td, th")], (cell) => Str.trim(cell.textContent ?? "")),
+      "\t",
+    ),
   );
-  return lines.join("\n");
+  return Arr.join(lines, "\n");
 };
 
 /** The payload for a kind, or null when there is nothing to copy. */

@@ -1,4 +1,5 @@
 import { shippedTheme, THEMES } from "@mdv/core/theme";
+import { Array as Arr, pipe } from "effect";
 
 import {
   pageSlotOf,
@@ -32,23 +33,25 @@ export const DEFAULT_DARK_PAGE_THEME = shippedTheme("page", "dark");
  * configuration test, and the contrast matrix read. Ten names, projected from
  * the generated registry in catalogue order: the light group, then the dark one.
  */
-export const PAGE_THEMES: readonly PageTheme[] = THEMES.filter((entry) =>
-  entry.axes.includes("page"),
-).map((entry) => ({
-  name: entry.name,
-  label: entry.label,
-  scheme: entry.schemes[0] === "dark" ? "dark" : "light",
-}));
+export const PAGE_THEMES: readonly PageTheme[] = pipe(
+  THEMES,
+  Arr.filter((entry) => entry.axes.includes("page")),
+  Arr.map((entry) => ({
+    name: entry.name,
+    label: entry.label,
+    scheme: entry.schemes[0] === "dark" ? "dark" : "light",
+  })),
+);
 
 export const pageThemesFor = (scheme: PageThemeScheme): readonly PageTheme[] =>
-  PAGE_THEMES.filter((theme) => theme.scheme === scheme);
+  Arr.filter(PAGE_THEMES, (theme) => theme.scheme === scheme);
 
 /** The project's default pair, declared with the shipped markers in the entry. */
 export const defaultPageTheme = (scheme: PageThemeScheme): string =>
   scheme === "light" ? DEFAULT_LIGHT_PAGE_THEME : DEFAULT_DARK_PAGE_THEME;
 
 export const isPageTheme = (name: string, scheme: PageThemeScheme): boolean =>
-  pageThemesFor(scheme).some((theme) => theme.name === name);
+  Arr.some(pageThemesFor(scheme), (theme) => theme.name === name);
 
 export const COLOR_MODE_KEY = "preview-color-mode";
 

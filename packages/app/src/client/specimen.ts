@@ -11,7 +11,7 @@
  * alive, and the browser host builds the only layer it needs from the
  * container's own document.
  */
-import { Match, Schema, type Effect, type Scope } from "effect";
+import { Array as Arr, Match, Option, Schema, type Effect, type Scope } from "effect";
 import { Head, Renderer } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
@@ -38,7 +38,10 @@ const railIndexOf = (focused: string | null, key: string): number => {
   const last = SPECIMEN_OUTLINE.length - 1;
   const from = Math.max(
     0,
-    SPECIMEN_OUTLINE.findIndex((entry) => entry.id === focused),
+    Option.getOrElse(
+      Arr.findFirstIndex(SPECIMEN_OUTLINE, (entry) => entry.id === focused),
+      () => -1,
+    ),
   );
   if (key === "ArrowDown") return Math.min(from + 1, last);
   if (key === "ArrowUp") return Math.max(from - 1, 0);

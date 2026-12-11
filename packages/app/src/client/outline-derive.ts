@@ -3,6 +3,7 @@
  * The ported arm imports these functions and no React module.
  */
 import type { BlockId, WireBlock } from "@mdv/core/protocol";
+import { Array as Arr, String as Str } from "effect";
 
 import { readTree, type HastNode } from "./hast-tree.ts";
 
@@ -20,7 +21,7 @@ const HEADING = /^h([1-6])$/u;
 
 /** Byte-for-byte the heading's readable text, with runs of space collapsed. */
 const textOf = (node: HastNode): string =>
-  node.type === "text" ? node.value : (node.children ?? []).map(textOf).join(" ");
+  node.type === "text" ? node.value : Arr.join(Arr.map(node.children ?? [], textOf), " ");
 
 const collect = (nodes: readonly HastNode[], found: OutlineEntry[], seen: Set<string>): void => {
   for (const node of nodes) {
@@ -38,7 +39,7 @@ const collect = (nodes: readonly HastNode[], found: OutlineEntry[], seen: Set<st
     const id = node.properties?.id;
     if (typeof id !== "string" || id === "" || seen.has(id)) continue;
 
-    const text = textOf(node).replace(/\s+/gu, " ").trim();
+    const text = Str.trim(Str.replace(textOf(node), /\s+/gu, " "));
     if (text === "") continue;
 
     seen.add(id);
@@ -63,7 +64,7 @@ export const outlineOf = (
     collect(readTree(block.hast) ?? [], found, seen);
   }
 
-  return found.filter((entry) => LISTED_LEVELS.has(entry.level));
+  return Arr.filter(found, (entry) => LISTED_LEVELS.has(entry.level));
 };
 
 /** A heading's viewport top, measured in document order. */

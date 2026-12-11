@@ -11,6 +11,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Array as Arr, Record as Rec, String as Str, pipe } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { NODE_BUILTINS, PLATFORM_RESIDUALS, type PlatformResidual } from "./platform-residuals.ts";
@@ -25,11 +26,12 @@ export type Specifier = {
   readonly specifier: string;
 };
 
-const posixOf = (file: string): string => path.relative(repoRoot, file).split(path.sep).join("/");
+const posixOf = (file: string): string =>
+  Arr.join(Str.split(path.relative(repoRoot, file), path.sep), "/");
 
 /** A comment cannot import anything, and the register names specifiers in prose. */
 const withoutComments = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//gu, " ").replace(/(^|[^:])\/\/[^\n]*/gu, "$1");
+  Str.replace(Str.replace(text, /\/\*[\s\S]*?\*\//gu, " "), /(^|[^:])\/\/[^\n]*/gu, "$1");
 
 const SPECIFIER_PATTERNS: readonly RegExp[] = [
   /\bfrom\s*["']([^"']+)["']/gu,
@@ -43,7 +45,7 @@ export const specifiersIn = (text: string): readonly string[] => {
   const source = withoutComments(text);
   const found: string[] = [];
   for (const pattern of SPECIFIER_PATTERNS) {
-    for (const match of source.matchAll(pattern)) {
+    for (const match of Str.matchAll(source, pattern)) {
       const specifier = match[1];
       if (specifier !== undefined && !found.includes(specifier)) found.push(specifier);
     }
@@ -57,7 +59,7 @@ const coreExports = (): Readonly<Record<string, string>> => {
     readonly exports: Readonly<Record<string, { readonly default: string }>>;
   };
   const map: Record<string, string> = {};
-  for (const [subpath, target] of Object.entries(pkg.exports)) {
+  for (const [subpath, target] of Rec.toEntries(pkg.exports)) {
     map[subpath] = path.join(repoRoot, "packages/core", target.default);
   }
   return map;
@@ -82,12 +84,12 @@ const existingFile = (target: string): string | null => {
  * that names no file is `null` too: TypeScript owns that error, not this walk.
  */
 export const resolveSpecifier = (fromModule: string, specifier: string): string | null => {
-  if (specifier.startsWith(".")) {
+  if (Str.startsWith(specifier, ".")) {
     const base = path.posix.join(path.posix.dirname(fromModule), specifier);
     return existingFile(path.join(repoRoot, base));
   }
-  if (specifier === "@mdv/core" || specifier.startsWith("@mdv/core/")) {
-    const target = specifier === "@mdv/core" ? "." : `.${specifier.slice("@mdv/core".length)}`;
+  if (specifier === "@mdv/core" || Str.startsWith(specifier, "@mdv/core/")) {
+    const target = specifier === "@mdv/core" ? "." : `.${Str.slice(specifier, "@mdv/core".length)}`;
     return existingFile(coreExports()[target] ?? "");
   }
   return null;
@@ -121,12 +123,15 @@ export const unresolvedSpecifiersOf = (entry: string): readonly Specifier[] => {
 
 /** The `node:`-shaped and builtin findings, which are the ones a register may permit. */
 export const nodeSpecifiersOf = (entry: string): readonly Specifier[] =>
-  unresolvedSpecifiersOf(entry).filter(
-    (finding) => finding.specifier.startsWith("node:") || NODE_BUILTINS.includes(finding.specifier),
+  Arr.filter(
+    unresolvedSpecifiersOf(entry),
+    (finding) =>
+      Str.startsWith(finding.specifier, "node:") || NODE_BUILTINS.includes(finding.specifier),
   );
 
 const registered = (register: readonly PlatformResidual[], finding: Specifier): boolean =>
-  register.some(
+  Arr.some(
+    register,
     (residual) => residual.module === finding.module && residual.specifier === finding.specifier,
   );
 
@@ -139,18 +144,20 @@ export const unregisteredSpecifiers = (
   register: readonly PlatformResidual[],
   found: readonly Specifier[],
 ): readonly string[] =>
-  found
-    .filter((finding) => !registered(register, finding))
-    .filter(
+  pipe(
+    found,
+    Arr.filter((finding) => !registered(register, finding)),
+    Arr.filter(
       (finding) =>
-        finding.specifier.startsWith("node:") ||
-        finding.specifier.startsWith("@mdv/") ||
+        Str.startsWith(finding.specifier, "node:") ||
+        Str.startsWith(finding.specifier, "@mdv/") ||
         NODE_BUILTINS.includes(finding.specifier),
-    )
-    .map(
+    ),
+    Arr.map(
       (finding) =>
         `${finding.module} carries ${finding.specifier}; add it to PLATFORM_RESIDUALS with its family, or remove it.`,
-    );
+    ),
+  );
 
 /** The directories the app and core sources live in, so a stray file cannot hide. */
 const sourceFiles = (): readonly string[] => {
@@ -198,7 +205,10 @@ describe("the runtime graph carries no Node specifier outside the register", () 
     const staticBare = specifiersIn('import { readFile } from "fs";');
 
     expect(
-      dynamic.filter((specifier) => specifier.startsWith("node:") || specifier === "path"),
+      Arr.filter(
+        dynamic,
+        (specifier) => Str.startsWith(specifier, "node:") || specifier === "path",
+      ),
     ).toHaveLength(2);
     expect(
       unregisteredSpecifiers(PLATFORM_RESIDUALS, [{ module: "m.ts", specifier: "fs" }]),
@@ -221,7 +231,8 @@ describe("the runtime graph carries no Node specifier outside the register", () 
 
   it("names a register row that no longer matches a source", () => {
     const files = new Set(sourceFiles());
-    const missing = PLATFORM_RESIDUALS.filter((residual) => !files.has(residual.module)).map(
+    const missing = Arr.map(
+      Arr.filter(PLATFORM_RESIDUALS, (residual) => !files.has(residual.module)),
       (residual) => `${residual.module} is registered but missing`,
     );
 

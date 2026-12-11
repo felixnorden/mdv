@@ -1,3 +1,4 @@
+import { Array as Arr, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { defaultDisplay, readDisplay } from "./display.ts";
@@ -43,17 +44,19 @@ const fakeHead = () => {
     },
     querySelector: (selector: string) => {
       const slot = /data-slot="([^"]+)"/u.exec(selector)?.[1];
-      return nodes.find((node) => node.getAttribute("data-slot") === slot) ?? null;
+      return Option.getOrNull(
+        Arr.findFirst(nodes, (node) => node.getAttribute("data-slot") === slot),
+      );
     },
     querySelectorAll: () => [...nodes],
   };
   const head = doc as unknown as HeadDocument;
   const slots = (): readonly (string | null)[] =>
-    nodes.map((node) => node.getAttribute("data-slot"));
+    Arr.map(nodes, (node) => node.getAttribute("data-slot"));
   const hrefs = (): readonly (string | null)[] =>
-    nodes.map((node) => node.getAttribute("href") ?? null);
+    Arr.map(nodes, (node) => node.getAttribute("href") ?? null);
   const linkOf = (slot: string): FakeLink | undefined =>
-    nodes.find((node) => node.getAttribute("data-slot") === slot);
+    Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.getAttribute("data-slot") === slot));
   return { head, nodes, slots, hrefs, linkOf };
 };
 
@@ -131,7 +134,7 @@ describe("syncThemeSheets", () => {
 
     expect(linkOf("dark")).toBe(dark);
     expect(dark?.getAttribute("href")).toBe("/theme-sheets/catppuccin-mocha.css");
-    expect(nodes.map((node) => node.getAttribute("data-slot"))).toEqual(["light", "dark"]);
+    expect(Arr.map(nodes, (node) => node.getAttribute("data-slot"))).toEqual(["light", "dark"]);
   });
 
   it("keeps the configured sheets after the mode sheets, code last", () => {

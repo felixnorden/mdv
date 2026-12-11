@@ -3,12 +3,14 @@
  * environment reader or an ingest edge that read the clock, the DOM or a
  * storage would fail here instead of drifting silently.
  */
+import { Array as Arr } from "effect";
 import { vi } from "vitest";
 
 const NAMES = ["document", "sessionStorage", "localStorage"] as const;
 
 export const withoutAmbient = <A>(run: () => A): A => {
-  const saved = NAMES.map(
+  const saved = Arr.map(
+    NAMES,
     (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
   );
   const clock = vi.spyOn(Date, "now").mockImplementation(() => {

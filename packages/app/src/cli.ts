@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, String as Str } from "effect";
 
 import { DEV_PORT } from "./dev-config.ts";
 
@@ -166,7 +166,7 @@ const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command 
       continue;
     }
 
-    if (arg.startsWith("--")) {
+    if (Str.startsWith(arg, "--")) {
       return UsageError.make({ message: `${command} does not take ${arg}` });
     }
 

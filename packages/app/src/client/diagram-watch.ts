@@ -14,7 +14,7 @@
  * started with and a completion compares it before it writes.
  */
 import type { DiagramFailure, DiagramPayload } from "@mdv/core/protocol";
-import { Result } from "effect";
+import { Array as Arr, Result } from "effect";
 
 import type { Engine } from "./diagram/engine.ts";
 import { afterPaint, load } from "./diagram/loader.ts";
@@ -188,10 +188,10 @@ export const createWatch = (deps: DiagramWatchDeps): DiagramWatch => {
 
   return {
     settle: async (regions) => {
-      const waiting = regions.filter((region) => started.get(region.id) !== region.hash);
+      const waiting = Arr.filter(regions, (region) => started.get(region.id) !== region.hash);
       if (waiting.length === 0) return;
       for (const region of waiting) started.set(region.id, region.hash);
-      await Promise.all(waiting.map((region) => draw(region, deps, started)));
+      await Promise.all(Arr.map(waiting, (region) => draw(region, deps, started)));
     },
   };
 };

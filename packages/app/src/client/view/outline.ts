@@ -11,6 +11,7 @@
  * move it; this view only paints the identity the Model holds. Fewer than two
  * rows is not an outline, so it paints nothing.
  */
+import { Array as Arr } from "effect";
 import type { Html } from "effect/ui/html";
 
 import type { OutlineEntry } from "../outline-derive.ts";
@@ -48,7 +49,7 @@ export const railView = <Msg>(h: Html.H<Msg>, input: RailInput<Msg>) => {
           h.span.attr("class", "mdv-toc__title").children("On this page"),
         ),
       h.ol.attr("class", "mdv-toc__list").children(
-        ...input.entries.map((entry) =>
+        ...Arr.map(input.entries, (entry) =>
           h.li.children(
             h.a
               .attr("class", "mdv-toc__link")

@@ -1,5 +1,15 @@
 import type { MentionLookupRequest, MentionLookupResponse, MentionTransport } from "@mdv/core";
-import { Clock, Config, Effect, Option, Result, Schema } from "effect";
+import {
+  Array as Arr,
+  Clock,
+  Config,
+  Effect,
+  Option,
+  Record as Rec,
+  Result,
+  Schema,
+  String as Str,
+} from "effect";
 
 /** One process-wide flag: a document's network event is visible once, never per frame. */
 let noticed = false;
@@ -48,20 +58,26 @@ const debugElapsed = (
     : Effect.void;
 
 const redact = (request: MentionLookupRequest, text: string): string => {
-  const authorization = Object.entries(request.headers).find(
-    ([key]) => key.toLowerCase() === "authorization",
-  )?.[1];
+  const authorization = Arr.findFirst(
+    Rec.toEntries(request.headers),
+    ([key]) => Str.toLowerCase(key) === "authorization",
+  ).pipe(
+    Option.map(([, value]) => value),
+    Option.getOrUndefined,
+  );
   if (authorization === undefined || authorization === "") return text;
-  const token = authorization.startsWith("Bot ") ? authorization.slice(4) : authorization;
+  const token = Str.startsWith(authorization, "Bot ") ? Str.slice(authorization, 4) : authorization;
   const secrets = token === "" ? [authorization] : [authorization, token];
-  return secrets.reduce((redacted, secret) => redacted.replaceAll(secret, "[redacted]"), text);
+  return Arr.reduce(secrets, text, (redacted, secret) =>
+    Str.replaceAll(redacted, secret, "[redacted]"),
+  );
 };
 
 const excerpt = (request: MentionLookupRequest, body: string): string => {
-  const flattened = redact(request, body).replace(/\s+/gu, " ").trim();
+  const flattened = Str.trim(Str.replace(redact(request, body), /\s+/gu, " "));
   return flattened.length <= DEBUG_BODY_LIMIT
     ? flattened
-    : `${flattened.slice(0, DEBUG_BODY_LIMIT)}…`;
+    : `${Str.slice(flattened, 0, DEBUG_BODY_LIMIT)}…`;
 };
 
 const messageOf = (error: unknown): string =>

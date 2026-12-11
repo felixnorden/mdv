@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
 import { register, render } from "pele/core";
 import { describe, expect, it } from "vitest";
 
@@ -166,32 +167,37 @@ const NAMED_COLOURS = [
 ] as const;
 
 const COLOUR_LITERAL = new RegExp(
-  [
-    "#[0-9a-fA-F]{3,8}\\b",
-    "\\brgba?\\(",
-    "\\bhsla?\\(",
-    // A named colour is a value, never a property: `white-space` is not white.
-    `(?<![\\w-])(?:${NAMED_COLOURS.join("|")})(?![\\w-])`,
-  ].join("|"),
+  Arr.join(
+    [
+      "#[0-9a-fA-F]{3,8}\\b",
+      "\\brgba?\\(",
+      "\\bhsla?\\(",
+      // A named colour is a value, never a property: `white-space` is not white.
+      `(?<![\\w-])(?:${Arr.join(NAMED_COLOURS, "|")})(?![\\w-])`,
+    ],
+    "|",
+  ),
   "iu",
 );
 
 /** Recursive: `readdirSync` returned the `diagram` directory and dropped it. */
 const walk = (directory: string): string[] =>
-  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  Arr.flatMap(readdirSync(directory, { withFileTypes: true }), (entry) => {
     const full = path.join(directory, entry.name);
     return entry.isDirectory() ? walk(full) : [full];
   });
 
 const componentFiles = (): string[] =>
-  walk(clientDir)
-    .filter(
+  Arr.map(
+    Arr.filter(
+      walk(clientDir),
       (file) =>
-        (file.endsWith(".ts") || file.endsWith(".tsx")) &&
-        !file.endsWith(".test.ts") &&
-        !file.endsWith(".test.tsx"),
-    )
-    .map((file) => path.relative(clientDir, file));
+        (Str.endsWith(file, ".ts") || Str.endsWith(file, ".tsx")) &&
+        !Str.endsWith(file, ".test.ts") &&
+        !Str.endsWith(file, ".test.tsx"),
+    ),
+    (file) => path.relative(clientDir, file),
+  );
 
 const ROLE_NAMES = [
   "--color-bg",
@@ -208,14 +214,18 @@ const ROLE_NAMES = [
 
 const stylesheet = (): string => readFileSync(path.join(clientDir, "styles.css"), "utf8");
 
+/** The index `search` holds in `text`, with the `-1` miss the scan compares. */
+const indexIn = (text: string, search: string, from?: number): number =>
+  Option.getOrElse(Str.indexOf(text, search, from), () => -1);
+
 /** Every body of one `@media` query, from its opening brace to its last `}`. */
 const mediaBlocks = (css: string, query: string): string[] => {
   const blocks: string[] = [];
   const marker = `@media (${query})`;
-  let start = css.indexOf(marker);
+  let start = indexIn(css, marker);
 
   while (start !== -1) {
-    const open = css.indexOf("{", start);
+    const open = indexIn(css, "{", start);
     let depth = 0;
     let end = css.length;
     for (let index = open; index < css.length; index += 1) {
@@ -228,15 +238,15 @@ const mediaBlocks = (css: string, query: string): string[] => {
         }
       }
     }
-    blocks.push(css.slice(open + 1, end));
-    start = css.indexOf(marker, end);
+    blocks.push(Str.slice(css, open + 1, end));
+    start = indexIn(css, marker, end);
   }
   return blocks;
 };
 
 const PELE_NAME = /--pele-[a-z0-9-]+/gu;
 const peleNames = (value: string): string[] => [
-  ...new Set([...value.matchAll(PELE_NAME)].map((match) => match[0])),
+  ...new Set(Arr.map([...Str.matchAll(value, PELE_NAME)], (match) => match[0])),
 ];
 
 /** Font stacks, the three weights, and the radius are aliases too, but not colours. */
@@ -250,7 +260,9 @@ const NON_COLOUR_ALIASES = new Set([
 ]);
 
 /** The sheet's comment promises numbers, so the weights are read from the one list. */
-const WEIGHT_ALIASES = new Set([...NON_COLOUR_ALIASES].filter((name) => name.endsWith("-weight")));
+const WEIGHT_ALIASES = new Set(
+  Arr.filter([...NON_COLOUR_ALIASES], (name) => Str.endsWith(name, "-weight")),
+);
 
 /**
  * One fence per covered family, carrying the forms that paint a weight: a title,
@@ -292,14 +304,16 @@ const expectedAlias = (value: string, name: string): void => {
 
 /** The block's declarations only: a comment is prose, never a binding. */
 const rootBlock = (css: string): string => {
-  const stripped = css.replace(/\/\*[\s\S]*?\*\//gu, "");
-  const start = stripped.indexOf(":root");
-  return stripped.slice(start, stripped.indexOf("}", start) + 1);
+  const stripped = Str.replace(css, /\/\*[\s\S]*?\*\//gu, "");
+  const start = indexIn(stripped, ":root");
+  return Str.slice(stripped, start, indexIn(stripped, "}", start) + 1);
 };
 
 /** A declaration's value, without the trailing semicolon. */
-const declaredValue = (block: string, name: string): string | undefined =>
-  new RegExp(`${name}\\s*:\\s*([^;]+);`, "u").exec(block)?.[1]?.trim();
+const declaredValue = (block: string, name: string): string | undefined => {
+  const value = new RegExp(`${name}\\s*:\\s*([^;]+);`, "u").exec(block)?.[1];
+  return value === undefined ? undefined : Str.trim(value);
+};
 
 describe("theme styles", () => {
   it("aliases every page role onto a daisyUI token, without a value", () => {
@@ -322,7 +336,7 @@ describe("theme styles", () => {
   it("declares no colour value and no second palette block", () => {
     const css = stylesheet();
 
-    expect(css.match(/:root/g)).toHaveLength(1);
+    expect(Option.getOrUndefined(Str.match(css, /:root/g))).toHaveLength(1);
     expect(css).not.toContain("[data-theme=");
     expect(css).not.toContain("color-scheme:");
     expect(css).not.toMatch(COLOUR_LITERAL);
@@ -331,8 +345,13 @@ describe("theme styles", () => {
 
   it("consumes role variables and no colour literal for fences", () => {
     const css = stylesheet();
-    const shiki = css.slice(css.indexOf(".shiki"), css.indexOf("}", css.indexOf(".shiki")) + 1);
-    const pre = css.slice(css.indexOf(".preview-body pre"), css.indexOf(".preview-body img"));
+    const shikiStart = indexIn(css, ".shiki");
+    const shiki = Str.slice(css, shikiStart, indexIn(css, "}", shikiStart) + 1);
+    const pre = Str.slice(
+      css,
+      indexIn(css, ".preview-body pre"),
+      indexIn(css, ".preview-body img"),
+    );
 
     expect(shiki).toContain("background: var(--mdv-background)");
     expect(shiki).toContain("color: var(--mdv-foreground)");
@@ -359,10 +378,8 @@ describe("theme styles", () => {
 
   it("paints the gutter from the sheet's role variable", () => {
     const css = stylesheet();
-    const gutter = css.slice(
-      css.indexOf('[data-line-numbers="on"] .shiki .line::before'),
-      css.indexOf("}", css.indexOf('[data-line-numbers="on"] .shiki .line::before')),
-    );
+    const gutterStart = indexIn(css, '[data-line-numbers="on"] .shiki .line::before');
+    const gutter = Str.slice(css, gutterStart, indexIn(css, "}", gutterStart));
 
     expect(gutter).toContain("color: var(--mdv-token-comment)");
     expect(gutter).not.toContain("--color-muted");
@@ -377,7 +394,7 @@ describe("theme styles", () => {
   });
 
   it("contains no colour literal outside the theme file", () => {
-    const offenders = componentFiles().filter((file) =>
+    const offenders = Arr.filter(componentFiles(), (file) =>
       COLOUR_LITERAL.test(readFileSync(path.join(clientDir, file), "utf8")),
     );
 
@@ -405,12 +422,12 @@ describe("theme styles", () => {
     const block = rootBlock(stylesheet());
     const declared = peleNames(block);
 
-    for (const family of Object.keys(FAMILY_SOURCES)) {
+    for (const family of Rec.keys(FAMILY_SOURCES)) {
       const extracted = peleNames(await svgOf(family));
 
       expect(extracted.length, family).toBeGreaterThan(0);
       expect(
-        extracted.filter((name) => !declared.includes(name)),
+        Arr.filter(extracted, (name) => !declared.includes(name)),
         family,
       ).toEqual([]);
 
@@ -433,19 +450,22 @@ describe("theme styles", () => {
     const dist = path.join(path.dirname(require.resolve("pele/package.json")), "dist");
     const readNames = new Set(
       peleNames(
-        walk(dist)
-          .filter((file) => file.endsWith(".js"))
-          .map((file) => readFileSync(file, "utf8"))
-          .join("\n"),
+        Arr.join(
+          Arr.map(
+            Arr.filter(walk(dist), (file) => Str.endsWith(file, ".js")),
+            (file) => readFileSync(file, "utf8"),
+          ),
+          "\n",
+        ),
       ),
     );
-    for (const family of Object.keys(FAMILY_SOURCES)) {
+    for (const family of Rec.keys(FAMILY_SOURCES)) {
       for (const name of peleNames(await svgOf(family))) readNames.add(name);
     }
 
     // The dist text names error-path variables; the renders name dynamic ones.
     // An eight-slice pie reads every series name the sheet binds.
-    const unread = peleNames(rootBlock(stylesheet())).filter((name) => !readNames.has(name));
+    const unread = Arr.filter(peleNames(rootBlock(stylesheet())), (name) => !readNames.has(name));
 
     expect(unread).toEqual([]);
   });
@@ -480,7 +500,7 @@ describe("theme styles", () => {
   it("keeps one root block and no colour literal when the alias layer lands", () => {
     const css = stylesheet();
 
-    expect(css.match(/:root/gu)).toHaveLength(1);
+    expect(Option.getOrUndefined(Str.match(css, /:root/gu))).toHaveLength(1);
     expect(css).not.toMatch(COLOUR_LITERAL);
   });
 
@@ -505,7 +525,7 @@ describe("theme styles", () => {
     expect(css).not.toContain("[data-theme=");
     expect(css).not.toContain("color-scheme:");
     for (const name of peleNames(rootBlock(css))) {
-      expect(name.startsWith("--pele-")).toBe(true);
+      expect(Str.startsWith(name, "--pele-")).toBe(true);
     }
   });
 
@@ -535,17 +555,19 @@ describe("theme styles", () => {
 
   it("gates the skeleton's only transition on the motion preference", () => {
     const css = stylesheet();
-    const motion = mediaBlocks(css, "prefers-reduced-motion: no-preference").filter((block) =>
-      block.includes('[data-mdv-diagram-state="pending"]'),
+    const motion = Arr.filter(mediaBlocks(css, "prefers-reduced-motion: no-preference"), (block) =>
+      Str.includes(block, '[data-mdv-diagram-state="pending"]'),
     );
 
     expect(motion).toHaveLength(1);
     expect(motion[0]).toContain("transition:");
 
-    const outside = css
-      .replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/gu, "")
-      .split("}")
-      .filter((rule) => rule.includes('[data-mdv-diagram-state="pending"]'));
+    const outside = pipe(
+      css,
+      Str.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/gu, ""),
+      Str.split("}"),
+      Arr.filter((rule) => Str.includes(rule, '[data-mdv-diagram-state="pending"]')),
+    );
     for (const rule of outside) {
       expect(rule).not.toContain("transition");
     }
@@ -553,10 +575,12 @@ describe("theme styles", () => {
 
   it("declares no keyframes when the pending state is styled", () => {
     const css = stylesheet();
-    const diagramRules = css
-      .split("}")
-      .filter((rule) => rule.includes("data-mdv-diagram"))
-      .join("}");
+    const diagramRules = pipe(
+      css,
+      Str.split("}"),
+      Arr.filter((rule) => Str.includes(rule, "data-mdv-diagram")),
+      Arr.join("}"),
+    );
 
     expect(diagramRules).not.toContain("@keyframes");
     expect(diagramRules).not.toContain("animation:");

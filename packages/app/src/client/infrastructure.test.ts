@@ -8,7 +8,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Result } from "effect";
+import { Array as Arr, Order, Record as Rec, Result, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { coreComplete, selectedSurface, surfacesLanded } from "./core-complete.ts";
@@ -27,15 +27,19 @@ const repoRoot = path.resolve(here, "../../../..");
 
 /** Every page source: tests are not shipped, so they are not counted. */
 const portedSources = (): readonly { readonly file: string; readonly text: string }[] =>
-  readdirSync(here, { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-    .map((name) => ({ file: name, text: readFileSync(path.join(here, name), "utf8") }));
+  Arr.map(
+    Arr.filter(
+      readdirSync(here, { recursive: true, encoding: "utf8" }),
+      (name) => Str.endsWith(name, ".ts") && !Str.endsWith(name, ".test.ts"),
+    ),
+    (name) => ({ file: name, text: readFileSync(path.join(here, name), "utf8") }),
+  );
 
 describe("the imperative-DOM role", () => {
   it("is one module, and its roles are enumerable and counted", () => {
     const items = infrastructureItems();
 
-    expect(items.map((item) => item.role)).toEqual([
+    expect(Arr.map(items, (item) => item.role)).toEqual([
       "focus",
       "scroll",
       "inert",
@@ -58,7 +62,7 @@ describe("the imperative-DOM role", () => {
     // Eighteen roles, and the scan below pins the calls that exist today.
     expect(items).toHaveLength(18);
     // A role is a behaviour, never a rendered tree: nothing here takes nodes.
-    for (const item of items) expect(Object.keys(item)).toEqual(["role", "purpose"]);
+    for (const item of items) expect(Rec.keys(item)).toEqual(["role", "purpose"]);
   });
 
   it("confines direct DOM calls to a named set of modules, file by file", () => {
@@ -75,7 +79,12 @@ describe("the imperative-DOM role", () => {
     // the evidence: a module that grows a call, or a new one that touches the
     // tree, changes a number here and is reviewed.
     expect(
-      Object.fromEntries([...byFile].toSorted(([left], [right]) => left.localeCompare(right))),
+      Rec.fromEntries(
+        Arr.sort(
+          [...byFile],
+          Order.mapInput(Order.String, ([file]: readonly [string, number]) => file),
+        ),
+      ),
     ).toEqual({
       "axes.ts": 4,
       "boot-snippet.ts": 4,
@@ -165,7 +174,7 @@ describe("the divergence register", () => {
 
     for (const entry of entries) {
       const source = readFileSync(path.join(repoRoot, "packages/app", entry.source), "utf8");
-      const spelling = (text: string): string => text.replaceAll(/\s+/gu, "");
+      const spelling = (text: string): string => Str.replaceAll(text, /\s+/gu, "");
       expect(spelling(source), `${entry.source} asserts ${entry.assertion}`).toContain(
         spelling(entry.assertion),
       );
@@ -184,7 +193,7 @@ describe("the divergence register", () => {
     for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);
     // A debt already in the register would be counted twice; the same holds
     // inside the file, so the ids are compared across both tables too.
-    const registered = new Set(parseDivergences(register()).map((entry) => entry.id));
+    const registered = new Set(Arr.map(parseDivergences(register()), (entry) => entry.id));
     for (const debt of debts) expect(registered.has(debt.id)).toBe(false);
 
     const scope = parseScopeLines(debtsSource());
@@ -195,9 +204,9 @@ describe("the divergence register", () => {
     expect(scopeLinesValid(scope)).toEqual(Result.succeed(scope));
     // A scope line already in the register would record the same absence twice.
     for (const line of scope) expect(registered.has(line.id)).toBe(false);
-    expect(new Set([...debts.map((debt) => debt.id), ...scope.map((line) => line.id)]).size).toBe(
-      debts.length + scope.length,
-    );
+    expect(
+      new Set([...Arr.map(debts, (debt) => debt.id), ...Arr.map(scope, (line) => line.id)]).size,
+    ).toBe(debts.length + scope.length);
   });
 
   it("names a row whose column count changed", () => {

@@ -1,3 +1,4 @@
+import { Record as Rec } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +10,7 @@ import {
 } from "./inspector-state.ts";
 
 const fakeStorage = (values: Record<string, string> = {}) => {
-  const data = new Map(Object.entries(values));
+  const data = new Map(Rec.toEntries(values));
   const writes: Array<readonly [string, string]> = [];
 
   const storage = {

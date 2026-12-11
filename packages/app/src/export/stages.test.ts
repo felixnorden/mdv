@@ -1,3 +1,4 @@
+import { Array as Arr, Order } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -45,7 +46,7 @@ describe("export stages", () => {
       fractionFor("teardown"),
     ];
 
-    expect(fractions).toEqual([...fractions].toSorted((left, right) => left - right));
+    expect(fractions).toEqual(Arr.sort(fractions, Order.Number));
     expect(fractions.at(-1)).toBe(1);
     expect(stageCeilingsMs.build).toBe(1_000);
     expect(stageCeilingsMs.launch).toBe(1_250);

@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, String as Str } from "effect";
 import type { ElementContent } from "hast";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +15,11 @@ import type { ExportOptions } from "@mdv/core/export";
 import { resolveDocument, type ResolvedParts, type UserSheets } from "./resolver.ts";
 
 /** The resolved blocks as one string, for the assertions that read markup. */
-const bodyOf = (parts: ResolvedParts): string => parts.blocks.map((block) => block.html).join("\n");
+const bodyOf = (parts: ResolvedParts): string =>
+  Arr.join(
+    Arr.map(parts.blocks, (block) => block.html),
+    "\n",
+  );
 
 const options: ExportOptions = {
   pageSize: { name: "A4", orientation: null },
@@ -169,7 +173,7 @@ describe("content resolver", () => {
         allowRemote: true,
         fetchImage: (url) =>
           Effect.succeed(
-            url.includes("good.test")
+            Str.includes(url, "good.test")
               ? { bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }
               : null,
           ),

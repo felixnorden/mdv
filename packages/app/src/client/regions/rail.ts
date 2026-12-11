@@ -8,7 +8,7 @@
  * The region keeps no model: the roving identity lives in `railAtom`, and the
  * section at the reading line is measured by the rail's own mount.
  */
-import { Match, Schema } from "effect";
+import { Array as Arr, Match, Option, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -50,7 +50,10 @@ const movedTo = (
   const last = entries.length - 1;
   const from = Math.max(
     0,
-    entries.findIndex((entry) => entry.id === focused),
+    Option.getOrElse(
+      Arr.findFirstIndex(entries, (entry) => entry.id === focused),
+      () => -1,
+    ),
   );
   const to =
     key === "ArrowDown"
@@ -78,7 +81,10 @@ export const Rail = Html.component({
     RailKeyPressed: ($, { key }) => {
       const id = movedTo($.reads.outline, $.reads.rail.focused, key);
       if (id === null) return $;
-      const index = $.reads.outline.findIndex((entry) => entry.id === id);
+      const index = Option.getOrElse(
+        Arr.findFirstIndex($.reads.outline, (entry) => entry.id === id),
+        () => -1,
+      );
       return $.set($.model).run(
         RailKey.set({ ...$.reads.rail, focused: id }),
         FocusRailRow.make({ index }),

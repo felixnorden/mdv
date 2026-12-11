@@ -14,6 +14,7 @@ import {
   type DiagnosticsLevel,
   type WireBlock,
 } from "@mdv/core/protocol";
+import { Array as Arr } from "effect";
 import type { Html } from "effect/ui/html";
 import type * as View from "effect/ui/View";
 
@@ -28,7 +29,7 @@ import type { HastNode } from "../hast-tree.ts";
 
 /** The words inside one heading: the name its copy-link control announces. */
 const textOf = (node: HastNode): string =>
-  node.type === "text" ? node.value : (node.children ?? []).map(textOf).join("");
+  node.type === "text" ? node.value : Arr.join(Arr.map(node.children ?? [], textOf), "");
 
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 
@@ -96,7 +97,7 @@ export const blockView = <Msg>(
       .key(`${identity.id}:${identity.hash}:${identity.level}`)
       .attr("data-block-id", identity.id)
       .children(
-        ...(tree ?? []).flatMap((node) => nodeParts(h, node, decorate)),
+        ...Arr.flatMap(tree ?? [], (node) => nodeParts(h, node, decorate)),
         // The cluster follows the payload it copies, as today: one chip for a
         // code or table block, and the diagram's own fence name for its source.
         block.kind === "code" || block.kind === "table"

@@ -9,6 +9,7 @@
  * renders. The reading surface keeps the reconnect notice, the store's banner,
  * the block list, and the line-number attribute the sheet reads.
  */
+import { Array as Arr, Record as Rec, pipe } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -24,9 +25,11 @@ import { blocksView } from "./blocks.ts";
 const styleOf = (session: PreviewState["session"]): string | undefined => {
   const style = layoutStyleOf(session);
   if (style === undefined) return undefined;
-  return Object.entries(style)
-    .map(([name, value]) => `${name}: ${value};`)
-    .join(" ");
+  return pipe(
+    Rec.toEntries(style),
+    Arr.map(([name, value]) => `${name}: ${value};`),
+    Arr.join(" "),
+  );
 };
 
 export type ShellInput<Msg, R> = {

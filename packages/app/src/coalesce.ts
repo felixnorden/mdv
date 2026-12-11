@@ -1,4 +1,4 @@
-import { Effect, Queue, Ref, Result, Stream } from "effect";
+import { Effect, Number as Num, Queue, Ref, Result, Stream } from "effect";
 
 import type { SaveEvent, WatchError } from "./watch.ts";
 
@@ -33,7 +33,7 @@ export const coalesce = <R>(
       yield* events.pipe(
         Stream.runForEach(() =>
           Effect.gen(function* () {
-            yield* Ref.update(pending, (value) => value + 1);
+            yield* Ref.update(pending, Num.increment);
             yield* Queue.offer(wake, undefined);
           }),
         ),

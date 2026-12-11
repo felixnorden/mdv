@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Array as Arr, Option, Order, Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -31,7 +31,7 @@ describe("readBundle", () => {
       chunk({ fileName: "flowchart-c.js", imports: ["shared-b.js"] }),
     ]);
 
-    expect(report.initial.toSorted()).toEqual(["index-a.js", "shared-b.js"]);
+    expect(Arr.sort(report.initial, Order.String)).toEqual(["index-a.js", "shared-b.js"]);
   });
 });
 
@@ -43,13 +43,13 @@ describe("entry keys", () => {
       chunk({ fileName: "assets/effect-B-moB3E4.js", name: "effect", isEntry: true }),
     ]);
 
-    expect(report.entries.map((entry) => entry.key)).toEqual(["effect"]);
+    expect(Arr.map(report.entries, (entry) => entry.key)).toEqual(["effect"]);
   });
 
   it("falls back to the file name when a caller omits the name", () => {
     const report = readBundle([chunk({ fileName: "assets/index-a.js", isEntry: true })]);
 
-    expect(report.entries.map((entry) => entry.key)).toEqual(["index"]);
+    expect(Arr.map(report.entries, (entry) => entry.key)).toEqual(["index"]);
   });
 });
 
@@ -183,8 +183,10 @@ describe("closureMatches", () => {
     expect(closureMatches(report, REACT_MODULE)).toEqual([
       "index-a.js: node_modules/react/index.js",
     ]);
-    const page = report.entries.find((entry) => entry.entry === "effect-b.js");
-    expect(page?.modules.some((module) => REACT_MODULE.test(module))).toBe(false);
+    const page = Option.getOrUndefined(
+      Arr.findFirst(report.entries, (entry) => entry.entry === "effect-b.js"),
+    );
+    expect(Arr.some(page?.modules ?? [], (module) => REACT_MODULE.test(module))).toBe(false);
   });
 });
 
@@ -193,7 +195,7 @@ describe("perEntryVerdict", () => {
     const verdict = perEntryVerdict(twoEntries(["src/client/app.tsx"]), recorded);
 
     expect(verdict.ok).toBe(true);
-    expect(verdict.figures.map((figure) => figure.key)).toEqual(["index"]);
+    expect(Arr.map(verdict.figures, (figure) => figure.key)).toEqual(["index"]);
     expect(verdict.figures[0]?.limitKb).toBe(116.5);
   });
 

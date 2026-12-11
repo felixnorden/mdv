@@ -5,6 +5,7 @@
  * shapes the system draws, expressed as view builders. `design-system.test.ts`
  * walks these files, so a glyph off the stroke grid is a test failure.
  */
+import { Array as Arr } from "effect";
 import type { Html } from "effect/ui/html";
 
 /** The frame every glyph shares: one weight, one box, decorative. */
@@ -50,7 +51,7 @@ export const iconFrame = <Msg>(
     // is named by its own type rather than widened by a cast at the call.
     .attrs(frameOf(extra))
     .children(
-      ...shapes.map((shape) =>
+      ...Arr.map(shapes, (shape) =>
         shape.tag === "path"
           ? h.path.attr("d", shape.d)
           : shape.tag === "rect"
@@ -106,7 +107,7 @@ export const glyph = <Msg>(
 export const widthGlyph = <Msg>(h: Html.H<Msg>, lines: readonly [number, number, number]) =>
   iconFrame(
     h,
-    lines.map((width, index) => ({
+    Arr.map(lines, (width, index) => ({
       tag: "path",
       d: `M${String((24 - width) / 2)} ${String(6 + index * 6)}h${String(width)}`,
     })),

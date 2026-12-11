@@ -1,3 +1,4 @@
+import { Array as Arr, Record as Rec, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,12 +37,15 @@ type Palette = Readonly<Record<string, string>>;
 
 const themes = (): ReadonlyMap<string, Palette> => {
   const found = new Map<string, Palette>();
-  for (const block of palette.matchAll(THEME_BLOCK)) {
+  for (const block of Str.matchAll(palette, THEME_BLOCK)) {
     const source = block[1] ?? "";
     const name = NAME.exec(source)?.[1];
     if (name === undefined) throw new Error("a theme block has no name");
-    const tokens = Object.fromEntries(
-      [...source.matchAll(DECLARATION)].map((match) => [match[1] ?? "", match[2] ?? ""]),
+    const tokens = Rec.fromEntries(
+      Arr.map(
+        [...Str.matchAll(source, DECLARATION)],
+        (match) => [match[1] ?? "", match[2] ?? ""] as const,
+      ),
     );
     found.set(name, tokens);
   }

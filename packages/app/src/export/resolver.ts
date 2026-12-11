@@ -16,7 +16,16 @@ import {
   type ExportOptions,
   type ExportUserSheet,
 } from "@mdv/core/export";
-import { Clock, Effect, FileSystem, Option, Path, Schema } from "effect";
+import {
+  Array as Arr,
+  Clock,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schema,
+  String as Str,
+} from "effect";
 import type { Element, ElementContent, Properties } from "hast";
 import { toHtml } from "hast-util-to-html";
 
@@ -116,12 +125,12 @@ const IMAGE_MIME: Readonly<Record<string, string>> = {
 };
 
 const isRemoteSource = (source: string): boolean =>
-  source.startsWith("//") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/u.test(source);
+  Str.startsWith(source, "//") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/u.test(source);
 
 /** A refused remote image names its URL path, never the address. */
 export const remotePathOf = (source: string): string => {
   try {
-    return new URL(source.startsWith("//") ? `https:${source}` : source).pathname || source;
+    return new URL(Str.startsWith(source, "//") ? `https:${source}` : source).pathname || source;
   } catch {
     return source;
   }
@@ -205,13 +214,13 @@ const clientSheetPath = Effect.fnUntraced(function* (
     `client build is missing beside ${clientDir}; run bun run build`,
   );
   const link = /<link\b[^>]*>/giu;
-  for (const tag of html.matchAll(link)) {
+  for (const tag of Str.matchAll(html, link)) {
     if (!/\brel\s*=\s*"stylesheet"/iu.test(tag[0])) continue;
     const href = /\bhref\s*=\s*"([^"]+)"/iu.exec(tag[0]);
     if (href === null) continue;
     const address = href[1] ?? "";
-    if (isRemoteSource(address) || address.startsWith("data:")) continue;
-    return path.join(clientDir, address.replace(/^\/+/u, ""));
+    if (isRemoteSource(address) || Str.startsWith(address, "data:")) continue;
+    return path.join(clientDir, Str.replace(address, /^\/+/u, ""));
   }
   return yield* ResolveError.make({
     message: `client build in ${clientDir} names no stylesheet; run bun run build`,
@@ -233,13 +242,13 @@ const embedFonts = Effect.fnUntraced(function* (
   read: ReadFile,
   path: Path.Path,
 ): Effect.fn.Return<string> {
-  const blocks = [...css.matchAll(/@font-face\s*\{[^}]*\}/giu)];
+  const blocks = [...Str.matchAll(css, /@font-face\s*\{[^}]*\}/giu)];
   let output = "";
   let cursor = 0;
 
   for (const block of blocks) {
     const start = block.index ?? cursor;
-    output += css.slice(cursor, start);
+    output += Str.slice(css, cursor, start);
     cursor = start + block[0].length;
 
     const declaration = /\bsrc\s*:/iu.exec(block[0]);
@@ -259,9 +268,9 @@ const embedFonts = Effect.fnUntraced(function* (
       else if (character === ")") depth = Math.max(0, depth - 1);
       else if ((character === ";" || character === "}") && depth === 0) break;
     }
-    const value = block[0].slice(valueStart, valueEnd);
+    const value = Str.slice(block[0], valueStart, valueEnd);
     const replaceValue = (replacement: string): string =>
-      `${block[0].slice(0, valueStart)}${replacement}${block[0].slice(valueEnd)}`;
+      `${Str.slice(block[0], 0, valueStart)}${replacement}${Str.slice(block[0], valueEnd)}`;
 
     const first = /url\(\s*["']?([^"')]+)["']?\s*\)/iu.exec(value);
     if (first === null) {
@@ -273,20 +282,20 @@ const embedFonts = Effect.fnUntraced(function* (
     // Keep one source. A build that already inlined its first source keeps
     // that one; a readable file becomes data; a missing file drops the face.
     const oneSource = /url\(\s*["']?[^"')]+["']?\s*\)(?:\s*format\([^)]*\))?/iu.exec(value);
-    if (address.startsWith("data:")) {
+    if (Str.startsWith(address, "data:")) {
       output += replaceValue(oneSource?.[0] ?? "");
       continue;
     }
 
-    const file = address.startsWith("/")
+    const file = Str.startsWith(address, "/")
       ? absoluteRoot === null
         ? address
-        : path.join(absoluteRoot, address.replace(/^\/+/u, ""))
+        : path.join(absoluteRoot, Str.replace(address, /^\/+/u, ""))
       : path.resolve(baseDir, address);
     const bytes = yield* Effect.result(read(file));
     if (bytes._tag === "Failure") continue;
 
-    const extension = path.extname(file).toLowerCase();
+    const extension = Str.toLowerCase(path.extname(file));
     const mime = FONT_MIME[extension];
     if (mime === undefined) {
       output += block[0];
@@ -297,7 +306,7 @@ const embedFonts = Effect.fnUntraced(function* (
     );
   }
 
-  return output + css.slice(cursor);
+  return output + Str.slice(css, cursor);
 });
 
 const resolveImage = Effect.fnUntraced(function* (
@@ -332,7 +341,7 @@ const resolveImage = Effect.fnUntraced(function* (
     }
 
     const resolved = yield* Effect.result(resolveAsset(root, urlPath, prefix));
-    const attempted = context.path.resolve(root, urlPath.slice(prefix.length));
+    const attempted = context.path.resolve(root, Str.slice(urlPath, prefix.length));
 
     if (resolved._tag === "Failure") {
       return placeholderOf({
@@ -393,7 +402,7 @@ const resolveImage = Effect.fnUntraced(function* (
 
   const contentType =
     image.contentType ??
-    IMAGE_MIME[context.path.extname(new URL(source).pathname).toLowerCase()] ??
+    IMAGE_MIME[Str.toLowerCase(context.path.extname(new URL(source).pathname))] ??
     "application/octet-stream";
   return {
     ...node,
@@ -415,19 +424,22 @@ const rewriteLink = (node: Element, context: Context): Element => {
   const href = stringProperty(node.properties, "href");
   if (href === null) return node;
 
-  const root = href.startsWith("/local/")
+  const root = Str.startsWith(href, "/local/")
     ? context.input.roots.sourceRoot
-    : href.startsWith("/image-root/")
+    : Str.startsWith(href, "/image-root/")
       ? context.input.roots.imageRoot
       : null;
   if (root === null) return node;
 
-  const prefix = href.startsWith("/local/") ? "/local/" : "/image-root/";
-  const absolute = context.path.resolve(root, href.slice(prefix.length));
-  const address = context.path
-    .relative(context.path.dirname(context.input.destination), absolute)
-    .split(context.path.sep)
-    .join("/");
+  const prefix = Str.startsWith(href, "/local/") ? "/local/" : "/image-root/";
+  const absolute = context.path.resolve(root, Str.slice(href, prefix.length));
+  const address = Arr.join(
+    Str.split(
+      context.path.relative(context.path.dirname(context.input.destination), absolute),
+      context.path.sep,
+    ),
+    "/",
+  );
   return { ...node, properties: { ...node.properties, href: address } };
 };
 
@@ -467,7 +479,7 @@ const defaultFetch: FetchRemoteImage = (url) =>
   }).pipe(Effect.orElseSucceed(() => null));
 
 const revealReservedSource = (nodes: readonly ElementContent[]): readonly ElementContent[] =>
-  nodes.map((node) => {
+  Arr.map(nodes, (node) => {
     if (node.type !== "element") return node;
     if (node.tagName === "pre" && node.properties.hidden !== undefined) {
       const { hidden: _hidden, ...properties } = node.properties;

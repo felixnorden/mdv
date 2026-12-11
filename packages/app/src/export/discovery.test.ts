@@ -2,12 +2,15 @@
 // @effect-diagnostics unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Layer, Result } from "effect";
+import { Array as Arr, Effect, Layer, Option, Result, String as Str } from "effect";
 import { describe, expect } from "vitest";
 
 import { discover, engineRows } from "./discovery.ts";
 
 const layer = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+
+/** The index a comparison needs, or `-1` when the search text is absent. */
+const indexOrMinusOne = Option.getOrElse((): number => -1);
 
 const base = {
   platform: "darwin",
@@ -32,7 +35,8 @@ describe("engine discovery", () => {
 
   it.effect("orders the catalogue as the probe walks it", () =>
     Effect.gen(function* () {
-      const rows = (yield* engineRows(base)).map((row) => row.path);
+      const walked = yield* engineRows(base);
+      const rows = Arr.map(walked, (row) => row.path);
 
       expect(rows[0]).toBe("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
       expect(rows.at(-3)).toBe(
@@ -45,12 +49,13 @@ describe("engine discovery", () => {
 
   it.effect("keeps every existing row so an unprintable one can be skipped", () =>
     Effect.gen(function* () {
-      const all = (yield* engineRows(base)).map((row) => row.path);
+      const walked = yield* engineRows(base);
+      const all = Arr.map(walked, (row) => row.path);
       const result = yield* discover({ ...base, exists: () => true });
 
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
-        expect(result.success.map((row) => row.path)).toEqual(all);
+        expect(Arr.map(result.success, (row) => row.path)).toEqual(all);
       }
     }).pipe(Effect.provide(layer)),
   );
@@ -63,8 +68,8 @@ describe("engine discovery", () => {
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         for (const row of rows) expect(result.failure).toContain(row.path);
-        expect(result.failure.indexOf(rows[0].path)).toBeLessThan(
-          result.failure.indexOf(rows[1].path),
+        expect(indexOrMinusOne(Str.indexOf(result.failure, rows[0].path))).toBeLessThan(
+          indexOrMinusOne(Str.indexOf(result.failure, rows[1].path)),
         );
         expect(result.failure).toContain("(missing)");
         expect(result.failure).toContain("install a browser");

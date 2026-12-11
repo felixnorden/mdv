@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Array as Arr, Option, Order, pipe, Record as Rec, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { pageProvenanceOf } from "@mdv/core/theme";
@@ -24,12 +25,14 @@ const CATPPUCCIN_THEMES = [
 ] as const;
 
 /** "Declared block" versus "bundled preset" is the registry's provenance. */
-const DECLARED_THEMES = PAGE_THEMES.filter(
-  (theme) => pageProvenanceOf(theme.name) === "declared",
-).map((theme) => theme.name);
-const BUNDLED_PRESETS = PAGE_THEMES.filter(
-  (theme) => pageProvenanceOf(theme.name) === "preset",
-).map((theme) => theme.name);
+const DECLARED_THEMES = Arr.map(
+  Arr.filter(PAGE_THEMES, (theme) => pageProvenanceOf(theme.name) === "declared"),
+  (theme) => theme.name,
+);
+const BUNDLED_PRESETS = Arr.map(
+  Arr.filter(PAGE_THEMES, (theme) => pageProvenanceOf(theme.name) === "preset"),
+  (theme) => theme.name,
+);
 
 /** The published surface of each flavor, written beside its published hex. */
 const PUBLISHED_SURFACES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -110,43 +113,45 @@ type Theme = {
   readonly declarations: Record<string, string>;
 };
 
+const collapseSpace = Str.replace(/\s+/gu, " ");
+const stripQuotes = Str.replace(/^"|"$/gu, "");
+
 const optionsOf = (block: string): Record<string, string> =>
-  Object.fromEntries(
-    [...block.matchAll(OPTION_STATEMENT)].map((match) => [
+  Rec.fromEntries(
+    Arr.map([...Str.matchAll(block, OPTION_STATEMENT)], (match) => [
       match[1] ?? "",
-      (match[2] ?? "").replace(/\s+/gu, " ").trim().replace(/^"|"$/gu, ""),
+      pipe(match[2] ?? "", collapseSpace, Str.trim, stripQuotes),
     ]),
   );
 
 const declarationsOf = (block: string): Record<string, string> =>
-  Object.fromEntries(
-    [...block.matchAll(DECLARATION)].map((match) => [match[1] ?? "", match[2] ?? ""]),
+  Rec.fromEntries(
+    Arr.map([...Str.matchAll(block, DECLARATION)], (match) => [match[1] ?? "", match[2] ?? ""]),
   );
 
 const themes = (): readonly Theme[] =>
-  [...entryCss.matchAll(THEME_BLOCK)].map((match) => {
+  Arr.map([...Str.matchAll(entryCss, THEME_BLOCK)], (match) => {
     const block = match[1] ?? "";
     return { options: optionsOf(block), declarations: declarationsOf(block) };
   });
 
 const themeNamed = (name: string): Theme => {
-  const found = themes().find((theme) => theme.options["name"] === name);
+  const found = Option.getOrUndefined(
+    Arr.findFirst(themes(), (theme) => theme.options["name"] === name),
+  );
   if (found === undefined) throw new Error(`no theme block named ${name}`);
   return found;
 };
 
 const coloursOutside = (css: string): string =>
-  css
-    .replace(THEME_BLOCK, "")
-    .replace(/\/\*[\s\S]*?\*\//gu, "")
-    .trim();
+  pipe(css, Str.replace(THEME_BLOCK, ""), Str.replace(/\/\*[\s\S]*?\*\//gu, ""), Str.trim);
 
 const COLOUR_VALUE = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch?\(|\boklab\(/iu;
 
 describe("daisyui.css", () => {
   it("loads the framework before configuring the plugin", () => {
-    const framework = entryCss.indexOf('@import "tailwindcss"');
-    const plugin = entryCss.indexOf('@plugin "daisyui"');
+    const framework = Option.getOrElse(Str.indexOf(entryCss, '@import "tailwindcss"'), () => -1);
+    const plugin = Option.getOrElse(Str.indexOf(entryCss, '@plugin "daisyui"'), () => -1);
 
     expect(framework).toBeGreaterThanOrEqual(0);
     expect(plugin).toBeGreaterThan(framework);
@@ -155,19 +160,20 @@ describe("daisyui.css", () => {
   it("offers the four bundled presets and leaves every declared block to its own", () => {
     const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
     const list = optionsOf(block)["themes"] ?? "";
-    const names = list
-      .split(",")
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
+    const names = pipe(
+      Str.split(list, ","),
+      Arr.map((part) => Str.trim(part)),
+      Arr.filter((part) => part.length > 0),
+    );
 
     expect(names).toEqual([...BUNDLED_PRESETS]);
     for (const declared of DECLARED_THEMES) expect(names).not.toContain(declared);
   });
 
   it("declares six page blocks with every token and a declared scheme", () => {
-    const declared = themes().map((theme) => theme.options["name"]);
+    const declared = Arr.map(themes(), (theme) => theme.options["name"]);
 
-    expect(declared.toSorted()).toEqual([...DECLARED_THEMES].toSorted());
+    expect(Arr.sort(declared, Order.String)).toEqual(Arr.sort(DECLARED_THEMES, Order.String));
     expect(declared.length).toBe(6);
 
     for (const name of DECLARED_THEMES) {
@@ -189,10 +195,10 @@ describe("daisyui.css", () => {
   });
 
   it("keeps each Catppuccin block's published surface tokens", () => {
-    for (const [name, surfaces] of Object.entries(PUBLISHED_SURFACES)) {
+    for (const [name, surfaces] of Rec.toEntries(PUBLISHED_SURFACES)) {
       const theme = themeNamed(name);
 
-      for (const [token, value] of Object.entries(surfaces)) {
+      for (const [token, value] of Rec.toEntries(surfaces)) {
         expect(theme.declarations[token], `${name} ${token}`).toBe(value);
       }
     }
@@ -203,7 +209,7 @@ describe("daisyui.css", () => {
 
     expect(outside).not.toMatch(COLOUR_VALUE);
     // Outside the theme blocks only the framework import and the plugin remain.
-    expect(outside.replace(PLUGIN_BLOCK, "").trim()).toBe('@import "tailwindcss";');
+    expect(pipe(outside, Str.replace(PLUGIN_BLOCK, ""), Str.trim)).toBe('@import "tailwindcss";');
 
     for (const theme of themes()) {
       for (const token of COLOUR_TOKENS) {
@@ -214,22 +220,31 @@ describe("daisyui.css", () => {
 
   it("excludes the pinned modules", () => {
     const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
-    const excluded = (optionsOf(block)["exclude"] ?? "")
-      .split(",")
-      .map((part) => part.trim())
-      .toSorted();
+    const excluded = Arr.sort(
+      pipe(
+        Str.split(optionsOf(block)["exclude"] ?? "", ","),
+        Arr.map((part) => Str.trim(part)),
+      ),
+      Order.String,
+    );
 
     expect(excluded).toEqual(
-      ["checkbox", "radio", "rootscrollgutter", "rootscrolllock", "scrollbar"].toSorted(),
+      Arr.sort(
+        ["checkbox", "radio", "rootscrollgutter", "rootscrolllock", "scrollbar"],
+        Order.String,
+      ),
     );
   });
 });
 
 describe("the page entry", () => {
   it("imports the app stylesheet after the framework entry and after KaTeX", () => {
-    const entry = entrySource.indexOf('"./daisyui.css"');
-    const katex = entrySource.indexOf('"katex/dist/katex.min.css"');
-    const app = entrySource.indexOf('"./styles.css"');
+    const entry = Option.getOrElse(Str.indexOf(entrySource, '"./daisyui.css"'), () => -1);
+    const katex = Option.getOrElse(
+      Str.indexOf(entrySource, '"katex/dist/katex.min.css"'),
+      () => -1,
+    );
+    const app = Option.getOrElse(Str.indexOf(entrySource, '"./styles.css"'), () => -1);
 
     expect(entry).toBeGreaterThanOrEqual(0);
     expect(app).toBeGreaterThan(entry);

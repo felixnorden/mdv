@@ -10,6 +10,7 @@
  * heading and no issue keeps the previous value object: a region reading it is
  * not re-rendered for a change it cannot paint.
  */
+import { Array as Arr } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 import { Atom } from "effect/reactivity";
 
@@ -97,7 +98,8 @@ export const sessionAtom = Atom.make((get) => get(documentAtom).session).pipe(At
 
 const sameLines = (left: DiagnosticsView["lines"], right: DiagnosticsView["lines"]): boolean =>
   left.length === right.length &&
-  left.every(
+  Arr.every(
+    left,
     (line, index) => line.reason === right[index]?.reason && line.count === right[index]?.count,
   );
 
@@ -106,7 +108,8 @@ const sameIdentityLines = (
   right: DiagnosticsView["identityLines"],
 ): boolean =>
   left.length === right.length &&
-  left.every(
+  Arr.every(
+    left,
     (line, index) =>
       line.raw === right[index]?.raw &&
       line.kind === right[index]?.kind &&
@@ -118,11 +121,12 @@ const sameDocumentLines = (
   right: DiagnosticsView["documentLines"],
 ): boolean =>
   left.length === right.length &&
-  left.every(
+  Arr.every(
+    left,
     (line, index) =>
       line.reason === right[index]?.reason &&
       line.known.length === (right[index]?.known.length ?? -1) &&
-      line.known.every((name, at) => name === right[index]?.known[at]),
+      Arr.every(line.known, (name, at) => name === right[index]?.known[at]),
   );
 
 /** One issue view moves only when a count, a line or a known name moves. */
@@ -146,7 +150,8 @@ export const issuesAtom = Atom.make((get) => {
 const sameOutline = (left: readonly OutlineEntry[], right: readonly OutlineEntry[]): boolean =>
   left === right ||
   (left.length === right.length &&
-    left.every(
+    Arr.every(
+      left,
       (entry, index) =>
         entry.id === right[index]?.id &&
         entry.text === right[index]?.text &&

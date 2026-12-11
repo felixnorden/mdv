@@ -1,3 +1,4 @@
+import { Array as Arr, String as Str } from "effect";
 import { fromHtml } from "hast-util-from-html";
 import { sanitize } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
@@ -172,8 +173,9 @@ const dropRemoteReferences = (node: unknown): void => {
  */
 export const sanitizeSvg = (markup: string): string | null => {
   const root = fromHtml(markup, { fragment: true });
-  const nodes = root.children.filter(
-    (child) => !(child.type === "text" && child.value.trim() === ""),
+  const nodes = Arr.filter(
+    root.children,
+    (child) => !(child.type === "text" && Str.trim(child.value) === ""),
   );
   if (nodes.length !== 1) return null;
   const only = nodes[0];

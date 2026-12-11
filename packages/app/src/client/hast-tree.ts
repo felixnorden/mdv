@@ -3,6 +3,8 @@
  * guard for the `unknown` `hast` field. The ported arm imports this module, so
  * it must not pull React into its closure.
  */
+import { Array as Arr } from "effect";
+
 export type HastText = {
   readonly type: "text";
   readonly value: string;
@@ -27,9 +29,9 @@ const isNode = (value: unknown): value is HastNode => {
   if (value.type !== "element") return false;
   if (typeof value.tagName !== "string") return false;
   if (value.children === undefined) return true;
-  return Array.isArray(value.children) && value.children.every(isNode);
+  return Arr.isArray(value.children) && Arr.every(value.children, isNode);
 };
 
 /** The one runtime guard for the `unknown` `hast` field. */
 export const readTree = (value: unknown): HastChildren | null =>
-  Array.isArray(value) && value.every(isNode) ? value : null;
+  Arr.isArray(value) && Arr.every(value, isNode) ? value : null;

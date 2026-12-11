@@ -3,7 +3,7 @@
  * ported arm imports these functions and no React module.
  */
 import { BlockIdSchema, type BlockId } from "@mdv/core/model";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
 export type ScrollAnchor = { readonly blockId: BlockId; readonly offset: number };
 
@@ -37,6 +37,8 @@ export const restoreDelta = (
 };
 
 const BLOCK_SELECTOR = "[data-block-id]";
+/** A `data-block-id` the page did not brand is skipped, not thrown over. */
+const blockIdOf = Schema.decodeOption(BlockIdSchema);
 
 export const offsetsOf = (container: HTMLElement): Map<BlockId, number> => {
   const offsets = new Map<BlockId, number>();
@@ -44,7 +46,9 @@ export const offsetsOf = (container: HTMLElement): Map<BlockId, number> => {
   for (const element of container.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)) {
     const blockId = element.dataset.blockId;
     if (blockId === undefined) continue;
-    offsets.set(Schema.decodeSync(BlockIdSchema)(blockId), element.getBoundingClientRect().top);
+    const id = blockIdOf(blockId);
+    if (Option.isNone(id)) continue;
+    offsets.set(id.value, element.getBoundingClientRect().top);
   }
 
   return offsets;

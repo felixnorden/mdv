@@ -1,3 +1,4 @@
+import { Array as Arr, Record as Rec, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { bootView } from "./boot.ts";
@@ -8,7 +9,7 @@ import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./theme-defaults.ts";
 import { COLOR_MODE_KEY, PAGE_THEME_DARK_KEY, PAGE_THEME_LIGHT_KEY } from "./page-theme.ts";
 
 const fakeStorage = (values: Record<string, string> = {}) => {
-  const data = new Map(Object.entries(values));
+  const data = new Map(Rec.toEntries(values));
   const writes: Array<readonly [string, string]> = [];
 
   const storage = {
@@ -42,8 +43,8 @@ const recordingRoot = () => {
   };
 };
 
-const darkSystem = (query: string) => ({ matches: query.includes("dark") });
-const lightSystem = (query: string) => ({ matches: !query.includes("dark") });
+const darkSystem = (query: string) => ({ matches: Str.includes(query, "dark") });
+const lightSystem = (query: string) => ({ matches: !Str.includes(query, "dark") });
 
 describe("bootView", () => {
   it("resolves and applies the validated view before the root renders", () => {
@@ -172,7 +173,9 @@ describe("bootView", () => {
     expect(booted.slots.dark).toBe("dracula");
     expect(booted.view.pageTheme).toBe("dracula");
     expect(calls[0]).toEqual(["data-theme", "dracula"]);
-    expect(calls.filter(([name]) => name === "data-theme")).toEqual([["data-theme", "dracula"]]);
+    expect(Arr.filter(calls, ([name]) => name === "data-theme")).toEqual([
+      ["data-theme", "dracula"],
+    ]);
     expect(booted.display.dark.id).toBe("catppuccin-mocha");
   });
 });

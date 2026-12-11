@@ -1,4 +1,5 @@
 import { EXPORT_STAGES, type ExportStage } from "@mdv/core/editor-protocol";
+import { Number as Num } from "effect";
 
 export type { ExportStage };
 
@@ -34,7 +35,9 @@ export const fractionFor = (stage: ExportStage): number => {
 
 /** Linear on source bytes, clamped at both ends, plus one remote allowance. */
 export const deadlineMsFor = (bytes: number, fetchedRemote: boolean): number => {
-  const ratio = Math.min(1, Math.max(0, (bytes - SMALL_BYTES) / (LARGE_BYTES - SMALL_BYTES)));
+  const ratio = Num.clamp({ minimum: 0, maximum: 1 })(
+    (bytes - SMALL_BYTES) / (LARGE_BYTES - SMALL_BYTES),
+  );
   const base = DEADLINE_SMALL_MS + (DEADLINE_LARGE_MS - DEADLINE_SMALL_MS) * ratio;
   return Math.round(base + (fetchedRemote ? REMOTE_ALLOWANCE_MS : 0));
 };

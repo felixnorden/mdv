@@ -1,9 +1,10 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Option, Path } from "effect";
+import { Effect, Option, Path, String as Str } from "effect";
 import * as FileSystem from "effect/FileSystem";
 
 /** A compiled Bun binary serves the client from the directory beside it. */
-export const isCompiled = (importMetaUrl: string): boolean => importMetaUrl.includes("/$bunfs/");
+export const isCompiled = (importMetaUrl: string): boolean =>
+  Str.includes(importMetaUrl, "/$bunfs/");
 
 export const resolveClientDir = Effect.fnUntraced(function* (deps: {
   readonly exists: (path: string) => Effect.Effect<boolean>;

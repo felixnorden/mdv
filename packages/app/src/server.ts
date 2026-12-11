@@ -2,7 +2,20 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics runEffectInsideEffect:off
 import { type CursorMessage, type ServerMessage, type SessionMessage } from "@mdv/core/protocol";
-import { Effect, Exit, Fiber, Layer, Option, Path, Result, Scope, Stream } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Path,
+  Result,
+  Scope,
+  Stream,
+  String as Str,
+  pipe,
+} from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpServer from "effect/http/HttpServer";
@@ -35,7 +48,7 @@ export const resolveStaticPath = Effect.fnUntraced(function* (
   urlPath: string,
 ): Effect.fn.Return<string | null, never, Path.Path> {
   const path = yield* Path.Path;
-  const withoutQuery = urlPath.split("?")[0]?.split("#")[0] ?? "/";
+  const withoutQuery = Str.split(Str.split(urlPath, "?")[0], "#")[0];
 
   const attempted = yield* Effect.option(
     Effect.try({ try: () => decodeURIComponent(withoutQuery), catch: () => null }),
@@ -43,21 +56,25 @@ export const resolveStaticPath = Effect.fnUntraced(function* (
   if (Option.isNone(attempted) || attempted.value === null) return null;
   const decoded = attempted.value;
 
-  const segments = decoded.replaceAll("\\", "/").split("/");
-  if (segments.some((segment) => segment === "..")) return null;
+  const segments: readonly string[] = pipe(decoded, Str.replaceAll("\\", "/"), Str.split("/"));
+  const hasParent = Arr.some(segments, (segment) => segment === "..");
+  if (hasParent) return null;
 
-  const relative = segments.filter((segment) => segment !== "" && segment !== ".").join("/");
+  const relative = Arr.join(
+    Arr.filter(segments, (segment) => segment !== "" && segment !== "."),
+    "/",
+  );
   const resolvedRoot = path.resolve(root);
   const resolved = path.resolve(resolvedRoot, relative === "" ? "index.html" : relative);
 
-  if (resolved !== resolvedRoot && !resolved.startsWith(`${resolvedRoot}${path.sep}`)) {
+  if (resolved !== resolvedRoot && !Str.startsWith(resolved, `${resolvedRoot}${path.sep}`)) {
     return null;
   }
   return resolved;
 });
 
 /** The raw request path, before the URL parser folds `..` or decodes `%2e`. */
-const rawPathOf = (url: string): string => url.split("?")[0] ?? "/";
+const rawPathOf = (url: string): string => Str.split(url, "?")[0];
 
 export type ServerOptions = {
   readonly clientDir: string;
@@ -164,7 +181,7 @@ const serveStylesheet = Effect.fnUntraced(function* (
   const bytes = yield* fs.readFile(file.path).pipe(Effect.orElseSucceed(() => null));
   if (bytes === null) return notFound();
   const address = yield* stylesheetAddress(slot, bytes);
-  if (address.slice(`/stylesheet/${slot}/`.length) !== hash) {
+  if (Str.slice(address, `/stylesheet/${slot}/`.length) !== hash) {
     return notFound();
   }
 
@@ -232,12 +249,12 @@ export const startServer = Effect.fnUntraced(function* (
       const slot = stylesheet[1] === "code" ? "code" : "markdown";
       return yield* serveStylesheet(options.stylesheets, slot, stylesheet[2] ?? "");
     }
-    if (rawPath.startsWith("/local/")) {
+    if (Str.startsWith(rawPath, "/local/")) {
       const localRoot = yield* options.currentLocalRoot ?? Effect.succeed(options.localRoot);
       if (localRoot === null) return notFound();
       return yield* serveFromRoot(localRoot, rawPath, "/local/");
     }
-    if (rawPath.startsWith("/image-root/")) {
+    if (Str.startsWith(rawPath, "/image-root/")) {
       if (options.imageRoot === null) return notFound();
       return yield* serveFromRoot(options.imageRoot, rawPath, "/image-root/");
     }

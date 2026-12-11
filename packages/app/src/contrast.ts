@@ -1,3 +1,5 @@
+import { Array as Arr, Number as Num, String as Str, pipe } from "effect";
+
 export type Rgb = { readonly r: number; readonly g: number; readonly b: number };
 
 const HEX_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/iu;
@@ -7,7 +9,8 @@ const OKLCH_PATTERN =
 const OKLAB_PATTERN =
   /^oklab\(\s*([\d.]+)(%?)\s+(-?[\d.]+)\s+(-?[\d.]+)\s*(?:\/\s*[\d.]+%?\s*)?\)$/iu;
 
-const clampChannel = (value: number): number => Math.min(255, Math.max(0, Math.round(value)));
+const clampChannel = (value: number): number =>
+  Num.clamp({ minimum: 0, maximum: 255 })(Math.round(value));
 
 /** Linear sRGB → 8-bit gamma-encoded channels. */
 const encodeChannel = (value: number): number => {
@@ -45,24 +48,26 @@ const lightnessOf = (value: string, percent: string): number =>
 const toRgb = (value: string): Rgb | null => {
   const hex = HEX_PATTERN.exec(value);
   if (hex !== null) {
-    const digits = value.slice(1);
+    const digits = Str.slice(value, 1);
     const expanded =
       digits.length === 3
-        ? digits
-            .split("")
-            .map((digit) => `${digit}${digit}`)
-            .join("")
+        ? pipe(
+            digits,
+            Str.split(""),
+            Arr.map((digit) => `${digit}${digit}`),
+            Arr.join(""),
+          )
         : digits;
     return {
-      r: Number.parseInt(expanded.slice(0, 2), 16),
-      g: Number.parseInt(expanded.slice(2, 4), 16),
-      b: Number.parseInt(expanded.slice(4, 6), 16),
+      r: Number.parseInt(Str.slice(expanded, 0, 2), 16),
+      g: Number.parseInt(Str.slice(expanded, 2, 4), 16),
+      b: Number.parseInt(Str.slice(expanded, 4, 6), 16),
     };
   }
 
   const rgb = RGB_PATTERN.exec(value);
   if (rgb !== null) {
-    const [r, g, b] = [rgb[1], rgb[2], rgb[3]].map((part) => Number(part ?? ""));
+    const [r, g, b] = Arr.map([rgb[1], rgb[2], rgb[3]], (part) => Number(part ?? ""));
     if (r === undefined || g === undefined || b === undefined) return null;
     return { r, g, b };
   }
@@ -86,7 +91,7 @@ const toRgb = (value: string): Rgb | null => {
 };
 
 /** `#abc`, `#aabbcc`, `rgb(1 2 3)`, `oklch(62% 0.19 259.81)`, `oklab(0.5 0 0)`; null otherwise. */
-export const parseColor = (value: string): Rgb | null => toRgb(value.trim());
+export const parseColor = (value: string): Rgb | null => toRgb(Str.trim(value));
 
 const channelLuminance = (value: number): number => {
   const channel = value / 255;
@@ -141,7 +146,7 @@ export const mixOklab = (left: string, leftPercent: number, right: string): stri
   const weight = leftPercent / 100;
   const a = toOklab(first);
   const b = toOklab(second);
-  const mixed = a.map((value, index) => value * weight + (b[index] ?? 0) * (1 - weight));
+  const mixed = Arr.map(a, (value, index) => value * weight + (b[index] ?? 0) * (1 - weight));
   const rgb = oklabToRgb(mixed[0] ?? 0, mixed[1] ?? 0, mixed[2] ?? 0);
   return `rgb(${rgb.r} ${rgb.g} ${rgb.b})`;
 };

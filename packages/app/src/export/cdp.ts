@@ -1,7 +1,20 @@
 // @effect-diagnostics globalJsonInEffect:off
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Deferred, Effect, Exit, FileSystem, Path, Queue, Result, Schema, Scope } from "effect";
+import {
+  Deferred,
+  Effect,
+  Exit,
+  FileSystem,
+  Number as Num,
+  Option,
+  Path,
+  Queue,
+  Result,
+  Schema,
+  Scope,
+  String as Str,
+} from "effect";
 
 export class CdpError extends Schema.TaggedError<CdpError, { readonly brand: unique symbol }>()(
   "CdpError",
@@ -34,10 +47,11 @@ export const readActivePort = Effect.fnUntraced(function* (
   const text = yield* fileSystem
     .readFileString(path.join(profileDir, "DevToolsActivePort"))
     .pipe(Effect.orElseSucceed(() => ""));
-  const [portLine, browserPath] = text.split("\n");
-  const port = Number.parseInt(portLine ?? "", 10);
-  if (!Number.isInteger(port) || port <= 0 || (browserPath ?? "").trim() === "") return null;
-  return { port, browserPath: browserPath.trim() };
+  const [portLine, browserPath = ""] = Str.split(text, "\n");
+  // `Num.parse` reads the whole line, so `4131abc` is absent, not `4131`.
+  const port = Num.parse(portLine);
+  if (Option.isNone(port) || port.value <= 0 || Str.trim(browserPath) === "") return null;
+  return { port: port.value, browserPath: Str.trim(browserPath) };
 });
 
 export const endpointOf = (active: ActivePort): string =>

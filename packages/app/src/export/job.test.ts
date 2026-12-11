@@ -7,7 +7,17 @@ import {
   type ExportProgressMessage,
 } from "@mdv/core/editor-protocol";
 import { NodeFileSystem, NodeHttpServer, NodePath } from "@effect/platform-node";
-import { Deferred, Effect, Fiber, Layer, Ref, Result } from "effect";
+import {
+  Array as Arr,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  Order,
+  Ref,
+  Result,
+  String as Str,
+} from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { describe, expect } from "vitest";
 
@@ -22,7 +32,7 @@ const requestOf = (destination: string, format: "pdf" | "html" = "html"): Export
   _tag: "export",
   editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
   path: "/tmp/a.md",
-  text: "x".repeat(1024),
+  text: Str.repeat("x", 1024),
   destination,
   format,
   options: [],
@@ -131,15 +141,15 @@ describe("export job", () => {
       );
 
       expect(result.outcome).toBe("written");
-      expect(h.reports.map((item) => item.stage)).toEqual([
+      expect(Arr.map(h.reports, (item) => item.stage)).toEqual([
         "discover",
         "launch",
         "build",
         "write",
         "teardown",
       ]);
-      const fractions = h.reports.map((item) => item.fraction);
-      expect(fractions).toEqual([...fractions].toSorted((left, right) => left - right));
+      const fractions = Arr.map(h.reports, (item) => item.fraction);
+      expect(fractions).toEqual(Arr.sort(fractions, Order.Number));
     }),
   );
 
@@ -158,7 +168,7 @@ describe("export job", () => {
 
       yield* runJob(h.deps, requestOf("/tmp/a.html"), reportInto(h.reports), Effect.never);
 
-      const buildReports = h.reports.filter((item) => item.stage === "build");
+      const buildReports = Arr.filter(h.reports, (item) => item.stage === "build");
       expect(buildReports.length).toBeGreaterThan(0);
       expect(buildReports.length).toBeLessThanOrEqual(7);
     }),

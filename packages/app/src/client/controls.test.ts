@@ -6,7 +6,7 @@
  * inline style. The host renders the real `h`, so this proves what the browser
  * will show rather than what a double recorded.
  */
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Record as Rec, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -71,7 +71,7 @@ type Facts = {
 /** A node's attributes, with the framework's optionality flattened for a test. */
 const attrsOf = (node: TestHost.TestNode): Record<string, string> =>
   node._tag === "Element"
-    ? Object.fromEntries(Object.entries(node.attrs).filter(([, value]) => value !== undefined))
+    ? Rec.fromEntries(Arr.filter(Rec.toEntries(node.attrs), ([, value]) => value !== undefined))
     : {};
 
 const factsOf = (count: number) =>

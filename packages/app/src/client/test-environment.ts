@@ -3,6 +3,8 @@
  * a media query that answers one way, so a test can prove what the page reads
  * and what it writes without a browser.
  */
+import { Record as Rec } from "effect";
+
 import type { Environment } from "./environment.ts";
 
 export type MemoryStorage = Storage & {
@@ -10,7 +12,7 @@ export type MemoryStorage = Storage & {
 };
 
 export const memoryStorage = (initial: Readonly<Record<string, string>> = {}): MemoryStorage => {
-  const items = new Map(Object.entries(initial));
+  const items = new Map(Rec.toEntries(initial));
   const writes: Array<readonly [string, string | null]> = [];
   return {
     writes,

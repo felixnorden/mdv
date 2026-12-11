@@ -1,3 +1,4 @@
+import { Array as Arr, Record as Rec, String as Str } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installScrollableBlocks } from "./content-actions.ts";
@@ -55,10 +56,10 @@ class FakeElement {
   }
 
   matches(selector: string): boolean {
-    return selector
-      .split(",")
-      .map((part) => part.trim())
-      .some((part) => this.matchesOne(part));
+    return Arr.some(
+      Arr.map(Str.split(selector, ","), (part) => Str.trim(part)),
+      (part) => this.matchesOne(part),
+    );
   }
 
   closest(selector: string): FakeElement | null {
@@ -100,7 +101,7 @@ class MutationObserverStub {
 
 const element = (tagName: string, attributes: Record<string, string> = {}): FakeElement => {
   const node = new FakeElement(tagName);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  for (const [name, value] of Rec.toEntries(attributes)) node.setAttribute(name, value);
   return node;
 };
 
@@ -135,7 +136,7 @@ const install = (): FakeElement => {
 };
 
 const attributesOf = (node: FakeElement): Record<string, string> =>
-  Object.fromEntries(node.attributes);
+  Rec.fromEntries(node.attributes);
 
 describe("scrollable blocks", () => {
   it("names each kind it marks", () => {

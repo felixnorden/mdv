@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Schema, String as Str } from "effect";
 import { describe, expect } from "vitest";
 
 import { createLogSink, logFilePath } from "./log-sink.ts";
@@ -21,7 +21,10 @@ const recorder = () => {
         calls.push({ path, text });
       }),
     get text(): string {
-      return calls.map((call) => call.text).join("");
+      return Arr.join(
+        Arr.map(calls, (call) => call.text),
+        "",
+      );
     },
   };
 };
@@ -43,12 +46,18 @@ describe("createLogSink", () => {
 
       expect(sink.calls).toHaveLength(2);
       expect(
-        sink.calls.every(
+        Arr.every(
+          sink.calls,
           (call) => call.path === logFilePath({ directory: "/cache/markdown-viewer", pid: 4242 }),
         ),
       ).toBe(true);
-      expect(sink.calls[0]?.path.endsWith("4242.log")).toBe(true);
-      expect(sink.calls.map((call) => call.text).join("")).toBe("first\nsecond\n");
+      expect(Str.endsWith(sink.calls[0]?.path ?? "", "4242.log")).toBe(true);
+      expect(
+        Arr.join(
+          Arr.map(sink.calls, (call) => call.text),
+          "",
+        ),
+      ).toBe("first\nsecond\n");
     }),
   );
 
@@ -68,9 +77,9 @@ describe("createLogSink", () => {
       yield* log.write("c");
 
       expect(sink.text).toBe("a\nb\nlog truncated\n");
-      expect(sink.text.endsWith("log truncated\n")).toBe(true);
+      expect(Str.endsWith(sink.text, "log truncated\n")).toBe(true);
       expect(sink.text).not.toContain("c\n");
-      expect(sink.calls.every((call) => call.path === "/tmp/explicit.log")).toBe(true);
+      expect(Arr.every(sink.calls, (call) => call.path === "/tmp/explicit.log")).toBe(true);
     }),
   );
 
@@ -86,12 +95,12 @@ describe("createLogSink", () => {
       });
 
       for (let index = 0; index < 20; index += 1) {
-        yield* log.write(`line-${index}-${"x".repeat(10)}`);
+        yield* log.write(`line-${index}-${Str.repeat("x", 10)}`);
       }
 
       expect(sink.text.length).toBeLessThanOrEqual(64);
       expect(sink.calls.at(-1)?.text).toBe("log truncated\n");
-      expect(sink.calls.every((call) => call.path === "/tmp/explicit.log")).toBe(true);
+      expect(Arr.every(sink.calls, (call) => call.path === "/tmp/explicit.log")).toBe(true);
     }),
   );
 

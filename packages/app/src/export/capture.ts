@@ -1,7 +1,7 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
 import { EXPORT_FAILURE_ATTRIBUTE, EXPORT_STATUS_ATTRIBUTE } from "@mdv/core/export";
-import { Clock, Duration, Effect, FileSystem, Path, Ref, Schema } from "effect";
+import { Clock, Duration, Effect, FileSystem, Path, Ref, Schema, String as Str } from "effect";
 
 import {
   connectCdp,
@@ -113,11 +113,12 @@ const readinessExpression = `document.documentElement.getAttribute("${EXPORT_STA
 const failureExpression = `(document.querySelector("[${EXPORT_FAILURE_ATTRIBUTE}]") || { getAttribute: () => "" }).getAttribute("${EXPORT_FAILURE_ATTRIBUTE}")`;
 
 const printParams = (input: CaptureInput): Record<string, unknown> => {
+  const escapedPageName = Str.replaceAll(Str.replaceAll(input.pageName, "&", "&amp;"), "<", "&lt;");
   const templates =
     input.header || input.footer
       ? {
           displayHeaderFooter: true,
-          headerTemplate: `<div style="font-size:10px;width:100%;text-align:center;">${input.pageName.replace(/[<&]/gu, (character) => (character === "<" ? "&lt;" : "&amp;"))}</div>`,
+          headerTemplate: `<div style="font-size:10px;width:100%;text-align:center;">${escapedPageName}</div>`,
           footerTemplate: '<div style="font-size:10px;width:100%;text-align:center;"></div>',
         }
       : { displayHeaderFooter: false };

@@ -2,7 +2,7 @@
 // @effect-diagnostics unstableApiUsage:off
 import { layer } from "@effect/vitest";
 import { Renderer, RenderError, type DocumentModel } from "@mdv/core";
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, Option, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import { fileURLToPath } from "node:url";
@@ -67,7 +67,7 @@ const longDocument: DocumentModel = {
       kind: "paragraph",
       range: { startLine: 2, endLine: 2 },
       hash: "dddddddddddddddd",
-      hast: [{ type: "text", value: "x".repeat(100) }],
+      hast: [{ type: "text", value: Str.repeat("x", 100) }],
     },
   ],
 };
@@ -109,7 +109,9 @@ layer(okLayer)("runRender", (tests) => {
       expect(lines[1]).toBe("optionsHash: 0123456789abcdef");
       expect(lines[2]).toBe("blocks: 2");
 
-      const headingRow = lines.find((line) => line.includes("heading"));
+      const headingRow = Option.getOrUndefined(
+        Arr.findFirst(lines, (line) => Str.includes(line, "heading")),
+      );
       expect(headingRow).toContain("5-5");
       expect(headingRow).toContain("bbbbbbbbbbbbbbbb");
 
@@ -211,11 +213,15 @@ layer(longLayer)("runRender with long block HTML", (tests) => {
         readFile: () => Effect.succeed("source"),
       });
 
-      const short = lines.find((line) => line.includes("cccccccccccccccc"));
-      const long = lines.find((line) => line.includes("dddddddddddddddd"));
+      const short = Option.getOrUndefined(
+        Arr.findFirst(lines, (line) => Str.includes(line, "cccccccccccccccc")),
+      );
+      const long = Option.getOrUndefined(
+        Arr.findFirst(lines, (line) => Str.includes(line, "dddddddddddddddd")),
+      );
       expect(short).toContain('"short"');
       expect(short).not.toContain("…");
-      expect(long).toContain(`"${"x".repeat(60)}…"`);
+      expect(long).toContain(`"${Str.repeat("x", 60)}…"`);
     }),
   );
 });
@@ -234,7 +240,7 @@ layer(okLayer)("runRender with a real file", (tests) => {
       expect(lines[0]).toBe("title: Kitchen Sink");
       expect(lines[1]).toBe("optionsHash: 0123456789abcdef");
       expect(lines[2]).toBe("blocks: 2");
-      expect(lines.some((line) => line.includes("heading"))).toBe(true);
+      expect(Arr.some(lines, (line) => Str.includes(line, "heading"))).toBe(true);
     }).pipe(Effect.provide(testPlatform)),
   );
 

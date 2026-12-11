@@ -5,7 +5,7 @@
  * imported dynamically only, so no renderer byte reaches the entry chunk.
  */
 import type { DiagramPayload, WireBlock } from "@mdv/core/protocol";
-import { Result } from "effect";
+import { Array as Arr, Result, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,8 +39,8 @@ const block = (id: string, hash: string, diagram?: DiagramPayload): WireBlock =>
 
 const documentOf = (...blocks: readonly WireBlock[]): PreviewState => ({
   ...emptyPreviewState,
-  order: blocks.map((entry) => entry.id),
-  blocks: new Map(blocks.map((entry) => [entry.id, entry])),
+  order: Arr.map(blocks, (entry) => entry.id),
+  blocks: new Map(Arr.map(blocks, (entry) => [entry.id, entry])),
 });
 
 const node = (): HTMLElement => ({}) as unknown as HTMLElement;
@@ -119,7 +119,7 @@ describe("diagramRegions", () => {
       block("d", "h4", payload({ family: "gantt" })),
     );
 
-    expect(diagramRegions(document).map((region) => region.id)).toEqual(["a", "d"]);
+    expect(Arr.map(diagramRegions(document), (region) => region.id)).toEqual(["a", "d"]);
   });
 });
 
@@ -148,7 +148,7 @@ describe("the draw", () => {
     await watch.settle([regionOf("a", "h1")]);
     await watch.settle([regionOf("a", "h2")]);
 
-    expect(recorded.installed.map((entry) => entry.state)).toEqual([
+    expect(Arr.map(recorded.installed, (entry) => entry.state)).toEqual([
       { _tag: "drawn", generation: "h1" },
       { _tag: "drawn", generation: "h2" },
     ]);
@@ -227,7 +227,8 @@ describe("the draw", () => {
 describe("the lazy imports", () => {
   it("reaches the renderer and the sanitiser only through dynamic imports", () => {
     const source = readFileSync(path.join(here, "diagram-watch.ts"), "utf8");
-    const statics = [...source.matchAll(/^import\s(?!type\b)[\s\S]*?from\s+"([^"]+)";/gmu)].map(
+    const statics = Arr.map(
+      [...Str.matchAll(source, /^import\s(?!type\b)[\s\S]*?from\s+"([^"]+)";/gmu)],
       (match) => match[1] ?? "",
     );
 

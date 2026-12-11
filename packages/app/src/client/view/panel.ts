@@ -16,6 +16,7 @@
  * The markup is generic over the message: a region passes its own message type
  * and one `on` function, so this module names no page-wide union.
  */
+import { Array as Arr } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -93,11 +94,11 @@ export const appearanceGroup = <Msg>(
   mounts: PanelMounts<Msg>,
 ) => {
   const mode = model.view.colorMode;
-  const pageOptions = pageThemesFor(mode).map((theme) => ({
+  const pageOptions = Arr.map(pageThemesFor(mode), (theme) => ({
     value: theme.name,
     label: theme.label,
   }));
-  const codeOptions = optionsForMode(mode).map((option) => ({
+  const codeOptions = Arr.map(optionsForMode(mode), (option) => ({
     value: option.id,
     label: option.label,
   }));
@@ -124,7 +125,7 @@ export const appearanceGroup = <Msg>(
         open: open === name,
         active: model.menu.active,
         count: options.length,
-        values: options.map((option) => option.value),
+        values: Arr.map(options, (option) => option.value),
         trigger: menuTriggerSelector(name),
       }),
     });
@@ -152,7 +153,7 @@ export const readingGroup = <Msg>(
         label: "Reading width",
         value: model.view.width,
         data: { "data-preset-axis": "width" },
-        options: WIDTH_PRESETS.map((preset) => ({
+        options: Arr.map(WIDTH_PRESETS, (preset) => ({
           value: preset,
           label: WIDTH_LABELS[preset],
           content: widthGlyph(h, WIDTH_GLYPHS[preset]),
@@ -163,7 +164,7 @@ export const readingGroup = <Msg>(
         label: "Font scale",
         value: model.view.scale,
         data: { "data-preset-axis": "scale" },
-        options: SCALE_PRESETS.map((preset) => ({
+        options: Arr.map(SCALE_PRESETS, (preset) => ({
           value: preset,
           label: SCALE_LABELS[preset],
           content: h.span.attr("class", scaleGlyph(preset)).children(SCALE_GLYPHS[preset]),
@@ -198,15 +199,15 @@ export const panelView = <Msg>(
 
 /** The issues card's lines, in today's order and words, from one derivation. */
 const issueLines = <Msg>(h: Html.H<Msg>, view: DiagnosticsView) => [
-  ...view.documentLines.map((line) =>
+  ...Arr.map(view.documentLines, (line) =>
     h.p.attr("class", "mdv-issues__line").children(`${reasonPhrase(line.reason, line.known)}.`),
   ),
-  ...view.lines.map((line) =>
+  ...Arr.map(view.lines, (line) =>
     h.p
       .attr("class", "mdv-issues__line")
       .children(`${reasonPhrase(line.reason)} (${String(line.count)})`),
   ),
-  ...view.identityLines.map((line) =>
+  ...Arr.map(view.identityLines, (line) =>
     h.p
       .attr("class", "mdv-issues__line")
       .children(`${line.raw} (${line.kind}): ${reasonPhrase(line.reason)}.`),

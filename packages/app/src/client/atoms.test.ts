@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Array as Arr, Option, String as Str } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vitest";
 
@@ -30,13 +31,13 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const blockOf = (id: string, tagName: string, text: string): WireBlock => ({
   id: id as BlockId,
   hash: `hash-${id}`,
-  kind: tagName.startsWith("h") ? "heading" : "paragraph",
+  kind: Str.startsWith(tagName, "h") ? "heading" : "paragraph",
   range: { startLine: 1, endLine: 1 },
   hast: [
     {
       type: "element",
       tagName,
-      properties: id.startsWith("h") ? { id } : {},
+      properties: Str.startsWith(id, "h") ? { id } : {},
       children: [{ type: "text", value: text }],
     },
   ],
@@ -108,8 +109,8 @@ const sourcesUnder = (dir: string): readonly { readonly file: string; readonly t
       sources.push(...sourcesUnder(full));
       continue;
     }
-    if (!entry.name.endsWith(".ts") && !entry.name.endsWith(".tsx")) continue;
-    if (entry.name.endsWith(".test.ts") || entry.name.endsWith(".test.tsx")) continue;
+    if (!Str.endsWith(entry.name, ".ts") && !Str.endsWith(entry.name, ".tsx")) continue;
+    if (Str.endsWith(entry.name, ".test.ts") || Str.endsWith(entry.name, ".test.tsx")) continue;
     sources.push({ file: full, text: readFileSync(full, "utf8") });
   }
   return sources;
@@ -118,12 +119,18 @@ const sourcesUnder = (dir: string): readonly { readonly file: string; readonly t
 describe("the atom graph's writers", () => {
   it("names one mutation function per atom and keeps every writer used", () => {
     const atoms = readFileSync(path.join(here, "atoms.ts"), "utf8");
-    const writers = [...atoms.matchAll(/export const (write[A-Za-z]+)/gu)].map((match) => match[1]);
+    const writers = Arr.map(
+      [...Str.matchAll(atoms, /export const (write[A-Za-z]+)/gu)],
+      (match) => match[1],
+    );
     expect(writers.length).toBeGreaterThan(0);
 
-    const sources = sourcesUnder(here).filter(({ file }) => path.basename(file) !== "atoms.ts");
+    const sources = Arr.filter(
+      sourcesUnder(here),
+      ({ file }) => path.basename(file) !== "atoms.ts",
+    );
     for (const writer of writers) {
-      const used = sources.some(({ text }) => new RegExp(`\\b${writer}\\b`, "u").test(text));
+      const used = Arr.some(sources, ({ text }) => new RegExp(`\\b${writer}\\b`, "u").test(text));
       expect(used, `${writer} has no caller`).toBe(true);
     }
   });
@@ -221,6 +228,6 @@ describe("the atom graph", () => {
     expect(source).toContain('import { applyServerMessage, type PreviewState } from "./store.ts"');
     // One fold: the edge defines no reducer of its own.
     expect(source).not.toMatch(/const applyServerMessage/u);
-    expect(source.match(/applyServerMessage\(/gu)).toHaveLength(1);
+    expect(Option.getOrUndefined(Str.match(source, /applyServerMessage\(/gu))).toHaveLength(1);
   });
 });

@@ -1,3 +1,4 @@
+import { Array as Arr, Order, Record as Rec, String as Str } from "effect";
 import { runInNewContext } from "node:vm";
 
 import { describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ type SnippetOptions = {
 
 /** Execute the snippet in a bare context: no runner globals, only the browser's. */
 const runSnippet = (options: SnippetOptions = {}): Map<string, string> => {
-  const data = new Map(Object.entries(options.values ?? {}));
+  const data = new Map(Rec.toEntries(options.values ?? {}));
   const attributes = new Map<string, string>();
 
   runInNewContext(prePaintScript, {
@@ -27,7 +28,7 @@ const runSnippet = (options: SnippetOptions = {}): Map<string, string> => {
         },
       },
       matchMedia: (query: string) => ({
-        matches: options.prefersDark === true && query.includes("dark"),
+        matches: options.prefersDark === true && Str.includes(query, "dark"),
       }),
     },
     document: {
@@ -54,7 +55,7 @@ describe("prePaintScript", () => {
       },
     });
 
-    expect(Object.fromEntries(attributes)).toEqual({
+    expect(Rec.fromEntries(attributes)).toEqual({
       "data-theme": "dracula",
       "data-color-mode": "dark",
       "data-width": "wide",
@@ -73,7 +74,7 @@ describe("prePaintScript", () => {
       },
     });
 
-    expect(Object.fromEntries(attributes)).toEqual({
+    expect(Rec.fromEntries(attributes)).toEqual({
       "data-theme": "mdv-light",
       "data-color-mode": "light",
       "data-width": "normal",
@@ -89,7 +90,7 @@ describe("prePaintScript", () => {
   it("leaves the page on the defaults when storage throws", () => {
     const attributes = runSnippet({ throws: true });
 
-    expect(Object.fromEntries(attributes)).toEqual({
+    expect(Rec.fromEntries(attributes)).toEqual({
       "data-theme": "mdv-light",
       "data-color-mode": "light",
       "data-width": "normal",
@@ -104,11 +105,20 @@ describe("prePaintScript", () => {
     const baked = JSON.parse(literal) as Record<string, readonly string[]>;
 
     expect(baked).toEqual({
-      light: PAGE_THEMES.filter((theme) => theme.scheme === "light").map((theme) => theme.name),
-      dark: PAGE_THEMES.filter((theme) => theme.scheme === "dark").map((theme) => theme.name),
+      light: Arr.map(
+        Arr.filter(PAGE_THEMES, (theme) => theme.scheme === "light"),
+        (theme) => theme.name,
+      ),
+      dark: Arr.map(
+        Arr.filter(PAGE_THEMES, (theme) => theme.scheme === "dark"),
+        (theme) => theme.name,
+      ),
     });
-    expect(Object.values(baked).flat().toSorted()).toEqual(
-      PAGE_THEMES.map((theme) => theme.name).toSorted(),
+    expect(Arr.sort(Rec.values(baked).flat(), Order.String)).toEqual(
+      Arr.sort(
+        Arr.map(PAGE_THEMES, (theme) => theme.name),
+        Order.String,
+      ),
     );
   });
 

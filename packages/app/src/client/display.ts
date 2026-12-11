@@ -1,3 +1,5 @@
+import { Array as Arr, Option } from "effect";
+
 import {
   codeSlotOf,
   resolveAppearanceSlot,
@@ -24,11 +26,11 @@ export type Display = {
 
 /** Every offered theme of one mode: the one filter a selector and a read share. */
 export const optionsForMode = (mode: ThemeSlot): readonly ThemeOption[] =>
-  THEME_OPTIONS.filter((option) => option.type === mode);
+  Arr.filter(THEME_OPTIONS, (option) => option.type === mode);
 
 const defaultFor = (mode: ThemeSlot): ThemeOption => {
   const id = mode === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME;
-  const option = THEME_OPTIONS.find((entry) => entry.id === id);
+  const option = Option.getOrUndefined(Arr.findFirst(THEME_OPTIONS, (entry) => entry.id === id));
   if (option === undefined) throw new Error(`default ${mode} theme is not offered: ${id}`);
   return option;
 };
@@ -53,7 +55,10 @@ export const readDisplay = (deps: {
       deps.configured === undefined
         ? resolveStoredSlot(codeSlotOf(slot), deps.storage)
         : resolveAppearanceSlot(codeSlotOf(slot), deps.configured[slot], deps.storage);
-    return optionsForMode(slot).find((option) => option.id === id) ?? defaultFor(slot);
+    return Option.getOrElse(
+      Arr.findFirst(optionsForMode(slot), (option) => option.id === id),
+      () => defaultFor(slot),
+    );
   };
 
   return {
@@ -83,7 +88,9 @@ export const withTheme = (
   id: string,
   deps: { readonly storage: Storage; readonly configured: string | null },
 ): Display => {
-  const option = optionsForMode(slot).find((entry) => entry.id === id);
+  const option = Option.getOrUndefined(
+    Arr.findFirst(optionsForMode(slot), (entry) => entry.id === id),
+  );
   if (option === undefined) return display;
   if (!writeAppearanceSlot(codeSlotOf(slot), option.id, deps.configured, deps.storage)) {
     return display;

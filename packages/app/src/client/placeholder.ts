@@ -1,3 +1,5 @@
+import { Array as Arr, pipe, Record as Rec } from "effect";
+
 /** The core shape, re-expressed for the DOM; checked against placeholder-cases.json. */
 export type PlaceholderDescription = {
   readonly tagName: "span";
@@ -9,10 +11,12 @@ export type PlaceholderSize = { readonly width?: string; readonly height?: strin
 
 /** Core's rule, repeated: a bare number becomes pixels, anything else verbatim. */
 const boxDeclarations = (size: PlaceholderSize): string =>
-  Object.entries({ width: size.width, height: size.height })
-    .filter(([, value]) => value !== undefined && value !== "")
-    .map(([name, value]) => `${name}:${/^\d+$/u.test(value ?? "") ? `${value}px` : value}`)
-    .join(";");
+  pipe(
+    Rec.toEntries({ width: size.width, height: size.height }),
+    Arr.filter(([, value]) => value !== undefined && value !== ""),
+    Arr.map(([name, value]) => `${name}:${/^\d+$/u.test(value ?? "") ? `${value}px` : value}`),
+    Arr.join(";"),
+  );
 
 export const placeholderFor = (
   source: string,
@@ -57,7 +61,7 @@ export type PlaceholderFactory = (description: PlaceholderDescription) => Elemen
 
 const createElement = (description: PlaceholderDescription): Element => {
   const element = document.createElement(description.tagName);
-  for (const [name, value] of Object.entries(description.attributes)) {
+  for (const [name, value] of Rec.toEntries(description.attributes)) {
     element.setAttribute(name, value);
   }
   element.textContent = description.text;

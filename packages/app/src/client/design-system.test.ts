@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 const clientDir = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = path.resolve(clientDir, "../../../..");
@@ -34,12 +35,13 @@ type Context = {
 
 /** Keep newlines so a violation still points at the source line. */
 const stripComments = (css: string): string =>
-  css.replace(/\/\*[\s\S]*?\*\//gu, (comment) => comment.replace(/[^\n]/gu, " "));
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string -- the replacer receives each comment's body; Str.replace takes a string replacement
+  css.replace(/\/\*[\s\S]*?\*\//gu, (comment) => Str.replace(comment, /[^\n]/gu, " "));
 
 const mediaOf = (prelude: string, inherited: string): string => {
   if (!/^@media/iu.test(prelude)) return inherited;
-  if (prelude.includes("no-preference")) return "no-preference";
-  if (prelude.includes("reduce")) return "reduce";
+  if (Str.includes(prelude, "no-preference")) return "no-preference";
+  if (Str.includes(prelude, "reduce")) return "reduce";
   return inherited;
 };
 
@@ -65,16 +67,16 @@ const declarations = (css: string): readonly Declaration[] => {
   };
 
   const flush = (): void => {
-    const text = buffer.trim();
+    const text = Str.trim(buffer);
     buffer = "";
     if (text === "") return;
-    const colon = text.indexOf(":");
+    const colon = Option.getOrElse(Str.indexOf(text, ":"), () => -1);
     if (colon <= 0) return;
     const rule = ruleAt();
     if (rule === null) return;
     found.push({
-      property: text.slice(0, colon).trim().toLowerCase(),
-      value: text.slice(colon + 1).trim(),
+      property: Str.toLowerCase(Str.trim(Str.slice(text, 0, colon))),
+      value: Str.trim(Str.slice(text, colon + 1)),
       selector: rule.prelude,
       media: rule.media,
       line: bufferLine,
@@ -87,15 +89,15 @@ const declarations = (css: string): readonly Declaration[] => {
       buffer += char;
       continue;
     }
-    if (buffer.trim() === "" && char.trim() !== "") bufferLine = line;
+    if (Str.trim(buffer) === "" && Str.trim(char) !== "") bufferLine = line;
     if (char === "{") {
-      const prelude = buffer.trim().replace(/\s+/gu, " ");
+      const prelude = Str.replace(Str.trim(buffer), /\s+/gu, " ");
       buffer = "";
       const parent = stack[stack.length - 1];
       stack.push({
         prelude,
         media: mediaOf(prelude, parent?.media ?? "none"),
-        rule: !prelude.startsWith("@"),
+        rule: !Str.startsWith(prelude, "@"),
       });
       continue;
     }
@@ -122,7 +124,7 @@ const violationsOf = (
   declarationsToCheck: readonly Declaration[],
   offenders: (declaration: Declaration) => string | null,
 ): readonly string[] =>
-  declarationsToCheck.flatMap((declaration) => {
+  Arr.flatMap(declarationsToCheck, (declaration) => {
     const reason = offenders(declaration);
     return reason === null ? [] : [`${where(declaration)} — ${reason}`];
   });
@@ -132,8 +134,10 @@ const SPACING = /^(?:margin|padding|inset|gap)(?:-(?:block|inline))?(?:-(?:start
 const spacingOffender = (declaration: Declaration): string | null => {
   if (!SPACING.test(declaration.property)) return null;
   if (/\d(?:\.\d+)?rem/u.test(declaration.value)) return "raw rem, use var(--space-*)";
-  const px = [...declaration.value.matchAll(/([\d.]+)px/gu)].map((match) => Number(match[1]));
-  const large = px.find((size) => size > 2);
+  const px = Arr.map([...Str.matchAll(declaration.value, /([\d.]+)px/gu)], (match) =>
+    Number(match[1]),
+  );
+  const large = Option.getOrUndefined(Arr.findFirst(px, (size) => size > 2));
   if (large !== undefined) return `${String(large)}px, use var(--space-*)`;
   if (/\d(?:\.\d+)?pt/u.test(declaration.value)) return "pt, use var(--space-*)";
   return null;
@@ -143,7 +147,7 @@ const typeOffender = (declaration: Declaration): string | null => {
   if (declaration.property !== "font-size") return null;
   const { value } = declaration;
   const allowed =
-    value.includes("var(--text-") ||
+    Str.includes(value, "var(--text-") ||
     value === "inherit" ||
     value === "0" ||
     /^-?[\d.]+(?:em|%)$/u.test(value);
@@ -151,22 +155,24 @@ const typeOffender = (declaration: Declaration): string | null => {
 };
 
 const radiusOffender = (declaration: Declaration): string | null => {
-  if (!declaration.property.startsWith("border-radius")) return null;
+  if (!Str.startsWith(declaration.property, "border-radius")) return null;
   const { value } = declaration;
   const allowed =
-    value === "0" || value === "inherit" || value === "50%" || value.includes("var(--radius");
+    value === "0" || value === "inherit" || value === "50%" || Str.includes(value, "var(--radius");
   return allowed ? null : "outside the radius scale, use var(--radius*)";
 };
 
 const reduceOff = new Set(
-  all
-    .filter(
+  Arr.map(
+    Arr.filter(
+      all,
       (declaration) =>
         declaration.media === "reduce" &&
         (declaration.property === "transition" || declaration.property === "animation") &&
         declaration.value === "none",
-    )
-    .map((declaration) => declaration.selector),
+    ),
+    (declaration) => declaration.selector,
+  ),
 );
 
 const motionOffender = (declaration: Declaration): string | null => {
@@ -174,7 +180,8 @@ const motionOffender = (declaration: Declaration): string | null => {
   const { value, media, selector } = declaration;
   if (/\ball\b/u.test(value)) return "animate named properties, never all";
   if (value === "none") return media === "reduce" ? null : "none outside the reduce block";
-  if (!value.includes("var(--dur-")) return "duration outside the motion scale, use var(--dur-*)";
+  if (!Str.includes(value, "var(--dur-"))
+    return "duration outside the motion scale, use var(--dur-*)";
   if (media === "no-preference") return null;
   return reduceOff.has(selector) ? null : "no reduced-motion fallback for this selector";
 };
@@ -185,10 +192,10 @@ const motionOffender = (declaration: Declaration): string | null => {
  */
 const pageSources = (): readonly string[] => {
   const walk = (dir: string): readonly string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    Arr.flatMap(readdirSync(dir, { withFileTypes: true }), (entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) return walk(full);
-      return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [full] : [];
+      return Str.endsWith(entry.name, ".ts") && !Str.endsWith(entry.name, ".test.ts") ? [full] : [];
     });
   return walk(clientDir);
 };
@@ -202,19 +209,24 @@ const DAISY_COMPONENT =
  * view's `attr("class", …)`, whose markup is built rather than written as JSX.
  */
 const classStrings = (source: string): readonly string[] => [
-  ...[...source.matchAll(/className="([^"]*)"/gu)].map((match) => match[1] ?? ""),
-  ...[...source.matchAll(/className=\{`([^`]*)`\}/gu)].map((match) => match[1] ?? ""),
-  ...[...source.matchAll(/attr\(\s*"class"\s*,\s*"([^"]*)"\s*\)/gu)].map((match) => match[1] ?? ""),
+  ...Arr.map([...Str.matchAll(source, /className="([^"]*)"/gu)], (match) => match[1] ?? ""),
+  ...Arr.map([...Str.matchAll(source, /className=\{`([^`]*)`\}/gu)], (match) => match[1] ?? ""),
+  ...Arr.map(
+    [...Str.matchAll(source, /attr\(\s*"class"\s*,\s*"([^"]*)"\s*\)/gu)],
+    (match) => match[1] ?? "",
+  ),
 ];
 
 const daisyViolations = (files: readonly string[]): readonly string[] =>
-  files.flatMap((file) => {
+  Arr.flatMap(files, (file) => {
     const source = readFileSync(file, "utf8");
-    return classStrings(source).flatMap((value) =>
-      value
-        .split(/\s+/u)
-        .filter((token) => DAISY_COMPONENT.test(token))
-        .map((token) => `${path.relative(repoRoot, file)}: className "${token}"`),
+    return Arr.flatMap(classStrings(source), (value) =>
+      pipe(
+        value,
+        Str.split(/\s+/u),
+        Arr.filter((token) => DAISY_COMPONENT.test(token)),
+        Arr.map((token) => `${path.relative(repoRoot, file)}: className "${token}"`),
+      ),
     );
   });
 
@@ -224,15 +236,23 @@ const daisyViolations = (files: readonly string[]): readonly string[] =>
  * the system's glyphs and the ported arm's are held to the same grid.
  */
 const glyphViolations = (files: readonly string[]): readonly string[] =>
-  files.flatMap((file) => {
+  Arr.flatMap(files, (file) => {
     const source = readFileSync(file, "utf8");
     const name = path.relative(repoRoot, file);
-    const boxes = [...source.matchAll(/<svg\b[^>]*>/gu)]
-      .filter((tag) => !tag[0].includes('viewBox="0 0 24 24"'))
-      .map(() => `${name}: <svg> without viewBox="0 0 24 24"`);
-    const fills = [...source.matchAll(/\bfill="([^"]*)"/gu)]
-      .filter((match) => match[1] !== "none")
-      .map((match) => `${name}: fill="${match[1] ?? ""}"`);
+    const boxes = pipe(
+      source,
+      Str.matchAll(/<svg\b[^>]*>/gu),
+      Arr.fromIterable,
+      Arr.filter((tag) => !Str.includes(tag[0], 'viewBox="0 0 24 24"')),
+      Arr.map(() => `${name}: <svg> without viewBox="0 0 24 24"`),
+    );
+    const fills = pipe(
+      source,
+      Str.matchAll(/\bfill="([^"]*)"/gu),
+      Arr.fromIterable,
+      Arr.filter((match) => match[1] !== "none"),
+      Arr.map((match) => `${name}: fill="${match[1] ?? ""}"`),
+    );
     return [...boxes, ...fills];
   });
 
@@ -254,11 +274,12 @@ describe("the design system's source rules", () => {
     // page. The inspector, the rail, and the open dropdown sit beside or over
     // part of it, so each carries a hairline and no shadow; a glow is drift.
     const card = /^\.mdv-(?:inspector|toc|dropdown__popup|tooltip)$/u;
-    const lifted = all.filter(
+    const lifted = Arr.filter(
+      all,
       (declaration) => declaration.property === "box-shadow" && card.test(declaration.selector),
     );
 
-    expect(lifted.map(where)).toEqual([]);
+    expect(Arr.map(lifted, where)).toEqual([]);
   });
 
   it("makes every motion opt-in or explicitly off when motion is reduced", () => {
@@ -282,7 +303,10 @@ describe("the design system's source rules", () => {
     expect(icons).toContain('viewBox: "0 0 24 24"');
     expect(icons).toContain('fill: "none"');
 
-    const files = pageSources().filter((file) => !file.includes(`${path.sep}diagram${path.sep}`));
+    const files = Arr.filter(
+      pageSources(),
+      (file) => !Str.includes(file, `${path.sep}diagram${path.sep}`),
+    );
     expect(files.length).toBeGreaterThan(3);
     expect(glyphViolations(files)).toEqual([]);
   });
@@ -330,60 +354,80 @@ describe("the design system's source rules", () => {
   });
 
   it("paints one focus ring from the focus token", () => {
-    const rings = all.filter(
+    const rings = Arr.filter(
+      all,
       (declaration) =>
-        declaration.property.startsWith("outline") &&
-        declaration.value.includes("var(--focus-ring)"),
+        Str.startsWith(declaration.property, "outline") &&
+        Str.includes(declaration.value, "var(--focus-ring)"),
     );
     expect(rings.length).toBeGreaterThan(0);
-    expect(rings.some((declaration) => declaration.selector.includes(":focus-visible"))).toBe(true);
+    expect(
+      Arr.some(rings, (declaration) => Str.includes(declaration.selector, ":focus-visible")),
+    ).toBe(true);
   });
 
   it("sets code in the mono stack at a relative size", () => {
     const declarationsOf = (selector: string) =>
-      all.filter((declaration) => declaration.selector === selector);
+      Arr.filter(all, (declaration) => declaration.selector === selector);
     const fence = declarationsOf(".preview-body pre");
     const code = declarationsOf(".preview-body pre code");
     const inline = declarationsOf(".preview-body code:not(pre code)");
 
     expect(
-      fence.some((d) => d.property === "padding" && d.value === "var(--space-3) var(--space-4)"),
+      Arr.some(
+        fence,
+        (d) => d.property === "padding" && d.value === "var(--space-3) var(--space-4)",
+      ),
     ).toBe(true);
     expect(
-      fence.some((d) => d.property === "border-radius" && d.value.includes("var(--radius)")),
+      Arr.some(
+        fence,
+        (d) => d.property === "border-radius" && Str.includes(d.value, "var(--radius)"),
+      ),
     ).toBe(true);
     expect(
-      code.some((d) => d.property === "font-family" && d.value.includes("var(--font-mono)")),
+      Arr.some(
+        code,
+        (d) => d.property === "font-family" && Str.includes(d.value, "var(--font-mono)"),
+      ),
     ).toBe(true);
-    expect(code.some((d) => d.property === "font-size" && /^[\d.]+em$/u.test(d.value))).toBe(true);
-    expect(code.some((d) => d.property === "line-height" && d.value === "1.5")).toBe(true);
+    expect(Arr.some(code, (d) => d.property === "font-size" && /^[\d.]+em$/u.test(d.value))).toBe(
+      true,
+    );
+    expect(Arr.some(code, (d) => d.property === "line-height" && d.value === "1.5")).toBe(true);
     expect(
-      inline.some((d) => d.property === "border-radius" && d.value.includes("var(--radius-sm)")),
+      Arr.some(
+        inline,
+        (d) => d.property === "border-radius" && Str.includes(d.value, "var(--radius-sm)"),
+      ),
     ).toBe(true);
   });
 
   it("hides the skip link by paint, never by position", () => {
-    const link = all.filter((declaration) => declaration.selector === ".mdv-skip-link");
-    const focused = all.filter(
+    const link = Arr.filter(all, (declaration) => declaration.selector === ".mdv-skip-link");
+    const focused = Arr.filter(
+      all,
       (declaration) => declaration.selector === ".mdv-skip-link:focus-visible",
     );
 
     // A scroll bounce reveals anything parked above the sticky bar, so the box
     // must paint nothing at all, not merely sit out of sight.
-    expect(link.some((d) => d.property === "opacity" && d.value === "0")).toBe(true);
+    expect(Arr.some(link, (d) => d.property === "opacity" && d.value === "0")).toBe(true);
     expect(
-      link.some((d) => d.property === "clip-path" && d.value === "inset(50%)"),
+      Arr.some(link, (d) => d.property === "clip-path" && d.value === "inset(50%)"),
       "the clipped box is the second guard on the same paint",
     ).toBe(true);
     expect(
-      focused.some((d) => d.property === "opacity" && d.value === "1"),
+      Arr.some(focused, (d) => d.property === "opacity" && d.value === "1"),
       "the focused link must paint its 44px target and its ring",
     ).toBe(true);
-    expect(focused.some((d) => d.property === "clip-path" && d.value === "none")).toBe(true);
+    expect(Arr.some(focused, (d) => d.property === "clip-path" && d.value === "none")).toBe(true);
   });
 
   it("keeps the hit target at 44px", () => {
-    const target = all.find((declaration) => declaration.property === "--hit-target");
+    const target = Option.getOrUndefined(
+      Arr.findFirst(all, (declaration) => declaration.property === "--hit-target"),
+    );
     expect(target?.value).toBeDefined();
     const rem = Number.parseFloat(target?.value ?? "0");
     expect(rem * 16).toBeGreaterThanOrEqual(44);

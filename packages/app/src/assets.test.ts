@@ -1,7 +1,7 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Layer } from "effect";
+import { Effect, Layer, String as Str } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import { NodePath } from "@effect/platform-node";
@@ -210,7 +210,8 @@ describe("resolveAsset with a route prefix", () => {
 
     expect(result.ok).toBe(true);
     expect(result.ok ? result.path : "").toContain("a.png");
-    expect(result.ok ? result.path.startsWith(realpathSync(root)) : false).toBe(true);
+    const insideRoot = Str.startsWith(realpathSync(root));
+    expect(result.ok ? insideRoot(result.path) : false).toBe(true);
   });
 
   it("refuses a parent segment inside a root reference", async () => {
