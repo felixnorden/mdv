@@ -242,9 +242,9 @@ when that index is missing or older than any client source, then copies the
 result to `bin/client/`. A stale bundle is therefore never installed; touch a
 client file to force a rebuild.
 
-`install.sh` is the plugin-manager install hook. Each adapter has a thin
-`install.sh` wrapper that runs the package-level script, so a plugin manager can
-use `./install.sh` from the adapter root.
+`install.sh` at the repository root is the plugin-manager install hook. The Vim
+adapter carries a thin wrapper that runs it with `MDV_INSTALL_DIR` set to its own
+`bin/`, so a plugin manager can use `./install.sh` from either adapter root.
 
 1. **Download first.** It fetches the `.sha256` from the releases of
    `felixnorden/mdv` (latest, or `MDV_VERSION`). When the checksum matches
@@ -269,9 +269,9 @@ use `./install.sh` from the adapter root.
 | `MDV_REPO`              | Change the `owner/name` the default URL is built from                                    |
 | `MDV_BUILD_FROM_SOURCE` | `1` skips the download, so a developer's tree is never shadowed by the last release      |
 
-A machine that already has a binary sets `g:markdown_viewer_server` (or
-`MDV_SERVER`) and skips this hook entirely. For a read-only plugin directory,
-set `MDV_INSTALL_DIR` and point the same variable at the installed binary.
+A machine that already has a binary sets `g:markdown_viewer_server` and skips
+this hook entirely. For a read-only plugin directory, set `MDV_INSTALL_DIR` and
+point `g:markdown_viewer_server` at the installed binary.
 
 ## Releases
 

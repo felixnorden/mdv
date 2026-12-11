@@ -5,28 +5,28 @@ and tests, and it has no framework or runtime dependency.
 
 ```txt
 src/
-├─ model.ts             # BlockId, BlockKind, LineRange schemas
-├─ render/
-│  ├─ options.ts        # render options and the canonical options hash
-│  ├─ front-matter.ts   # YAML front matter and the aligned body
-│  ├─ blocks.ts         # markdown-it tokens to top-level block skeletons
-│  ├─ math.ts           # KaTeX options, renderer, and the math plugin
-│  ├─ toc.ts            # TOC markers, heading text, and the nav builder
-│  ├─ footnotes.ts      # footnote token predicates and the section range
-│  ├─ image-size.ts     # `=WxH` grammar and the image inline rule
-│  ├─ plugins.d.ts      # the one local declaration for markdown-it-deflist
-│  ├─ raw-html.ts       # two sanitize policies, one per fragment origin
-│  ├─ highlight.ts      # Shiki dual-theme CodeHighlighting service
-│  ├─ hash.ts           # block hash over the shipped subtree
-│  ├─ renderer.ts       # the Renderer service and RenderError
-│  ├─ document.ts       # Block and DocumentModel
-│  └─ to-html.ts        # one serializer for the inspect command
-├─ session/
-│  ├─ block-diff.ts     # greedy hash match and the position zip
-│  └─ document-session.ts  # ids, seq, snapshot and patch decisions
-├─ protocol.ts          # protocol v1, codecs, and the golden-frame surface
-└─ index.ts             # the package's public surface
+├─ model.ts              # BlockId, BlockKind, LineRange schemas
+├─ protocol.ts           # protocol v1, codecs, and the golden-frame surface
+├─ editor-protocol.ts    # the editor wire: versions, members, and schemas
+├─ editor-frame.ts       # frame encoding shared by both adapters
+├─ page-rpc.ts           # the page wire's RPC route
+├─ protocol-baseline.ts  # the baseline spellings the protocol still accepts
+├─ log-directory.ts      # the log path rule
+├─ config/               # one key declaration, validation, and render options
+├─ render/               # Markdown to Block and DocumentModel
+├─ session/              # block diff, cursor, and the document session
+├─ mention/              # mention profiles, collection, and resolution
+├─ diagram/              # diagram families, classification, and translation
+├─ export/               # the export document, options, and print surface
+├─ theme/                # the theme registry
+└─ index.ts              # the package's public surface
 ```
+
+`package.json` publishes more than the barrel, so a consumer loads only what it
+needs: `@mdv/core/model`, `protocol`, `page-rpc`, `editor-protocol`,
+`editor-frame`, `export`, `config`, `theme`, `log-directory`, and
+`diagram/translate`. The page imports `@mdv/core/protocol` so it ships schema and
+types rather than the renderer.
 
 ## What belongs here
 

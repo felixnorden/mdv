@@ -25,5 +25,6 @@ those live in `@mdv/core`.
   trying Vite.
 - `bun run build:server` is the editor artifact build. It writes the gitignored
   `bin/` and its own CI step; do not commit either artifact.
-- Colours live in `src/client/styles.css` as variables. Components use the
-  variables; they never contain a colour literal.
+- Colours live in `src/client/daisyui.css` as CSS variables. `src/client/styles.css`
+  holds sizes and aliases only. Components use the variables; they never contain a
+  colour literal.

@@ -7,9 +7,11 @@ Neovim adapter moved to the repository root, which is the installable plugin.
 
 - This package may depend on `@mdv/core` and catalogued entries only.
 - The codec comparison (`src/check-codec.ts`) imports the package render
-  (`src/render-codecs.ts`) and reads the committed bytes. The package never
-  writes generator output; `scripts/generate-editor-frames.ts` is the only
-  writer.
+  (`src/render-codecs.ts`) and reads the committed bytes. The package writes no
+  generator output; two root scripts write it. `scripts/generate-editor-frames.ts`
+  writes the golden frames and the two codecs. `scripts/generate-config-tables.ts`
+  writes the three configuration tables: the Neovim copy at the repository
+  root, the Neovim mirror in this package, and the Vim table.
 - No shell. No document text reaches a command line.
 
 ## Install and artifacts
@@ -27,8 +29,8 @@ Neovim adapter moved to the repository root, which is the installable plugin.
 - `packages/editor/src/install-sh.test.ts` pins every install path: a good
   download, a mismatched checksum, no download with a warm checkout, a fresh
   clone, `MDV_BUILD_FROM_SOURCE=1`, no curl, and no way out at all. A machine
-  with an existing binary sets `vim.g.markdown_viewer_server` (or `MDV_SERVER`)
-  and never runs the hook.
+  with an existing binary sets `vim.g.markdown_viewer_server` and never runs the
+  hook.
 - `.github/workflows/release.yml` publishes the five artifacts on a `v*` tag.
   `MDV_TARGET=bun-<os>-<arch>` cross-compiles one, `MDV_ARCHIVE_DIR` writes its
   tarball and `.sha256`, and the tarball names are the ones the release job

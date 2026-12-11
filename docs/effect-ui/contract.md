@@ -5,10 +5,12 @@ relationships this page owes its reader. Every row is transcribed from an assert
 exists in `packages/app/e2e-a11y/`: the `assertion` column quotes it, and the `source` column names
 the file it lives in.
 
-`contractEntries()` in `packages/app/src/client/effect/mount.test.ts` reads this table and fails
-when a row's selector or assertion no longer appears in the file it names. The contract therefore
-cannot drift away from the browser suites, and no row can be invented here: an entry has to be
-behind an existing assertion first. Whitespace carries no meaning in a quote.
+The table is kept honest by hand: every row quotes an assertion from
+`packages/app/e2e-a11y/`, and the `source` column names the file it lives in. No
+automated reader checks the quotes, so a row is only as good as the assertion it
+cites; `docs/effect-ui/divergences.md` records where the page and this table
+disagree. A row cannot be invented here: an entry has to be behind an existing
+assertion first. Whitespace carries no meaning in a quote.
 
 A row is a target for both arms. A row that needs a session — the heading, the file line, the tab's
 name — is met on the ported page when the session arrives; the frame owns the regions and states
