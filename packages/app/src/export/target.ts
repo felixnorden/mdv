@@ -26,16 +26,17 @@ const formatOf = (value: string): ExportFormat | null =>
   );
 
 /**
- * The configured format is one of the two names. A value that is neither — a
+ * The configured format is one of the two names, matched the way an argument's
+ * extension is matched: without regard to case. A value that is neither — a
  * stale setting, a typo — falls back to the default rather than guessing, and
  * the fallback is stated here instead of hiding inside `value === "html"`.
  */
-const FORMAT_NAMES = Schema.Literals(["pdf", "html"]);
+const FormatNames = Schema.Literals(["pdf", "html"]);
 // The setting is a string the caller cannot vouch for, so the decode takes `unknown`.
-const formatNameOf = Schema.decodeUnknownOption(FORMAT_NAMES);
+const formatNameOf = Schema.decodeUnknownOption(FormatNames);
 
 const configuredOf = (value: string): ExportFormat =>
-  Option.getOrElse(formatNameOf(value), () => "pdf");
+  Option.getOrElse(formatNameOf(Str.toLowerCase(value)), () => "pdf");
 
 const unnamed = "Markdown Viewer: this buffer has no name. Save it, then export.";
 

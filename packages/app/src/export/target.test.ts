@@ -54,6 +54,21 @@ describe("export target", () => {
     }).pipe(Effect.provide(NodePath.layer)),
   );
 
+  it.effect("matches the configured format the way it matches an extension", () =>
+    Effect.gen(function* () {
+      const resolved = (configuredFormat: string) =>
+        resolveExportTarget({ argument: null, sourcePath: "/tmp/a.md", configuredFormat });
+
+      const lower = yield* resolved("html");
+      const upper = yield* resolved("HTML");
+      const shouting = yield* resolved("PDF");
+
+      expect(lower).toEqual({ destination: "/tmp/a.html", format: "html" });
+      expect(upper).toEqual({ destination: "/tmp/a.html", format: "html" });
+      expect(shouting).toEqual({ destination: "/tmp/a.pdf", format: "pdf" });
+    }).pipe(Effect.provide(NodePath.layer)),
+  );
+
   it.effect("falls back to the default for a configured format it does not know", () =>
     Effect.gen(function* () {
       const resolved = yield* resolveExportTarget({
