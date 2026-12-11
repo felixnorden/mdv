@@ -55,3 +55,15 @@ come from the tokens in `styles.css`. Do not add a control recipe outside
 `packages/app/src/client/controls.ts`, `packages/app/src/client/view/`, or
 `packages/app/src/client/regions/`. `bun run check:design` proves the scales,
 motion, and focus rules from source.
+
+## Docs
+
+- Run `bun run fmt` after a doc edit. `bun run check` fails on any formatting
+  diff, because `oxfmt --check .` is part of the gate.
+- Let `oxfmt` decide the layout. It pads every table row to the widest cell, so
+  one long cell widens the whole table. Keep a table cell short.
+- Put evidence, boundaries, and history in a list below the table, one bullet
+  per row. `docs/requirements.md` section 1.1 is the worked example: its table
+  carries ID and claim, and its `### Evidence` bullets carry the pointers.
+- Write each fact once. A page that restates another page's table links to it
+  instead, so the copy cannot drift.
