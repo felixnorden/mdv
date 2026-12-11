@@ -1,6 +1,6 @@
 {
   "index": {
-    "recordedKb": 120.794921875,
+    "recordedKb": 121.705078125,
     "toleranceKb": 2,
     "modules": [
       "\u0000vite/modulepreload-polyfill.js",
@@ -48,6 +48,8 @@
       "node_modules/effect/dist/Scope.js",
       "node_modules/effect/dist/Layer.js",
       "node_modules/effect/dist/Clock.js",
+      "node_modules/effect/dist/Number.js",
+      "node_modules/effect/dist/String.js",
       "node_modules/effect/dist/Pull.js",
       "node_modules/effect/dist/Schedule.js",
       "node_modules/effect/dist/internal/layer.js",
