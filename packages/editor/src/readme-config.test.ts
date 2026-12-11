@@ -1,3 +1,4 @@
+import { Array as Arr, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,22 +18,22 @@ type Cell = {
 
 /** One row of the README's configuration table, as a copy-paste reader sees it. */
 const cells = (line: string): Cell => {
-  const parts = line.split("|").map((part) => part.trim());
-  const unquote = (cell: string): string => cell.replaceAll("`", "");
+  const parts = Arr.map(Str.split(line, "|"), (part) => Str.trim(part));
+  const unquote = (cell: string): string => Str.replaceAll(cell, "`", "");
   return {
     setupPath: unquote(parts[1] ?? ""),
     variable: unquote(parts[2] ?? ""),
-    values: [...(parts[3] ?? "").matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? ""),
+    values: Arr.map([...Str.matchAll(parts[3] ?? "", /`([^`]+)`/g)], (match) => match[1] ?? ""),
     fallback: unquote(parts[4] ?? ""),
   };
 };
 
-const documented = readme
-  .split("\n")
-  .filter((line) => /^\| `(?:theme|preview|export)\./u.test(line))
-  .map(cells);
+const documented = Arr.map(
+  Arr.filter(Str.split(readme, "\n"), (line) => /^\| `(?:theme|preview|export)\./u.test(line)),
+  cells,
+);
 
-const declared = new Map(configKeys().map((key) => [key.name, key]));
+const declared = new Map(Arr.map(configKeys(), (key) => [key.name, key]));
 
 describe("the README's configuration table", () => {
   it("documents at least the appearance and export keys", () => {
@@ -45,7 +46,7 @@ describe("the README's configuration table", () => {
       "theme.code_dark",
       "export.format",
     ]) {
-      expect(documented.map((cell) => cell.setupPath)).toContain(name);
+      expect(Arr.map(documented, (cell) => cell.setupPath)).toContain(name);
     }
   });
 
@@ -70,7 +71,7 @@ describe("the README's configuration table", () => {
       const key = declared.get(cell.setupPath);
       const declaredDefault = key?.default;
       const spelled = typeof declaredDefault === "string" ? declaredDefault : null;
-      if (cell.fallback === "" || cell.fallback.includes(" ")) continue;
+      if (cell.fallback === "" || Str.includes(cell.fallback, " ")) continue;
       expect(cell.fallback, cell.setupPath).toBe(spelled ?? String(declaredDefault));
     }
   });

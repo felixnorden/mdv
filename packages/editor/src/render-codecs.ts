@@ -10,7 +10,15 @@
  * This module is pure: it returns data and writes nothing. The write-only
  * entrypoint is `scripts/generate-editor-frames.ts`.
  */
-import { SchemaAST } from "effect";
+import {
+  Array as Arr,
+  Option,
+  Order,
+  Predicate,
+  Record as Rec,
+  SchemaAST,
+  String as Str,
+} from "effect";
 import { encodeFrame, FRAME_TERMINATOR, MAX_FRAME_BYTES } from "@mdv/core/editor-frame";
 import {
   EDITOR_PROTOCOL_VERSION,
@@ -47,7 +55,7 @@ const kindOf = (
   if (SchemaAST.isLiteral(ast)) return { kind: "string", values: [] };
   if (SchemaAST.isUnknown(ast)) return { kind: "json", values: [] };
   if (SchemaAST.isUnion(ast)) {
-    return { kind: "literals", values: ast.types.map((member) => literalOf(member)) };
+    return { kind: "literals", values: Arr.map(ast.types, (member) => literalOf(member)) };
   }
   throw new Error(`unsupported editor field AST: ${ast._tag}`);
 };
@@ -56,14 +64,16 @@ const messages = (): readonly Message[] => {
   const ast = EditorMessageSchema.ast;
   if (!SchemaAST.isUnion(ast)) throw new Error("expected a union schema");
 
-  return ast.types.map((member) => {
+  return Arr.map(ast.types, (member) => {
     if (!SchemaAST.isObjects(member)) throw new Error("expected an object member");
-    const tagField = member.propertySignatures.find((property) => property.name === "_tag");
+    const tagField = Option.getOrUndefined(
+      Arr.findFirst(member.propertySignatures, (property) => property.name === "_tag"),
+    );
     if (tagField === undefined) throw new Error("message member has no _tag");
 
     return {
       tag: literalOf(tagField.type),
-      fields: member.propertySignatures.map((property) => ({
+      fields: Arr.map(member.propertySignatures, (property) => ({
         name: String(property.name),
         optional: property.type.context?.isOptional === true,
         ...kindOf(property.type),
@@ -73,19 +83,28 @@ const messages = (): readonly Message[] => {
 };
 
 const schemaMessages = messages();
-const stageMessage = schemaMessages.find((message) => message.tag === "error");
-const stages = stageMessage?.fields.find((field) => field.name === "stage")?.values ?? [];
+const stageMessage = Arr.findFirst(schemaMessages, (message) => message.tag === "error");
+const stageField = Option.flatMap(stageMessage, (message) =>
+  Arr.findFirst(message.fields, (field) => field.name === "stage"),
+);
+const stages = Option.match(stageField, {
+  onNone: (): readonly string[] => [],
+  onSome: (field) => field.values,
+});
 
 if (stages.length === 0) throw new Error("the error schema has no stage set");
 
-const TEXT = [
-  "# Kitchen Sink",
-  "",
-  "A UTF-8 line with é, —, and a tab\t.",
-  "A control byte \u0007 stays escaped in the frame.",
-  "A newline inside the text stays escaped in the frame.",
-  "",
-].join("\n");
+const TEXT = Arr.join(
+  [
+    "# Kitchen Sink",
+    "",
+    "A UTF-8 line with é, —, and a tab\t.",
+    "A control byte \u0007 stays escaped in the frame.",
+    "A newline inside the text stays escaped in the frame.",
+    "",
+  ],
+  "\n",
+);
 
 const documentMessage: EditorMessage = {
   _tag: "document",
@@ -201,64 +220,73 @@ type Case = {
   readonly message: EditorMessage;
 };
 
-const cases: readonly Case[] = [
-  { name: "document", file: "document.frame", tag: "document", message: documentMessage },
-  {
-    name: "document-empty-path",
-    file: "document-empty-path.frame",
-    tag: "document",
-    message: emptyPathMessage,
-  },
-  { name: "error", file: "error.frame", tag: "error", message: errorMessage },
-  {
-    name: "configuration",
-    file: "configuration.frame",
-    tag: "configuration",
-    message: configurationMessage,
-  },
-  { name: "cursor", file: "cursor.frame", tag: "cursor", message: cursorMessage },
-  { name: "open", file: "open.frame", tag: "open", message: openMessage },
-  { name: "export", file: "export.frame", tag: "export", message: exportMessage },
-  {
-    name: "export-progress",
-    file: "export-progress.frame",
-    tag: "exportProgress",
-    message: exportProgressMessage,
-  },
-  {
-    name: "export-result",
-    file: "export-result.frame",
-    tag: "exportResult",
-    message: exportResultMessage,
-  },
-  {
-    name: "export-cancel",
-    file: "export-cancel.frame",
-    tag: "exportCancel",
-    message: exportCancelMessage,
-  },
-  {
-    name: "diagnostics",
-    file: "diagnostics.frame",
-    tag: "diagnostics",
-    message: diagnosticsMessage,
-  },
-  {
-    name: "error-version-mismatch",
-    file: "error-version-mismatch.frame",
-    tag: "error",
-    message: mismatchMessage,
-  },
-  { name: "ready", file: "ready.frame", tag: "ready", message: readyMessage },
-].toSorted((left, right) => left.name.localeCompare(right.name));
-
-const fieldsByTag = Object.fromEntries(
-  schemaMessages.map((message) => [message.tag, message.fields.map((field) => field.name)]),
+const cases: readonly Case[] = Arr.sort(
+  [
+    { name: "document", file: "document.frame", tag: "document", message: documentMessage },
+    {
+      name: "document-empty-path",
+      file: "document-empty-path.frame",
+      tag: "document",
+      message: emptyPathMessage,
+    },
+    { name: "error", file: "error.frame", tag: "error", message: errorMessage },
+    {
+      name: "configuration",
+      file: "configuration.frame",
+      tag: "configuration",
+      message: configurationMessage,
+    },
+    { name: "cursor", file: "cursor.frame", tag: "cursor", message: cursorMessage },
+    { name: "open", file: "open.frame", tag: "open", message: openMessage },
+    { name: "export", file: "export.frame", tag: "export", message: exportMessage },
+    {
+      name: "export-progress",
+      file: "export-progress.frame",
+      tag: "exportProgress",
+      message: exportProgressMessage,
+    },
+    {
+      name: "export-result",
+      file: "export-result.frame",
+      tag: "exportResult",
+      message: exportResultMessage,
+    },
+    {
+      name: "export-cancel",
+      file: "export-cancel.frame",
+      tag: "exportCancel",
+      message: exportCancelMessage,
+    },
+    {
+      name: "diagnostics",
+      file: "diagnostics.frame",
+      tag: "diagnostics",
+      message: diagnosticsMessage,
+    },
+    {
+      name: "error-version-mismatch",
+      file: "error-version-mismatch.frame",
+      tag: "error",
+      message: mismatchMessage,
+    },
+    { name: "ready", file: "ready.frame", tag: "ready", message: readyMessage },
+  ],
+  Order.mapInput(Order.String, (entry: Case) => entry.name),
 );
-const optionalByTag = Object.fromEntries(
-  schemaMessages.map((message) => [
+
+const fieldsByTag = Rec.fromEntries(
+  Arr.map(schemaMessages, (message) => [
     message.tag,
-    message.fields.filter((field) => field.optional).map((field) => field.name),
+    Arr.map(message.fields, (field) => field.name),
+  ]),
+);
+const optionalByTag = Rec.fromEntries(
+  Arr.map(schemaMessages, (message) => [
+    message.tag,
+    Arr.map(
+      Arr.filter(message.fields, (field) => field.optional),
+      (field) => field.name,
+    ),
   ]),
 );
 
@@ -266,11 +294,11 @@ const manifest = {
   editorProtocolVersion: EDITOR_PROTOCOL_VERSION,
   maxFrameBytes: MAX_FRAME_BYTES,
   frameTerminator: FRAME_TERMINATOR,
-  tags: schemaMessages.map((message) => message.tag),
+  tags: Arr.map(schemaMessages, (message) => message.tag),
   stages,
   fields: fieldsByTag,
   optionalFields: optionalByTag,
-  cases: cases.map((entry) => ({
+  cases: Arr.map(cases, (entry) => ({
     name: entry.name,
     file: entry.file,
     tag: entry.tag,
@@ -286,12 +314,16 @@ const manifest = {
 
 /** Sort object keys so the manifest is byte-stable. */
 const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value)
-        .toSorted(([left], [right]) => left.localeCompare(right))
-        .map(([key, entry]) => [key, canonical(entry)]),
+  if (Arr.isArray(value)) return Arr.map(value, canonical);
+  if (Predicate.isObject(value)) {
+    return Rec.fromEntries(
+      Arr.map(
+        Arr.sort(
+          Rec.toEntries(value),
+          Order.mapInput(Order.String, ([key]: readonly [string, unknown]) => key),
+        ),
+        ([key, entry]): readonly [string, unknown] => [key, canonical(entry)],
+      ),
     );
   }
   return value;
@@ -302,66 +334,89 @@ const json = (value: unknown): string => `${JSON.stringify(canonical(value), nul
 const luaString = (value: string): string => JSON.stringify(value);
 
 const luaList = (values: readonly string[]): string =>
-  values.length === 0 ? "{}" : `{ ${values.map(luaString).join(", ")} }`;
+  values.length === 0 ? "{}" : `{ ${Arr.join(Arr.map(values, luaString), ", ")} }`;
 
 const luaFieldTypes = (message: Message): string =>
-  message.fields.map((field) => `    ${field.name} = ${luaString(field.kind)},`).join("\n");
+  Arr.join(
+    Arr.map(message.fields, (field) => `    ${field.name} = ${luaString(field.kind)},`),
+    "\n",
+  );
 
 const luaFieldValues = (message: Message): string => {
-  const entries = message.fields
-    .filter((field) => field.values.length > 0)
-    .map((field) => `    ${field.name} = ${luaList(field.values)},`);
-  return entries.length === 0 ? "" : entries.join("\n");
+  const entries = Arr.map(
+    Arr.filter(message.fields, (field) => field.values.length > 0),
+    (field) => `    ${field.name} = ${luaList(field.values)},`,
+  );
+  return entries.length === 0 ? "" : Arr.join(entries, "\n");
 };
 
 const luaWire = (): string =>
-  [
-    `-- ${HEADER}`,
-    "local M = {}",
-    "",
-    `M.editor_protocol_version = ${EDITOR_PROTOCOL_VERSION}`,
-    `M.max_frame_bytes = ${MAX_FRAME_BYTES}`,
-    `M.frame_terminator = ${FRAME_TERMINATOR}`,
-    "",
-    `M.tags = ${luaList(schemaMessages.map((message) => message.tag))}`,
-    `M.stages = ${luaList(stages)}`,
-    "",
-    "M.messages = {",
-    schemaMessages
-      .map((message) =>
-        [
-          `  ${message.tag} = {`,
-          `    required = ${luaList(
-            message.fields.filter((field) => !field.optional).map((field) => field.name),
-          )},`,
-          `    optional = ${luaList(
-            message.fields.filter((field) => field.optional).map((field) => field.name),
-          )},`,
-          "  },",
-        ].join("\n"),
-      )
-      .join("\n"),
-    "}",
-    "",
-    "M.field_types = {",
-    schemaMessages
-      .map((message) => [`  ${message.tag} = {`, luaFieldTypes(message), "  },"].join("\n"))
-      .join("\n"),
-    "}",
-    "",
-    "M.field_values = {",
-    schemaMessages
-      .map((message) => {
-        const values = luaFieldValues(message);
-        return values === "" ? "" : [`  ${message.tag} = {`, values, "  },"].join("\n");
-      })
-      .filter((entry) => entry !== "")
-      .join("\n"),
-    "}",
-    "",
-    "return M",
-    "",
-  ].join("\n");
+  Arr.join(
+    [
+      `-- ${HEADER}`,
+      "local M = {}",
+      "",
+      `M.editor_protocol_version = ${EDITOR_PROTOCOL_VERSION}`,
+      `M.max_frame_bytes = ${MAX_FRAME_BYTES}`,
+      `M.frame_terminator = ${FRAME_TERMINATOR}`,
+      "",
+      `M.tags = ${luaList(Arr.map(schemaMessages, (message) => message.tag))}`,
+      `M.stages = ${luaList(stages)}`,
+      "",
+      "M.messages = {",
+      Arr.join(
+        Arr.map(schemaMessages, (message) =>
+          Arr.join(
+            [
+              `  ${message.tag} = {`,
+              `    required = ${luaList(
+                Arr.map(
+                  Arr.filter(message.fields, (field) => !field.optional),
+                  (field) => field.name,
+                ),
+              )},`,
+              `    optional = ${luaList(
+                Arr.map(
+                  Arr.filter(message.fields, (field) => field.optional),
+                  (field) => field.name,
+                ),
+              )},`,
+              "  },",
+            ],
+            "\n",
+          ),
+        ),
+        "\n",
+      ),
+      "}",
+      "",
+      "M.field_types = {",
+      Arr.join(
+        Arr.map(schemaMessages, (message) =>
+          Arr.join([`  ${message.tag} = {`, luaFieldTypes(message), "  },"], "\n"),
+        ),
+        "\n",
+      ),
+      "}",
+      "",
+      "M.field_values = {",
+      Arr.join(
+        Arr.filter(
+          Arr.map(schemaMessages, (message) => {
+            const values = luaFieldValues(message);
+            return values === "" ? "" : Arr.join([`  ${message.tag} = {`, values, "  },"], "\n");
+          }),
+          (entry) => entry !== "",
+        ),
+        "\n",
+      ),
+      "}",
+      "",
+      "return M",
+      "",
+    ],
+    "\n",
+  );
 
 const luaCodecSource = (): string => `-- ${HEADER}
 local wire = require("markdown_viewer.generated.wire")
@@ -499,15 +554,18 @@ end
 return M
 `;
 
-const vimString = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+const quoteSingle = Str.replaceAll("'", "''");
+
+const vimString = (value: string): string => `'${quoteSingle(value)}'`;
 
 const vimValue = (value: unknown): string => {
-  if (Array.isArray(value)) return `[${value.map(vimValue).join(", ")}]`;
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value).map(
+  if (Arr.isArray(value)) return `[${Arr.join(Arr.map(value, vimValue), ", ")}]`;
+  if (Predicate.isObject(value)) {
+    const entries = Arr.map(
+      Rec.toEntries(value),
       ([key, entry]) => `${vimString(key)}: ${vimValue(entry)}`,
     );
-    return entries.length === 0 ? "{}" : `{${entries.join(", ")}}`;
+    return entries.length === 0 ? "{}" : `{${Arr.join(entries, ", ")}}`;
   }
   if (typeof value === "string") return vimString(value);
   if (typeof value === "number") return String(value);
@@ -519,46 +577,59 @@ const vimWire = (): string => {
     editor_protocol_version: EDITOR_PROTOCOL_VERSION,
     max_frame_bytes: MAX_FRAME_BYTES,
     frame_terminator: FRAME_TERMINATOR,
-    tags: schemaMessages.map((message) => message.tag),
+    tags: Arr.map(schemaMessages, (message) => message.tag),
     stages,
-    messages: Object.fromEntries(
-      schemaMessages.map((message) => [
+    messages: Rec.fromEntries(
+      Arr.map(schemaMessages, (message) => [
         message.tag,
         {
-          required: message.fields.filter((field) => !field.optional).map((field) => field.name),
-          optional: message.fields.filter((field) => field.optional).map((field) => field.name),
+          required: Arr.map(
+            Arr.filter(message.fields, (field) => !field.optional),
+            (field) => field.name,
+          ),
+          optional: Arr.map(
+            Arr.filter(message.fields, (field) => field.optional),
+            (field) => field.name,
+          ),
         },
       ]),
     ),
-    field_types: Object.fromEntries(
-      schemaMessages.map((message) => [
+    field_types: Rec.fromEntries(
+      Arr.map(schemaMessages, (message) => [
         message.tag,
-        Object.fromEntries(message.fields.map((field) => [field.name, field.kind])),
+        Rec.fromEntries(Arr.map(message.fields, (field) => [field.name, field.kind])),
       ]),
     ),
-    field_values: Object.fromEntries(
-      schemaMessages
-        .filter((message) => message.fields.some((field) => field.values.length > 0))
-        .map((message) => [
+    field_values: Rec.fromEntries(
+      Arr.map(
+        Arr.filter(schemaMessages, (message) =>
+          Arr.some(message.fields, (field) => field.values.length > 0),
+        ),
+        (message) => [
           message.tag,
-          Object.fromEntries(
-            message.fields
-              .filter((field) => field.values.length > 0)
-              .map((field) => [field.name, field.values]),
+          Rec.fromEntries(
+            Arr.map(
+              Arr.filter(message.fields, (field) => field.values.length > 0),
+              (field) => [field.name, field.values],
+            ),
           ),
-        ]),
+        ],
+      ),
     ),
   };
 
-  return [
-    `" ${HEADER}`,
-    `let s:wire = ${vimValue(wire)}`,
-    "",
-    "function! markdown_viewer#generated#wire#get() abort",
-    "  return s:wire",
-    "endfunction",
-    "",
-  ].join("\n");
+  return Arr.join(
+    [
+      `" ${HEADER}`,
+      `let s:wire = ${vimValue(wire)}`,
+      "",
+      "function! markdown_viewer#generated#wire#get() abort",
+      "  return s:wire",
+      "endfunction",
+      "",
+    ],
+    "\n",
+  );
 };
 
 const vimCodecSource = (): string => `" ${HEADER}
@@ -678,7 +749,7 @@ export type RenderedEditorWire = {
 
 export const render = (): RenderedEditorWire => ({
   frames: [
-    ...cases.map((entry) => ({ file: entry.file, bytes: encodeFrame(entry.message) })),
+    ...Arr.map(cases, (entry) => ({ file: entry.file, bytes: encodeFrame(entry.message) })),
     { file: "version-mismatch.frame", bytes: encodeFrame(versionMismatchMessage) },
   ],
   manifest: json(manifest),

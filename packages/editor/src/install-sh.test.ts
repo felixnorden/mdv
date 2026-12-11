@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { pipe, String as Str } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 
 // The repository root is the plugin root, so that is where the hook lives.
@@ -36,7 +37,9 @@ const scratch = (prefix: string): string => {
 };
 
 const which = (tool: string): string | null => {
-  const found = spawnSync(SHELL, ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+  const found = Str.trim(
+    spawnSync(SHELL, ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout,
+  );
   return found === "" ? null : found;
 };
 
@@ -91,7 +94,7 @@ const checkout = (options: { readonly dependencies: boolean }): string => {
 /** The artifact name the script resolves on this host. */
 const hostName = (): string => {
   const uname = (flag: string): string =>
-    spawnSync("uname", [flag], { encoding: "utf8" }).stdout.trim();
+    Str.trim(spawnSync("uname", [flag], { encoding: "utf8" }).stdout);
   const os = uname("-s") === "Darwin" ? "darwin" : "linux";
   const arch = uname("-m") === "arm64" || uname("-m") === "aarch64" ? "arm64" : "x64";
   return `mdv-${os}-${arch}`;
@@ -114,10 +117,12 @@ const release = (options: {
   if (tar.status !== 0) throw new Error(`tar failed: ${tar.stderr}`);
 
   const shasum = which("sha256sum") === null ? "shasum -a 256" : "sha256sum";
-  const sum = spawnSync(SHELL, ["-c", `${shasum} '${asset}' | awk '{print $1}'`], {
-    encoding: "utf8",
-  }).stdout.trim();
-  const digest = options.checksum === "correct" ? sum : "0".repeat(64);
+  const sum = Str.trim(
+    spawnSync(SHELL, ["-c", `${shasum} '${asset}' | awk '{print $1}'`], {
+      encoding: "utf8",
+    }).stdout,
+  );
+  const digest = options.checksum === "correct" ? sum : Str.repeat("0", 64);
   writeFileSync(`${asset}.sha256`, `${digest}  ${name}.tar.gz\n`);
   return dir;
 };
@@ -176,9 +181,11 @@ describe("install.sh", () => {
     const root = checkout({ dependencies: false });
     const name = hostName();
     const sum =
-      readFileSync(path.join(dir, `${name}.tar.gz.sha256`), "utf8")
-        .trim()
-        .split(/\s+/)[0] ?? "";
+      pipe(
+        readFileSync(path.join(dir, `${name}.tar.gz.sha256`), "utf8"),
+        Str.trim,
+        Str.split(/\s+/),
+      )[0] ?? "";
 
     const first = run(path.join(root, "install.sh"), realPath(), {
       MDV_RELEASE_BASE_URL: `file://${dir}`,
@@ -258,9 +265,11 @@ describe("install.sh", () => {
     const root = checkout({ dependencies: false });
     const name = hostName();
     const sum =
-      readFileSync(path.join(dir, `${name}.tar.gz.sha256`), "utf8")
-        .trim()
-        .split(/\s+/)[0] ?? "";
+      pipe(
+        readFileSync(path.join(dir, `${name}.tar.gz.sha256`), "utf8"),
+        Str.trim,
+        Str.split(/\s+/),
+      )[0] ?? "";
     const entry = path.join(cache, sum, `${name}.tar.gz`);
     mkdirSync(path.dirname(entry), { recursive: true });
     writeFileSync(entry, "corrupt");
@@ -329,7 +338,7 @@ describe("install.sh", () => {
 
     expect(result.status).toBe(0);
     expect(result.stderr).toContain("building from source instead");
-    expect(readFileSync(bun.log, "utf8").trim()).toBe(
+    expect(Str.trim(readFileSync(bun.log, "utf8"))).toBe(
       path.join(root, "scripts/build-editor-server.ts"),
     );
   });
@@ -345,7 +354,7 @@ describe("install.sh", () => {
     });
 
     expect(result.stdout).not.toContain("downloading");
-    expect(readFileSync(bun.log, "utf8").trim()).toBe(
+    expect(Str.trim(readFileSync(bun.log, "utf8"))).toBe(
       path.join(root, "scripts/build-editor-server.ts"),
     );
   });
@@ -359,7 +368,7 @@ describe("install.sh", () => {
     });
 
     expect(result.stdout).toContain("installing dependencies");
-    expect(readFileSync(bun.log, "utf8").trim().split("\n")).toEqual([
+    expect(pipe(readFileSync(bun.log, "utf8"), Str.trim, Str.split("\n"))).toEqual([
       "install --frozen-lockfile",
       path.join(root, "scripts/build-editor-server.ts"),
     ]);

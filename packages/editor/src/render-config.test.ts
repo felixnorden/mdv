@@ -1,3 +1,4 @@
+import { Array as Arr, Option, String as Str, pipe } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { CONFIG_ERROR_FORMAT, configKeys } from "@mdv/core/config";
@@ -6,18 +7,20 @@ import { themeNames } from "@mdv/core/theme";
 import { renderConfig } from "./render-config.ts";
 
 const namesIn = (source: string, pattern: RegExp): readonly string[] =>
-  [...source.matchAll(pattern)].map((match) => match[1] ?? "");
+  Arr.map([...Str.matchAll(source, pattern)], (match) => match[1] ?? "");
 
 const rendered = renderConfig();
 
 describe("rendered configuration tables", () => {
   it("renders the same key set, defaults, aliases, Vim names and classes for both languages", () => {
-    expect(rendered.rows.map((row) => row.name)).toEqual(configKeys().map((entry) => entry.name));
+    expect(Arr.map(rendered.rows, (row) => row.name)).toEqual(
+      Arr.map(configKeys(), (entry) => entry.name),
+    );
 
     const luaNames = namesIn(rendered.nvim.source, /[,{] name = "([^"]+)"/g);
     const vimNames = namesIn(rendered.vim.source, /'name': '([^']+)'/g);
 
-    expect(luaNames).toEqual(rendered.rows.map((row) => row.name));
+    expect(luaNames).toEqual(Arr.map(rendered.rows, (row) => row.name));
     expect(vimNames).toEqual(luaNames);
 
     for (const row of rendered.rows) {
@@ -42,7 +45,9 @@ describe("rendered configuration tables", () => {
 
   it("carries a scheme-scoped values list for every appearance key", () => {
     const rowOf = (name: string) => {
-      const row = rendered.rows.find((entry) => entry.name === name);
+      const row = Option.getOrUndefined(
+        Arr.findFirst(rendered.rows, (entry) => entry.name === name),
+      );
       if (row === undefined) throw new Error(`no rendered row ${name}`);
       return row;
     };
@@ -59,10 +64,18 @@ describe("rendered configuration tables", () => {
       expect(values, name).toEqual(themeNames(axis, scheme));
       expect(values.length, name).toBeGreaterThan(0);
       expect(rendered.nvim.source, name).toContain(
-        `values = { ${values.map((value) => `"${value}"`).join(", ")} }`,
+        `values = { ${pipe(
+          values,
+          Arr.map((value) => `"${value}"`),
+          Arr.join(", "),
+        )} }`,
       );
       expect(rendered.vim.source, name).toContain(
-        `'values': [${values.map((value) => `'${value}'`).join(", ")}]`,
+        `'values': [${pipe(
+          values,
+          Arr.map((value) => `'${value}'`),
+          Arr.join(", "),
+        )}]`,
       );
     }
 
