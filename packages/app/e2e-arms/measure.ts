@@ -7,6 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Array as Arr, Option, Schema, String as Str } from "effect";
 import { chromium, type Browser } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
@@ -105,16 +106,57 @@ type Options = {
 const parse = (argv: readonly string[]): Options => {
   const value = (name: string): string | undefined =>
     argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
+
+  /** A flag's value, or the usage line. A bench measured on nonsense writes nothing. */
+  const refused = (flag: string, raw: string, expected: string): never => {
+    throw new Error(`measure:arms: --${flag}=${raw} is not ${expected}`);
+  };
+
+  const countAtLeastOne = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThan(0));
+  const millisAtLeastZero = Schema.FiniteFromString.check(
+    Schema.isInt(),
+    Schema.isGreaterThanOrEqualTo(0),
+  );
+  const countOf = Schema.decodeOption(countAtLeastOne);
+  const millisOf = Schema.decodeOption(millisAtLeastZero);
+
   const fixtureList = value("fixtures");
   const iterations = value("iterations");
+  const settle = value("settle");
+
+  const families =
+    fixtureList === undefined
+      ? Arr.map(FIXTURES, (fixture) => fixture.family)
+      : Arr.map(Str.split(fixtureList, ","), (name) => {
+          const found = Arr.findFirst(FIXTURES, (fixture) => fixture.family === name);
+          if (Option.isNone(found)) {
+            return refused(
+              "fixtures",
+              name,
+              `one of ${Arr.join(
+                Arr.map(FIXTURES, (fixture) => fixture.family),
+                ", ",
+              )}`,
+            );
+          }
+          return found.value.family;
+        });
+
+  const iterationCount =
+    iterations === undefined
+      ? null
+      : Option.getOrElse(countOf(iterations), () =>
+          refused("iterations", iterations, "a whole number above 0"),
+        );
+  const settleMs = Option.getOrElse(millisOf(settle ?? "150"), () =>
+    refused("settle", settle ?? "150", "a whole number of milliseconds"),
+  );
+
   return {
-    fixtures:
-      fixtureList === undefined
-        ? FIXTURES.map((fixture) => fixture.family)
-        : (fixtureList.split(",") as FixtureFamily[]),
-    iterations: iterations === undefined ? null : Number(iterations),
+    fixtures: families,
+    iterations: iterationCount,
     build: !argv.includes("--no-build"),
-    settleMs: Number(value("settle") ?? "150"),
+    settleMs,
   };
 };
 
