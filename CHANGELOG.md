@@ -10,6 +10,13 @@ All notable changes to mdv are recorded here. The format follows
 
 - The page is the effect-ui port. Its client subtree is `packages/app/src/client/`, its entry is
   `src/client/index.html`, one Vite build emits it, and its browser suite is `check:page`.
+- `MDV_DEBUG_MENTIONS` reads the spellings a boolean has (`1`, `true`, `yes`), not `1` alone. A value
+  that is neither reads as off rather than failing the lookup.
+- The configured export format is matched without regard to case, the way an argument's extension
+  already was: `HTML` names html, and a value that is neither name still falls back to the default.
+- `measure:arms` refuses an argument it cannot read — `--iterations=abc`, `--settle=x`,
+  `--fixtures=designn` — instead of measuring nothing and writing a record. `--settle` takes a whole
+  number of milliseconds, and `--iterations=0` still asks for the capture and warmup windows alone.
 
 ### Removed
 
@@ -31,6 +38,13 @@ All notable changes to mdv are recorded here. The format follows
   `bun run check` and adds no CI job.
 - `measure:arms`, documented in the README and `AGENTS.md`.
 - The surviving records under `docs/effect-ui/`.
+
+### Fixed
+
+- `dev <file> --port` with no value said `editor --port needs a value`; the message names the command
+  that was asked.
+- An image size whose spec exceeds a safe integer rendered `width="Infinity"`. A pixel count is a
+  positive whole number the number type holds exactly, and anything else renders no side.
 
 ## [0.4.3] - 2026-12-05
 
