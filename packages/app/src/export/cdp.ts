@@ -48,9 +48,18 @@ export const readActivePort = Effect.fnUntraced(function* (
     .readFileString(path.join(profileDir, "DevToolsActivePort"))
     .pipe(Effect.orElseSucceed(() => ""));
   const [portLine, browserPath = ""] = Str.split(text, "\n");
-  // `Num.parse` reads the whole line, so `4131abc` is absent, not `4131`.
+  // `Num.parse` reads the whole line, so `4131abc` is absent, not `4131`. It
+  // also accepts a fraction and a hex form, so the integer check stays: a port
+  // is a whole number below the URL that carries it.
   const port = Num.parse(portLine);
-  if (Option.isNone(port) || port.value <= 0 || Str.trim(browserPath) === "") return null;
+  if (
+    Option.isNone(port) ||
+    !Number.isInteger(port.value) ||
+    port.value <= 0 ||
+    Str.trim(browserPath) === ""
+  ) {
+    return null;
+  }
   return { port: port.value, browserPath: Str.trim(browserPath) };
 });
 
