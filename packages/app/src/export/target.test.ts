@@ -53,4 +53,16 @@ describe("export target", () => {
       }
     }).pipe(Effect.provide(NodePath.layer)),
   );
+
+  it.effect("falls back to the default for a configured format it does not know", () =>
+    Effect.gen(function* () {
+      const resolved = yield* resolveExportTarget({
+        argument: null,
+        sourcePath: "/tmp/a.md",
+        configuredFormat: "docx",
+      });
+
+      expect(resolved).toEqual({ destination: "/tmp/a.pdf", format: "pdf" });
+    }).pipe(Effect.provide(NodePath.layer)),
+  );
 });

@@ -1,6 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Match, Path, String as Str } from "effect";
+import { Effect, Match, Option, Path, Schema, String as Str } from "effect";
 
 export type ExportFormat = "pdf" | "html";
 
@@ -25,7 +25,17 @@ const formatOf = (value: string): ExportFormat | null =>
     Match.orElse(() => null),
   );
 
-const configuredOf = (value: string): ExportFormat => (value === "html" ? "html" : "pdf");
+/**
+ * The configured format is one of the two names. A value that is neither — a
+ * stale setting, a typo — falls back to the default rather than guessing, and
+ * the fallback is stated here instead of hiding inside `value === "html"`.
+ */
+const FORMAT_NAMES = Schema.Literals(["pdf", "html"]);
+// The setting is a string the caller cannot vouch for, so the decode takes `unknown`.
+const formatNameOf = Schema.decodeUnknownOption(FORMAT_NAMES);
+
+const configuredOf = (value: string): ExportFormat =>
+  Option.getOrElse(formatNameOf(value), () => "pdf");
 
 const unnamed = "Markdown Viewer: this buffer has no name. Save it, then export.";
 
