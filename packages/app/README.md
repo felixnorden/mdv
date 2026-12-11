@@ -32,8 +32,9 @@ to it.
 `vite.config.ts` uses absolute paths for `root` and `build.outDir`, so a build
 started from the repo root resolves `src/client` and writes
 `packages/app/dist/client`. `bun run build` then writes the self-contained
-export families. `dist` stays gitignored. Adding a build means the package
-script, a root `build`, and a CI step together.
+export families. `dist` stays gitignored. `client-assets.ts` serves `client/`
+from beside `process.execPath` for a compiled server, and `../dist/client` for a
+checkout.
 
 ## Page
 
@@ -45,7 +46,7 @@ chrome is `regions/`; the page wire is `transport.ts` and `supervisor.ts`;
 scroll sync is `sync-scroll.ts` and `scroll-anchor.ts`.
 
 The palette lives in `daisyui.css` as tokens. `styles.css` holds sizes and
-aliases only, and no colour value lives in it.
+aliases only.
 
 ## Tests
 
