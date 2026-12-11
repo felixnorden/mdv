@@ -61,7 +61,10 @@ motion, and focus rules from source.
 - Run `bun run fmt` after a doc edit. `bun run check` fails on any formatting
   diff, because `oxfmt --check .` is part of the gate.
 - Let `oxfmt` decide the layout. It pads every table row to the widest cell, so
-  one long cell widens the whole table. Keep a table cell short.
+  one long cell widens the whole table. Keep a table cell short. `oxfmt` has no
+  width option for a cell, so `bun run check:pointers` enforces the bound: it
+  fails a line in `docs/requirements.md` section 1.1 that passes 900 characters.
+  The widest line there is 746 today, and no other tracked table passes 400.
 - Put evidence, boundaries, and history in a list below the table, one bullet
   per row. `docs/requirements.md` section 1.1 is the worked example: its table
   carries ID and claim, and its `### Evidence` bullets carry the pointers.

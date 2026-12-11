@@ -89,6 +89,13 @@ const editorScriptsOf = (section: string): ReadonlySet<string> => {
   return names;
 };
 
+/**
+ * Longest line the evidence section allows. `oxfmt` pads every table row to the
+ * widest cell, so one long cell widens the entire table. A cell that passes this
+ * bound belongs in the evidence bullet list instead.
+ */
+const MAX_LINE = 900;
+
 const missingEditorScripts = (
   names: ReadonlySet<string>,
   scripts: Readonly<Record<string, string>>,
@@ -102,6 +109,9 @@ if (start < 0 || end <= start) {
   process.exit(1);
 }
 const section = text.slice(start, end);
+const sectionLines = evidenceLines(section);
+const skipped = sectionLines.filter((line) => line.length > MAX_LINE);
+const widest = Math.max(...sectionLines.map((line) => line.length), 0);
 const pointers = pointersOf(section);
 const editorScripts = editorScriptsOf(section);
 const rootPackage = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
@@ -111,6 +121,12 @@ const scripts = rootPackage.scripts ?? {};
 
 const missing = [...pointers].filter((value) => !resolves(value));
 const missingScripts = missingEditorScripts(editorScripts, scripts);
+
+for (const line of skipped) {
+  console.error(
+    `FAIL a row is ${line.length} chars, over the ${MAX_LINE} bound: ${line.slice(0, 80)}. Keep the cell short and move the prose to the evidence list.`,
+  );
+}
 
 if (missing.length > 0) {
   for (const value of missing) {
@@ -129,8 +145,8 @@ if (missingEditorScripts(doctored, scripts).length !== 1) {
   process.exit(1);
 }
 
-if (missing.length > 0 || missingScripts.length > 0) process.exit(1);
+if (missing.length > 0 || missingScripts.length > 0 || skipped.length > 0) process.exit(1);
 
 console.log(
-  `OK requirements pointers (${pointers.size} paths resolve, ${editorScripts.size} editor scripts resolve)`,
+  `OK requirements pointers (${pointers.size} paths resolve, ${editorScripts.size} editor scripts resolve, widest line ${widest})`,
 );
