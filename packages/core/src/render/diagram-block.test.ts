@@ -1,6 +1,6 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, String as Str } from "effect";
 import type { Element, ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -28,20 +28,22 @@ const render = (source: string) =>
   );
 
 const walk = (nodes: readonly ElementContent[]): ElementContent[] =>
-  nodes.flatMap((node) => (node.type === "element" ? [node, ...walk(node.children)] : [node]));
+  Arr.flatMap(nodes, (node) => (node.type === "element" ? [node, ...walk(node.children)] : [node]));
 
 const elementsOf = (nodes: readonly ElementContent[], tagName?: string): Element[] =>
-  walk(nodes).filter(
+  Arr.filter(
+    walk(nodes),
     (node): node is Element =>
       node.type === "element" && (tagName === undefined || node.tagName === tagName),
   );
 
 const textOf = (nodes: readonly ElementContent[]): string =>
-  nodes
-    .map((node) =>
+  Arr.join(
+    Arr.map(nodes, (node) =>
       node.type === "text" ? node.value : node.type === "element" ? textOf(node.children) : "",
-    )
-    .join("");
+    ),
+    "",
+  );
 
 const only = (blocks: readonly Block[], index = 0): Block => {
   const block = blocks[index];
@@ -90,7 +92,7 @@ describe("diagram blocks", () => {
       properties: { hidden: true },
     });
     expect(textOf([sourcePre])).toBe(body);
-    expect(region?.children.filter((child) => child.type === "text")).toEqual([]);
+    expect(Arr.filter(region?.children ?? [], (child) => child.type === "text")).toEqual([]);
   });
 
   it("keeps the diagram hash when only an unrelated paragraph changes", async () => {
@@ -135,7 +137,7 @@ describe("diagram blocks", () => {
 
     expect(block.diagram?.family).toBe("sequence");
     expect(block.diagram?.syntax).toBe("sequence-diagrams");
-    expect(block.diagram?.translated.startsWith("sequenceDiagram")).toBe(true);
+    expect(Str.startsWith(block.diagram?.translated ?? "", "sequenceDiagram")).toBe(true);
     expect(block.diagram?.source).toBe(body);
     // The header and the three statements map back to fence lines 1, 1, 2, 3.
     expect(block.diagram?.lines).toEqual([1, 1, 2, 3]);
@@ -159,7 +161,7 @@ describe("diagram blocks", () => {
 
     expect(block.diagram?.family).toBe("flowchart");
     expect(block.diagram?.syntax).toBe("flowchart");
-    expect(block.diagram?.translated.startsWith("flowchart TD")).toBe(true);
+    expect(Str.startsWith(block.diagram?.translated ?? "", "flowchart TD")).toBe(true);
     expect(block.diagram?.source).toBe(body);
   });
 

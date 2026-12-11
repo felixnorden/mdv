@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { createMarkdownIt, parseBody } from "../render/blocks.ts";
@@ -21,7 +22,7 @@ describe("collectMentions", () => {
     );
 
     expect(
-      batch.map((entry) => ({ kind: entry.key.kind, occurrences: entry.occurrences })),
+      Arr.map(batch, (entry) => ({ kind: entry.key.kind, occurrences: entry.occurrences })),
     ).toEqual([
       { kind: "user", occurrences: 2 },
       { kind: "emoji", occurrences: 2 },
@@ -35,7 +36,7 @@ describe("collectMentions", () => {
       PROFILE,
     );
 
-    expect(batch.map((entry) => entry.key.kind)).toEqual(["emoji", "user"]);
+    expect(Arr.map(batch, (entry) => entry.key.kind)).toEqual(["emoji", "user"]);
   });
 
   it("normalises the legacy nickname form to one key", () => {

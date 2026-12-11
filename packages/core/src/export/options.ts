@@ -1,4 +1,4 @@
-import { Match, Result } from "effect";
+import { Array as Arr, Match, Result, String as Str, pipe } from "effect";
 
 import { configDefaults, validateConfigValue } from "../config/declaration.ts";
 import type { ConfigurationRejection, NormalizedConfiguration } from "../config/validate.ts";
@@ -40,7 +40,7 @@ export const exportOptionEntries = (
   readonly value: unknown;
   readonly source: string;
 }[] =>
-  EXPORT_OPTION_KEYS.map((key) => {
+  Arr.map(EXPORT_OPTION_KEYS, (key) => {
     const entry = config.values[key];
     return entry === undefined
       ? { key, value: configDefaults[key], source: "default" }
@@ -86,7 +86,7 @@ type Entry = {
 const defaultOf = <A>(key: string): A => configDefaults[key] as A;
 
 const entriesOf = (values: unknown): readonly Entry[] | null => {
-  if (!Array.isArray(values)) return null;
+  if (!Arr.isArray(values)) return null;
   const entries: Entry[] = [];
 
   for (const candidate of values) {
@@ -143,10 +143,12 @@ const pageSizeOf = (
 ): Result.Result<PageSize, ConfigurationRejection> => {
   if (typeof value !== "string") return Result.fail(pageSizeRejection(value, source));
 
-  const words = value
-    .trim()
-    .split(/\s+/u)
-    .filter((word) => word !== "");
+  const words = pipe(
+    value,
+    Str.trim,
+    Str.split(/\s+/u),
+    Arr.filter((word) => word !== ""),
+  );
   const [name, orientation, ...rest] = words;
 
   if (rest.length > 0 || name === undefined) {

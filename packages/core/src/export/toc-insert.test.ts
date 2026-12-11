@@ -1,3 +1,4 @@
+import { Array as Arr, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { Block, DocumentModel } from "../render/document.ts";
@@ -55,7 +56,7 @@ const blocks: readonly ExportBlock[] = [
 ];
 
 const navCount = (list: readonly ExportBlock[]): number =>
-  list.filter((entry) => entry.html.includes("<nav")).length;
+  Arr.filter(list, (entry) => Str.includes(entry.html, "<nav")).length;
 
 describe("toc insertion", () => {
   it("adds the built list once, as its own block after the first heading block", () => {

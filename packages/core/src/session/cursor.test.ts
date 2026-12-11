@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Schema } from "effect";
+import { Array as Arr, Number as Num, Option, Schema } from "effect";
 import { describe, expect } from "vitest";
 
 import type { BlockId } from "../model.ts";
@@ -40,12 +40,17 @@ describe("line-to-block resolution", () => {
     "resolves the first containing block or nothing, for any span and line",
     [Schema.Array(Schema.Struct({ startLine: Schema.Int, endLine: Schema.Int })), Schema.Int],
     ([spans, line]) => {
-      const generated = spans.map((span, index) =>
+      const generated = Arr.map(spans, (span, index) =>
         block(`b${index}`, span.startLine, span.endLine),
       );
       const resolved = resolveLine({ blocks: generated, line, fraction: 0.5, seq: 7 });
-      const first = generated.find(
-        (candidate) => line >= candidate.range.startLine && line <= candidate.range.endLine,
+      const first = Option.getOrUndefined(
+        Arr.findFirst(generated, (candidate) =>
+          Num.between(line, {
+            minimum: candidate.range.startLine,
+            maximum: candidate.range.endLine,
+          }),
+        ),
       );
 
       expect(resolved?.blockId ?? null).toBe(first?.id ?? null);

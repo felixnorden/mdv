@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Ref, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Number as Num, Ref, Schema } from "effect";
 
 import { BlockIdSchema, type BlockId } from "../model.ts";
 import type { Block, DocumentModel } from "../render/document.ts";
@@ -59,7 +59,7 @@ export class DocumentSession extends Context.Service<
       const nextId = yield* Ref.make(1);
 
       const mint = Effect.fnUntraced(function* () {
-        const id = yield* Ref.getAndUpdate(nextId, (value) => value + 1);
+        const id = yield* Ref.getAndUpdate(nextId, Num.increment);
         return yield* Schema.decodeEffect(BlockIdSchema)(`b${id}`).pipe(Effect.orDie);
       });
 
@@ -68,8 +68,8 @@ export class DocumentSession extends Context.Service<
         document: DocumentModel,
       ) {
         const diff = diffBlocks(
-          (previous?.blocks ?? []).map((block) => ({ id: block.id, hash: block.hash })),
-          document.blocks.map((block) => block.hash),
+          Arr.map(previous?.blocks ?? [], (block) => ({ id: block.id, hash: block.hash })),
+          Arr.map(document.blocks, (block) => block.hash),
         );
 
         const ids: BlockId[] = [];
@@ -103,7 +103,7 @@ export class DocumentSession extends Context.Service<
           seq: (previous?.seq ?? 0) + 1,
           title: document.title,
           optionsHash: document.optionsHash,
-          blocks: document.blocks.map((block, index) => toWire(block, ids[index])),
+          blocks: Arr.map(document.blocks, (block, index) => toWire(block, ids[index])),
         };
         const update: SnapshotMessage = {
           _tag: "snapshot",
@@ -116,16 +116,18 @@ export class DocumentSession extends Context.Service<
 
       const patch = Effect.fnUntraced(function* (previous: SessionState, document: DocumentModel) {
         const { ids, removed } = yield* assignIds(previous, document);
-        const blocks = document.blocks.map((block, index) => toWire(block, ids[index]));
-        const previousById = new Map(previous.blocks.map((block) => [block.id, block] as const));
-        const upserts = blocks.filter((block) => {
+        const blocks = Arr.map(document.blocks, (block, index) => toWire(block, ids[index]));
+        const previousById = new Map(
+          Arr.map(previous.blocks, (block) => [block.id, block] as const),
+        );
+        const upserts = Arr.filter(blocks, (block) => {
           const before = previousById.get(block.id);
           return before === undefined || before.hash !== block.hash;
         });
 
         const idSequenceChanged =
           blocks.length !== previous.blocks.length ||
-          blocks.some((block, index) => block.id !== previous.blocks[index]?.id);
+          Arr.some(blocks, (block, index) => block.id !== previous.blocks[index]?.id);
 
         const state: SessionState = {
           seq: previous.seq + 1,

@@ -9,7 +9,7 @@
  * Pure data plus pure functions: no file system, no environment, no editor.
  */
 
-import { Match } from "effect";
+import { Array as Arr, Match, Order, Record as Rec, String as Str } from "effect";
 
 import { themeNames } from "../theme/registry.ts";
 
@@ -68,7 +68,8 @@ const entry = (
   },
 ): ConfigKey => ({
   name,
-  vimName: options.vimName ?? `g:markdown_viewer_${options.alias ?? name.replaceAll(".", "_")}`,
+  vimName:
+    options.vimName ?? `g:markdown_viewer_${options.alias ?? Str.replaceAll(name, ".", "_")}`,
   type,
   values: options.values ?? [],
   ...("default" in options ? { default: options.default } : {}),
@@ -323,21 +324,22 @@ const DECLARED: readonly ConfigKey[] = [
   }),
 ];
 
+const byDottedName = Order.mapInput(Order.String, (declared: ConfigKey) => declared.name);
+
 /** Every declared key, sorted by dotted name, the container row included. */
-export const configKeys = (): readonly ConfigKey[] =>
-  [...DECLARED].toSorted((left, right) => left.name.localeCompare(right.name));
+export const configKeys = (): readonly ConfigKey[] => Arr.sort(DECLARED, byDottedName);
 
 const byName = (): ReadonlyMap<string, ConfigKey> =>
-  new Map(DECLARED.map((declared) => [declared.name, declared]));
+  new Map(Arr.map(DECLARED, (declared) => [declared.name, declared]));
 
 const lookup = (name: string): ConfigKey | null => byName().get(name) ?? null;
 
 /** The declared defaults, keyed by dotted name; the container is absent. */
-export const configDefaults: Readonly<Record<string, unknown>> = Object.fromEntries(
-  DECLARED.filter((declared) => !declared.container).map((declared) => [
-    declared.name,
-    declared.default,
-  ]),
+export const configDefaults: Readonly<Record<string, unknown>> = Rec.fromEntries(
+  Arr.map(
+    Arr.filter(DECLARED, (declared) => !declared.container),
+    (declared) => [declared.name, declared.default],
+  ),
 );
 
 export const configClassOf = (name: string): ConfigValueClass | null => lookup(name)?.class ?? null;
@@ -347,13 +349,13 @@ export const configAliasOf = (name: string): string | null => lookup(name)?.alia
 export const configVimNameOf = (name: string): string | null => lookup(name)?.vimName ?? null;
 
 const expectedText = (declared: ConfigKey): string =>
-  declared.values.length > 0 ? declared.values.join("|") : declared.type;
+  declared.values.length > 0 ? Arr.join(declared.values, "|") : declared.type;
 
 const receivedText = (value: unknown): string => {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value === null) return "nil";
-  if (Array.isArray(value)) return `[${value.map(receivedText).join(", ")}]`;
+  if (Arr.isArray(value)) return `[${Arr.join(Arr.map(value, receivedText), ", ")}]`;
   if (typeof value === "object") return JSON.stringify(value);
   if (typeof value === "function") return "function";
   if (typeof value === "symbol") return "symbol";
@@ -371,7 +373,7 @@ const typeMatches = (declared: ConfigKey, value: unknown): boolean => {
     Match.when("boolean", () => typeof value === "boolean"),
     Match.when(
       "string-list",
-      () => Array.isArray(value) && value.every((item) => typeof item === "string"),
+      () => Arr.isArray(value) && Arr.every(value, (item) => typeof item === "string"),
     ),
     Match.when("json", () => typeof value === "object" || typeof value === "function"),
     Match.orElse(() => false),
@@ -425,5 +427,6 @@ export const validateConfigValue = (
 export const configurationErrorMessage = (rejection: ConfigRejection): string => {
   const fields = [rejection.key, rejection.expected, rejection.received, rejection.source];
   let index = 0;
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string -- the replacer advances the cursor over the fields; Str.replaceAll takes a string replacement
   return CONFIG_ERROR_FORMAT.replaceAll("%s", () => fields[index++] ?? "");
 };

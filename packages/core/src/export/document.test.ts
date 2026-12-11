@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Array as Arr, Option, Order, Result, String as Str } from "effect";
 import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -56,9 +56,10 @@ const parts: ExportParts = {
 
 /** The model's blocks, wrapped exactly as the builder wraps them. */
 const blocksOf = (source: DocumentModel): readonly ExportBlock[] =>
-  source.blocks
-    .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
-    .filter((entry) => entry.html !== "");
+  Arr.filter(
+    Arr.map(source.blocks, (entry) => ({ id: entry.hash, html: blockBodyHtml(entry) })),
+    (entry) => entry.html !== "",
+  );
 
 const htmlOf = (input: {
   readonly model?: DocumentModel;
@@ -76,7 +77,11 @@ const htmlOf = (input: {
   return built.success;
 };
 
-const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+const occurrences = (text: string, needle: string): number => Str.split(text, needle).length - 1;
+
+/** A needle's offset in the page, or `-1` when the page does not carry it. */
+const positionOf = (html: string, needle: string): number =>
+  Option.getOrElse(Str.indexOf(html, needle), () => -1);
 
 describe("export document", () => {
   it("puts the model's blocks under one main landmark in model order", () => {
@@ -85,25 +90,33 @@ describe("export document", () => {
     expect(occurrences(html, `<main class="${EXPORT_BODY_CLASS}">`)).toBe(1);
     // One wrapper per block, in the same order, each carrying its own id.
     expect(occurrences(html, '<div data-block-id="')).toBe(3);
-    expect(html.indexOf('data-block-id="a1"')).toBeLessThan(html.indexOf('data-block-id="b2"'));
-    expect(html.indexOf('data-block-id="b2"')).toBeLessThan(html.indexOf('data-block-id="c3"'));
-    expect(html.indexOf("<!doctype html>")).toBe(0);
-    expect(html.trimEnd().endsWith("</html>")).toBe(true);
+    expect(positionOf(html, 'data-block-id="a1"')).toBeLessThan(
+      positionOf(html, 'data-block-id="b2"'),
+    );
+    expect(positionOf(html, 'data-block-id="b2"')).toBeLessThan(
+      positionOf(html, 'data-block-id="c3"'),
+    );
+    expect(positionOf(html, "<!doctype html>")).toBe(0);
+    expect(Str.endsWith(Str.trimEnd(html), "</html>")).toBe(true);
 
     const heading = /<h1[^>]*>(.*?)<\/h1>/u.exec(html);
     expect(heading?.[1]).toBe("Notes");
     expect(occurrences(html, "<h1")).toBe(1);
 
-    const order = ["Second", "Body text", "const x = 1;"].map((text) => html.indexOf(text));
-    expect(order).toEqual([...order].toSorted((left, right) => left - right));
-    expect(order.every((index) => index > 0)).toBe(true);
+    const order = Arr.map(["Second", "Body text", "const x = 1;"], (text) =>
+      positionOf(html, text),
+    );
+    expect(order).toEqual(Arr.sort(order, Order.Number));
+    expect(Arr.every(order, (index) => index > 0)).toBe(true);
   });
 
   it("authors the status attribute as pending before any script", () => {
     const html = htmlOf({ parts: { ...parts, scripts: { readiness: "/*r*/" } } });
 
     expect(html).toContain('data-mdv-export-status="pending"');
-    expect(html.indexOf('data-mdv-export-status="pending"')).toBeLessThan(html.indexOf("<script"));
+    expect(positionOf(html, 'data-mdv-export-status="pending"')).toBeLessThan(
+      positionOf(html, "<script"),
+    );
   });
 
   it("marks every inlined stylesheet with its slot", () => {
@@ -114,7 +127,8 @@ describe("export document", () => {
       },
     });
 
-    const slots = [...html.matchAll(/<style data-mdv-export-css="([^"]+)">/gu)].map(
+    const slots = Arr.map(
+      [...Str.matchAll(html, /<style data-mdv-export-css="([^"]+)">/gu)],
       (match) => match[1],
     );
 
@@ -167,11 +181,11 @@ describe("export document", () => {
 
     expect(occurrences(html, 'data-mdv-family="flowchart"')).toBe(1);
     expect(occurrences(html, 'data-mdv-family="sequence"')).toBe(0);
-    expect(html.indexOf('data-mdv-family="flowchart"')).toBeLessThan(
-      html.indexOf('data-mdv-export-script="draw"'),
+    expect(positionOf(html, 'data-mdv-family="flowchart"')).toBeLessThan(
+      positionOf(html, 'data-mdv-export-script="draw"'),
     );
-    expect(html.indexOf('data-mdv-export-script="draw"')).toBeLessThan(
-      html.indexOf('data-mdv-export-script="readiness"'),
+    expect(positionOf(html, 'data-mdv-export-script="draw"')).toBeLessThan(
+      positionOf(html, 'data-mdv-export-script="readiness"'),
     );
   });
 

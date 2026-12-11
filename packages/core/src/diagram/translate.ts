@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Array as Arr, Option, Result, String as Str } from "effect";
 
 /** The text the fence becomes, with the source line behind each translated line. */
 export type TranslationSuccess = {
@@ -52,7 +52,7 @@ export const SEQUENCE_STATEMENTS: readonly RegExp[] = [SEQUENCE_KEYWORD, SEQUENC
 export const FLOWCHART_STATEMENTS: readonly RegExp[] = [FLOWCHART_NODE, FLOWCHART_EDGE];
 
 /** Mermaid's `->>`/`-->>` forms, derived from the author's dash count. */
-const widenArrow = (arrow: string): string => `${arrow.startsWith("--") ? "--" : "-"}>>`;
+const widenArrow = (arrow: string): string => `${Str.startsWith(arrow, "--") ? "--" : "-"}>>`;
 
 /** One statement, or `null` when the line is outside the published subset. */
 const sequenceStatement = (line: string): string | null => {
@@ -64,15 +64,17 @@ const sequenceStatement = (line: string): string | null => {
 };
 
 /** Trailing newlines follow the source, so a translated twin stays byte-equal. */
-const joinPreservingNewline = (lines: readonly string[], trailing: boolean): string =>
-  trailing ? `${lines.join("\n")}\n` : lines.join("\n");
+const joinPreservingNewline = (lines: readonly string[], trailing: boolean): string => {
+  const joined = Arr.join(lines, "\n");
+  return trailing ? `${joined}\n` : joined;
+};
 
 const translateSequence = (source: string): Translation => {
-  const trailing = source.endsWith("\n");
+  const trailing = Str.endsWith(source, "\n");
   const statements: { readonly text: string; readonly line: number }[] = [];
 
-  for (const [index, raw] of source.split("\n").entries()) {
-    const line = raw.trim();
+  for (const [index, raw] of Str.split(source, "\n").entries()) {
+    const line = Str.trim(raw);
     if (line === "") continue;
     const statement = sequenceStatement(line);
     if (statement === null) return refused(index + 1);
@@ -82,21 +84,21 @@ const translateSequence = (source: string): Translation => {
   const header = statements[0]?.line ?? 1;
   return Result.succeed({
     text: joinPreservingNewline(
-      [SEQUENCE_HEADER, ...statements.map((statement) => statement.text)],
+      [SEQUENCE_HEADER, ...Arr.map(statements, (statement) => statement.text)],
       trailing,
     ),
-    lines: [header, ...statements.map((statement) => statement.line)],
+    lines: [header, ...Arr.map(statements, (statement) => statement.line)],
   });
 };
 
 const translateFlowchart = (source: string): Translation => {
-  const trailing = source.endsWith("\n");
+  const trailing = Str.endsWith(source, "\n");
   const declarations: { readonly text: string; readonly line: number }[] = [];
   const nodeTypes = new Map<string, string>();
   const edges: { readonly text: string; readonly line: number }[] = [];
 
-  for (const [index, raw] of source.split("\n").entries()) {
-    const line = raw.trim();
+  for (const [index, raw] of Str.split(source, "\n").entries()) {
+    const line = Str.trim(raw);
     if (line === "") continue;
     const node = FLOWCHART_NODE.exec(line);
     if (node !== null) {
@@ -104,13 +106,15 @@ const translateFlowchart = (source: string): Translation => {
       const wrap = FLOWCHART_KINDS[kind];
       if (wrap === undefined) return refused(index + 1);
       nodeTypes.set(id, kind);
-      declarations.push({ text: `  ${id}${wrap(label.trim())}`, line: index + 1 });
+      declarations.push({ text: `  ${id}${wrap(Str.trim(label))}`, line: index + 1 });
       continue;
     }
 
     if (FLOWCHART_EDGE.test(line)) {
-      const names = line.split("->");
-      const unknown = names.find((name) => !nodeTypes.has(name) && name !== IMPLICIT_END);
+      const names = Str.split(line, "->");
+      const unknown = Option.getOrUndefined(
+        Arr.findFirst(names, (name) => !nodeTypes.has(name) && name !== IMPLICIT_END),
+      );
       if (unknown !== undefined) return refused(index + 1);
       for (let position = 0; position + 1 < names.length; position += 1) {
         edges.push({
@@ -129,15 +133,15 @@ const translateFlowchart = (source: string): Translation => {
     text: joinPreservingNewline(
       [
         FLOWCHART_TARGET,
-        ...declarations.map((declaration) => declaration.text),
-        ...edges.map((edge) => edge.text),
+        ...Arr.map(declarations, (declaration) => declaration.text),
+        ...Arr.map(edges, (edge) => edge.text),
       ],
       trailing,
     ),
     lines: [
       header,
-      ...declarations.map((declaration) => declaration.line),
-      ...edges.map((edge) => edge.line),
+      ...Arr.map(declarations, (declaration) => declaration.line),
+      ...Arr.map(edges, (edge) => edge.line),
     ],
   });
 };

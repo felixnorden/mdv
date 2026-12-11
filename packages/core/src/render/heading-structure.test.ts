@@ -1,6 +1,6 @@
 // @effect-diagnostics asyncFunction:off
 import type { Element, ElementContent } from "hast";
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -45,7 +45,7 @@ const headingsOf = (source: string): Element[] => {
 const headingsOfBlock = (source: string, index: number): Element[] => {
   const block = collectBlocks(markdownIt, source, defaultRenderOptions)[index];
   if (block === undefined || block.kind !== "heading") return [];
-  return HEADING_TAGS.flatMap((tagName) => collect(block.hast, tagName));
+  return Arr.flatMap(HEADING_TAGS, (tagName) => collect(block.hast, tagName));
 };
 
 describe("heading demotion on the fixture", () => {
@@ -67,16 +67,18 @@ describe("heading demotion on the fixture", () => {
       ),
     );
 
-    const rendered = document.blocks.flatMap((block) =>
-      HEADING_TAGS.flatMap((tagName) => collect(block.hast, tagName)),
+    const rendered = Arr.flatMap(document.blocks, (block) =>
+      Arr.flatMap(HEADING_TAGS, (tagName) => collect(block.hast, tagName)),
     );
-    const ids = rendered.map((heading) => heading.properties.id);
+    const ids = Arr.map(rendered, (heading) => heading.properties.id);
 
-    expect(document.headings.map((entry) => entry.id)).toEqual(ids);
-    expect(document.headings.map((entry) => entry.sourceLevel)).toEqual([2, 3, 2]);
-    expect(new Set(document.headings.map((entry) => entry.id)).size).toBe(document.headings.length);
+    expect(Arr.map(document.headings, (entry) => entry.id)).toEqual(ids);
+    expect(Arr.map(document.headings, (entry) => entry.sourceLevel)).toEqual([2, 3, 2]);
+    expect(new Set(Arr.map(document.headings, (entry) => entry.id)).size).toBe(
+      document.headings.length,
+    );
     for (const entry of document.headings) {
-      expect(rendered.filter((heading) => heading.properties.id === entry.id)).toHaveLength(1);
+      expect(Arr.filter(rendered, (heading) => heading.properties.id === entry.id)).toHaveLength(1);
     }
   });
   it("demotes the fixture's source h1 to h2 and keeps its slug id", () => {
@@ -112,7 +114,7 @@ describe("heading demotion on the fixture", () => {
   it("keeps duplicate ids stable across the demotion", () => {
     const headings = headingsOf("## Same\n\n## Same");
 
-    expect(headings.map((heading) => heading.tagName)).toEqual(["h3", "h3"]);
-    expect(headings.map((heading) => heading.properties.id)).toEqual(["same", "same-1"]);
+    expect(Arr.map(headings, (heading) => heading.tagName)).toEqual(["h3", "h3"]);
+    expect(Arr.map(headings, (heading) => heading.properties.id)).toEqual(["same", "same-1"]);
   });
 });

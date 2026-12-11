@@ -1,3 +1,5 @@
+import { Array as Arr, Order } from "effect";
+
 /**
  * The additive-only wire rule, written once and applied by both tripwires.
  *
@@ -31,7 +33,7 @@ export type WireAdditive = {
 };
 
 const sameList = (left: readonly string[], right: readonly string[]): boolean =>
-  left.length === right.length && left.every((value, index) => value === right[index]);
+  left.length === right.length && Arr.every(left, (value, index) => value === right[index]);
 
 export const additiveViolations = (
   baseline: WireBaseline,
@@ -40,7 +42,7 @@ export const additiveViolations = (
   stages: readonly string[],
 ): string[] => {
   const failures: string[] = [];
-  const byTag = new Map(shapes.map((shape) => [shape.tag, shape]));
+  const byTag = new Map(Arr.map(shapes, (shape) => [shape.tag, shape]));
   const additiveTags = new Set(additive.tags);
 
   for (const tag of baseline.tags) {
@@ -76,8 +78,8 @@ export const additiveViolations = (
     if (!byTag.has(tag)) failures.push(`additive tag ${tag} is missing from the schema`);
   }
 
-  const expected = [...baseline.stages, ...additive.stages].toSorted();
-  if (!sameList([...stages].toSorted(), expected)) {
+  const expected = Arr.sort([...baseline.stages, ...additive.stages], Order.String);
+  if (!sameList(Arr.sort(stages, Order.String), expected)) {
     failures.push("stage set differs from the baseline plus the additive list");
   }
 

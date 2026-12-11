@@ -1,4 +1,16 @@
-import { Cache, Clock, Config, Context, Duration, Effect, Layer, Option, Ref } from "effect";
+import {
+  Array as Arr,
+  Cache,
+  Clock,
+  Config,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Ref,
+  String as Str,
+} from "effect";
 
 import {
   MENTION_ADAPTERS,
@@ -61,20 +73,23 @@ export const mentionKeyOf = (token: MentionTokenShape, profile: MentionProfile):
 
 /** The cache key: the four provider facts and nothing an answer could change. */
 export const mentionKeyId = (key: MentionKey): string =>
-  [key.provider, key.kind, key.id, key.scope ?? ""].join("\u0000");
+  Arr.join([key.provider, key.kind, key.id, key.scope ?? ""], "\u0000");
 
 /**
  * The batch and assembly key. Offline shapes carry what their answer shows, so a
  * timestamp with a style and one without stay two occurrences with two answers.
  */
 export const mentionKeySignature = (key: MentionKey): string =>
-  [
-    mentionKeyId(key),
-    key.name ?? "",
-    key.animated === true ? "animated" : "",
-    key.instant === undefined ? "" : String(key.instant),
-    key.style ?? "",
-  ].join("\u0000");
+  Arr.join(
+    [
+      mentionKeyId(key),
+      key.name ?? "",
+      key.animated === true ? "animated" : "",
+      key.instant === undefined ? "" : String(key.instant),
+      key.style ?? "",
+    ],
+    "\u0000",
+  );
 
 /** Kinds answered from the token and arithmetic, never from a provider. */
 export const isOfflineKind = (kind: MentionKind): boolean =>
@@ -114,7 +129,7 @@ export const deferredOutcome = (key: MentionKey, nowMillis: number): MentionOutc
   isOfflineKind(key.kind) ? offlineOutcome(key, nowMillis) : { _tag: "pending" };
 
 const nonBlank = (value: string): string | null => {
-  const trimmed = value.trim();
+  const trimmed = Str.trim(value);
   return trimmed === "" ? null : trimmed;
 };
 
@@ -136,7 +151,7 @@ export class MentionResolver extends Context.Service<
     MentionResolver.of({
       resolve: Effect.fnUntraced(function* (batch) {
         const nowMillis = yield* Clock.currentTimeMillis;
-        return batch.map((key) => offlineOutcome(key, nowMillis));
+        return Arr.map(batch, (key) => offlineOutcome(key, nowMillis));
       }),
     }),
   );
@@ -210,7 +225,7 @@ export class MentionResolver extends Context.Service<
               next.set(index, outcome);
               return next;
             });
-          const distinct = new Set(indexes.map((index) => mentionKeyId(batch[index]))).size;
+          const distinct = new Set(Arr.map(indexes, (index) => mentionKeyId(batch[index]))).size;
 
           const work = Effect.gen(function* () {
             // The guild map is a pre-pass inside the one deadline and outside
@@ -247,7 +262,7 @@ export class MentionResolver extends Context.Service<
               }
             }
 
-            const requests = indexes.map((index) => {
+            const requests = Arr.map(indexes, (index) => {
               const key = batch[index];
               return Cache.get(cache, key).pipe(Effect.tap((outcome) => record(index, outcome)));
             });
@@ -260,7 +275,7 @@ export class MentionResolver extends Context.Service<
           yield* work.pipe(Effect.timeout(Duration.millis(budget)), Effect.ignore);
 
           const reached = yield* Ref.get(settled);
-          const missed = indexes.filter((index) => !reached.has(index));
+          const missed = Arr.filter(indexes, (index) => !reached.has(index));
           yield* Effect.forEach(
             missed,
             (index) => Cache.set(cache, batch[index], unresolved("lookup_failed")),
@@ -268,7 +283,7 @@ export class MentionResolver extends Context.Service<
           );
 
           return new Map(
-            indexes.map((index) => [index, reached.get(index) ?? unresolved("lookup_failed")]),
+            Arr.map(indexes, (index) => [index, reached.get(index) ?? unresolved("lookup_failed")]),
           );
         });
 
@@ -303,7 +318,7 @@ export class MentionResolver extends Context.Service<
             }
           }
 
-          return batch.map((_key, index) => answers.get(index) ?? unresolved("lookup_failed"));
+          return Arr.map(batch, (_key, index) => answers.get(index) ?? unresolved("lookup_failed"));
         });
 
         return Layer.succeed(MentionResolver, MentionResolver.of({ resolve }));

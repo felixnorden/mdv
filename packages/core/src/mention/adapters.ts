@@ -1,4 +1,4 @@
-import { Match } from "effect";
+import { Array as Arr, Match, Record as Rec, String as Str } from "effect";
 
 import type { MentionKey, MentionOutcome } from "./resolver.ts";
 import type { MentionLookupRequest, MentionLookupResponse } from "./transport.ts";
@@ -80,10 +80,10 @@ const requestOf = (path: string, credential: string): MentionLookupRequest => ({
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
+  value !== null && typeof value === "object" && !Arr.isArray(value);
 
 const nonEmpty = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+  typeof value === "string" && Str.trim(value) !== "" ? Str.trim(value) : null;
 
 /** A user's handle is `global_name ?? username`; a channel's is its name. */
 const nameOf = (key: MentionKey, payload: unknown): string | null => {
@@ -96,13 +96,13 @@ const nameOf = (key: MentionKey, payload: unknown): string | null => {
 const roleNameOf = (key: MentionKey, payload: unknown): string | null => {
   if (!(payload instanceof Map)) return null;
   const name = payload.get(key.id);
-  return typeof name === "string" && name.trim() !== "" ? name.trim() : null;
+  return typeof name === "string" && Str.trim(name) !== "" ? Str.trim(name) : null;
 };
 
 /** JSON `[{ id, name }]` becomes the map every role key reads. */
 export const rolesMapOf = (payload: unknown): Map<string, string> => {
   const map = new Map<string, string>();
-  if (!Array.isArray(payload)) return map;
+  if (!Arr.isArray(payload)) return map;
   for (const entry of payload) {
     if (!isRecord(entry)) continue;
     const id = entry.id;
@@ -180,4 +180,4 @@ export const MENTION_ADAPTERS: Readonly<Record<string, MentionAdapter>> = {
 };
 
 /** The providers that do exist, for the phrase that names them. */
-export const knownProviderIds = (): readonly string[] => Object.keys(MENTION_ADAPTERS);
+export const knownProviderIds = (): readonly string[] => Rec.keys(MENTION_ADAPTERS);

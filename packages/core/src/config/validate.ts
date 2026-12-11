@@ -8,7 +8,7 @@ import {
   type ConfigValueClass,
 } from "./declaration.ts";
 
-import { Result } from "effect";
+import { Array as Arr, Record as Rec, Result } from "effect";
 
 /** One resolved key: its value and the carrier spelling that produced it. */
 export type NormalizedValue = {
@@ -29,13 +29,14 @@ export type ConfigurationValidation = Result.Result<
   ConfigurationRejection
 >;
 
-const declaredBy = new Map(configKeys().map((key) => [key.name, key]));
+const declaredBy = new Map(Arr.map(configKeys(), (key) => [key.name, key]));
 
 const defaults = (): NormalizedConfiguration => ({
-  values: Object.fromEntries(
-    configKeys()
-      .filter((key) => !key.container)
-      .map((key) => [key.name, { value: configDefaults[key.name], source: "default" }]),
+  values: Rec.fromEntries(
+    Arr.map(
+      Arr.filter(configKeys(), (key) => !key.container),
+      (key) => [key.name, { value: configDefaults[key.name], source: "default" }],
+    ),
   ),
 });
 
@@ -61,7 +62,7 @@ type Entry = {
 };
 
 const entriesOf = (values: unknown): readonly Entry[] | null => {
-  if (!Array.isArray(values)) return null;
+  if (!Arr.isArray(values)) return null;
   const entries: Entry[] = [];
 
   for (const candidate of values) {

@@ -1,4 +1,4 @@
-import { SchemaAST } from "effect";
+import { Array as Arr, Option, Record as Rec, SchemaAST, String as Str } from "effect";
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -49,9 +49,11 @@ const literalValue = (ast: SchemaAST.AST): unknown => {
 const tagsOfSchema = (): readonly string[] => {
   const ast = EditorMessageSchema.ast;
   if (!SchemaAST.isUnion(ast)) throw new Error("expected a union schema");
-  return ast.types.map((member) => {
+  return Arr.map(ast.types, (member) => {
     if (!SchemaAST.isObjects(member)) throw new Error("expected an object member");
-    const tag = member.propertySignatures.find((property) => property.name === "_tag");
+    const tag = Option.getOrUndefined(
+      Arr.findFirst(member.propertySignatures, (property) => property.name === "_tag"),
+    );
     if (tag === undefined) throw new Error("message member has no _tag");
     return String(literalValue(tag.type));
   });
@@ -85,11 +87,11 @@ describe("editor golden frames", () => {
 
   it("names every schema tag in the manifest", () => {
     expect(new Set(manifest.tags)).toEqual(new Set(tagsOfSchema()));
-    expect(new Set(manifest.cases.map((entry) => entry.tag))).toEqual(new Set(tagsOfSchema()));
+    expect(new Set(Arr.map(manifest.cases, (entry) => entry.tag))).toEqual(new Set(tagsOfSchema()));
   });
 
   it("carries the version, the cap, and every tag and field name in both generated codecs", () => {
-    const fields = Object.values(manifest.fields).flat();
+    const fields = Arr.flatten(Rec.values(manifest.fields));
 
     for (const generated of generatedText()) {
       expect(generated.text, generated.language).toContain(String(EDITOR_PROTOCOL_VERSION));
@@ -97,21 +99,21 @@ describe("editor golden frames", () => {
 
       for (const tag of manifest.tags) {
         expect(
-          quoted(tag).some((literal) => generated.text.includes(literal)),
+          Arr.some(quoted(tag), (literal) => Str.includes(generated.text, literal)),
           `${generated.language} tag ${tag}`,
         ).toBe(true);
       }
 
       for (const field of fields) {
         expect(
-          quoted(field).some((literal) => generated.text.includes(literal)),
+          Arr.some(quoted(field), (literal) => Str.includes(generated.text, literal)),
           `${generated.language} field ${field}`,
         ).toBe(true);
       }
 
       for (const stage of manifest.stages) {
         expect(
-          quoted(stage).some((literal) => generated.text.includes(literal)),
+          Arr.some(quoted(stage), (literal) => Str.includes(generated.text, literal)),
           `${generated.language} stage ${stage}`,
         ).toBe(true);
       }

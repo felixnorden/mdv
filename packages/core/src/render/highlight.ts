@@ -1,5 +1,5 @@
 // @effect-diagnostics asyncFunction:off
-import { Context, Effect, Layer, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Schema, String as Str } from "effect";
 import type { Element, Root } from "hast";
 
 /** The one role set the sheets define and the closure corpus must paint. */
@@ -67,7 +67,7 @@ export const ROLE_THEME = {
     "editor.background": "var(--mdv-background)",
     "editor.foreground": "var(--mdv-foreground)",
   },
-  tokenColors: ROLES.map((role) => ({
+  tokenColors: Arr.map(ROLES, (role) => ({
     scope: ROLE_SCOPES[role],
     settings: { foreground: `var(--mdv-token-${role})` },
   })),
@@ -287,7 +287,7 @@ const TEXT = "text";
 
 const resolveGrammar = (lang: string | null): GrammarKey | typeof TEXT => {
   if (lang === null) return TEXT;
-  return ALIASES[lang.toLowerCase()] ?? TEXT;
+  return ALIASES[Str.toLowerCase(lang)] ?? TEXT;
 };
 
 const describeCause = (cause: unknown): string =>
@@ -363,9 +363,10 @@ export class CodeHighlighting extends Context.Service<
       langs: readonly (string | null)[],
     ) {
       const grammars = [
-        ...new Set(langs.map(resolveGrammar).filter((grammar) => grammar !== TEXT)),
+        ...new Set(Arr.filter(Arr.map(langs, resolveGrammar), (grammar) => grammar !== TEXT)),
       ];
-      const missing = grammars.filter(
+      const missing = Arr.filter(
+        grammars,
         (grammar) => !highlighter.getLoadedLanguages().includes(grammar),
       );
       if (missing.length === 0) return;
@@ -374,7 +375,7 @@ export class CodeHighlighting extends Context.Service<
         try: () => highlighter.loadLanguage(...missing),
         catch: (cause) =>
           HighlightError.make({
-            message: `failed to load grammars ${missing.join(", ")}: ${describeCause(cause)}`,
+            message: `failed to load grammars ${Arr.join(missing, ", ")}: ${describeCause(cause)}`,
           }),
       });
     });
@@ -401,7 +402,7 @@ const createRealHighlighter = async (): Promise<HighlighterPort> => {
     codeToHast: async (code, options) => highlighter.codeToHast(code, options),
     getLoadedLanguages: () => highlighter.getLoadedLanguages(),
     loadLanguage: async (...langs) => {
-      const missing = langs.filter((lang) => {
+      const missing = Arr.filter(langs, (lang) => {
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the map is keyed by language.
         const load = GRAMMARS[lang as GrammarKey];
         return load !== undefined && !highlighter.getLoadedLanguages().includes(lang);
@@ -410,7 +411,7 @@ const createRealHighlighter = async (): Promise<HighlighterPort> => {
       // parallel. Registration stays sequential: Shiki mutates one registry.
       const modules = await Promise.all(
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the map is keyed by language.
-        missing.map((lang) => GRAMMARS[lang as GrammarKey]()),
+        Arr.map(missing, (lang) => GRAMMARS[lang as GrammarKey]()),
       );
 
       for (const [index, lang] of missing.entries()) {

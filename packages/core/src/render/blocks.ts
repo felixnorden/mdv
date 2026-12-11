@@ -1,4 +1,4 @@
-import { Match } from "effect";
+import { Array as Arr, Match, Option, String as Str, pipe } from "effect";
 import { footnote } from "@mdit/plugin-footnote";
 import type { Element, ElementContent, Properties, Text } from "hast";
 import deflist from "markdown-it-deflist";
@@ -267,10 +267,12 @@ type HeadingIndex = {
 
 /** One slugger owns every heading id; the map is keyed by the heading's identity. */
 const indexHeadings = (tokens: readonly Token[]): HeadingIndex => {
-  const hasFootnotes = tokens.some(
+  const isFootnoteType = Str.startsWith("footnote");
+  const hasFootnotes = Arr.some(
+    tokens,
     (token) =>
-      token.type.startsWith("footnote") ||
-      (token.children ?? []).some((child) => child.type.startsWith("footnote")),
+      isFootnoteType(token.type) ||
+      Arr.some(token.children ?? [], (child) => isFootnoteType(child.type)),
   );
   const slug = createSlugger(
     hasFootnotes ? (candidate) => FOOTNOTE_ID_PATTERN.test(candidate) : undefined,
@@ -286,7 +288,7 @@ const indexHeadings = (tokens: readonly Token[]): HeadingIndex => {
 
     ids.set(token, id);
     entries.push({
-      sourceLevel: Number(token.tag.slice(1)),
+      sourceLevel: Number(Str.slice(token.tag, 1)),
       id,
       text: headingText(inline?.children ?? []) || id,
       topLevel: token.level === 0,
@@ -305,7 +307,7 @@ const slugContentOf = (inline: Token | undefined): string => {
   let content = inline.content;
   for (const child of inline.children ?? []) {
     const mention = mentionTokenOf(child);
-    if (mention !== null) content = content.replace(mention.raw, "");
+    if (mention !== null) content = Str.replace(content, mention.raw, "");
   }
   return content;
 };
@@ -313,10 +315,12 @@ const slugContentOf = (inline: Token | undefined): string => {
 /** The inline token when the level-0 paragraph is exactly one TOC marker. */
 const tocMarkerOf = (tokens: readonly Token[], start: number, end: number): Token | null => {
   if (tokens[start]?.type !== "paragraph_open") return null;
-  const inline = tokens.slice(start, end + 1).find((token) => token.type === "inline");
+  const inline = Option.getOrUndefined(
+    Arr.findFirst(tokens.slice(start, end + 1), (token) => token.type === "inline"),
+  );
   if (inline === undefined || !isTocMarker(inline.content)) return null;
   const children = inline.children ?? [];
-  return children.every((child) => MARKER_WRAPPER_TYPES.has(child.type)) ? inline : null;
+  return Arr.every(children, (child) => MARKER_WRAPPER_TYPES.has(child.type)) ? inline : null;
 };
 
 type TaskInfo = {
@@ -333,14 +337,16 @@ const findTaskItems = (tokens: readonly Token[]): Map<Token, TaskInfo> => {
   for (const [index, token] of tokens.entries()) {
     if (token.type !== "list_item_open") continue;
     const end = findClose(tokens, index);
-    const inline = tokens.slice(index + 1, end).find((entry) => entry.type === "inline");
+    const inline = Option.getOrUndefined(
+      Arr.findFirst(tokens.slice(index + 1, end), (entry) => entry.type === "inline"),
+    );
     if (inline === undefined) continue;
     const match = TASK_MARKER.exec(inline.content);
     if (match === null) continue;
 
     tasks.set(token, {
       inline,
-      checked: (match[1] ?? " ").toLowerCase() === "x",
+      checked: Str.toLowerCase(match[1] ?? " ") === "x",
       prefixLength: match[0].length,
     });
   }
@@ -380,8 +386,8 @@ const kindOf = (type: string): "code" | "html" | HastBlockKind =>
 
 /** `"open"` when the first non-empty line is `@startuml`; the only marker read. */
 export const markerOf = (content: string): "open" | null => {
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
+  for (const line of Str.split(content, "\n")) {
+    const trimmed = Str.trim(line);
     if (trimmed === "") continue;
     return trimmed === "@startuml" ? "open" : null;
   }
@@ -389,8 +395,8 @@ export const markerOf = (content: string): "open" | null => {
 };
 
 const readLang = (info: string): string | null => {
-  const lang = info.trim().split(/\s+/)[0];
-  return lang === undefined || lang === "" ? null : lang;
+  const lang = Str.split(Str.trim(info), /\s+/)[0];
+  return lang === "" ? null : lang;
 };
 
 const textNode = (value: string): Text => ({ type: "text", value });
@@ -414,8 +420,12 @@ const sentinelFor = (index: number): string => `${SENTINEL_START}${index}${SENTI
 /** The sentinel never survives: authored text loses it before the run renders. */
 const stripSentinels = (token: Token): Token => ({
   ...token,
-  content: token.content.replaceAll(SENTINEL_START, "").replaceAll(SENTINEL_END, ""),
-  children: token.children === null ? null : token.children.map(stripSentinels),
+  content: pipe(
+    token.content,
+    Str.replaceAll(SENTINEL_START, ""),
+    Str.replaceAll(SENTINEL_END, ""),
+  ),
+  children: token.children === null ? null : Arr.map(token.children, stripSentinels),
 });
 
 /** Split the sanitized text nodes at the sentinels and insert each leaf's nodes. */
@@ -428,14 +438,15 @@ const spliceGenerated = (
   for (const node of nodes) {
     if (node.type === "text") {
       let lastIndex = 0;
-      for (const match of node.value.matchAll(SENTINEL_PATTERN)) {
-        if (match.index > lastIndex) {
-          result.push(textNode(node.value.slice(lastIndex, match.index)));
+      for (const match of Str.matchAll(node.value, SENTINEL_PATTERN)) {
+        const at = match.index ?? lastIndex;
+        if (at > lastIndex) {
+          result.push(textNode(Str.slice(node.value, lastIndex, at)));
         }
         for (const leaf of leaves[Number(match[1])] ?? []) result.push(leaf);
-        lastIndex = match.index + match[0].length;
+        lastIndex = at + match[0].length;
       }
-      if (lastIndex < node.value.length) result.push(textNode(node.value.slice(lastIndex)));
+      if (lastIndex < node.value.length) result.push(textNode(Str.slice(node.value, lastIndex)));
       continue;
     }
 
@@ -516,7 +527,7 @@ const elementNode = (
 const propsFromAttrs = (attrs: Token["attrs"]): Properties => {
   const properties: Properties = {};
   for (const [name, value] of attrs ?? []) {
-    if (name === "class") properties.className = value.split(/\s+/);
+    if (name === "class") properties.className = Str.split(value, /\s+/);
     else if (name === "style") continue;
     else properties[name] = value;
   }
@@ -606,7 +617,9 @@ const buildTree = (
       stack.push(element);
 
       if (token.type === "heading_open") {
-        const inline = tokens.slice(index + 1).find((entry) => entry.type === "inline");
+        const inline = Option.getOrUndefined(
+          Arr.findFirst(tokens.slice(index + 1), (entry) => entry.type === "inline"),
+        );
         element.properties.id = headingIds.get(token) ?? slugify(inline?.content ?? "");
       }
 
@@ -620,10 +633,12 @@ const buildTree = (
             checked: task.checked,
             disabled: true,
             // The item's own text names its checkbox for assistive technology.
-            ariaLabel: task.inline.content.slice(task.prefixLength).trim(),
+            ariaLabel: Str.trim(Str.slice(task.inline.content, task.prefixLength)),
           }),
         );
-        const list = stack.findLast((entry) => entry.tagName === "ul" || entry.tagName === "ol");
+        const list = Option.getOrUndefined(
+          Arr.findLast(stack, (entry) => entry.tagName === "ul" || entry.tagName === "ol"),
+        );
         if (list !== undefined) list.properties.className = ["contains-task-list"];
       }
 
@@ -631,17 +646,23 @@ const buildTree = (
     }
 
     if (token.type === "inline") {
-      const task = [...tasks.values()].find((entry) => entry.inline === token);
+      const task = Option.getOrUndefined(
+        Arr.findFirst(tasks.values(), (entry) => entry.inline === token),
+      );
       const children =
         task === undefined ? (token.children ?? []) : stripPrefix(token.children ?? [], task);
-      const generated = children.some(
+      const generated = Arr.some(
+        children,
         (child) => isGeneratedInline(child.type) || isLexedLeaf(child.type),
       );
 
       if (markdownIt.renderInline === undefined || !generated) {
         const html =
           markdownIt.renderInline === undefined
-            ? children.map((child) => child.content).join("")
+            ? Arr.join(
+                Arr.map(children, (child) => child.content),
+                "",
+              )
             : markdownIt.renderInline(children, {});
         for (const node of sanitizeFragment(html)) append(node);
         continue;
@@ -696,17 +717,19 @@ const buildTree = (
 const stripPrefix = (children: readonly Token[], task: TaskInfo): readonly Token[] => {
   const [first, ...rest] = children;
   if (first === undefined || first.type !== "text") return children;
-  return [{ ...first, content: first.content.slice(task.prefixLength) }, ...rest];
+  return [{ ...first, content: Str.slice(first.content, task.prefixLength) }, ...rest];
 };
 
 const slugify = (value: string): string => {
-  const base = value
-    .toLowerCase()
-    .trim()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replace(/\s+/gu, "-")
-    .replace(/-+/gu, "-")
-    .replace(/^-+|-+$/gu, "");
+  const base = pipe(
+    value,
+    Str.toLowerCase,
+    Str.trim,
+    Str.replace(/[^\p{L}\p{N}\s_-]/gu, ""),
+    Str.replace(/\s+/gu, "-"),
+    Str.replace(/-+/gu, "-"),
+    Str.replace(/^-+|-+$/gu, ""),
+  );
   return base === "" ? "section" : base;
 };
 

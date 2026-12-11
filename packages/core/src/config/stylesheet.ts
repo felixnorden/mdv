@@ -1,5 +1,5 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect } from "effect";
+import { Effect, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 
 /**
@@ -14,5 +14,5 @@ export const stylesheetAddress = Effect.fnUntraced(function* (
 ): Effect.fn.Return<string, never, Digest.Digest> {
   const digest = yield* Digest.Digest;
   const hex = yield* digest.digestHex(Digest.sha256, bytes);
-  return `/stylesheet/${slot}/${hex.slice(0, 16)}`;
+  return `/stylesheet/${slot}/${Str.slice(hex, 0, 16)}`;
 });

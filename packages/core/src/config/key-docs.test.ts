@@ -1,3 +1,4 @@
+import { Array as Arr, Option, Order, pipe, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -16,24 +17,21 @@ type KeyRow = {
 };
 
 const sectionOf = (text: string, heading: string, next: string): string => {
-  const start = text.indexOf(heading);
-  const end = text.indexOf(next);
+  const start = Option.getOrElse(Str.indexOf(text, heading), () => -1);
+  const end = Option.getOrElse(Str.indexOf(text, next), () => -1);
   if (start < 0 || end <= start) throw new Error(`missing section ${heading}`);
-  return text.slice(start, end);
+  return Str.slice(text, start, end);
 };
 
 const tableRows = (section: string): readonly (readonly string[])[] => {
-  const lines = section
-    .split("\n")
-    .filter((line) => line.trimStart().startsWith("|"))
-    .slice(2);
-  return lines.map((line) =>
-    line
-      .trim()
-      .replace(/^\|/, "")
-      .replace(/\|$/, "")
-      .split("|")
-      .map((cell) => cell.trim()),
+  const lines = Arr.filter(Str.split(section, "\n"), (line) =>
+    Str.startsWith(Str.trimStart(line), "|"),
+  ).slice(2);
+  return Arr.map(lines, (line) =>
+    Arr.map(
+      pipe(line, Str.trim, Str.replace(/^\|/, ""), Str.replace(/\|$/, ""), Str.split("|")),
+      (cell) => Str.trim(cell),
+    ),
   );
 };
 
@@ -57,15 +55,15 @@ const parseDefaultCell = (cell: string): unknown => {
   if (inner === "{}") return {};
   if (inner === "[]") return [];
   if (/^-?\d+(\.\d+)?$/.test(inner)) return Number(inner);
-  if (inner.startsWith("{")) {
-    const body = inner.slice(1, -1).trim();
+  if (Str.startsWith(inner, "{")) {
+    const body = Str.trim(Str.slice(inner, 1, -1));
     if (body === "") return [];
-    return body
-      .split(",")
-      .map((value) => unquote(value.trim()))
-      .filter((value) => value !== "");
+    return Arr.filter(
+      Arr.map(Str.split(body, ","), (value) => unquote(Str.trim(value))),
+      (value) => value !== "",
+    );
   }
-  if (inner.startsWith('"')) return JSON.parse(inner) as unknown;
+  if (Str.startsWith(inner, '"')) return JSON.parse(inner) as unknown;
   return inner;
 };
 
@@ -76,24 +74,24 @@ const parseKeyRows = (text: string): readonly KeyRow[] => {
   const vim = tableRows(sectionOf(text, "### 5.4 Vim variable names", "## 6."));
 
   const documented = [
-    ...topLevel.map((cells) => ({
+    ...Arr.map(topLevel, (cells) => ({
       key: codeOf(cells[1] ?? ""),
       default: parseDefaultCell(cells[2] ?? ""),
     })),
-    ...preview.map((cells) => ({
+    ...Arr.map(preview, (cells) => ({
       key: codeOf(cells[1] ?? ""),
       default: parseDefaultCell(cells[2] ?? ""),
     })),
-    ...added.map((cells) => ({
+    ...Arr.map(added, (cells) => ({
       key: codeOf(cells[0] ?? ""),
       default: parseDefaultCell(cells[1] ?? ""),
     })),
   ];
   const vimNames = new Map(
-    vim.map((cells) => [codeOf(cells[0] ?? ""), codeOf(cells[1] ?? "")] as const),
+    Arr.map(vim, (cells) => [codeOf(cells[0] ?? ""), codeOf(cells[1] ?? "")] as const),
   );
 
-  return documented.map((row) => {
+  return Arr.map(documented, (row) => {
     const vimName = vimNames.get(row.key);
     if (vimName === undefined) throw new Error(`no Vim name documented for ${row.key}`);
     return {
@@ -110,7 +108,7 @@ const sameValue = (left: unknown, right: unknown): boolean =>
 
 const compareKeyTables = (rows: readonly KeyRow[], declared: readonly ConfigKey[]): string[] => {
   const failures: string[] = [];
-  const byName = new Map(declared.map((entry) => [entry.name, entry]));
+  const byName = new Map(Arr.map(declared, (entry) => [entry.name, entry]));
   const seen = new Set<string>();
 
   for (const row of rows) {
@@ -167,8 +165,8 @@ const ID_TOKEN = /\b([A-Z]{2,3}-\d+)\b/gu;
 const statusIds = (text: string): ReadonlySet<string> => {
   const ids = new Set<string>();
   for (const [heading, next] of STATUS_SECTIONS) {
-    for (const line of sectionOf(text, heading, next).split("\n")) {
-      const found = REQUIREMENT_ID.exec(line.trim());
+    for (const line of Str.split(sectionOf(text, heading, next), "\n")) {
+      const found = REQUIREMENT_ID.exec(Str.trim(line));
       if (found?.[1] !== undefined) ids.add(found[1]);
     }
   }
@@ -182,9 +180,9 @@ const citedIds = (text: string): ReadonlySet<string> => {
     sectionOf(text, "### 5.3 New settings", "### 5.4"),
     sectionOf(text, "### 5.4 Vim variable names", "## 6."),
   ]) {
-    for (const line of section.split("\n")) {
-      if (!line.trimStart().startsWith("|")) continue;
-      for (const match of line.matchAll(ID_TOKEN)) ids.add(match[1] ?? "");
+    for (const line of Str.split(section, "\n")) {
+      if (!Str.startsWith(Str.trimStart(line), "|")) continue;
+      for (const match of Str.matchAll(line, ID_TOKEN)) ids.add(match[1] ?? "");
     }
   }
   return ids;
@@ -193,14 +191,17 @@ const citedIds = (text: string): ReadonlySet<string> => {
 /** A cited id without a §1.1 status row is a claim with no record. */
 const missingRequirementRows = (text: string): readonly string[] => {
   const documented = statusIds(text);
-  return [...citedIds(text)].filter((id) => !documented.has(id)).toSorted();
+  return Arr.sort(
+    Arr.filter([...citedIds(text)], (id) => !documented.has(id)),
+    Order.String,
+  );
 };
 
 const replaced = (
   rows: readonly KeyRow[],
   key: string,
   patch: Partial<KeyRow>,
-): readonly KeyRow[] => rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
+): readonly KeyRow[] => Arr.map(rows, (row) => (row.key === key ? { ...row, ...patch } : row));
 
 /** EVERY §5 key is in the class table, and its class cell is the declaration's. */
 type ClassRow = {
@@ -210,7 +211,7 @@ type ClassRow = {
 };
 
 const classRows = (text: string): readonly ClassRow[] =>
-  tableRows(sectionOf(text, "### Configuration keys", "### Narrowed")).map((cells) => ({
+  Arr.map(tableRows(sectionOf(text, "### Configuration keys", "### Narrowed")), (cells) => ({
     key: codeOf(cells[0] ?? ""),
     class: cells[1] ?? "",
     disposition: cells[2] ?? "",
@@ -228,9 +229,11 @@ describe("§1.1 configuration class table", () => {
 
   it("states each appearance row's disposition from its class", () => {
     const rows = classRows(readFileSync(requirementsPath, "utf8"));
-    const appearance = rows.filter((row) => /^theme\.(?:page|code)_(?:light|dark)$/u.test(row.key));
+    const appearance = Arr.filter(rows, (row) =>
+      /^theme\.(?:page|code)_(?:light|dark)$/u.test(row.key),
+    );
 
-    expect(appearance.map((row) => row.key)).toEqual([
+    expect(Arr.map(appearance, (row) => row.key)).toEqual([
       "theme.code_dark",
       "theme.code_light",
       "theme.page_dark",
@@ -256,7 +259,7 @@ describe("§5 configuration documentation", () => {
     const text = readFileSync(requirementsPath, "utf8");
     const rows = tableRows(sectionOf(text, "### 5.3 New settings", "### 5.4"));
     const requirementOf = new Map(
-      rows.map((cells) => [codeOf(cells[0] ?? ""), cells[2] ?? ""] as const),
+      Arr.map(rows, (cells) => [codeOf(cells[0] ?? ""), cells[2] ?? ""] as const),
     );
 
     expect(requirementOf.get("theme.page_light")).toBe("TH-11");
@@ -268,7 +271,7 @@ describe("§5 configuration documentation", () => {
 
   it("does not count a class table's disposition as a status row", () => {
     const text = readFileSync(requirementsPath, "utf8");
-    const doctored = text.replace(/^\| TH-11 \|.*$/mu, "");
+    const doctored = Str.replace(text, /^\| TH-11 \|.*$/mu, "");
 
     expect(doctored).not.toBe(text);
     // §5.3 still cites TH-11 and the class table still names it in a Disposition.
@@ -281,15 +284,15 @@ describe("§5 configuration documentation", () => {
 
     expect(compareKeyTables(rows, declared)).toEqual([]);
     expect(rows).toHaveLength(declared.length);
-    expect(rows.filter((row) => row.key === "preview.options")).toHaveLength(1);
-    expect(rows.filter((row) => row.default !== null)).not.toHaveLength(0);
+    expect(Arr.filter(rows, (row) => row.key === "preview.options")).toHaveLength(1);
+    expect(Arr.filter(rows, (row) => row.default !== null)).not.toHaveLength(0);
   });
 
   it("documents the twelve nested preview option children", () => {
     const text = readFileSync(requirementsPath, "utf8");
     const rows = tableRows(sectionOf(text, "### 5.2 `g:mkdp_preview_options` keys", "### 5.3"));
 
-    expect(rows.map((cells) => codeOf(cells[1] ?? ""))).toEqual([
+    expect(Arr.map(rows, (cells) => codeOf(cells[1] ?? ""))).toEqual([
       "render.markdown_it",
       "render.katex",
       "render.plantuml",
@@ -351,10 +354,7 @@ describe("§5 configuration documentation", () => {
 
   it("throws on a default cell the parser cannot read", () => {
     const text = readFileSync(requirementsPath, "utf8");
-    const doctored = text.replace(
-      /(\| `preview\.width`\s*\| )`"1024px"`/,
-      (_match, prefix: string) => `${prefix}1024px`,
-    );
+    const doctored = Str.replace(text, /(?<=\| `preview\.width`\s*\| )`"1024px"`/, "1024px");
 
     expect(doctored).not.toBe(text);
     expect(() => parseKeyRows(doctored)).toThrow(/unreadable documentation cell/);

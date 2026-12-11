@@ -1,7 +1,16 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Layer, Path, Schema } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Layer,
+  Order,
+  Path,
+  Record as Rec,
+  Schema,
+  String as Str,
+} from "effect";
 import type { Element, ElementContent, Properties } from "hast";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -91,12 +100,16 @@ const elementsOf = (document: DocumentModel, tagName: string): Element[] => {
 };
 
 const placeholdersOf = (document: DocumentModel): Element[] =>
-  elementsOf(document, "span").filter(
+  Arr.filter(
+    elementsOf(document, "span"),
     (element) => element.properties[PLACEHOLDER_MARKER] !== undefined,
   );
 
 const textOf = (element: Element): string =>
-  element.children.map((child) => (child.type === "text" ? child.value : "")).join("");
+  Arr.join(
+    Arr.map(element.children, (child) => (child.type === "text" ? child.value : "")),
+    "",
+  );
 
 /** The POSIX path service as a value: classification is a pure function of it. */
 const paths = Effect.runSync(Path.Path.pipe(Effect.provide(Path.layer)));
@@ -186,11 +199,10 @@ describe("image classification", () => {
     }
 
     const raw = await render(fixtureOf("images-raw-img"));
-    const sources = [...elementsOf(raw, "img"), ...placeholdersOf(raw)].map((element) =>
+    const sources = Arr.map([...elementsOf(raw, "img"), ...placeholdersOf(raw)], (element) =>
       String(element.properties[AUTHORED_SOURCE_PROPERTY]),
     );
-    const sorted = (values: readonly string[]): string[] =>
-      values.toSorted((a, b) => a.localeCompare(b));
+    const sorted = (values: readonly string[]): string[] => Arr.sort(values, Order.String);
     expect(sorted(sources)).toEqual(
       sorted(["../../images/pixel.png", "/tmp/assets/pixel.png", "https://example.com/pixel.png"]),
     );
@@ -294,7 +306,7 @@ describe("image classification", () => {
       contract.box.property,
     ]);
 
-    for (const example of contract.cases.filter((entry) => entry.producer === "core")) {
+    for (const example of Arr.filter(contract.cases, (entry) => entry.producer === "core")) {
       const [placeholder] = stage([
         imageNode({
           src: example.source,
@@ -304,11 +316,11 @@ describe("image classification", () => {
         }),
       ]);
       if (placeholder === undefined || placeholder.type !== "element") throw new Error("no node");
-      for (const [name, value] of Object.entries(placeholder.properties)) {
+      for (const [name, value] of Rec.toEntries(placeholder.properties)) {
         expect(declared.has(name)).toBe(true);
         expect(requestBearing.has(name)).toBe(false);
-        expect(String(value).startsWith("http:")).toBe(false);
-        expect(String(value).startsWith("//")).toBe(false);
+        expect(Str.startsWith(String(value), "http:")).toBe(false);
+        expect(Str.startsWith(String(value), "//")).toBe(false);
       }
     }
   });

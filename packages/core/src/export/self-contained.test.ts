@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Array as Arr, Result } from "effect";
 import type { ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -51,9 +51,10 @@ const htmlOf = (image: string): string => {
   const built = buildExportDocument({
     model,
     options,
-    blocks: model.blocks
-      .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
-      .filter((entry) => entry.html !== ""),
+    blocks: Arr.filter(
+      Arr.map(model.blocks, (entry) => ({ id: entry.hash, html: blockBodyHtml(entry) })),
+      (entry) => entry.html !== "",
+    ),
     parts: {
       clientCss: "@font-face{font-family:X;src:url(data:font/woff2;base64,AA==)}",
       tokenCss: ":root{--mdv-background:#fff}",
@@ -74,11 +75,14 @@ describe("self-containment scan", () => {
   });
 
   it("finds a stylesheet link, a srcset entry, and a CSS url", () => {
-    const html = [
-      '<link rel="stylesheet" href="sheet.css">',
-      '<img srcset="a.png 1x, data:image/png;base64,AA== 2x" src="data:,">',
-      "<style>p{background:url(https://example.test/a.png)}</style>",
-    ].join("\n");
+    const html = Arr.join(
+      [
+        '<link rel="stylesheet" href="sheet.css">',
+        '<img srcset="a.png 1x, data:image/png;base64,AA== 2x" src="data:,">',
+        "<style>p{background:url(https://example.test/a.png)}</style>",
+      ],
+      "\n",
+    );
 
     expect(survivingAddresses(html)).toEqual(["a.png", "sheet.css", "https://example.test/a.png"]);
   });

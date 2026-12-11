@@ -1,3 +1,4 @@
+import { Array as Arr, Option, Record as Rec, String as Str } from "effect";
 import type { Element, ElementContent, RootContent } from "hast";
 import { fromHtml } from "hast-util-from-html";
 import { describe, expect, it } from "vitest";
@@ -12,7 +13,7 @@ const markdownIt = createMarkdownIt(defaultRenderOptions);
 const collectBlocksOf = (source: string) => collectBlocks(markdownIt, source, defaultRenderOptions);
 
 const classesOf = (element: Element | undefined): readonly string[] =>
-  Array.isArray(element?.properties.className) ? element.properties.className : [];
+  Arr.isArray(element?.properties.className) ? element.properties.className : [];
 
 const allElements = (nodes: readonly ElementContent[]): Element[] => {
   const found: Element[] = [];
@@ -31,11 +32,15 @@ const hastOf = (source: string): ElementContent[] => {
 describe("the math plugin's tokens", () => {
   it("emits math_inline inside a paragraph and math_block at level 0", () => {
     const inline = markdownIt.parse("a $x$ b", {});
-    const paragraph = inline.find((token) => token.type === "inline");
+    const paragraph = Option.getOrUndefined(
+      Arr.findFirst(inline, (token) => token.type === "inline"),
+    );
     const block = markdownIt.parse("$$\nx=1\n$$", {});
-    const mathBlock = block.find((token) => token.type === "math_block");
+    const mathBlock = Option.getOrUndefined(
+      Arr.findFirst(block, (token) => token.type === "math_block"),
+    );
 
-    expect(paragraph?.children?.map((child) => child.type)).toContain("math_inline");
+    expect(Arr.map(paragraph?.children ?? [], (child) => child.type)).toContain("math_inline");
     expect(mathBlock?.level).toBe(0);
     expect(mathBlock?.tag).toBe("math");
     expect(mathBlock?.map).not.toBeNull();
@@ -49,18 +54,28 @@ describe("display math", () => {
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.kind).toBe("math");
     expect(blocks[0]?.range).toEqual({ startLine: 1, endLine: 3 });
-    const display = allElements(hastOf("$$\nx=1\n$$")).find((element) =>
-      classesOf(element).includes("katex-display"),
+    const display = Option.getOrUndefined(
+      Arr.findFirst(allElements(hastOf("$$\nx=1\n$$")), (element) =>
+        classesOf(element).includes("katex-display"),
+      ),
     );
     expect(display).toBeDefined();
   });
 
   it("keeps the MathML copy and the hidden HTML copy apart", () => {
     const elements = allElements(hastOf("$$\nx=1\n$$"));
-    const math = elements.find((element) => element.tagName === "math");
-    const htmlCopy = elements.find((element) => classesOf(element).includes("katex-html"));
-    const mathmlCopy = elements.find((element) => classesOf(element).includes("katex-mathml"));
-    const annotation = elements.find((element) => element.tagName === "annotation");
+    const math = Option.getOrUndefined(
+      Arr.findFirst(elements, (element) => element.tagName === "math"),
+    );
+    const htmlCopy = Option.getOrUndefined(
+      Arr.findFirst(elements, (element) => classesOf(element).includes("katex-html")),
+    );
+    const mathmlCopy = Option.getOrUndefined(
+      Arr.findFirst(elements, (element) => classesOf(element).includes("katex-mathml")),
+    );
+    const annotation = Option.getOrUndefined(
+      Arr.findFirst(elements, (element) => element.tagName === "annotation"),
+    );
 
     expect(math).toBeDefined();
     expect(annotation?.properties.encoding).toBe("application/x-tex");
@@ -71,22 +86,23 @@ describe("display math", () => {
 
   it("renders display mhchem", () => {
     const elements = allElements(hastOf("$$\n\\ce{H2O}\n$$"));
-    const classes = elements.map((element) => classesOf(element));
+    const classes = Arr.map(elements, (element) => classesOf(element));
 
-    expect(classes.some((names) => names.includes("katex"))).toBe(true);
-    expect(classes.some((names) => names.includes("katex-error"))).toBe(false);
-    expect(elements.some((element) => element.tagName === "msub")).toBe(true);
+    expect(Arr.some(classes, (names) => names.includes("katex"))).toBe(true);
+    expect(Arr.some(classes, (names) => names.includes("katex-error"))).toBe(false);
+    expect(Arr.some(elements, (element) => element.tagName === "msub")).toBe(true);
   });
 });
 
 describe("inline math", () => {
   const textOfNodes = (nodes: readonly ElementContent[]): string =>
-    nodes
-      .map((node) => {
+    Arr.join(
+      Arr.map(nodes, (node) => {
         if (node.type === "text") return node.value;
         return node.type === "element" ? textOfNodes(node.children) : "";
-      })
-      .join("");
+      }),
+      "",
+    );
 
   const inlineBlock = (source: string) => collectBlocksOf(source)[0];
 
@@ -96,17 +112,23 @@ describe("inline math", () => {
     const elements = allElements(hast);
 
     expect(block?.kind).toBe("paragraph");
-    expect(elements.some((element) => classesOf(element).includes("katex"))).toBe(true);
-    expect(elements.some((element) => element.tagName === "math")).toBe(true);
-    expect(elements.filter((element) => classesOf(element).includes("katex-html"))).toHaveLength(1);
+    expect(Arr.some(elements, (element) => classesOf(element).includes("katex"))).toBe(true);
+    expect(Arr.some(elements, (element) => element.tagName === "math")).toBe(true);
+    expect(
+      Arr.filter(elements, (element) => classesOf(element).includes("katex-html")),
+    ).toHaveLength(1);
     expect(textOfNodes(hast)).not.toMatch(/[\uE000\uE001]/u);
   });
 
   it("keeps a strong wrapper around math", () => {
     const hast = hastOf("**a $x$ b**");
-    const strong = allElements(hast).find((element) => element.tagName === "strong");
-    const katex = allElements(strong?.children ?? []).find((element) =>
-      classesOf(element).includes("katex"),
+    const strong = Option.getOrUndefined(
+      Arr.findFirst(allElements(hast), (element) => element.tagName === "strong"),
+    );
+    const katex = Option.getOrUndefined(
+      Arr.findFirst(allElements(strong?.children ?? []), (element) =>
+        classesOf(element).includes("katex"),
+      ),
     );
 
     expect(strong).toBeDefined();
@@ -118,22 +140,30 @@ describe("inline math", () => {
 
   it("keeps a link wrapper around math", () => {
     const hast = hastOf("[see $x$](https://e.com)");
-    const link = allElements(hast).find((element) => element.tagName === "a");
-    const katex = allElements(link?.children ?? []).find((element) =>
-      classesOf(element).includes("katex"),
+    const link = Option.getOrUndefined(
+      Arr.findFirst(allElements(hast), (element) => element.tagName === "a"),
+    );
+    const katex = Option.getOrUndefined(
+      Arr.findFirst(allElements(link?.children ?? []), (element) =>
+        classesOf(element).includes("katex"),
+      ),
     );
 
     expect(link?.properties.href).toBe("https://e.com");
     expect(katex).toBeDefined();
     expect(textOfNodes(link?.children ?? [])).toContain("see");
-    expect(allElements(hast).filter((element) => element.tagName === "a")).toHaveLength(1);
+    expect(Arr.filter(allElements(hast), (element) => element.tagName === "a")).toHaveLength(1);
   });
 
   it("keeps math inside a table cell", () => {
     const hast = hastOf("| a |\n| - |\n| $x$ |");
-    const cell = allElements(hast).find((element) => element.tagName === "td");
-    const katex = allElements(cell?.children ?? []).find((element) =>
-      classesOf(element).includes("katex"),
+    const cell = Option.getOrUndefined(
+      Arr.findFirst(allElements(hast), (element) => element.tagName === "td"),
+    );
+    const katex = Option.getOrUndefined(
+      Arr.findFirst(allElements(cell?.children ?? []), (element) =>
+        classesOf(element).includes("katex"),
+      ),
     );
 
     expect(cell).toBeDefined();
@@ -142,9 +172,13 @@ describe("inline math", () => {
 
   it("strips authored class and style in a paragraph that also contains math", () => {
     const hast = hastOf('<span class="x" style="color:red">a</span> and $x$');
-    const spans = allElements(hast).filter((element) => element.tagName === "span");
-    const authored = spans.find((element) => textOfNodes(element.children) === "a");
-    const katex = spans.find((element) => classesOf(element).includes("katex"));
+    const spans = Arr.filter(allElements(hast), (element) => element.tagName === "span");
+    const authored = Option.getOrUndefined(
+      Arr.findFirst(spans, (element) => textOfNodes(element.children) === "a"),
+    );
+    const katex = Option.getOrUndefined(
+      Arr.findFirst(spans, (element) => classesOf(element).includes("katex")),
+    );
 
     expect(authored).toBeDefined();
     expect(authored?.properties.className).toBeUndefined();
@@ -157,33 +191,35 @@ describe("inline math", () => {
     const code = hastOf("`$x$`");
 
     expect(textOfNodes(escaped)).toContain("$5");
-    expect(allElements(escaped).some((element) => classesOf(element).includes("katex"))).toBe(
+    expect(Arr.some(allElements(escaped), (element) => classesOf(element).includes("katex"))).toBe(
       false,
     );
-    expect(allElements(code).some((element) => classesOf(element).includes("katex"))).toBe(false);
+    expect(Arr.some(allElements(code), (element) => classesOf(element).includes("katex"))).toBe(
+      false,
+    );
   });
 
   it("renders inline mhchem", () => {
     const elements = allElements(hastOf("$\\ce{H2O}$"));
 
-    expect(elements.some((element) => classesOf(element).includes("katex"))).toBe(true);
-    expect(elements.some((element) => classesOf(element).includes("katex-error"))).toBe(false);
-    expect(elements.some((element) => element.tagName === "msub")).toBe(true);
+    expect(Arr.some(elements, (element) => classesOf(element).includes("katex"))).toBe(true);
+    expect(Arr.some(elements, (element) => classesOf(element).includes("katex-error"))).toBe(false);
+    expect(Arr.some(elements, (element) => element.tagName === "msub")).toBe(true);
   });
 
   it("turns a malformed formula into the plugin's katex-error span", () => {
     const elements = allElements(hastOf("$\\frac{1}$"));
 
-    expect(elements.some((element) => classesOf(element).includes("katex-error"))).toBe(true);
+    expect(Arr.some(elements, (element) => classesOf(element).includes("katex-error"))).toBe(true);
   });
 
   it("renders an undefined control sequence as text without colour", () => {
     const elements = allElements(hastOf("$\\notacommand{}$"));
-    const texts = elements.map((element) => textOfNodes(element.children));
+    const texts = Arr.map(elements, (element) => textOfNodes(element.children));
 
-    expect(elements.some((element) => classesOf(element).includes("katex"))).toBe(true);
-    expect(elements.some((element) => classesOf(element).includes("katex-error"))).toBe(false);
-    expect(texts.some((text) => text.includes("\\notacommand"))).toBe(true);
+    expect(Arr.some(elements, (element) => classesOf(element).includes("katex"))).toBe(true);
+    expect(Arr.some(elements, (element) => classesOf(element).includes("katex-error"))).toBe(false);
+    expect(Arr.some(texts, (text) => Str.includes(text, "\\notacommand"))).toBe(true);
     for (const element of elements) {
       expect(element.properties.style ?? "").not.toContain("color");
     }
@@ -191,7 +227,7 @@ describe("inline math", () => {
 
   it("removes the sentinel from authored text", () => {
     const hast = hastOf("\uE000 and $x$");
-    const katex = allElements(hast).filter((element) => classesOf(element).includes("katex"));
+    const katex = Arr.filter(allElements(hast), (element) => classesOf(element).includes("katex"));
 
     expect(textOfNodes(hast)).not.toMatch(/[\uE000\uE001]/u);
     expect(katex).toHaveLength(1);
@@ -199,9 +235,13 @@ describe("inline math", () => {
 
   it("renders a run without math through the unchanged plain path", () => {
     const source = "plain **bold** and `code` text";
-    const inline = markdownIt.parse(source, {}).find((token) => token.type === "inline");
+    const inline = Option.getOrUndefined(
+      Arr.findFirst(markdownIt.parse(source, {}), (token) => token.type === "inline"),
+    );
     const direct = sanitizeFragment(markdownIt.renderInline?.(inline?.children ?? [], {}) ?? "");
-    const paragraph = allElements(hastOf(source)).find((element) => element.tagName === "p");
+    const paragraph = Option.getOrUndefined(
+      Arr.findFirst(allElements(hastOf(source)), (element) => element.tagName === "p"),
+    );
 
     expect(paragraph?.children).toEqual(direct);
   });
@@ -215,7 +255,8 @@ describe("the generated policy against a real KaTeX corpus", () => {
       for (const node of items) {
         if (node.type !== "element") continue;
         pairs.add(node.tagName);
-        for (const key of Object.keys(node.properties)) pairs.add(`${node.tagName}@${key}`);
+        for (const key of Rec.keys<string, unknown>(node.properties))
+          pairs.add(`${node.tagName}@${key}`);
         walk(node.children);
       }
     };
@@ -231,8 +272,8 @@ describe("the generated policy against a real KaTeX corpus", () => {
         if (node.type !== "element") continue;
         const style = node.properties.style;
         if (typeof style === "string") {
-          for (const part of style.split(";")) {
-            const declaration = part.trim();
+          for (const part of Str.split(style, ";")) {
+            const declaration = Str.trim(part);
             if (declaration !== "") declarations.push(declaration);
           }
         }
@@ -244,8 +285,9 @@ describe("the generated policy against a real KaTeX corpus", () => {
   };
 
   /** The only declarations the filter may drop: the error red and hostile positioning. */
+  const withoutSpaces = Str.replaceAll(" ", "");
   const denied = (declaration: string): boolean =>
-    declaration.replaceAll(" ", "") === "color:#cc0000" || declaration.startsWith("position");
+    withoutSpaces(declaration) === "color:#cc0000" || Str.startsWith(declaration, "position");
 
   const corpus = [
     "x=1",

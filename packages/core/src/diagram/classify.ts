@@ -1,3 +1,5 @@
+import { Array as Arr, Option, Order, String as Str } from "effect";
+
 import {
   BODY_MARKERS,
   LANGUAGES,
@@ -6,6 +8,7 @@ import {
   PLAIN_LANGUAGES,
   type Coverage,
   type Family,
+  type LeadingLineRow,
 } from "./families.ts";
 
 export type Classification = {
@@ -22,12 +25,12 @@ export type FenceInput = {
 };
 
 /** The first word of the info string, which is the only part the fence names. */
-const languageOf = (info: string): string => info.trim().split(/\s+/u)[0] ?? "";
+const languageOf = (info: string): string => Str.split(Str.trim(info), /\s+/u)[0] ?? "";
 
 /** The first non-empty body line, trimmed; the only body inspection allowed. */
 export const leadingLineOf = (content: string): string => {
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
+  for (const line of Str.split(content, "\n")) {
+    const trimmed = Str.trim(line);
     if (trimmed !== "") return trimmed;
   }
   return "";
@@ -35,14 +38,15 @@ export const leadingLineOf = (content: string): string => {
 
 /** A marker matches at the start of the line and ends at a non-word character. */
 const startsWithMarker = (line: string, marker: string): boolean => {
-  if (!line.startsWith(marker)) return false;
-  const next = line.charAt(marker.length);
+  if (!Str.startsWith(line, marker)) return false;
+  const next = Option.getOrElse(Str.charAt(line, marker.length), () => "");
   return next === "" || !/[\w-]/u.test(next);
 };
 
 /** Longest marker first, so `flowchart-elk` never degrades to `flowchart`. */
-const LEADING_BY_LENGTH = [...LEADING_LINES].toSorted(
-  (left, right) => right.marker.length - left.marker.length,
+const LEADING_BY_LENGTH = Arr.sort(
+  LEADING_LINES,
+  Order.mapInput(Order.Number, (row: LeadingLineRow) => -row.marker.length),
 );
 
 const familyOfLeadingLine = (line: string): Family | null => {
@@ -50,7 +54,10 @@ const familyOfLeadingLine = (line: string): Family | null => {
     if (startsWithMarker(line, row.marker)) return row.family;
   }
   for (const row of LEADING_PREFIXES) {
-    if (line.startsWith(row.prefix) && /^[A-Za-z]/u.test(line.charAt(row.prefix.length))) {
+    if (
+      Str.startsWith(line, row.prefix) &&
+      /^[A-Za-z]/u.test(Option.getOrElse(Str.charAt(line, row.prefix.length), () => ""))
+    ) {
       return row.family;
     }
   }
@@ -60,7 +67,7 @@ const familyOfLeadingLine = (line: string): Family | null => {
 /** The marker that named the family, so the wire records what the author wrote. */
 const familyMarker = (content: string): string => {
   const line = leadingLineOf(content);
-  return line.split(/[\s;]/u)[0] ?? line;
+  return Str.split(line, /[\s;]/u)[0] ?? line;
 };
 
 const markerOfBody = (content: string, marker: FenceInput["marker"]): Classification | null => {

@@ -1,3 +1,4 @@
+import { Array as Arr, Option, Order } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { classifyFence } from "./classify.ts";
@@ -23,7 +24,9 @@ const fenceFor = (family: Family): GeneratedFence | undefined => {
     }
   }
 
-  const marker = LEADING_LINES.find((row) => row.family.name === family.name);
+  const marker = Option.getOrUndefined(
+    Arr.findFirst(LEADING_LINES, (row) => row.family.name === family.name),
+  );
   if (marker !== undefined) {
     return { info: "mermaid", content: `${marker.marker}\n`, syntax: "mermaid" };
   }
@@ -31,7 +34,7 @@ const fenceFor = (family: Family): GeneratedFence | undefined => {
 };
 
 const rowsOf = (coverage: Coverage): readonly Family[] =>
-  FAMILY_TABLE.filter((row) => row.coverage === coverage);
+  Arr.filter(FAMILY_TABLE, (row) => row.coverage === coverage);
 
 describe("FAMILY_TABLE", () => {
   it("classifies every covered row as its own family when its key is built from the table", () => {
@@ -40,10 +43,13 @@ describe("FAMILY_TABLE", () => {
     expect(covered).toHaveLength(11);
     // The two baseline syntaxes are proved through their language key.
     expect(
-      covered
-        .filter((row) => fenceFor(row)?.info !== "mermaid")
-        .map((row) => row.name)
-        .toSorted(),
+      Arr.sort(
+        Arr.map(
+          Arr.filter(covered, (row) => fenceFor(row)?.info !== "mermaid"),
+          (row) => row.name,
+        ),
+        Order.String,
+      ),
     ).toEqual(["flowchart", "sequence"]);
 
     for (const row of covered) {
@@ -74,7 +80,7 @@ describe("FAMILY_TABLE", () => {
   it("classifies every uncovered row as uncovered when its own key is built from the table", () => {
     const uncovered = rowsOf("uncovered");
 
-    expect(uncovered.map((row) => row.name)).toEqual(["plantuml", "dot", "graphviz", "chart"]);
+    expect(Arr.map(uncovered, (row) => row.name)).toEqual(["plantuml", "dot", "graphviz", "chart"]);
 
     for (const row of uncovered) {
       const key = fenceFor(row);
@@ -94,7 +100,7 @@ describe("FAMILY_TABLE", () => {
 
 describe("compareFamilies", () => {
   const rows = (...names: readonly [string, Family["coverage"]][]): Family[] =>
-    names.map(([name, coverage]) => ({ name, coverage }));
+    Arr.map(names, ([name, coverage]) => ({ name, coverage }));
 
   it("reports no findings when the table and the renderer agree", () => {
     const findings = compareFamilies(

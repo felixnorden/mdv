@@ -1,4 +1,12 @@
-import { Result, Schema, SchemaAST } from "effect";
+import {
+  Array as Arr,
+  Option,
+  Record as Rec,
+  Result,
+  Schema,
+  SchemaAST,
+  String as Str,
+} from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -127,7 +135,7 @@ const decodeClient = (frame: string): ClientMessage => {
 };
 
 describe("protocol", () => {
-  for (const [name, message] of Object.entries(serverFixtures)) {
+  for (const [name, message] of Rec.toEntries(serverFixtures)) {
     it(`round-trips ${name}`, () => {
       expect(decodeServer(encodeServerMessage(message))).toEqual(message);
     });
@@ -149,7 +157,7 @@ describe("protocol", () => {
     expect(decodeServer(encodeServerMessage(message))).toEqual(message);
   });
 
-  for (const [name, message] of Object.entries(clientFixtures)) {
+  for (const [name, message] of Rec.toEntries(clientFixtures)) {
     it(`round-trips ${name}`, () => {
       expect(decodeClient(encodeClientMessage(message))).toEqual(message);
     });
@@ -200,11 +208,12 @@ describe("protocol", () => {
     const moved = GOLDEN.session;
 
     expect(SESSION_GOLDEN_BEFORE).not.toBe(moved);
-    expect(moved.slice(0, SESSION_GOLDEN_BEFORE.length - 1)).toBe(
-      SESSION_GOLDEN_BEFORE.slice(0, -1),
+    expect(Str.slice(moved, 0, SESSION_GOLDEN_BEFORE.length - 1)).toBe(
+      Str.slice(SESSION_GOLDEN_BEFORE, 0, -1),
     );
     expect(
-      moved.endsWith(
+      Str.endsWith(
+        moved,
         `,"codeThemeLight":"github-light-high-contrast","codeThemeDark":"catppuccin-mocha"}`,
       ),
     ).toBe(true);
@@ -234,7 +243,9 @@ describe("protocol", () => {
   });
 
   it("the two export fields are the client direction's only addition at version 1", () => {
-    const exported = clientShapes().find((shape) => shape.tag === "export");
+    const exported = Option.getOrUndefined(
+      Arr.findFirst(clientShapes(), (shape) => shape.tag === "export"),
+    );
 
     expect(exported?.fields).toEqual(["_tag", "format", "codeThemeLight", "codeThemeDark"]);
     expect(exported?.optionalFields).toEqual(["codeThemeLight", "codeThemeDark"]);
@@ -336,10 +347,14 @@ describe("protocol", () => {
     expect(client).toEqual([]);
     expect(PROTOCOL_VERSION).toBe(1);
     expect(
-      PAGE_BASELINE.tags.filter((tag) => (CLIENT_BASELINE.tags as readonly string[]).includes(tag)),
+      Arr.filter(PAGE_BASELINE.tags, (tag) =>
+        (CLIENT_BASELINE.tags as readonly string[]).includes(tag),
+      ),
     ).toEqual([]);
     expect(
-      PAGE_ADDITIVE.tags.filter((tag) => (CLIENT_ADDITIVE.tags as readonly string[]).includes(tag)),
+      Arr.filter(PAGE_ADDITIVE.tags, (tag) =>
+        (CLIENT_ADDITIVE.tags as readonly string[]).includes(tag),
+      ),
     ).toEqual([]);
   });
 
@@ -514,18 +529,25 @@ const shapesOf = (
   const ast = schema.ast;
   if (!SchemaAST.isUnion(ast)) throw new Error("expected a union schema");
 
-  return ast.types.map((member) => {
+  return Arr.map(ast.types, (member) => {
     if (!SchemaAST.isObjects(member)) throw new Error("expected an object member");
-    const tagProperty = member.propertySignatures.find((property) => property.name === "_tag");
-    if (tagProperty === undefined) throw new Error("message member has no _tag");
-    if (!SchemaAST.isLiteral(tagProperty.type)) throw new Error("expected a literal tag");
+    const tagProperty = Arr.findFirst(
+      member.propertySignatures,
+      (property) => property.name === "_tag",
+    );
+    if (Option.isNone(tagProperty)) throw new Error("message member has no _tag");
+    if (!SchemaAST.isLiteral(tagProperty.value.type)) throw new Error("expected a literal tag");
 
     return {
-      tag: String(tagProperty.type.literal),
-      fields: member.propertySignatures.map((property) => String(property.name)),
-      optionalFields: member.propertySignatures
-        .filter((property) => property.type.context?.isOptional === true)
-        .map((property) => String(property.name)),
+      tag: String(tagProperty.value.type.literal),
+      fields: Arr.map(member.propertySignatures, (property) => String(property.name)),
+      optionalFields: Arr.map(
+        Arr.filter(
+          member.propertySignatures,
+          (property) => property.type.context?.isOptional === true,
+        ),
+        (property) => String(property.name),
+      ),
     };
   });
 };

@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { Array as Arr, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -23,14 +24,14 @@ const documentMessage = (text: string): EditorMessage => ({
 });
 
 const messages = (reads: ReadonlyArray<FrameRead>): readonly EditorMessage[] =>
-  reads.flatMap((read) => (read._tag === "message" ? [read.value] : []));
+  Arr.flatMap(reads, (read) => (read._tag === "message" ? [read.value] : []));
 
 const drain = (decoder: FrameDecoder, chunks: readonly Uint8Array[]): readonly FrameRead[] =>
-  chunks.flatMap((chunk) => [...decoder.push(chunk)]);
+  Arr.flatMap(chunks, (chunk) => [...decoder.push(chunk)]);
 
 describe("editor frame", () => {
   it("writes one compact JSON line and one terminator", () => {
-    const message = documentMessage("a".repeat(1_300));
+    const message = documentMessage(Str.repeat("a", 1_300));
     const frame = encodeFrame(message);
     const body = frame.subarray(0, frame.length - 1);
 
@@ -56,7 +57,7 @@ describe("editor frame", () => {
       const before = [...decoder.push(firstFrame.subarray(0, offset))];
       const after = drain(decoder, [firstFrame.subarray(offset)]);
       expect(
-        [...before, ...after].map((read) => read._tag),
+        Arr.map([...before, ...after], (read) => read._tag),
         `offset ${offset}`,
       ).toEqual(["message"]);
       expect(messages([...before, ...after])).toEqual([first]);

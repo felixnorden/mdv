@@ -1,6 +1,6 @@
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics asyncFunction:off
-import { Effect } from "effect";
+import { Array as Arr, Effect, Record as Rec } from "effect";
 import { Digest } from "effect/crypto";
 import { describe, expect, it } from "vitest";
 
@@ -21,8 +21,8 @@ const configOf = (
 
 /** Bypasses validation to exercise the projection's own type guards. */
 const normalizedOf = (values: Readonly<Record<string, unknown>>): NormalizedConfiguration => ({
-  values: Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key, { value, source: "test" }]),
+  values: Rec.fromEntries(
+    Arr.map(Rec.toEntries(values), ([key, value]) => [key, { value, source: "test" }] as const),
   ),
 });
 

@@ -1,3 +1,4 @@
+import { Array as Arr, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { createMarkdownIt, type Token } from "./blocks.ts";
@@ -32,8 +33,12 @@ describe("the footnote plugin's tokens", () => {
   const tokens = markdownIt.parse(source, {});
 
   it("gives the section and item tokens the shapes the walker matches", () => {
-    const blockOpen = tokens.find((entry) => entry.type === "footnote_block_open");
-    const itemOpen = tokens.find((entry) => entry.type === "footnote_open");
+    const blockOpen = Option.getOrUndefined(
+      Arr.findFirst(tokens, (entry) => entry.type === "footnote_block_open"),
+    );
+    const itemOpen = Option.getOrUndefined(
+      Arr.findFirst(tokens, (entry) => entry.type === "footnote_open"),
+    );
 
     expect(blockOpen?.tag).toBe("");
     expect(blockOpen?.level).toBe(0);
@@ -43,10 +48,14 @@ describe("the footnote plugin's tokens", () => {
   });
 
   it("emits the anchor as a level-0 leaf between the inline token and the paragraph close", () => {
-    const anchorIndex = tokens.findIndex((entry) => entry.type === "footnote_anchor");
+    const anchorIndex = Option.getOrElse(
+      Arr.findFirstIndex(tokens, (entry) => entry.type === "footnote_anchor"),
+      () => -1,
+    );
     const anchor = tokens[anchorIndex];
-    const inlineIndex = tokens.findIndex(
-      (entry, index) => entry.type === "inline" && index < anchorIndex,
+    const inlineIndex = Option.getOrElse(
+      Arr.findFirstIndex(tokens, (entry, index) => entry.type === "inline" && index < anchorIndex),
+      () => -1,
     );
 
     expect(anchor?.tag).toBe("");
@@ -57,7 +66,9 @@ describe("the footnote plugin's tokens", () => {
   });
 
   it("gives the moved definition paragraph a non-null map", () => {
-    const paragraph = tokens.find((entry) => entry.type === "paragraph_open" && entry.level === 2);
+    const paragraph = Option.getOrUndefined(
+      Arr.findFirst(tokens, (entry) => entry.type === "paragraph_open" && entry.level === 2),
+    );
 
     expect(paragraph?.map).not.toBeNull();
   });

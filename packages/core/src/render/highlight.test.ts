@@ -1,7 +1,7 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import { it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Array as Arr, Effect, Option, Record as Rec } from "effect";
 import { createHighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import type { Element, Root } from "hast";
@@ -28,7 +28,7 @@ const jsonUnsafe = (value: unknown): string | null => {
     return typeof value;
   }
   if (value === null || typeof value !== "object") return null;
-  for (const child of Object.values(value)) {
+  for (const child of Rec.values(value)) {
     const problem = jsonUnsafe(child);
     if (problem !== null) return problem;
   }
@@ -76,8 +76,12 @@ const runPreload = (port: HighlighterPort, langs: readonly (string | null)[]) =>
     return yield* highlighting.preload(langs);
   }).pipe(Effect.provide(CodeHighlighting.layerOf(port)));
 
-const codeToHastOptions = (calls: readonly Call[]): HighlightOptions | undefined =>
-  calls.find((call) => call.method === "codeToHast")?.args[1] as HighlightOptions | undefined;
+const codeToHastOptions = (calls: readonly Call[]): HighlightOptions | undefined => {
+  const call = Option.getOrUndefined(
+    Arr.findFirst(calls, (entry) => entry.method === "codeToHast"),
+  );
+  return call?.args[1] as HighlightOptions | undefined;
+};
 
 describe("CodeHighlighting", () => {
   it.effect("requests no theme, only the role theme", () =>
@@ -178,7 +182,7 @@ describe("CodeHighlighting", () => {
 
       const result = yield* run(port, { code: "fn main() {}", lang: "rust" });
 
-      expect(calls.map((call) => call.method)).toEqual(["loadLanguage", "codeToHast"]);
+      expect(Arr.map(calls, (call) => call.method)).toEqual(["loadLanguage", "codeToHast"]);
       expect(calls[0]?.args[0]).toBe("rust");
       expect(result.tagName).toBe("pre");
     }),

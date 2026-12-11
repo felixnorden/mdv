@@ -2,7 +2,7 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import { assert, it, layer } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import type { Element } from "hast";
 import { readFileSync } from "node:fs";
@@ -71,7 +71,7 @@ const realLayer = Layer.mergeAll(
 );
 
 /** A digest double that records every call and answers one fixed hex. */
-const recordingDigest = (hex = "0123456789abcdef" + "f".repeat(48)) => {
+const recordingDigest = (hex = "0123456789abcdef" + Str.repeat("f", 48)) => {
   const calls: Array<{ readonly algorithm: Digest.Algorithm; readonly data: Uint8Array }> = [];
   const service = Digest.Digest.of({
     digest: () => Effect.succeed(new Uint8Array()),
@@ -114,7 +114,7 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
         body,
         defaultRenderOptions,
       );
-      const lineCount = kitchenSink.split("\n").length;
+      const lineCount = Str.split(kitchenSink, "\n").length;
 
       assert.strictEqual(document.blocks.length, skeletons.length + 1);
       for (const block of document.blocks) {
@@ -158,17 +158,18 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
     Effect.gen(function* () {
       const before = yield* render(kitchenSink);
       const after = yield* render(
-        kitchenSink.replace("A paragraph with", "A changed paragraph with"),
+        Str.replace(kitchenSink, "A paragraph with", "A changed paragraph with"),
       );
 
       assert.strictEqual(after.blocks.length, before.blocks.length);
-      const changed = before.blocks.filter(
+      const changed = Arr.filter(
+        before.blocks,
         (block, index) => block.hash !== after.blocks[index]?.hash,
       );
       assert.strictEqual(changed.length, 1);
       assert.deepStrictEqual(
-        after.blocks.map((block) => block.range),
-        before.blocks.map((block) => block.range),
+        Arr.map(after.blocks, (block) => block.range),
+        Arr.map(before.blocks, (block) => block.range),
       );
     }),
   );
@@ -179,8 +180,8 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
       const after = yield* render("${toc}\n\nA paragraph.\n\n# Beta");
 
       assert.deepStrictEqual(
-        after.blocks.map((block) => block.kind),
-        before.blocks.map((block) => block.kind),
+        Arr.map(after.blocks, (block) => block.kind),
+        Arr.map(before.blocks, (block) => block.kind),
       );
       assert.notStrictEqual(after.blocks[0]?.hash, before.blocks[0]?.hash);
       assert.strictEqual(after.blocks[1]?.hash, before.blocks[1]?.hash);
@@ -238,7 +239,7 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
       assert.strictEqual(elementsOf(document, "script").length, 0);
       assert.strictEqual(elementsOf(document, "b").length, 1);
       assert.isUndefined(elementsOf(document, "b")[0]?.properties.onclick);
-      assert.strictEqual(documentToHtml(document).includes("bold"), true);
+      assert.strictEqual(Str.includes(documentToHtml(document), "bold"), true);
     }),
   );
 });
@@ -255,9 +256,9 @@ layer(stubLayer())("renderer with a recording digest", (tests) => {
       for (const call of recording.calls) {
         assert.strictEqual(call.algorithm.name, "SHA-256");
       }
-      assert.strictEqual(document.optionsHash, recording.hex.slice(0, 16));
+      assert.strictEqual(document.optionsHash, Str.slice(recording.hex, 0, 16));
       for (const block of document.blocks) {
-        assert.strictEqual(block.hash, recording.hex.slice(0, 16));
+        assert.strictEqual(block.hash, Str.slice(recording.hex, 0, 16));
       }
     }),
   );
@@ -268,19 +269,10 @@ layer(stubLayer(preloadPort))("renderer preload", (tests) => {
     Effect.gen(function* () {
       preloadState.loaded.length = 0;
       preloadState.loads.length = 0;
-      const source = [
-        "```ts",
-        "a",
-        "```",
-        "",
-        "```json",
-        "{}",
-        "```",
-        "",
-        "```ts",
-        "b",
-        "```",
-      ].join("\n");
+      const source = Arr.join(
+        ["```ts", "a", "```", "", "```json", "{}", "```", "", "```ts", "b", "```"],
+        "\n",
+      );
 
       const document = yield* render(source);
 
@@ -314,7 +306,7 @@ layer(
 )("renderer with a failing highlighter", (tests) => {
   tests.effect("reports a highlighter failure as RenderError with the stage and line", () =>
     Effect.gen(function* () {
-      const source = ["one", "", "two", "", "three", "", "```ts", "x", "```"].join("\n");
+      const source = Arr.join(["one", "", "two", "", "three", "", "```ts", "x", "```"], "\n");
       const error = yield* Effect.flip(render(source));
 
       assert.instanceOf(error, RenderError);

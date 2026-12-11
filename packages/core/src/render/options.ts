@@ -1,5 +1,5 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Schema, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 
 /**
@@ -48,7 +48,7 @@ export const defaultRenderOptions: RenderOptions = {
  * `split("")` splits by UTF-16 unit, which is how markdown-it indexes the value.
  */
 export const quoteCharacters = (quotes: string): string[] =>
-  quotes === "all" ? [...QUOTES_ALL] : quotes.split("");
+  quotes === "all" ? [...QUOTES_ALL] : Str.split(quotes, "");
 
 /**
  * The salt every block hash carries. Hash the options in field order, never
@@ -62,18 +62,24 @@ export const optionsHash = Effect.fnUntraced(function* (
   const hex = yield* digest.digestHex(
     Digest.sha256,
     new TextEncoder().encode(
-      [
-        options.html,
-        options.linkify,
-        options.breaks,
-        options.typographer,
-        options.quotes,
-        options.langPrefix,
-        options.tocListType,
-        String(options.imageRoot),
-        options.allowRemote,
-      ].join("\u0000"),
+      Arr.join(
+        Arr.map(
+          [
+            options.html,
+            options.linkify,
+            options.breaks,
+            options.typographer,
+            options.quotes,
+            options.langPrefix,
+            options.tocListType,
+            String(options.imageRoot),
+            options.allowRemote,
+          ],
+          String,
+        ),
+        "\u0000",
+      ),
     ),
   );
-  return hex.slice(0, 16);
+  return Str.slice(hex, 0, 16);
 });

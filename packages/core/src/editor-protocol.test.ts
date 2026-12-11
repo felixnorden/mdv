@@ -1,4 +1,4 @@
-import { Result, SchemaAST } from "effect";
+import { Array as Arr, Option, Record as Rec, Result, SchemaAST, Struct } from "effect";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -194,17 +194,24 @@ const shapes = (): readonly MessageShape[] => {
   const ast = EditorMessageSchema.ast;
   if (!SchemaAST.isUnion(ast)) throw new Error("expected a union schema");
 
-  return ast.types.map((member) => {
+  return Arr.map(ast.types, (member) => {
     if (!SchemaAST.isObjects(member)) throw new Error("expected an object member");
-    const tagProperty = member.propertySignatures.find((property) => property.name === "_tag");
-    if (tagProperty === undefined) throw new Error("message member has no _tag");
+    const tagProperty = Arr.findFirst(
+      member.propertySignatures,
+      (property) => property.name === "_tag",
+    );
+    if (Option.isNone(tagProperty)) throw new Error("message member has no _tag");
 
     return {
-      tag: String(literalValue(tagProperty.type)),
-      fields: member.propertySignatures.map((property) => String(property.name)),
-      optionalFields: member.propertySignatures
-        .filter((property) => property.type.context?.isOptional === true)
-        .map((property) => String(property.name)),
+      tag: String(literalValue(tagProperty.value.type)),
+      fields: Arr.map(member.propertySignatures, (property) => String(property.name)),
+      optionalFields: Arr.map(
+        Arr.filter(
+          member.propertySignatures,
+          (property) => property.type.context?.isOptional === true,
+        ),
+        (property) => String(property.name),
+      ),
     };
   });
 };
@@ -222,9 +229,12 @@ const stageValues = (): readonly string[] => {
     if (!SchemaAST.isUnion(ast)) continue;
     for (const member of ast.types) {
       if (!SchemaAST.isObjects(member)) continue;
-      const stage = member.propertySignatures.find((property) => property.name === "stage");
-      if (stage === undefined || !SchemaAST.isUnion(stage.type)) continue;
-      return stage.type.types.map((lit) => String(literalValue(lit)));
+      const stage = Arr.findFirst(
+        member.propertySignatures,
+        (property) => property.name === "stage",
+      );
+      if (Option.isNone(stage) || !SchemaAST.isUnion(stage.value.type)) continue;
+      return Arr.map(stage.value.type.types, (lit) => String(literalValue(lit)));
     }
   }
   return [];
@@ -232,21 +242,21 @@ const stageValues = (): readonly string[] => {
 
 describe("editor protocol", () => {
   it("round-trips every message in the set, including an empty path", () => {
-    for (const [name, message] of Object.entries(fixtures)) {
+    for (const [name, message] of Rec.toEntries(fixtures)) {
       expect(decode(encodeEditorMessage(message)), name).toEqual(message);
     }
 
     const document = decode(encodeEditorMessage(documentFixture));
     expect(document._tag === "document" ? document.path : null).toBe("");
-    expect(Object.keys(fixtures)).toHaveLength(11);
-    expect(new Set(Object.values(fixtures).map((message) => message._tag)).size).toBe(11);
+    expect(Rec.keys(fixtures)).toHaveLength(11);
+    expect(new Set(Arr.map(Rec.values(fixtures), (message) => message._tag)).size).toBe(11);
   });
 
   it("carries a path on open and no placement instruction", () => {
     const open = decode(encodeEditorMessage(fixtures.open));
 
     expect(open).toEqual(fixtures.open);
-    expect(Object.keys(open)).toEqual(["_tag", "editorProtocolVersion", "path"]);
+    expect(Struct.keys(open)).toEqual(["_tag", "editorProtocolVersion", "path"]);
   });
 
   it("reports both versions when the payload version differs", () => {
@@ -298,8 +308,8 @@ describe("editor protocol", () => {
 
     const expectedTags = new Set([...pinned.tags, ...ADDITIVE.tags]);
     expect(new Set(committed.tags)).toEqual(expectedTags);
-    expect(new Set(schemaShapes.map((shape) => shape.tag))).toEqual(expectedTags);
-    expect(new Set(committed.cases.map((entry) => entry.tag))).toEqual(expectedTags);
+    expect(new Set(Arr.map(schemaShapes, (shape) => shape.tag))).toEqual(expectedTags);
+    expect(new Set(Arr.map(committed.cases, (entry) => entry.tag))).toEqual(expectedTags);
 
     for (const shape of schemaShapes) {
       const expected = (pinned.tags as readonly string[]).includes(shape.tag)

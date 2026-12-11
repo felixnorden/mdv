@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect";
 import { toHtml } from "hast-util-to-html";
 import { describe, expect, it } from "vitest";
 
@@ -10,10 +11,10 @@ const SCOPE = "123456789012345678";
 const PROFILE = readMentionProfile({ mention: { provider: "discord", scope: SCOPE } }).profile;
 
 const inlineChildrenOf = (tokens: readonly Token[]): readonly Token[] =>
-  tokens.flatMap((token) => token.children ?? []);
+  Arr.flatMap(tokens, (token) => token.children ?? []);
 
 const mentionsOf = (tokens: readonly Token[]): readonly MentionTokenShape[] =>
-  inlineChildrenOf(tokens).flatMap((token) => {
+  Arr.flatMap(inlineChildrenOf(tokens), (token) => {
     const mention = token.meta?.mention;
     return mention === undefined ? [] : [mention];
   });
@@ -26,11 +27,11 @@ describe("the mention inline rule", () => {
     const tokens = parse("ping <@123456789012345678> and <@!123456789012345678>");
     const mentions = mentionsOf(tokens);
 
-    expect(mentions.map(({ kind, id }) => ({ kind, id }))).toEqual([
+    expect(Arr.map(mentions, ({ kind, id }) => ({ kind, id }))).toEqual([
       { kind: "user", id: "123456789012345678" },
       { kind: "user", id: "123456789012345678" },
     ]);
-    expect(mentions.map((mention) => mention.raw)).toEqual([
+    expect(Arr.map(mentions, (mention) => mention.raw)).toEqual([
       "<@123456789012345678>",
       "<@!123456789012345678>",
     ]);
@@ -43,7 +44,7 @@ describe("the mention inline rule", () => {
       ),
     );
 
-    expect(mentions.map((mention) => mention.kind)).toEqual([
+    expect(Arr.map(mentions, (mention) => mention.kind)).toEqual([
       "emoji",
       "emoji",
       "timestamp",
@@ -69,29 +70,32 @@ describe("the mention inline rule", () => {
     const today = createMarkdownIt(defaultRenderOptions).parse(source, {});
 
     expect(mentionsOf(unprofiled)).toEqual([]);
-    expect(inlineChildrenOf(unprofiled).map((child) => [child.type, child.content])).toEqual(
-      inlineChildrenOf(today).map((child) => [child.type, child.content]),
+    expect(Arr.map(inlineChildrenOf(unprofiled), (child) => [child.type, child.content])).toEqual(
+      Arr.map(inlineChildrenOf(today), (child) => [child.type, child.content]),
     );
   });
 
   it("is reached before the autolink and HTML rules", () => {
     const tokens = parse(
-      [
-        "<#987654321098765432>",
-        "",
-        "<@123456789012345678> <#987654321098765432> <@&111222333444555666> <t:1712345678:R> <:blob:111111111111111111>",
-        "",
-        "<https://example.com> <span>x</span>",
-      ].join("\n"),
+      Arr.join(
+        [
+          "<#987654321098765432>",
+          "",
+          "<@123456789012345678> <#987654321098765432> <@&111222333444555666> <t:1712345678:R> <:blob:111111111111111111>",
+          "",
+          "<https://example.com> <span>x</span>",
+        ],
+        "\n",
+      ),
     );
 
-    const paragraphs = tokens.filter((token) => token.type === "paragraph_open");
+    const paragraphs = Arr.filter(tokens, (token) => token.type === "paragraph_open");
     expect(paragraphs).toHaveLength(3);
     expect(mentionsOf(tokens)).toHaveLength(6);
 
     const paragraphChildren = inlineChildrenOf(tokens);
-    expect(paragraphChildren.some((child) => child.type === "link_open")).toBe(true);
-    expect(paragraphChildren.some((child) => child.type === "html_inline")).toBe(true);
+    expect(Arr.some(paragraphChildren, (child) => child.type === "link_open")).toBe(true);
+    expect(Arr.some(paragraphChildren, (child) => child.type === "html_inline")).toBe(true);
   });
 
   it("leaves the block ruler alone for a line-start token and a heading", () => {

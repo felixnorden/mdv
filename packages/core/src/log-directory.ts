@@ -1,3 +1,5 @@
+import { String as Str } from "effect";
+
 /** A cache-directory decision: where a log file goes, and whether it fell back. */
 export type LogDirectory = {
   readonly dir: string;
@@ -23,7 +25,7 @@ const present = (value: string | undefined): value is string => value !== undefi
 export const logDirectoryFrom = (input: LogDirectoryInput): LogDirectory => {
   const separator = separatorFor(input.platform);
   const child = (parent: string): string =>
-    `${parent.replace(/[\\/]+$/, "")}${separator}markdown-viewer`;
+    `${Str.replace(parent, /[\\/]+$/, "")}${separator}markdown-viewer`;
 
   if (input.platform === "win32" && present(input.localAppData)) {
     return { dir: child(input.localAppData), fallback: false };
@@ -36,7 +38,7 @@ export const logDirectoryFrom = (input: LogDirectoryInput): LogDirectory => {
   if (input.platform !== "win32" && input.platform !== "darwin") {
     // An absolute XDG path wins over the home directory on Linux; a relative
     // one is invalid per the XDG spec and is ignored.
-    if (present(input.xdgCacheHome) && input.xdgCacheHome.startsWith("/")) {
+    if (present(input.xdgCacheHome) && Str.startsWith(input.xdgCacheHome, "/")) {
       return { dir: child(input.xdgCacheHome), fallback: false };
     }
     if (present(input.home)) {

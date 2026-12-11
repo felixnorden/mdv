@@ -1,3 +1,5 @@
+import { Number as Num } from "effect";
+
 import type { BlockId, LineRange } from "../model.ts";
 
 /** The part of a wire block the resolver needs: identity and top-level range. */
@@ -25,7 +27,7 @@ export const resolveLine = (input: {
   readonly seq: number;
 }): ResolvedLine | null => {
   for (const block of input.blocks) {
-    if (input.line >= block.range.startLine && input.line <= block.range.endLine) {
+    if (Num.between({ minimum: block.range.startLine, maximum: block.range.endLine })(input.line)) {
       return {
         blockId: block.id,
         line: input.line,

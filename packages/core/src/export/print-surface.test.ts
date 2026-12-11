@@ -1,3 +1,4 @@
+import { Array as Arr, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { ExportOptions } from "./options.ts";
@@ -15,7 +16,7 @@ const options: ExportOptions = {
 
 const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/iu;
 
-const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+const occurrences = (text: string, needle: string): number => Str.split(text, needle).length - 1;
 
 describe("print surface", () => {
   it("hides the toolbar, inspector, rail, overlays, and copy affordances", () => {
@@ -35,7 +36,7 @@ describe("print surface", () => {
       expect(occurrences(css, selector), selector).toBe(1);
     }
 
-    const hidden = css.split("\n").filter((line) => line.includes("display: none"));
+    const hidden = Arr.filter(Str.split(css, "\n"), (line) => Str.includes(line, "display: none"));
     // Many chrome hides are legitimate; hiding content is not.
     const CHROME = [
       ".mdv-toolbar",
@@ -51,7 +52,7 @@ describe("print surface", () => {
     expect(hidden.length).toBeGreaterThan(0);
     for (const line of hidden) {
       expect(
-        CHROME.some((selector) => line.includes(selector)),
+        Arr.some(CHROME, (selector) => Str.includes(line, selector)),
         line,
       ).toBe(true);
     }
@@ -95,7 +96,7 @@ describe("print surface", () => {
     expect(css).not.toMatch(COLOUR_LITERAL);
     expect(css).not.toMatch(/\bodklch?\(/iu);
     expect(css).not.toContain(":root");
-    for (const name of css.matchAll(/var\((--[a-z0-9-]+)\)/giu)) {
+    for (const name of Str.matchAll(css, /var\((--[a-z0-9-]+)\)/giu)) {
       expect(name[1], name[0]).toMatch(/^--(?:color|mdv)-/u);
     }
   });

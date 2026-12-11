@@ -1,3 +1,4 @@
+import { Array as Arr, Option, String as Str } from "effect";
 import { parse } from "yaml";
 
 import type { LineRange } from "../model.ts";
@@ -19,18 +20,21 @@ export type FrontMatter = {
  * original file.
  */
 export const readFrontMatter = (source: string): FrontMatter | null => {
-  const lines = source.split("\n");
-  if (lines[0]?.trim() !== DELIMITER) return null;
+  const lines = Str.split(source, "\n");
+  if (Str.trim(lines[0]) !== DELIMITER) return null;
 
-  const closeIndex = lines.findIndex((line, index) => index > 0 && line.trim() === DELIMITER);
+  const closeIndex = Option.getOrElse(
+    Arr.findFirstIndex(lines, (line, index) => index > 0 && Str.trim(line) === DELIMITER),
+    () => -1,
+  );
   if (closeIndex === -1) return null;
 
   const range: LineRange = { startLine: 1, endLine: closeIndex + 1 };
-  const root = readRoot(lines.slice(1, closeIndex).join("\n"));
+  const root = readRoot(Arr.join(lines.slice(1, closeIndex), "\n"));
   return {
     title: readTitle(root),
     range,
-    body: "\n".repeat(range.endLine) + lines.slice(range.endLine).join("\n"),
+    body: `${Str.repeat("\n", range.endLine)}${Arr.join(lines.slice(range.endLine), "\n")}`,
     root,
   };
 };

@@ -1,3 +1,4 @@
+import { Array as Arr, Option } from "effect";
 import { toHtml } from "hast-util-to-html";
 
 import type { DocumentModel } from "../render/document.ts";
@@ -23,12 +24,15 @@ export const insertDocumentToc = (input: {
   readonly listType?: TocListType;
 }): readonly ExportBlock[] => {
   if (!input.options.toc) return input.blocks;
-  if (input.model.blocks.some((block) => block.kind === "toc")) return input.blocks;
+  if (Arr.some(input.model.blocks, (block) => block.kind === "toc")) return input.blocks;
 
   const nav = buildToc(input.model.headings, input.listType ?? "ol");
   if (nav === null) return input.blocks;
 
-  const index = input.blocks.findIndex((block) => HEADING_TAG.test(block.html));
+  const index = Option.getOrElse(
+    Arr.findFirstIndex(input.blocks, (block) => HEADING_TAG.test(block.html)),
+    () => -1,
+  );
   if (index < 0) return input.blocks;
 
   return [

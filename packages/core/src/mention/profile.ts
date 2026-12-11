@@ -1,3 +1,5 @@
+import { Array as Arr, String as Str } from "effect";
+
 import { knownProviderIds, MENTION_ADAPTERS } from "./adapters.ts";
 
 /** One declared provider and, when it names one, the scope its role requests read. */
@@ -25,7 +27,7 @@ const invalid = (): MentionProfileRead => ({
 });
 
 const isEntry = (value: unknown): value is MentionEntry =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
+  value !== null && typeof value === "object" && !Arr.isArray(value);
 
 /**
  * The `mention` value, or `undefined` when the key is absent or explicitly
@@ -33,7 +35,7 @@ const isEntry = (value: unknown): value is MentionEntry =>
  * render.
  */
 const mentionValueOf = (root: unknown): unknown => {
-  if (root === null || typeof root !== "object" || Array.isArray(root)) return undefined;
+  if (root === null || typeof root !== "object" || Arr.isArray(root)) return undefined;
   if (!("mention" in root)) return undefined;
   return root.mention ?? undefined;
 };
@@ -47,7 +49,7 @@ export const readMentionProfile = (root: unknown): MentionProfileRead => {
   const mention = mentionValueOf(root);
   if (mention === undefined) return silent;
 
-  const entries: readonly unknown[] = Array.isArray(mention) ? mention : [mention];
+  const entries: readonly unknown[] = Arr.isArray(mention) ? mention : [mention];
   if (entries.length !== 1) return invalid();
 
   const entry = entries[0];
@@ -56,7 +58,7 @@ export const readMentionProfile = (root: unknown): MentionProfileRead => {
   const { provider, scope } = entry;
   if (typeof provider !== "string") return invalid();
   // Provider names are lowercase only.
-  if (provider !== provider.toLowerCase()) return invalid();
+  if (provider !== Str.toLowerCase(provider)) return invalid();
 
   const adapter = MENTION_ADAPTERS[provider];
   if (adapter === undefined) {

@@ -4,6 +4,8 @@
  * file, never a second opinion.
  */
 
+import { Array as Arr, Record as Rec } from "effect";
+
 export type Coverage = "covered" | "undrawn" | "uncovered";
 
 export type Family = {
@@ -68,7 +70,7 @@ const UNDRAWN_MARKER_FAMILIES: Readonly<Record<string, string>> = {
   info: "info",
 };
 
-export const UNDRAWN_MARKERS = Object.keys(UNDRAWN_MARKER_FAMILIES);
+export const UNDRAWN_MARKERS = Rec.keys(UNDRAWN_MARKER_FAMILIES);
 
 const covered = (name: string): Family => ({ name, coverage: "covered" });
 const undrawn = (name: string): Family => ({ name, coverage: "undrawn" });
@@ -89,7 +91,7 @@ export const LEADING_LINES: readonly LeadingLineRow[] = [
   { marker: "mindmap", family: covered("mindmap") },
   { marker: "timeline", family: covered("timeline") },
   { marker: "gitGraph", family: covered("gitGraph") },
-  ...Object.entries(UNDRAWN_MARKER_FAMILIES).map(([marker, name]) => ({
+  ...Arr.map(Rec.toEntries(UNDRAWN_MARKER_FAMILIES), ([marker, name]) => ({
     marker,
     family: undrawn(name),
   })),
@@ -105,11 +107,11 @@ const LANGUAGE_ROWS: readonly (readonly [string, LanguageEntry])[] = [
   ["mermaid", { resolve: "leading-line", translate: "identity" }],
   ["sequence-diagrams", { translate: "sequence-diagrams", family: covered("sequence") }],
   ["flowchart", { translate: "flowchart", family: covered("flowchart") }],
-  ...UNCOVERED_LANGUAGES.map((name): readonly [string, LanguageEntry] => [
+  ...Arr.map(UNCOVERED_LANGUAGES, (name): readonly [string, LanguageEntry] => [
     name,
     { family: uncovered(name) },
   ]),
-  ...UNDRAWN_LANGUAGES.map((name): readonly [string, LanguageEntry] => [
+  ...Arr.map(UNDRAWN_LANGUAGES, (name): readonly [string, LanguageEntry] => [
     name,
     { family: undrawn(name) },
   ]),
@@ -149,7 +151,7 @@ export const compareFamilies = (
   registered: readonly string[],
 ): readonly string[] => {
   const installed = new Set(registered);
-  const rows = new Map(table.map((row) => [row.name, row] as const));
+  const rows = new Map(Arr.map(table, (row) => [row.name, row] as const));
   const findings: string[] = [];
 
   for (const name of installed) {

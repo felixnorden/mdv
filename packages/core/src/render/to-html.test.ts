@@ -1,3 +1,5 @@
+import { Option, String as Str } from "effect";
+
 import type { DocumentModel } from "./document.ts";
 import { describe, expect, it } from "vitest";
 
@@ -47,9 +49,11 @@ describe("documentToHtml", () => {
   it("serializes every block in order", () => {
     const html = documentToHtml(document);
 
-    expect(html.startsWith('<h1 id="kitchen-sink">Kitchen Sink</h1>')).toBe(true);
+    expect(Str.startsWith(html, '<h1 id="kitchen-sink">Kitchen Sink</h1>')).toBe(true);
     expect(html).not.toContain("Kitchen Sink\n---");
-    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("<p>"));
+    const h1At = Option.getOrElse(Str.indexOf(html, "<h1"), () => -1);
+    const pAt = Option.getOrElse(Str.indexOf(html, "<p>"), () => -1);
+    expect(h1At).toBeLessThan(pAt);
   });
 
   it("omits front-matter text", () => {

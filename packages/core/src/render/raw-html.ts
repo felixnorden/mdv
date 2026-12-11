@@ -1,3 +1,4 @@
+import { Array as Arr, pipe, String as Str } from "effect";
 import type { ElementContent } from "hast";
 import { fromHtml } from "hast-util-from-html";
 import { defaultSchema, sanitize, type Schema } from "hast-util-sanitize";
@@ -191,18 +192,21 @@ const LAYOUT_STYLE_PROPERTIES = new Set([
 /** `color` survives only as `transparent` or `inherit`: the error red must go. */
 const isAllowedDeclaration = (name: string, value: string): boolean =>
   LAYOUT_STYLE_PROPERTIES.has(name) ||
-  name.startsWith("border-") ||
+  Str.startsWith(name, "border-") ||
   (name === "color" && (value === "transparent" || value === "inherit"));
 
 const filterStyleDeclarations = (value: string): string =>
-  value
-    .split(";")
-    .map((declaration) => declaration.trim())
-    .filter((declaration) => {
-      const [name = "", ...rest] = declaration.split(":");
-      return declaration !== "" && isAllowedDeclaration(name.trim(), rest.join(":").trim());
-    })
-    .join(";");
+  pipe(
+    Str.split(value, ";"),
+    Arr.map((declaration) => Str.trim(declaration)),
+    Arr.filter((declaration) => {
+      const [name, ...rest] = Str.split(declaration, ":");
+      return (
+        declaration !== "" && isAllowedDeclaration(Str.trim(name), Str.trim(Arr.join(rest, ":")))
+      );
+    }),
+    Arr.join(";"),
+  );
 
 /** Walk the sanitized tree, filter `style`, and delete the property when empty. */
 const filterGeneratedStyles = (nodes: ElementContent[]): void => {
@@ -235,7 +239,8 @@ export const sanitizeFragment = (
   if (tree.type !== "root") {
     throw new TypeError("sanitizer returned a non-root node");
   }
-  const children = tree.children.filter(
+  const children = Arr.filter(
+    tree.children,
     (node): node is ElementContent => node.type === "text" || node.type === "element",
   );
   if (origin === "generated") filterGeneratedStyles(children);

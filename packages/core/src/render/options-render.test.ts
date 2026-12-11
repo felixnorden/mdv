@@ -1,7 +1,7 @@
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
-import { Effect, Layer } from "effect";
+import { Array as Arr, Effect, Layer } from "effect";
 import { Digest } from "effect/crypto";
 import type { Element } from "hast";
 import { readFileSync } from "node:fs";
@@ -139,8 +139,8 @@ describe("typographer and quotes", () => {
     expect(documentToHtml(custom)).toBe(documentToHtml(all));
     // The markup is inert, but `quotes` stays in the salt, so hashes differ by
     // construction. A quotes-only change is therefore a snapshot, by design.
-    expect(custom.blocks.map((block) => block.hash)).not.toEqual(
-      all.blocks.map((block) => block.hash),
+    expect(Arr.map(custom.blocks, (block) => block.hash)).not.toEqual(
+      Arr.map(all.blocks, (block) => block.hash),
     );
   });
 });
@@ -151,10 +151,12 @@ describe("fallback fence and xhtmlOut", () => {
     const language = await render(source, { ...defaultRenderOptions, langPrefix: "language-" });
     const lang = await render(source, { ...defaultRenderOptions, langPrefix: "lang-" });
 
-    const languageCode = elementsOf(language, "code").filter(
+    const languageCode = Arr.filter(
+      elementsOf(language, "code"),
       (element) => element.properties.className !== undefined,
     );
-    const langCode = elementsOf(lang, "code").filter(
+    const langCode = Arr.filter(
+      elementsOf(lang, "code"),
       (element) => element.properties.className !== undefined,
     );
     expect(languageCode).toHaveLength(1);
@@ -179,7 +181,9 @@ describe("fallback fence and xhtmlOut", () => {
     // equality holds because every inline fragment is re-parsed into HAST and
     // re-serialised before it is hashed.
     expect(documentToHtml(on)).toBe(documentToHtml(off));
-    expect(on.blocks.map((block) => block.hash)).toEqual(off.blocks.map((block) => block.hash));
+    expect(Arr.map(on.blocks, (block) => block.hash)).toEqual(
+      Arr.map(off.blocks, (block) => block.hash),
+    );
     expect(on.optionsHash).toBe(
       await Effect.runPromise(
         optionsHash({ ...defaultRenderOptions, xhtmlOut: true }).pipe(

@@ -1,3 +1,4 @@
+import { Array as Arr, Option, Record as Rec, String as Str } from "effect";
 import type { Element, ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -32,12 +33,13 @@ const allElements = (nodes: readonly ElementContent[]): Element[] => {
 };
 
 const textOf = (nodes: readonly ElementContent[]): string =>
-  nodes
-    .map((node) => {
+  Arr.join(
+    Arr.map(nodes, (node) => {
       if (node.type === "text") return node.value;
       return node.type === "element" ? textOf(node.children) : "";
-    })
-    .join("");
+    }),
+    "",
+  );
 
 const first = (nodes: readonly ElementContent[], tagName: string): Element | undefined =>
   collect(nodes, tagName)[0];
@@ -60,10 +62,16 @@ describe("sanitizeFragment on generated origin", () => {
       expect.objectContaining({ type: "text", value: "E = mc^2" }),
     ]);
     expect(
-      collect(nodes, "span").some((span) => span.properties.className?.includes("katex-mathml")),
+      Arr.some(
+        collect(nodes, "span"),
+        (span) => span.properties.className?.includes("katex-mathml") === true,
+      ),
     ).toBe(true);
-    const hidden = collect(nodes, "span").find((span) =>
-      span.properties.className?.includes("katex-html"),
+    const hidden = Option.getOrUndefined(
+      Arr.findFirst(
+        collect(nodes, "span"),
+        (span) => span.properties.className?.includes("katex-html") === true,
+      ),
     );
     expect(hidden?.properties.ariaHidden).toBe("true");
   });
@@ -161,8 +169,8 @@ describe("sanitizeFragment on both origins", () => {
         expect(collect(nodes, "iframe")).toEqual([]);
         expect(collect(nodes, "object")).toEqual([]);
         for (const element of allElements(nodes)) {
-          for (const key of Object.keys(element.properties)) {
-            expect(key.startsWith("on")).toBe(false);
+          for (const key of Rec.keys<string, unknown>(element.properties)) {
+            expect(Str.startsWith(key, "on")).toBe(false);
           }
         }
         expect(textOf(nodes)).toContain("after");

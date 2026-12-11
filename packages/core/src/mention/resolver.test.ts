@@ -1,5 +1,13 @@
 import { it } from "@effect/vitest";
-import { ConfigProvider, Deferred, Effect, Fiber, Layer } from "effect";
+import {
+  Array as Arr,
+  ConfigProvider,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  String as Str,
+} from "effect";
 import { TestClock } from "effect/testing";
 import { describe, expect } from "vitest";
 
@@ -289,7 +297,7 @@ describe("MentionResolver", () => {
     const calls: string[] = [];
     const transport: MentionTransport = {
       lookup: (request) =>
-        request.url.endsWith(userKey().id)
+        Str.endsWith(request.url, userKey().id)
           ? Effect.sync(() => {
               calls.push(request.url);
               return { _tag: "answer", payload: { username: "ada" } } as const;
@@ -416,7 +424,7 @@ describe("MentionResolver", () => {
         const outcomes = yield* Fiber.join(fiber);
 
         expect(outcomes).toHaveLength(9);
-        expect(outcomes.every((outcome) => outcome._tag === "resolved")).toBe(true);
+        expect(Arr.every(outcomes, (outcome) => outcome._tag === "resolved")).toBe(true);
         expect(inFlight.max).toBe(8);
       }).pipe(Effect.provide(layer));
     }),
@@ -470,7 +478,7 @@ describe("MentionResolver", () => {
 
   it.effect("role lookups fetch the guild map once per scope", () => {
     const { roleCalls, calls, transport } = recordingTransport((request) =>
-      request.url.includes("/roles")
+      Str.includes(request.url, "/roles")
         ? {
             _tag: "answer",
             payload: [
@@ -509,7 +517,7 @@ describe("MentionResolver", () => {
 
   it.effect("a role id absent from the guild map is a failed lookup", () => {
     const { transport } = recordingTransport((request) =>
-      request.url.includes("/roles")
+      Str.includes(request.url, "/roles")
         ? { _tag: "answer", payload: [{ id: "111222333444555666", name: "mods" }] }
         : { _tag: "failed" },
     );
@@ -531,9 +539,9 @@ describe("MentionResolver", () => {
     const transport: MentionTransport = {
       lookup: (request) =>
         Effect.succeed(
-          request.url.endsWith("123456789012345678")
+          Str.endsWith(request.url, "123456789012345678")
             ? ({ _tag: "rateLimited" } as const)
-            : request.url.endsWith("223456789012345678")
+            : Str.endsWith(request.url, "223456789012345678")
               ? ({ _tag: "rejected" } as const)
               : ({ _tag: "failed" } as const),
         ),

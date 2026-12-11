@@ -1,10 +1,11 @@
 import { it } from "@effect/vitest";
+import { Array as Arr, Option, Order, String as Str } from "effect";
 import { describe, expect } from "vitest";
 
 import { readinessScript } from "./readiness.ts";
 
 const assignments = (script: string): readonly string[] =>
-  [...script.matchAll(/write\("([^"]+)"\)/gu)].map((match) => match[1] ?? "");
+  Arr.map([...Str.matchAll(script, /write\("([^"]+)"\)/gu)], (match) => match[1] ?? "");
 
 describe("readiness script", () => {
   it("awaits fonts and images before setting ready", () => {
@@ -14,8 +15,12 @@ describe("readiness script", () => {
     expect(script).toContain("document.images");
     expect(script).toContain(".decode()");
     expect(script).not.toContain("setTimeout");
-    expect(script.indexOf("document.fonts.ready")).toBeLessThan(script.indexOf('write("ready")'));
-    expect(script.indexOf(".decode()")).toBeLessThan(script.indexOf('write("ready")'));
+    expect(Option.getOrElse(Str.indexOf(script, "document.fonts.ready"), () => -1)).toBeLessThan(
+      Option.getOrElse(Str.indexOf(script, 'write("ready")'), () => -1),
+    );
+    expect(Option.getOrElse(Str.indexOf(script, ".decode()"), () => -1)).toBeLessThan(
+      Option.getOrElse(Str.indexOf(script, 'write("ready")'), () => -1),
+    );
   });
 
   it("moves to failed and reads the block's resolved path when an image rejects", () => {
@@ -38,7 +43,7 @@ describe("readiness script", () => {
   it("never moves backwards", () => {
     const script = readinessScript({ families: ["mermaid"] });
 
-    expect([...new Set(assignments(script))].toSorted()).toEqual(["failed", "ready"]);
+    expect(Arr.sort([...new Set(assignments(script))], Order.String)).toEqual(["failed", "ready"]);
     expect(script).toContain('["mermaid"]');
   });
 });

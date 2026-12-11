@@ -1,3 +1,5 @@
+import { Array as Arr, Number as Num } from "effect";
+
 import type { LineRange } from "../model.ts";
 import type { Token } from "./blocks.ts";
 
@@ -24,11 +26,17 @@ export const FOOTNOTE_ID_PATTERN = /^footnote(-ref)?\d+$/u;
  * gives no exact section range, and the result may precede the previous block.
  */
 export const footnoteSectionRange = (tokens: readonly Token[]): LineRange | null => {
-  const maps = tokens.flatMap((token) => (token.map === null ? [] : [token.map]));
-  if (maps.length === 0) return null;
+  const maps = Arr.flatMap(tokens, (token) => (token.map === null ? [] : [token.map]));
+  if (!Arr.isArrayNonEmpty(maps)) return null;
 
   return {
-    startLine: Math.min(...maps.map(([start]) => start + 1)),
-    endLine: Math.max(...maps.map(([, end]) => end)),
+    startLine: Arr.min(
+      Arr.map(maps, ([start]) => start + 1),
+      Num.Order,
+    ),
+    endLine: Arr.max(
+      Arr.map(maps, ([, end]) => end),
+      Num.Order,
+    ),
   };
 };

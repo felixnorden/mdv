@@ -1,3 +1,4 @@
+import { Array as Arr, Order, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { themeNames } from "../theme/registry.ts";
@@ -12,7 +13,7 @@ import {
   validateConfigValue,
 } from "./declaration.ts";
 
-const byName = new Map(configKeys().map((key) => [key.name, key]));
+const byName = new Map(Arr.map(configKeys(), (key) => [key.name, key]));
 
 const key = (name: string) => {
   const value = byName.get(name);
@@ -23,14 +24,14 @@ const key = (name: string) => {
 describe("configuration declaration", () => {
   it("declares each key once, with a default, a class, a Vim name and its alias", () => {
     const keys = configKeys();
-    const names = keys.map((entry) => entry.name);
+    const names = Arr.map(keys, (entry) => entry.name);
 
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual(names.toSorted());
+    expect(names).toEqual(Arr.sort(names, Order.String));
 
     for (const entry of keys) {
       expect(typeof entry.vimName, entry.name).toBe("string");
-      expect(entry.vimName.startsWith("g:markdown_viewer_"), entry.name).toBe(true);
+      expect(Str.startsWith(entry.vimName, "g:markdown_viewer_"), entry.name).toBe(true);
       if (entry.container) {
         expect(entry.class, entry.name).toBeNull();
         expect("default" in entry, entry.name).toBe(false);
@@ -42,7 +43,7 @@ describe("configuration declaration", () => {
   });
 
   it("declares the §5 keys by their documented names", () => {
-    const names = new Set(configKeys().map((entry) => entry.name));
+    const names = new Set(Arr.map(configKeys(), (entry) => entry.name));
 
     expect(key("preview.options").container).toBe(true);
     expect(key("preview.content_editable").name).toBe("preview.content_editable");
@@ -75,17 +76,22 @@ describe("configuration declaration", () => {
 
   it("a container row has no class and no value", () => {
     const container = key("preview.options");
-    const children = configKeys()
-      .filter((entry) => !entry.container && entry.name.split(".")[0] !== "export")
-      .map((entry) => entry.name);
+    const children = Arr.map(
+      Arr.filter(
+        configKeys(),
+        (entry) => !entry.container && Str.split(entry.name, ".")[0] !== "export",
+      ),
+      (entry) => entry.name,
+    );
 
     expect(container.container).toBe(true);
     expect(container.class).toBeNull();
     expect("default" in container).toBe(false);
     expect(
-      configKeys()
-        .filter((entry) => entry.name.startsWith("render."))
-        .map((entry) => entry.name),
+      Arr.map(
+        Arr.filter(configKeys(), (entry) => Str.startsWith(entry.name, "render.")),
+        (entry) => entry.name,
+      ),
     ).toEqual([
       "render.flowchart",
       "render.hide_front_matter",
@@ -138,7 +144,7 @@ describe("configuration declaration", () => {
       const lightValues = new Set(key(light).values);
 
       expect(
-        key(dark).values.filter((value) => lightValues.has(value)),
+        Arr.filter(key(dark).values, (value) => lightValues.has(value)),
         light,
       ).toEqual([]);
     }

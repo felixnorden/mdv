@@ -1,19 +1,19 @@
+import { Array as Arr, Order, Record as Rec } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { DIAGRAM_FAILURES, sentenceFor } from "./failures.ts";
 
 describe("DIAGRAM_FAILURES", () => {
   it("holds exactly five sentences when the class list is read", () => {
-    const entries = Object.entries(DIAGRAM_FAILURES);
+    const entries = Rec.toEntries(DIAGRAM_FAILURES);
 
-    expect(entries.map(([failure]) => failure).toSorted()).toEqual([
-      "rejected",
-      "uncovered",
-      "undrawn",
-      "unregistered",
-      "untranslatable",
-    ]);
-    expect(new Set(entries.map(([, sentence]) => sentence)).size).toBe(5);
+    expect(
+      Arr.sort(
+        Arr.map(entries, ([failure]) => failure),
+        Order.String,
+      ),
+    ).toEqual(["rejected", "uncovered", "undrawn", "unregistered", "untranslatable"]);
+    expect(new Set(Arr.map(entries, ([, sentence]) => sentence)).size).toBe(5);
 
     for (const [, sentence] of entries) {
       expect(sentence, sentence).not.toContain(".");

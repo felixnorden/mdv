@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Schema } from "effect";
+import { Array as Arr, Schema } from "effect";
 import { describe, expect } from "vitest";
 
 import type { BlockId } from "../model.ts";
@@ -7,11 +7,11 @@ import type { BlockId } from "../model.ts";
 import { diffBlocks, type BlockIdentity } from "./block-diff.ts";
 
 const identity = (...hashes: readonly string[]): BlockIdentity[] =>
-  hashes.map((hash, index) => ({ id: `id${index + 1}` as BlockId, hash }));
+  Arr.map(hashes, (hash, index) => ({ id: `id${index + 1}` as BlockId, hash }));
 
 /** Ids are derived from the position so the generator never repeats an id. */
 const identities = (hashes: readonly string[]): BlockIdentity[] =>
-  hashes.map((hash, index) => ({ id: `p${index}` as BlockId, hash }));
+  Arr.map(hashes, (hash, index) => ({ id: `p${index}` as BlockId, hash }));
 
 const Hashes = Schema.Array(Schema.String);
 
@@ -87,7 +87,7 @@ describe("diffBlocks", () => {
     ([previousHashes, nextHashes]) => {
       const previous = identities(previousHashes);
       const diff = diffBlocks(previous, nextHashes);
-      const assigned = diff.assignments.filter((id): id is BlockId => id !== null);
+      const assigned = Arr.filter(diff.assignments, (id): id is BlockId => id !== null);
 
       expect(diff.assignments).toHaveLength(nextHashes.length);
       expect(assigned.length + diff.removed.length).toBe(previous.length);
@@ -100,9 +100,9 @@ describe("diffBlocks", () => {
     ([previousHashes, nextHashes]) => {
       const previous = identities(previousHashes);
       const diff = diffBlocks(previous, nextHashes);
-      const assigned = diff.assignments.filter((id): id is BlockId => id !== null);
+      const assigned = Arr.filter(diff.assignments, (id): id is BlockId => id !== null);
       const assignedSet = new Set(assigned);
-      const previousIds = new Set(previous.map((block) => block.id));
+      const previousIds = new Set(Arr.map(previous, (block) => block.id));
 
       expect(new Set(assigned).size).toBe(assigned.length);
       expect(new Set(diff.removed).size).toBe(diff.removed.length);
@@ -119,7 +119,7 @@ describe("diffBlocks", () => {
     const previous = identities(hashes);
     const diff = diffBlocks(previous, hashes);
 
-    expect(diff.assignments).toEqual(previous.map((block) => block.id));
+    expect(diff.assignments).toEqual(Arr.map(previous, (block) => block.id));
     expect(diff.removed).toEqual([]);
   });
 });

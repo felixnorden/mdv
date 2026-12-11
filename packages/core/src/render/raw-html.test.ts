@@ -1,10 +1,11 @@
+import { Array as Arr } from "effect";
 import type { Element, ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
 import { sanitizeFragment } from "./raw-html.ts";
 
 const elements = (nodes: readonly ElementContent[]): Element[] =>
-  nodes.filter((node): node is Element => node.type === "element");
+  Arr.filter(nodes, (node): node is Element => node.type === "element");
 
 const collect = (nodes: readonly ElementContent[], tagName: string): Element[] => {
   const found: Element[] = [];
@@ -17,12 +18,13 @@ const collect = (nodes: readonly ElementContent[], tagName: string): Element[] =
 };
 
 const textOf = (nodes: readonly ElementContent[]): string =>
-  nodes
-    .map((node) => {
+  Arr.join(
+    Arr.map(nodes, (node) => {
       if (node.type === "text") return node.value;
       return node.type === "element" ? textOf(node.children) : "";
-    })
-    .join("");
+    }),
+    "",
+  );
 
 describe("sanitizeFragment", () => {
   it("removes scripts, event handlers, iframes, and objects", () => {
@@ -61,7 +63,7 @@ describe("sanitizeFragment", () => {
 
     expect(elements(nodes)).toHaveLength(1);
     expect(collect(nodes, "div")[0]?.tagName).toBe("div");
-    expect(nodes.some((node) => node.type !== "element" && node.type !== "text")).toBe(false);
+    expect(Arr.some(nodes, (node) => node.type !== "element" && node.type !== "text")).toBe(false);
   });
 
   it("prefixes an element id with user-content-", () => {

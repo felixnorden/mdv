@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Array as Arr, Order, pipe, Result, String as Str } from "effect";
 import { toHtml } from "hast-util-to-html";
 import type { Element } from "hast";
 
@@ -49,11 +49,13 @@ const DOCUMENT_SCRIPT = /<script/iu;
 const JAVASCRIPT_URL = /\b(?:href|src|action|formaction|xlink:href)\s*=\s*["']?\s*javascript\s*:/iu;
 
 const escapeAttribute = (value: string): string =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  pipe(
+    value,
+    Str.replaceAll("&", "&amp;"),
+    Str.replaceAll("<", "&lt;"),
+    Str.replaceAll(">", "&gt;"),
+    Str.replaceAll('"', "&quot;"),
+  );
 
 /**
  * One block, wrapped exactly as the reading surface wraps it. The client's prose
@@ -78,17 +80,22 @@ const styleElement = (slot: ExportCssSlot, css: string): string =>
 const scriptElement = (attribute: string, value: string, body: string): string =>
   `<script ${attribute}="${escapeAttribute(value)}">${body}</script>`;
 
-const orderedSheets = (parts: ExportParts): readonly { slot: ExportCssSlot; css: string }[] => {
-  const users = [...(parts.userCss ?? [])].toSorted(
-    (left, right) => EXPORT_CSS_ORDER.indexOf(left.slot) - EXPORT_CSS_ORDER.indexOf(right.slot),
-  );
+const byCssSlot = Order.mapInput(Order.Number, (sheet: { readonly slot: ExportCssSlot }) =>
+  EXPORT_CSS_ORDER.indexOf(sheet.slot),
+);
 
-  return [
-    { slot: "client" as const, css: parts.clientCss ?? "" },
-    { slot: "tokens" as const, css: parts.tokenCss ?? "" },
-    ...users,
-    { slot: "print" as const, css: parts.printCss ?? "" },
-  ].filter((sheet) => sheet.css !== "");
+const orderedSheets = (parts: ExportParts): readonly { slot: ExportCssSlot; css: string }[] => {
+  const users = Arr.sort(parts.userCss ?? [], byCssSlot);
+
+  return Arr.filter(
+    [
+      { slot: "client" as const, css: parts.clientCss ?? "" },
+      { slot: "tokens" as const, css: parts.tokenCss ?? "" },
+      ...users,
+      { slot: "print" as const, css: parts.printCss ?? "" },
+    ],
+    (sheet) => sheet.css !== "",
+  );
 };
 
 /**
@@ -105,7 +112,7 @@ export const buildExportDocument = (input: {
   readonly blocks: readonly ExportBlock[];
   readonly parts: ExportParts;
 }): ExportDocument => {
-  const body = input.blocks.map(wrapExportBlock).join("\n");
+  const body = Arr.join(Arr.map(input.blocks, wrapExportBlock), "\n");
 
   if (DOCUMENT_SCRIPT.test(body) || JAVASCRIPT_URL.test(body)) {
     return Result.fail({ reason: "document-script" });
@@ -118,11 +125,11 @@ export const buildExportDocument = (input: {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     textElement("title", title),
-    ...orderedSheets(input.parts).map((sheet) => styleElement(sheet.slot, sheet.css)),
+    ...Arr.map(orderedSheets(input.parts), (sheet) => styleElement(sheet.slot, sheet.css)),
   ];
 
   const families = new Set(
-    input.model.blocks.flatMap((block) =>
+    Arr.flatMap(input.model.blocks, (block) =>
       block.diagram === undefined || block.diagram.coverage !== "covered"
         ? []
         : [block.diagram.family],
@@ -130,9 +137,10 @@ export const buildExportDocument = (input: {
   );
 
   const scripts = [
-    ...(input.parts.families ?? [])
-      .filter((family) => families.has(family.name))
-      .map((family) => scriptElement(EXPORT_FAMILY_ATTRIBUTE, family.name, family.bundle)),
+    ...Arr.map(
+      Arr.filter(input.parts.families ?? [], (family) => families.has(family.name)),
+      (family) => scriptElement(EXPORT_FAMILY_ATTRIBUTE, family.name, family.bundle),
+    ),
     ...(input.parts.scripts?.draw === undefined
       ? []
       : [scriptElement(EXPORT_SCRIPT_ATTRIBUTE, "draw", input.parts.scripts.draw)]),
@@ -141,21 +149,24 @@ export const buildExportDocument = (input: {
       : [scriptElement(EXPORT_SCRIPT_ATTRIBUTE, "readiness", input.parts.scripts.readiness)]),
   ];
 
-  const html = [
-    "<!doctype html>",
-    `<html lang="en" ${EXPORT_STATUS_ATTRIBUTE}="pending" data-color-mode="${escapeAttribute(input.options.printTheme)}">`,
-    "<head>",
-    ...head,
-    "</head>",
-    "<body>",
-    `<main class="${EXPORT_BODY_CLASS}">${heading}`,
-    body,
-    "</main>",
-    ...scripts,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+  const html = Arr.join(
+    [
+      "<!doctype html>",
+      `<html lang="en" ${EXPORT_STATUS_ATTRIBUTE}="pending" data-color-mode="${escapeAttribute(input.options.printTheme)}">`,
+      "<head>",
+      ...head,
+      "</head>",
+      "<body>",
+      `<main class="${EXPORT_BODY_CLASS}">${heading}`,
+      body,
+      "</main>",
+      ...scripts,
+      "</body>",
+      "</html>",
+      "",
+    ],
+    "\n",
+  );
 
   return Result.succeed(html);
 };

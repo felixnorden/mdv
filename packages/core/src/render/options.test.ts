@@ -1,6 +1,6 @@
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics strictEffectProvide:off
-import { Effect, Result, Schema } from "effect";
+import { Array as Arr, Effect, Order, Record as Rec, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { it } from "@effect/vitest";
 import { describe, expect } from "vitest";
@@ -40,7 +40,7 @@ describe("RenderOptionsSchema", () => {
     });
 
     expect(Result.isSuccess(result)).toBe(true);
-    expect(Object.keys(defaultRenderOptions).toSorted()).toEqual([
+    expect(Arr.sort(Rec.keys(defaultRenderOptions), Order.String)).toEqual([
       "allowRemote",
       "breaks",
       "html",

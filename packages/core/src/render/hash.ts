@@ -1,5 +1,5 @@
 // @effect-diagnostics unstableApiUsage:off
-import { Effect } from "effect";
+import { Effect, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import type { ElementContent } from "hast";
 import { toHtml } from "hast-util-to-html";
@@ -20,5 +20,5 @@ export const hashBlock = Effect.fnUntraced(function* (
     Digest.sha256,
     new TextEncoder().encode(`${toHtml([...hast])}\u0000${optionsHash}`),
   );
-  return hex.slice(0, 16);
+  return Str.slice(hex, 0, 16);
 });

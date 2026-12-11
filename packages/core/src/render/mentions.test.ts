@@ -1,4 +1,4 @@
-import { ConfigProvider, Effect, Layer } from "effect";
+import { Array as Arr, ConfigProvider, Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import type { Element } from "hast";
 import { readFileSync } from "node:fs";
@@ -115,7 +115,10 @@ const recordingResolver = () => {
       resolve: (batch) =>
         Effect.sync(() => {
           calls.push(batch);
-          return batch.map((): MentionOutcome => ({ _tag: "unresolved", reason: "lookup_failed" }));
+          return Arr.map(batch, (): MentionOutcome => ({
+            _tag: "unresolved",
+            reason: "lookup_failed",
+          }));
         }),
     }),
   );
@@ -207,7 +210,10 @@ describe("claimed mentions", () => {
     const mention = "<@123456789012345678>";
 
     await renderWith(
-      `${PROFILE_BLOCK}${Array.from({ length: 9 }, () => mention).join(" ")}`,
+      `${PROFILE_BLOCK}${Arr.join(
+        Array.from({ length: 9 }, () => mention),
+        " ",
+      )}`,
       Layer.merge(
         MentionResolver.layerOf({ transport, now: () => 1_712_345_678_000, budgetMillis: 50 }),
         tokenProvider,
@@ -253,7 +259,7 @@ describe("claimed mentions", () => {
       lookup: () => Effect.succeed({ _tag: "failed" as const }),
       roles: (request) =>
         Effect.succeed(
-          request.url.includes("/roles")
+          Str.includes(request.url, "/roles")
             ? {
                 _tag: "answer" as const,
                 payload: [{ id: "111222333444555666", name: "mods" }],
@@ -381,17 +387,20 @@ describe("claimed mentions", () => {
   });
 
   it("leaves a token in code, a fence, and authored HTML literal", async () => {
-    const source = [
-      PROFILE_BLOCK.trimEnd(),
-      "",
-      "Inline `code <@123456789012345678>` here.",
-      "",
-      "```text",
-      "fence <@123456789012345678>",
-      "```",
-      "",
-      "<div>html <@123456789012345678></div>",
-    ].join("\n");
+    const source = Arr.join(
+      [
+        Str.trimEnd(PROFILE_BLOCK),
+        "",
+        "Inline `code <@123456789012345678>` here.",
+        "",
+        "```text",
+        "fence <@123456789012345678>",
+        "```",
+        "",
+        "<div>html <@123456789012345678></div>",
+      ],
+      "\n",
+    );
     const document = await render(source);
     const html = documentToHtml(document);
 
@@ -410,7 +419,7 @@ describe("claimed mentions", () => {
     );
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.map((key) => key.kind)).toEqual(["user", "emoji"]);
+    expect(Arr.map(calls[0] ?? [], (key) => key.kind)).toEqual(["user", "emoji"]);
   });
 
   it("yields no resolve call for a document with no profile", async () => {

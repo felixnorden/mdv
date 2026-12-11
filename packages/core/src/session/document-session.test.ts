@@ -1,7 +1,7 @@
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics strictEffectProvide:off
 import { it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Array as Arr, Effect } from "effect";
 import { Digest } from "effect/crypto";
 import { describe, expect } from "vitest";
 
@@ -26,7 +26,7 @@ const documentOf = (
   title: options.title ?? null,
   optionsHash: options.optionsHash ?? "options",
   headings: [],
-  blocks: hashes.map((hash, index) => ({
+  blocks: Arr.map(hashes, (hash, index) => ({
     kind: options.kinds?.[index] ?? "paragraph",
     range: { startLine: index + 1, endLine: index + 1 },
     hash,
@@ -97,7 +97,7 @@ describe("DocumentSession", () => {
       const patch = patchOf(second);
 
       expect(patch.upserts).toHaveLength(1);
-      expect(patch.order).toEqual(second.state.blocks.map((block) => block.id));
+      expect(patch.order).toEqual(Arr.map(second.state.blocks, (block) => block.id));
     }),
   );
 
@@ -147,11 +147,11 @@ describe("DocumentSession", () => {
         documentOf(["toc2", "heading2", "b"], { kinds: ["toc", "heading", "paragraph"] }),
       );
       const patch = patchOf(second);
-      const ids = snapshotOf(first).blocks.map((block) => block.id);
+      const ids = Arr.map(snapshotOf(first).blocks, (block) => block.id);
 
       expect(patch.upserts).toHaveLength(2);
       expect("order" in patch).toBe(false);
-      expect(patch.upserts.map((upsert) => upsert.id)).toEqual([ids[0], ids[1]]);
+      expect(Arr.map(patch.upserts, (upsert) => upsert.id)).toEqual([ids[0], ids[1]]);
     }),
   );
 
@@ -161,11 +161,11 @@ describe("DocumentSession", () => {
       const first = yield* apply(null, documentOf(["ref", "body", "section"], { kinds }));
       const second = yield* apply(first.state, documentOf(["ref2", "body", "section2"], { kinds }));
       const patch = patchOf(second);
-      const ids = snapshotOf(first).blocks.map((block) => block.id);
+      const ids = Arr.map(snapshotOf(first).blocks, (block) => block.id);
 
       expect(patch.upserts).toHaveLength(2);
       expect("order" in patch).toBe(false);
-      expect(patch.upserts.map((upsert) => upsert.id)).toEqual([ids[0], ids[2]]);
+      expect(Arr.map(patch.upserts, (upsert) => upsert.id)).toEqual([ids[0], ids[2]]);
     }),
   );
 

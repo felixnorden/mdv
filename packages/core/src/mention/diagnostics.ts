@@ -1,4 +1,4 @@
-import { Match, Option } from "effect";
+import { Array as Arr, Match, Option, Order, Struct } from "effect";
 
 import type { MentionKind } from "./adapters.ts";
 import type { MentionBatchEntry } from "./collect.ts";
@@ -37,7 +37,7 @@ export const EMPTY_MENTION_DIAGNOSTICS: MentionDiagnostics = {
 };
 
 export const isMentionDiagnosticsEmpty = (record: MentionDiagnostics): boolean =>
-  Object.keys(record.counts).length === 0;
+  Struct.keys(record.counts).length === 0;
 
 const addCount = (
   counts: Partial<Record<DiagnosticReason, number>>,
@@ -48,6 +48,10 @@ const addCount = (
 };
 
 const reasonRank = (reason: DiagnosticReason): number => DIAGNOSTIC_REASONS.indexOf(reason);
+
+const byReasonRank = Order.mapInput(Order.Number, (entry: { readonly reason: DiagnosticReason }) =>
+  reasonRank(entry.reason),
+);
 
 /** Only an unresolved answer is a diagnostic; the fast pass and successes are not. */
 const unresolvedReasonOf = (outcome: MentionOutcome | undefined): Option.Option<DiagnosticReason> =>
@@ -74,9 +78,10 @@ export const buildMentionDiagnostics = (input: {
   const identities: MentionDiagnosticIdentity[] = [];
   const seen = new Set<string>();
 
-  const documentLevel = [...input.problems]
-    .toSorted((left, right) => reasonRank(left.reason) - reasonRank(right.reason))
-    .map((problem) => ({ reason: problem.reason, known: problem.known }));
+  const documentLevel = Arr.map(Arr.sort([...input.problems], byReasonRank), (problem) => ({
+    reason: problem.reason,
+    known: problem.known,
+  }));
   for (const problem of documentLevel) addCount(counts, problem.reason, 1);
 
   for (const [index, entry] of input.batch.entries()) {
@@ -87,7 +92,7 @@ export const buildMentionDiagnostics = (input: {
     if (reasonScope(reason.value) !== "identity") continue;
 
     for (const raw of entry.raws) {
-      const id = [raw, entry.key.kind, reason.value].join("\u0000");
+      const id = Arr.join([raw, entry.key.kind, reason.value], "\u0000");
       if (seen.has(id)) continue;
       seen.add(id);
       identities.push({ raw, kind: entry.key.kind, reason: reason.value });
@@ -96,9 +101,7 @@ export const buildMentionDiagnostics = (input: {
 
   return {
     counts,
-    identities: identities.toSorted(
-      (left, right) => reasonRank(left.reason) - reasonRank(right.reason),
-    ),
+    identities: Arr.sort(identities, byReasonRank),
     documentLevel,
   };
 };

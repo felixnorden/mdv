@@ -1,7 +1,7 @@
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics strictEffectProvide:off
 import { it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import type { ElementContent } from "hast";
 import { describe, expect } from "vitest";
@@ -40,7 +40,7 @@ const saltOf = optionsHash(defaultRenderOptions).pipe(Effect.provide(Digest.laye
 describe("hashBlock", () => {
   it.effect("slices the digest service's hex to sixteen characters", () =>
     Effect.gen(function* () {
-      const recording = digestOf("f".repeat(64));
+      const recording = digestOf(Str.repeat("f", 64));
 
       const hash = yield* hashBlock(tree("hi"), "salt").pipe(Effect.provide(recording.layer));
 

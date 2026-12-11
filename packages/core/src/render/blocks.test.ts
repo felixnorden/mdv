@@ -1,4 +1,5 @@
 import type { Element, ElementContent } from "hast";
+import { Array as Arr, Option, String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -40,27 +41,30 @@ describe("collectBlocks", () => {
   const markdownIt = createMarkdownIt(defaultRenderOptions);
 
   it("gives every top-level block a 1-based inclusive range", () => {
-    const body = [
-      "# Heading",
-      "",
-      "paragraph line",
-      "",
-      "- item",
-      "",
-      "| a | b |",
-      "| - | - |",
-      "| 1 | 2 |",
-      "",
-      "```ts",
-      "const x = 1;",
-      "```",
-      "",
-      "---",
-    ].join("\n");
+    const body = Arr.join(
+      [
+        "# Heading",
+        "",
+        "paragraph line",
+        "",
+        "- item",
+        "",
+        "| a | b |",
+        "| - | - |",
+        "| 1 | 2 |",
+        "",
+        "```ts",
+        "const x = 1;",
+        "```",
+        "",
+        "---",
+      ],
+      "\n",
+    );
 
     const blocks = collectBlocks(markdownIt, body, defaultRenderOptions);
 
-    expect(blocks.map((block) => block.kind)).toEqual([
+    expect(Arr.map(blocks, (block) => block.kind)).toEqual([
       "heading",
       "paragraph",
       "list",
@@ -68,7 +72,7 @@ describe("collectBlocks", () => {
       "code",
       "thematicBreak",
     ]);
-    expect(blocks.map((block) => block.range)).toEqual([
+    expect(Arr.map(blocks, (block) => block.range)).toEqual([
       { startLine: 1, endLine: 1 },
       { startLine: 3, endLine: 3 },
       { startLine: 5, endLine: 6 },
@@ -97,7 +101,11 @@ describe("collectBlocks", () => {
         inline,
         token({ type: "paragraph_close", tag: "p", nesting: -1 }),
       ],
-      renderInline: (tokens) => tokens.map((entry) => entry.content).join(""),
+      renderInline: (tokens) =>
+        Arr.join(
+          Arr.map(tokens, (entry) => entry.content),
+          "",
+        ),
     };
 
     const blocks = collectBlocks(stub, "body", defaultRenderOptions);
@@ -121,11 +129,11 @@ describe("collectBlocks", () => {
 
   it("gives duplicate headings distinct ids", () => {
     const blocks = collectBlocks(markdownIt, "## Same\n\n## Same", defaultRenderOptions);
-    const ids = blocks.flatMap((block) =>
+    const ids = Arr.flatMap(blocks, (block) =>
       block.kind === "heading" ? collect(block.hast, "h3") : [],
     );
 
-    expect(ids.map((element) => element.properties.id)).toEqual(["same", "same-1"]);
+    expect(Arr.map(ids, (element) => element.properties.id)).toEqual(["same", "same-1"]);
   });
 
   it("slugs punctuation, Unicode, and empty headings", () => {
@@ -134,11 +142,11 @@ describe("collectBlocks", () => {
       "## Hello, World!\n\n## Héllo\n\n## !!!",
       defaultRenderOptions,
     );
-    const ids = blocks.flatMap((block) =>
+    const ids = Arr.flatMap(blocks, (block) =>
       block.kind === "heading" ? collect(block.hast, "h3") : [],
     );
 
-    expect(ids.map((element) => element.properties.id)).toEqual([
+    expect(Arr.map(ids, (element) => element.properties.id)).toEqual([
       "hello-world",
       "héllo",
       "section",
@@ -151,11 +159,15 @@ describe("collectBlocks", () => {
       "## Same\n\n## Same\n\n## Same-1",
       defaultRenderOptions,
     );
-    const ids = blocks.flatMap((block) =>
+    const ids = Arr.flatMap(blocks, (block) =>
       block.kind === "heading" ? collect(block.hast, "h3") : [],
     );
 
-    expect(ids.map((element) => element.properties.id)).toEqual(["same", "same-1", "same-1-1"]);
+    expect(Arr.map(ids, (element) => element.properties.id)).toEqual([
+      "same",
+      "same-1",
+      "same-1-1",
+    ]);
   });
 
   it("keeps a fence's raw code for the highlighting stage", () => {
@@ -198,18 +210,19 @@ describe("TOC markers", () => {
   const markdownIt = createMarkdownIt(defaultRenderOptions);
 
   const textOf = (nodes: readonly ElementContent[]): string =>
-    nodes
-      .map((node) => {
+    Arr.join(
+      Arr.map(nodes, (node) => {
         if (node.type === "text") return node.value;
         return node.type === "element" ? textOf(node.children) : "";
-      })
-      .join("");
+      }),
+      "",
+    );
 
   const markerHrefs = (source: string, options = defaultRenderOptions): string[] => {
     const blocks = collectBlocks(markdownIt, source, options);
-    return blocks.flatMap((block) =>
+    return Arr.flatMap(blocks, (block) =>
       block.kind === "toc"
-        ? collect(block.hast, "a").map((link) => String(link.properties.href))
+        ? Arr.map(collect(block.hast, "a"), (link) => String(link.properties.href))
         : [],
     );
   };
@@ -238,14 +251,14 @@ describe("TOC markers", () => {
   it("leaves a marker inside emphasis literal", () => {
     const blocks = collectBlocks(markdownIt, "**${toc}**\n\n# Later", defaultRenderOptions);
 
-    expect(blocks.map((block) => block.kind)).toEqual(["paragraph", "heading"]);
+    expect(Arr.map(blocks, (block) => block.kind)).toEqual(["paragraph", "heading"]);
   });
 
   it("emits one TOC per marker", () => {
     const blocks = collectBlocks(markdownIt, "${toc}\n\n# Later\n\n[[toc]]", defaultRenderOptions);
 
     expect(blocks).toHaveLength(3);
-    expect(blocks.filter((block) => block.kind === "toc")).toHaveLength(2);
+    expect(Arr.filter(blocks, (block) => block.kind === "toc")).toHaveLength(2);
     expect(markerHrefs("${toc}\n\n# Later\n\n[[toc]]")).toEqual(["#later", "#later"]);
   });
 
@@ -264,7 +277,7 @@ describe("TOC markers", () => {
     const blocks = collectBlocks(markdownIt, "> # Quoted\n\n# Top\n\n${toc}", defaultRenderOptions);
     const quoted = blocks[0]?.kind === "blockquote" ? collect(blocks[0].hast, "h2")[0] : undefined;
 
-    expect(blocks.map((block) => block.kind)).toEqual(["blockquote", "heading", "toc"]);
+    expect(Arr.map(blocks, (block) => block.kind)).toEqual(["blockquote", "heading", "toc"]);
     expect(quoted?.properties.id).toBe("quoted");
     expect(markerHrefs("> # Quoted\n\n# Top\n\n${toc}")).toEqual(["#top"]);
   });
@@ -272,21 +285,21 @@ describe("TOC markers", () => {
   it("gives a heading the id the index minted", () => {
     const source = "## Same\n\n${toc}\n\n## Same";
     const blocks = collectBlocks(markdownIt, source, defaultRenderOptions);
-    const headingIds = blocks.flatMap((block) =>
+    const headingIds = Arr.flatMap(blocks, (block) =>
       block.kind === "heading" ? collect(block.hast, "h3") : [],
     );
 
-    expect(headingIds.map((heading) => heading.properties.id)).toEqual(["same", "same-1"]);
+    expect(Arr.map(headingIds, (heading) => heading.properties.id)).toEqual(["same", "same-1"]);
     expect(markerHrefs(source)).toEqual(["#same", "#same-1"]);
   });
 
   it("labels a second TOC uniquely", () => {
     const blocks = collectBlocks(markdownIt, "${toc}\n\n[[toc]]\n\n# Later", defaultRenderOptions);
-    const labels = blocks.flatMap((block) =>
+    const labels = Arr.flatMap(blocks, (block) =>
       block.kind === "toc" ? collect(block.hast, "nav") : [],
     );
 
-    expect(labels.map((nav) => nav.properties.ariaLabel)).toEqual([
+    expect(Arr.map(labels, (nav) => nav.properties.ariaLabel)).toEqual([
       "Table of contents",
       "Table of contents 2",
     ]);
@@ -311,11 +324,13 @@ describe("footnotes, definition lists, and emoji", () => {
     const blocks = blocksOf("A[^note].\n\n[^note]: text\n");
     const section = blocks[1]?.kind === "footnote" ? blocks[1].hast : [];
     const reference = blocks[0]?.kind === "paragraph" ? collect(blocks[0].hast, "a")[0] : undefined;
-    const backref = collect(section, "a").find((link) =>
-      String(link.properties.className ?? "").includes("footnote-backref"),
+    const backref = Option.getOrUndefined(
+      Arr.findFirst(collect(section, "a"), (link) =>
+        Str.includes(String(link.properties.className ?? ""), "footnote-backref"),
+      ),
     );
 
-    expect(blocks.map((block) => block.kind)).toEqual(["paragraph", "footnote"]);
+    expect(Arr.map(blocks, (block) => block.kind)).toEqual(["paragraph", "footnote"]);
     expect(reference?.properties.href).toBe("#footnote1");
     expect(collect(section, "nav")).toHaveLength(0);
     expect(collect(section, "hr")).toHaveLength(1);
@@ -329,13 +344,13 @@ describe("footnotes, definition lists, and emoji", () => {
     const blocks = blocksOf("A[^note].\n\n[^note]: text\n");
     const section = blocks[1]?.kind === "footnote" ? blocks[1].hast : [];
 
-    expect(allElements(section).filter((element) => element.tagName === "")).toEqual([]);
+    expect(Arr.filter(allElements(section), (element) => element.tagName === "")).toEqual([]);
   });
 
   it("gives the footnote section a range inside the document", () => {
     const source = "A[^note].\n\n[^note]: text\n";
     const blocks = blocksOf(source);
-    const lineCount = source.split("\n").length;
+    const lineCount = Str.split(source, "\n").length;
     const range = blocks[1]?.range;
 
     expect(range?.startLine).toBeGreaterThanOrEqual(1);
@@ -349,7 +364,9 @@ describe("footnotes, definition lists, and emoji", () => {
       'A[^a].\n\n[^a]: note with <span class="x" style="color:red">raw</span>\n',
     );
     const section = blocks[1]?.kind === "footnote" ? blocks[1].hast : [];
-    const span = allElements(section).find((element) => element.tagName === "span");
+    const span = Option.getOrUndefined(
+      Arr.findFirst(allElements(section), (element) => element.tagName === "span"),
+    );
 
     expect(span).toBeDefined();
     expect(span?.properties.className).toBeUndefined();
@@ -359,8 +376,12 @@ describe("footnotes, definition lists, and emoji", () => {
   it("keeps a footnote reference inside emphasis", () => {
     const blocks = blocksOf("**see[^a]**\n\n[^a]: text\n");
     const hast = blocks[0]?.kind === "paragraph" ? blocks[0].hast : [];
-    const strong = allElements(hast).find((element) => element.tagName === "strong");
-    const sup = allElements(strong?.children ?? []).find((element) => element.tagName === "sup");
+    const strong = Option.getOrUndefined(
+      Arr.findFirst(allElements(hast), (element) => element.tagName === "strong"),
+    );
+    const sup = Option.getOrUndefined(
+      Arr.findFirst(allElements(strong?.children ?? []), (element) => element.tagName === "sup"),
+    );
 
     expect(sup).toBeDefined();
   });

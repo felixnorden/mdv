@@ -1,7 +1,7 @@
 // @effect-diagnostics unstableApiUsage:off
 // @effect-diagnostics strictEffectProvide:off
 import { it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import { describe, expect } from "vitest";
 
@@ -23,10 +23,10 @@ describe("stylesheet address", () => {
   it.effect("uses the digest service's hex", () =>
     Effect.gen(function* () {
       const address = yield* stylesheetAddress("markdown", bytes("body{}")).pipe(
-        Effect.provide(digestOf("a".repeat(64))),
+        Effect.provide(digestOf(Str.repeat("a", 64))),
       );
 
-      expect(address).toBe(`/stylesheet/markdown/${"a".repeat(16)}`);
+      expect(address).toBe(`/stylesheet/markdown/${Str.repeat("a", 16)}`);
     }),
   );
 

@@ -1,6 +1,6 @@
 // @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
-import { ConfigProvider, Effect, Layer } from "effect";
+import { Array as Arr, ConfigProvider, Effect, Layer, Record as Rec, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -53,15 +53,15 @@ const GUILD_ROLES = [{ id: "111222333444555666", name: "mods" }];
 const mentionTransport: MentionTransport = {
   lookup: (request) =>
     Effect.succeed(
-      request.url.endsWith("/users/123456789012345678")
+      Str.endsWith(request.url, "/users/123456789012345678")
         ? { _tag: "answer", payload: { global_name: "Ada", username: "ada_old" } }
-        : request.url.endsWith("/channels/987654321098765432")
+        : Str.endsWith(request.url, "/channels/987654321098765432")
           ? { _tag: "answer", payload: { name: "general" } }
-          : request.url.endsWith("/users/323456789012345678")
+          : Str.endsWith(request.url, "/users/323456789012345678")
             ? { _tag: "failed" }
-            : request.url.endsWith("/users/423456789012345678")
+            : Str.endsWith(request.url, "/users/423456789012345678")
               ? { _tag: "rateLimited" }
-              : request.url.endsWith("/users/523456789012345678")
+              : Str.endsWith(request.url, "/users/523456789012345678")
                 ? { _tag: "rejected" }
                 : { _tag: "failed" },
     ),
@@ -117,7 +117,7 @@ const jsonUnsafe = (value: unknown): string | null => {
     return typeof value;
   }
   if (value === null || typeof value !== "object") return null;
-  for (const child of Object.values(value)) {
+  for (const child of Rec.values(value)) {
     const problem = jsonUnsafe(child);
     if (problem !== null) return problem;
   }
@@ -128,7 +128,7 @@ const jsonUnsafe = (value: unknown): string | null => {
 const modelOf = (document: DocumentModel) => ({
   title: document.title,
   optionsHash: document.optionsHash,
-  blocks: document.blocks.map((block) => ({
+  blocks: Arr.map(document.blocks, (block) => ({
     kind: block.kind,
     range: block.range,
     hash: block.hash,
@@ -141,7 +141,7 @@ describe("renderer fidelity goldens", () => {
       const document = await render(fixtureOf(name), !NO_CREDENTIAL.has(name));
 
       await expect(documentToHtml(document)).toMatchFileSnapshot(
-        `__snapshots__/render-fidelity-${name.replaceAll("/", "-")}.html`,
+        `__snapshots__/render-fidelity-${Str.replaceAll(name, "/", "-")}.html`,
       );
     });
 
@@ -159,9 +159,9 @@ describe("renderer fidelity goldens", () => {
 
   it("pins the block models together", async () => {
     const documents = await Promise.all(
-      FIXTURE_NAMES.map((name) => render(fixtureOf(name), !NO_CREDENTIAL.has(name))),
+      Arr.map(FIXTURE_NAMES, (name) => render(fixtureOf(name), !NO_CREDENTIAL.has(name))),
     );
 
-    expect(documents.map(modelOf)).toMatchSnapshot();
+    expect(Arr.map(documents, modelOf)).toMatchSnapshot();
   });
 });

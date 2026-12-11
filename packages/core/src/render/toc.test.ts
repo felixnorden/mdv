@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect";
 import type { Element, ElementContent } from "hast";
 import { describe, expect, it } from "vitest";
 
@@ -58,14 +59,14 @@ describe("isTocMarker", () => {
 describe("buildToc", () => {
   it("builds one nav with an ordered list and one link per entry", () => {
     const nav = buildToc(threeEntries(), "ol");
-    const links = collect([nav as ElementContent].filter(Boolean), "a");
+    const links = collect(Arr.filter([nav as ElementContent], Boolean), "a");
 
     expect(nav?.tagName).toBe("nav");
     expect(nav?.properties.className).toEqual(["table-of-contents"]);
     expect(nav?.properties.ariaLabel).toBe("Table of contents");
     expect(collect(nav?.children ?? [], "ol")).toHaveLength(1);
     expect(collect(nav?.children ?? [], "ul")).toHaveLength(0);
-    expect(links.map((link) => link.properties.href)).toEqual(["#intro", "#setup", "#run"]);
+    expect(Arr.map(links, (link) => link.properties.href)).toEqual(["#intro", "#setup", "#run"]);
   });
 
   it("uses a ul when the list type is ul", () => {
@@ -85,7 +86,7 @@ describe("buildToc", () => {
     const links = collect(buildToc(entries, "ol")?.children ?? [], "a");
 
     expect(links).toHaveLength(3);
-    expect(links.map((link) => link.properties.href)).not.toContain("#deep");
+    expect(Arr.map(links, (link) => link.properties.href)).not.toContain("#deep");
   });
 
   it("excludes a nested entry", () => {
@@ -93,14 +94,14 @@ describe("buildToc", () => {
     const links = collect(buildToc(entries, "ol")?.children ?? [], "a");
 
     expect(links).toHaveLength(3);
-    expect(links.map((link) => link.properties.href)).not.toContain("#nested");
+    expect(Arr.map(links, (link) => link.properties.href)).not.toContain("#nested");
   });
 
   it("links duplicate headings to their suffixed ids", () => {
     const entries = [entry({ id: "same", text: "Same" }), entry({ id: "same-1", text: "Same" })];
     const links = collect(buildToc(entries, "ol")?.children ?? [], "a");
 
-    expect(links.map((link) => link.properties.href)).toEqual(["#same", "#same-1"]);
+    expect(Arr.map(links, (link) => link.properties.href)).toEqual(["#same", "#same-1"]);
   });
 
   it("keeps one flat list when the source skips a level", () => {

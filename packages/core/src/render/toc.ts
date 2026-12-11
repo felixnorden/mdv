@@ -1,3 +1,5 @@
+import { Array as Arr, String as Str, pipe } from "effect";
+
 import type { Element, ElementContent } from "hast";
 
 import type { Token } from "./blocks.ts";
@@ -18,7 +20,7 @@ export type HeadingEntry = {
 };
 
 export const isTocMarker = (text: string): boolean =>
-  (TOC_MARKERS as readonly string[]).includes(text.trim());
+  (TOC_MARKERS as readonly string[]).includes(Str.trim(text));
 
 /** Inline tokens whose content is readable heading text. */
 const READABLE_INLINE_TYPES = new Set(["text", "code_inline", "math_inline", "emoji"]);
@@ -41,7 +43,7 @@ export const headingText = (children: readonly Token[]): string => {
     if (BREAK_TYPES.has(child.type)) parts.push(" ");
   }
 
-  return parts.join(" ").replace(/\s+/gu, " ").trim();
+  return pipe(parts, Arr.join(" "), Str.replace(/\s+/gu, " "), Str.trim);
 };
 
 /** Nav 1 is `Table of contents`; nav N is `Table of contents N`. */
@@ -65,12 +67,13 @@ export const buildToc = (
   listType: TocListType,
   ordinal = 1,
 ): Element | null => {
-  const listed = entries.filter(
+  const listed = Arr.filter(
+    entries,
     (entry) => entry.topLevel && entry.sourceLevel <= TOC_MAX_SOURCE_LEVEL,
   );
   if (listed.length === 0) return null;
 
-  const items = listed.map((entry) =>
+  const items = Arr.map(listed, (entry) =>
     elementNode("li", {}, [elementNode("a", { href: `#${entry.id}` }, [textNode(entry.text)])]),
   );
 

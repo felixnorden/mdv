@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Schema } from "effect";
+import { Array as Arr, Schema } from "effect";
 import MarkdownIt from "markdown-it";
 import { describe, expect } from "vitest";
 
@@ -86,12 +86,12 @@ describe("the image-size rule", () => {
 
   /** The token shape, so two parser instances can be compared. */
   const shapeOf = (source: string, parser: ShapeParser = markdownIt) =>
-    parser.parse(source, {}).map((token) => ({
+    Arr.map(parser.parse(source, {}), (token) => ({
       type: token.type,
       tag: token.tag,
       attrs: token.attrs,
       content: token.content,
-      children: (token.children ?? []).map((child) => [child.type, child.content]),
+      children: Arr.map(token.children ?? [], (child) => [child.type, child.content]),
     }));
 
   it("produces exactly markdown-it's tokens when no size spec is present", () => {

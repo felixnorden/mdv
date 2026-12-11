@@ -1,6 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off
 // @effect-diagnostics asyncFunction:off
-import { Effect, Layer, Result } from "effect";
+import { Array as Arr, Effect, Layer, Option, Record as Rec, Result, String as Str } from "effect";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -63,30 +63,40 @@ const ENTITIES: Readonly<Record<string, string>> = {
   "&#39;": "'",
 };
 
+const withoutTags = Str.replace(/<[^>]*>/gu, " ");
+const collapseSpaces = Str.replace(/\s+/gu, " ");
+
+/** The five entities CommonMark emits, in one pass, so `&amp;lt;` decodes once. */
+const decodeEntities = (text: string): string =>
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string -- the replacer reads the matched entity; Str.replace takes a string replacement
+  text.replace(/&(?:amp|lt|gt|quot|#x27|#39);/gu, (entity) => ENTITIES[entity] ?? entity);
+
 /** The readable text of one fragment, whitespace normalised. */
 const textOf = (html: string): string =>
-  html
-    .replace(/<[^>]*>/gu, " ")
-    .replace(/&(?:amp|lt|gt|quot|#x27|#39);/gu, (entity) => ENTITIES[entity] ?? entity)
-    .replace(/\s+/gu, " ")
-    .trim();
+  Str.trim(collapseSpaces(decodeEntities(withoutTags(html))));
+
+/** The index a slice starts at, or `-1` when the search text is absent. */
+const indexOrMinusOne = Option.getOrElse((): number => -1);
 
 const mainOf = (html: string): string => {
   const opened = /<main\b[^>]*>/u.exec(html);
-  const end = html.indexOf("</main>");
+  const end = indexOrMinusOne(Str.indexOf(html, "</main>"));
   if (opened === null || end < 0) throw new Error("the document has no main landmark");
-  return html.slice(opened.index + opened[0].length, end);
+  return Str.slice(html, opened.index + opened[0].length, end);
 };
 
 const BLOCK_TAGS = /<(h[1-6]|p|pre|table|figure|ul|ol|blockquote|nav)\b/gu;
 
 const orderOf = (html: string): readonly string[] =>
-  [...html.matchAll(BLOCK_TAGS)].map((match) => match[1] ?? "");
+  Arr.map([...Str.matchAll(html, BLOCK_TAGS)], (match) => match[1] ?? "");
 
 const pageBoxOf = (css: string): string => /@page \{[^}]*\}/u.exec(css)?.[0] ?? "";
 
 const breakRulesOf = (css: string): readonly string[] =>
-  [...css.matchAll(/ {2}([a-z]+) \{ break-inside: avoid; \}/gu)].map((match) => match[1] ?? "");
+  Arr.map(
+    [...Str.matchAll(css, / {2}([a-z]+) \{ break-inside: avoid; \}/gu)],
+    (match) => match[1] ?? "",
+  );
 
 type Clauses = {
   readonly text: string;
@@ -107,8 +117,8 @@ const clausesOf = (html: string): Clauses => ({
 /** The first word that differs, or `null` when the texts agree. */
 const firstDifference = (expected: string, actual: string): string | null => {
   if (expected === actual) return null;
-  const left = expected.split(" ");
-  const right = actual.split(" ");
+  const left = Str.split(expected, " ");
+  const right = Str.split(actual, " ");
   const length = Math.max(left.length, right.length);
   for (let index = 0; index < length; index += 1) {
     if (left[index] !== right[index]) {
@@ -125,9 +135,10 @@ const build = async (): Promise<
 
   for (const name of FIXTURES) {
     const model = await render(fixtureOf(name));
-    const blocks: readonly ExportBlock[] = model.blocks
-      .map((entry) => ({ id: entry.hash, html: blockBodyHtml(entry) }))
-      .filter((entry) => entry.html !== "");
+    const blocks: readonly ExportBlock[] = Arr.filter(
+      Arr.map(model.blocks, (entry) => ({ id: entry.hash, html: blockBodyHtml(entry) })),
+      (entry) => entry.html !== "",
+    );
     const document = buildExportDocument({ model, options, blocks, parts });
     if (Result.isFailure(document))
       throw new Error(`the ${name} fixture was refused: ${document.failure.reason}`);
@@ -146,7 +157,9 @@ describe("export document golden", () => {
 
   it("pins the four clauses of the print-surface fixture", async () => {
     const built = await build();
-    const clauses = Object.fromEntries(FIXTURES.map((name) => [name, clausesOf(built[name].html)]));
+    const clauses = Rec.fromEntries(
+      Arr.map(FIXTURES, (name) => [name, clausesOf(built[name].html)] as const),
+    );
 
     await expect(JSON.stringify(clauses, null, 2)).toMatchFileSnapshot(
       "__snapshots__/export-clauses.json",
@@ -169,7 +182,7 @@ describe("export document golden", () => {
   it("fails when the preview's serialisation no longer matches the golden text", async () => {
     const built = await build();
     const clauses = clausesOf(built["print-surface"].html);
-    const changed = clauses.text.replace("Print surface", "Print surfacf");
+    const changed = Str.replace(clauses.text, "Print surface", "Print surfacf");
 
     expect(changed).not.toBe(clauses.text);
     expect(firstDifference(clauses.text, changed)).toContain("surfacf");

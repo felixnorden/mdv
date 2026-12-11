@@ -1,5 +1,6 @@
 // @effect-diagnostics unstableApiUsage:off
 import type { Path } from "effect";
+import { Array as Arr, Record as Rec, String as Str } from "effect";
 import type { Element, ElementContent, Properties } from "hast";
 
 import type { RenderOptions } from "./options.ts";
@@ -30,22 +31,31 @@ const SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/u;
 
 /** `120` becomes `120px`; `50%` and `auto` stay as written; absent adds nothing. */
 const boxDeclarations = (size: PlaceholderSize): string =>
-  Object.entries({ width: size.width, height: size.height })
-    .filter(([, value]) => value !== undefined && value !== "")
-    .map(([name, value]) => `${name}:${/^\d+$/u.test(value ?? "") ? `${value}px` : value}`)
-    .join(";");
+  Arr.join(
+    Arr.map(
+      Arr.filter(
+        Rec.toEntries({ width: size.width, height: size.height }),
+        ([, value]) => value !== undefined && value !== "",
+      ),
+      ([name, value]) => `${name}:${/^\d+$/u.test(value ?? "") ? `${value}px` : value}`,
+    ),
+    ";",
+  );
 
-const normalise = (path: Path.Path, value: string): string =>
-  path.normalize(value.replaceAll("\\", "/"));
+const toPosix = Str.replaceAll("\\", "/");
+
+const normalise = (path: Path.Path, value: string): string => path.normalize(toPosix(value));
+
+const withoutTrailingSlashes = Str.replace(/\/+$/u, "");
 
 /** The path inside the configured root, or `null` when the source is outside it. */
 const insideRoot = (path: Path.Path, source: string, imageRoot: string | null): string | null => {
   if (imageRoot === null || imageRoot === "") return null;
-  const root = normalise(path, imageRoot).replace(/\/+$/u, "");
+  const root = withoutTrailingSlashes(normalise(path, imageRoot));
   const candidate = normalise(path, source);
-  if (!candidate.startsWith(`${root}/`)) return null;
-  const inside = candidate.slice(root.length + 1);
-  return inside === "" || inside === ".." || inside.startsWith("../") ? null : inside;
+  if (!Str.startsWith(candidate, `${root}/`)) return null;
+  const inside = Str.slice(candidate, root.length + 1);
+  return inside === "" || inside === ".." || Str.startsWith(inside, "../") ? null : inside;
 };
 
 /** A root-named reference: root identity in the URL, path inside the root after it. */
@@ -62,12 +72,12 @@ export const classifyImageSource = (
   path: Path.Path,
 ): ImageClassification => {
   if (DATA_IMAGE.test(source)) return { outcome: "data", reference: null };
-  if (source.startsWith("//") || SCHEME.test(source)) {
+  if (Str.startsWith(source, "//") || SCHEME.test(source)) {
     return options.allowRemote
       ? { outcome: "remote", reference: null }
       : { outcome: "placeholder", reference: null };
   }
-  if (source.startsWith("/")) {
+  if (Str.startsWith(source, "/")) {
     const inside = insideRoot(path, source, options.imageRoot);
     return inside === null
       ? { outcome: "placeholder", reference: null }
@@ -146,7 +156,7 @@ export const resolveImageSources = (
   options: Pick<RenderOptions, "imageRoot" | "allowRemote">,
   path: Path.Path,
 ): ElementContent[] =>
-  nodes.flatMap((node) => {
+  Arr.flatMap(nodes, (node) => {
     if (node.type !== "element") return [node];
     if (node.tagName === "img") {
       const resolved = resolveImage(node, options, path);

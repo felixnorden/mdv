@@ -1,4 +1,4 @@
-import { Match } from "effect";
+import { Array as Arr, Match, Option, Record as Rec } from "effect";
 
 import type { MentionDiagnostics } from "./diagnostics.ts";
 
@@ -51,7 +51,7 @@ export const MENTION_ATTR_KNOWN = "dataMdvMentionKnown";
 
 const CLAUSES: Record<DiagnosticReason, (known: readonly string[]) => string> = {
   unknown_provider: (known) =>
-    `the mention profile names an unknown provider (known: ${known.join(", ")})`,
+    `the mention profile names an unknown provider (known: ${Arr.join(known, ", ")})`,
   invalid_profile: () => "the mention profile is malformed",
   scope_missing: () => "the mention profile has no scope for role lookups",
   credentials_missing: () => "DISCORD_TOKEN is not set",
@@ -66,7 +66,8 @@ export const reasonPhrase = (reason: DiagnosticReason, known: readonly string[] 
   CLAUSES[reason](known);
 
 const knownFor = (record: MentionDiagnostics, reason: DiagnosticReason): readonly string[] =>
-  record.documentLevel.find((cause) => cause.reason === reason)?.known ?? [];
+  Option.getOrUndefined(Arr.findFirst(record.documentLevel, (cause) => cause.reason === reason))
+    ?.known ?? [];
 
 const isReason = (value: string): value is DiagnosticReason =>
   (DIAGNOSTIC_REASONS as readonly string[]).includes(value);
@@ -81,21 +82,23 @@ export const diagnosticLines = (
 ): readonly string[] => {
   if (level === "off") return [];
 
-  const counted = Object.entries(record.counts).flatMap(([reason, count]) =>
+  const counts: Readonly<Record<string, number | undefined>> = record.counts;
+  const counted = Arr.flatMap(Rec.toEntries(counts), ([reason, count]) =>
     count === undefined || count === 0 || !isReason(reason)
       ? []
-      : `${reasonPhrase(reason, knownFor(record, reason))} (${String(count)})`,
+      : [`${reasonPhrase(reason, knownFor(record, reason))} (${String(count)})`],
   );
   if (counted.length === 0) return [];
 
-  const total = Object.values(record.counts).reduce<number>((sum, count) => sum + (count ?? 0), 0);
-  const summary = `${String(total)} mention${total === 1 ? "" : "s"} not expanded: ${counted.join(", ")}.`;
+  const total = Arr.reduce(Rec.values(counts), 0, (sum, count) => sum + (count ?? 0));
+  const summary = `${String(total)} mention${total === 1 ? "" : "s"} not expanded: ${Arr.join(counted, ", ")}.`;
   if (level === "summary") return [summary];
 
   return [
     summary,
-    ...record.documentLevel.map((cause) => `${reasonPhrase(cause.reason, cause.known)}.`),
-    ...record.identities.map(
+    ...Arr.map(record.documentLevel, (cause) => `${reasonPhrase(cause.reason, cause.known)}.`),
+    ...Arr.map(
+      record.identities,
       (identity) => `${identity.raw} (${identity.kind}): ${reasonPhrase(identity.reason)}.`,
     ),
   ];

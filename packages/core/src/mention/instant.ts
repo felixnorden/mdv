@@ -1,4 +1,4 @@
-import { DateTime, Option } from "effect";
+import { DateTime, Option, pipe, String as Str } from "effect";
 
 import type { InstantStyle } from "./adapters.ts";
 
@@ -26,7 +26,7 @@ const absolute = (at: DateTime.DateTime, style: Exclude<InstantStyle, "R">): str
   const format = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...PARTS[style] });
   // Some ICU builds separate the day period with a narrow no-break space; the
   // phrase is pinned with a plain space.
-  return DateTime.formatIntl(at, format).replaceAll(/[\u00a0\u202f]/gu, " ");
+  return pipe(DateTime.formatIntl(at, format), Str.replaceAll(/[\u00a0\u202f]/gu, " "));
 };
 
 type Parts = Intl.DateTimeFormatOptions;

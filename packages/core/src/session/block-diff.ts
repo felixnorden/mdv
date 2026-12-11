@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect";
+
 import type { BlockId } from "../model.ts";
 
 export type BlockIdentity = {
@@ -30,7 +32,7 @@ export const diffBlocks = (
     else queue.push(index);
   }
 
-  const assignments: (BlockId | null)[] = next.map(() => null);
+  const assignments: (BlockId | null)[] = Arr.map(next, () => null);
   const matched = new Set<number>();
 
   for (const [index, hash] of next.entries()) {
@@ -41,10 +43,14 @@ export const diffBlocks = (
     matched.add(previousIndex);
   }
 
-  const leftoverPrevious = previous.map((_, index) => index).filter((index) => !matched.has(index));
-  const holes = assignments
-    .map((assignment, index) => (assignment === null ? index : -1))
-    .filter((index) => index !== -1);
+  const leftoverPrevious = Arr.filter(
+    Arr.map(previous, (_, index) => index),
+    (index) => !matched.has(index),
+  );
+  const holes = Arr.filter(
+    Arr.map(assignments, (assignment, index) => (assignment === null ? index : -1)),
+    (index) => index !== -1,
+  );
 
   const replacements = Math.min(leftoverPrevious.length, holes.length);
   for (let index = 0; index < replacements; index += 1) {
@@ -54,11 +60,13 @@ export const diffBlocks = (
     assignments[hole] = previous[previousIndex]?.id ?? null;
   }
 
-  const removed = leftoverPrevious
-    .slice(replacements)
-    .map((index) => previous[index])
-    .filter((block): block is BlockIdentity => block !== undefined)
-    .map((block) => block.id);
+  const removed = Arr.map(
+    Arr.filter(
+      Arr.map(leftoverPrevious.slice(replacements), (index) => previous[index]),
+      (block): block is BlockIdentity => block !== undefined,
+    ),
+    (block) => block.id,
+  );
 
   return { assignments, removed };
 };

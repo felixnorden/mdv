@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { String as Str } from "effect";
 import { describe, expect, it } from "vitest";
 
 const root = (relative: string): string =>
@@ -9,7 +10,7 @@ const versionRuleOf = (path: string): string => {
   const text = readFileSync(path, "utf8");
   const match = /```version-rule\n([\s\S]*?)```/.exec(text);
   if (match === null) throw new Error(`no version-rule block in ${path}`);
-  return (match[1] ?? "").trim();
+  return Str.trim(match[1] ?? "");
 };
 
 describe("the version rule", () => {

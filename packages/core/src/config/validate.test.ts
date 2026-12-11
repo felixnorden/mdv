@@ -1,11 +1,11 @@
-import { Result } from "effect";
+import { Array as Arr, Record as Rec, Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { configKeys } from "./declaration.ts";
 import { themeNames } from "../theme/registry.ts";
 import { validateConfiguration } from "./validate.ts";
 
-const nonContainer = (): number => configKeys().filter((key) => !key.container).length;
+const nonContainer = (): number => Arr.filter(configKeys(), (key) => !key.container).length;
 
 describe("server configuration validation", () => {
   it("accepts the declaration's defaults and the frame's own values", () => {
@@ -20,7 +20,7 @@ describe("server configuration validation", () => {
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isFailure(result)) return;
 
-    expect(Object.keys(result.success.values)).toHaveLength(nonContainer());
+    expect(Rec.keys(result.success.values)).toHaveLength(nonContainer());
     expect(result.success.values["render.markdown_it"]).toEqual({
       value: { breaks: true },
       source: "setup:render.markdown_it",
@@ -101,7 +101,7 @@ describe("server configuration validation", () => {
     expect(result.failure).toEqual({
       reason: "type",
       key: "theme.page_light",
-      expected: themeNames("page", "light").join("|"),
+      expected: Arr.join(themeNames("page", "light"), "|"),
       received: "dracula",
       source: "setup:theme.page_light",
     });

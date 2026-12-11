@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Number as Num, Result } from "effect";
 
 import { decodeEditorMessage, encodeEditorMessage, type EditorMessage } from "./editor-protocol.ts";
 
@@ -90,7 +90,8 @@ export const createFrameDecoder = (): FrameDecoder => {
 
   const ensureCapacity = (needed: number): void => {
     if (needed <= buffer.length) return;
-    const next = new Uint8Array(Math.min(MAX_FRAME_BYTES, Math.max(needed, buffer.length * 2)));
+    const growTo = Num.clamp({ minimum: needed, maximum: MAX_FRAME_BYTES });
+    const next = new Uint8Array(growTo(buffer.length * 2));
     next.set(buffer.subarray(0, length));
     buffer = next;
   };

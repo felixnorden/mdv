@@ -1,6 +1,6 @@
 // @effect-diagnostics schemaNumber:off
 // @effect-diagnostics unstableApiUsage:off
-import { Clock, Context, Effect, Layer, Path, Result, Schema } from "effect";
+import { Array as Arr, Clock, Context, Effect, Layer, Path, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import type { ElementContent, Properties } from "hast";
 
@@ -94,13 +94,13 @@ export class Renderer extends Context.Service<
         if (batch.length > 0) {
           if (mentionMode === "defer") {
             const nowMillis = yield* Clock.currentTimeMillis;
-            outcomes = batch.map((entry) => deferredOutcome(entry.key, nowMillis));
+            outcomes = Arr.map(batch, (entry) => deferredOutcome(entry.key, nowMillis));
           } else {
-            outcomes = yield* mentions.resolve(batch.map((entry) => entry.key));
+            outcomes = yield* mentions.resolve(Arr.map(batch, (entry) => entry.key));
           }
         }
         const mentionsPending =
-          mentionMode === "defer" && batch.some((entry) => !isOfflineKind(entry.key.kind));
+          mentionMode === "defer" && Arr.some(batch, (entry) => !isOfflineKind(entry.key.kind));
         const outcomeByKey = new Map<string, MentionOutcome>();
         for (const [index, entry] of batch.entries()) {
           outcomeByKey.set(
@@ -135,7 +135,7 @@ export class Renderer extends Context.Service<
 
         const languages = [
           ...new Set(
-            skeletons.flatMap((skeleton) => (skeleton.kind === "code" ? [skeleton.lang] : [])),
+            Arr.flatMap(skeletons, (skeleton) => (skeleton.kind === "code" ? [skeleton.lang] : [])),
           ),
         ];
         if (languages.length > 0) {
@@ -290,11 +290,11 @@ const frontMatterBlock = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Block, never, Digest.Digest> {
   // One empty element per document-level cause; a well-formed profile keeps
   // the block's hast empty and its hash unchanged.
-  const hast: ElementContent[] = problems.map((problem) =>
+  const hast: ElementContent[] = Arr.map(problems, (problem) =>
     elementNode("span", {
       [MENTION_ATTR_REASON]: problem.reason,
       // Only the cause with a list carries it, so `invalid_profile` emits one.
-      ...(problem.known.length === 0 ? {} : { [MENTION_ATTR_KNOWN]: problem.known.join(",") }),
+      ...(problem.known.length === 0 ? {} : { [MENTION_ATTR_KNOWN]: Arr.join(problem.known, ",") }),
     }),
   );
   return { kind: "frontMatter", range, hash: yield* hashBlock(hast, salt), hast };
