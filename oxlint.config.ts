@@ -133,8 +133,9 @@ export default defineConfig({
         "effecttsgo/async-function": "off",
         "effecttsgo/unstable-api-usage": "off",
         "effecttsgo/strict-effect-provide": "off",
-        // A test asserts what a sync codec returns, or that it throws; the
-        // production code keeps the rule, and its four warnings stay visible.
+        // A test asserts what a sync codec returns, or that it throws. The
+        // production code keeps the rule; the three encoders carry their reason
+        // in the scope below.
         "effecttsgo/schema-sync": "off",
       },
     },
