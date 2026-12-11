@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Array as Arr, Option, Schema, String as Str } from "effect";
+import { Array as Arr, Result } from "effect";
 import { chromium, type Browser } from "@playwright/test";
 
 import { copyFixture, startPreview } from "../e2e-harness/preview-server.ts";
@@ -29,6 +29,7 @@ import {
 } from "../src/bench/collectors.ts";
 import type { FixtureFamily } from "../src/bench/collectors.ts";
 import { schedule } from "../src/bench/schedule.ts";
+import { measureOptionsOf, type MeasureOptions } from "../src/bench/flags.ts";
 import { summarise, type RunDirectory, type WindowRun } from "../src/bench/summary.ts";
 import { PROTOCOL_VERSION } from "@mdv/core/protocol";
 import type { EnvelopeCapture } from "../src/bench/replay.ts";
@@ -96,69 +97,13 @@ const GESTURES = [
 const gestureSelectorsFor = (fixture: FixtureConfig): readonly (readonly [string, string])[] =>
   fixture.family === "render-1mb" ? [["inspector", "[data-inspector-toggle]"]] : GESTURES;
 
-type Options = {
-  readonly fixtures: readonly FixtureFamily[];
-  readonly iterations: number | null;
-  readonly build: boolean;
-  readonly settleMs: number;
-};
+const familiesOf = (): readonly FixtureFamily[] => Arr.map(FIXTURES, (fixture) => fixture.family);
 
-const parse = (argv: readonly string[]): Options => {
-  const value = (name: string): string | undefined =>
-    argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
-
-  /** A flag's value, or the usage line. A bench measured on nonsense writes nothing. */
-  const refused = (flag: string, raw: string, expected: string): never => {
-    throw new Error(`measure:arms: --${flag}=${raw} is not ${expected}`);
-  };
-
-  const countAtLeastOne = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThan(0));
-  const millisAtLeastZero = Schema.FiniteFromString.check(
-    Schema.isInt(),
-    Schema.isGreaterThanOrEqualTo(0),
+/** The flag reading is a `Result` so a test can hold it; the script turns it into a throw. */
+const parse = (argv: readonly string[]): MeasureOptions =>
+  Result.getOrThrowWith((message: string) => new Error(`measure:arms: ${message}`))(
+    measureOptionsOf(argv, familiesOf()),
   );
-  const countOf = Schema.decodeOption(countAtLeastOne);
-  const millisOf = Schema.decodeOption(millisAtLeastZero);
-
-  const fixtureList = value("fixtures");
-  const iterations = value("iterations");
-  const settle = value("settle");
-
-  const families =
-    fixtureList === undefined
-      ? Arr.map(FIXTURES, (fixture) => fixture.family)
-      : Arr.map(Str.split(fixtureList, ","), (name) => {
-          const found = Arr.findFirst(FIXTURES, (fixture) => fixture.family === name);
-          if (Option.isNone(found)) {
-            return refused(
-              "fixtures",
-              name,
-              `one of ${Arr.join(
-                Arr.map(FIXTURES, (fixture) => fixture.family),
-                ", ",
-              )}`,
-            );
-          }
-          return found.value.family;
-        });
-
-  const iterationCount =
-    iterations === undefined
-      ? null
-      : Option.getOrElse(countOf(iterations), () =>
-          refused("iterations", iterations, "a whole number above 0"),
-        );
-  const settleMs = Option.getOrElse(millisOf(settle ?? "150"), () =>
-    refused("settle", settle ?? "150", "a whole number of milliseconds"),
-  );
-
-  return {
-    fixtures: families,
-    iterations: iterationCount,
-    build: !argv.includes("--no-build"),
-    settleMs,
-  };
-};
 
 const git = (args: readonly string[]): string => {
   const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
@@ -263,7 +208,7 @@ const readingsFor = async (input: {
 
 const runFixture = async (input: {
   readonly fixture: FixtureConfig;
-  readonly options: Options;
+  readonly options: MeasureOptions;
   readonly browser: Browser;
   readonly url: string;
   readonly identity: RunDirectory["identity"];
@@ -297,7 +242,7 @@ const runFixture = async (input: {
   return { identity: input.identity, windows: runs };
 };
 
-export const measure = async (options: Options): Promise<readonly RunDirectory[]> => {
+export const measure = async (options: MeasureOptions): Promise<readonly RunDirectory[]> => {
   if (options.build) buildClient();
   const commit = git(["rev-parse", "HEAD"]);
   const branch = git(["branch", "--show-current"]);
