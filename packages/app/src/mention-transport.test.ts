@@ -139,7 +139,7 @@ describe("httpMentionTransport", () => {
     try {
       const { impl } = fakeFetch(404, { message: "Unknown User", code: 10013 });
 
-      for (const on of ["true", "yes"]) {
+      for (const on of ["true", "yes", "on"]) {
         spy.mockClear();
         vi.stubEnv("MDV_DEBUG_MENTIONS", on);
         await send(impl, adapter.request(KEY, "token"));
@@ -150,8 +150,9 @@ describe("httpMentionTransport", () => {
         ).toBe(true);
       }
 
-      // A value that is neither spelled form reads as off, not as a failed lookup.
-      for (const off of ["0", "banana"]) {
+      // A value it cannot read reads as off, and the match is case-sensitive:
+      // `TRUE` is one of those values, not an on.
+      for (const off of ["0", "banana", "TRUE"]) {
         spy.mockClear();
         vi.stubEnv("MDV_DEBUG_MENTIONS", off);
         await expect(send(impl, adapter.request(KEY, "token"))).resolves.toEqual({

@@ -27,9 +27,11 @@ const DEBUG_ENV = "MDV_DEBUG_MENTIONS";
 const DEBUG_BODY_LIMIT = 400;
 
 /**
- * `MDV_DEBUG_MENTIONS` read the way a boolean is spelled: `1`, `true` and `yes`
- * are on, `0` and `false` are off, and a value that is neither is off rather
- * than a failed lookup — a debug flag must not cost the render its answer.
+ * `MDV_DEBUG_MENTIONS` read the way a boolean is spelled. `Config.Boolean`
+ * owns the set — `1`, `true`, `yes`, `on` and `y` are on, their opposites are
+ * off — and it matches the letters, so `TRUE` is a value it cannot read. Such a
+ * value reads as off rather than failing the lookup: a debug flag must not cost
+ * a mention its answer.
  */
 const debugEnabled = (): Effect.Effect<boolean> =>
   Config.Boolean(DEBUG_ENV).pipe(

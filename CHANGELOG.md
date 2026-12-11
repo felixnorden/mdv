@@ -10,8 +10,9 @@ All notable changes to mdv are recorded here. The format follows
 
 - The page is the effect-ui port. Its client subtree is `packages/app/src/client/`, its entry is
   `src/client/index.html`, one Vite build emits it, and its browser suite is `check:page`.
-- `MDV_DEBUG_MENTIONS` reads the spellings a boolean has (`1`, `true`, `yes`), not `1` alone. A value
-  that is neither reads as off rather than failing the lookup.
+- `MDV_DEBUG_MENTIONS` reads the spellings `Config.Boolean` accepts (`1`, `true`, `yes`, `on`, `y`), not
+  `1` alone. The match is case-sensitive, so `TRUE` is a value it cannot read, and such a value reads
+  as off rather than failing the lookup.
 - The configured export format is matched without regard to case, the way an argument's extension
   already was: `HTML` names html, and a value that is neither name still falls back to the default.
 - `measure:arms` refuses an argument it cannot read — `--iterations=abc`, `--settle=x`,
