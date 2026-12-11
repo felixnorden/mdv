@@ -29,14 +29,6 @@ bun run check:design
 The effect-ui regression bench has its own command. It measures the page against a pinned fixture
 and writes a committed record; it is not part of `bun run check` and adds no CI job.
 
-```sh
-bun run measure:arms         # builds the client, then measures the schedule for one fixture
-```
-
-Raw runs live under `packages/app/bench/arms/` and are gitignored. Committed records live under
-`docs/effect-ui/`. `measure:arms` takes `--fixtures=`, `--iterations=` and `--no-build`; the full
-schedule is 85 windows per fixture and takes minutes, so do not run it in an inner loop.
-
 Do not add npm, pnpm, or a second lockfile.
 
 ## Invariants
