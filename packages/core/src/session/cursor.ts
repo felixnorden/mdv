@@ -27,7 +27,7 @@ export const resolveLine = (input: {
   readonly seq: number;
 }): ResolvedLine | null => {
   for (const block of input.blocks) {
-    if (Num.between({ minimum: block.range.startLine, maximum: block.range.endLine })(input.line)) {
+    if (Num.between(input.line, { minimum: block.range.startLine, maximum: block.range.endLine })) {
       return {
         blockId: block.id,
         line: input.line,
