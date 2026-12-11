@@ -1,4 +1,4 @@
-import { Schema, String as Str } from "effect";
+import { Option, Schema, String as Str } from "effect";
 
 import { DEV_PORT } from "./dev-config.ts";
 
@@ -40,12 +40,43 @@ export const loopbackOnly = (host: string, expose: boolean): UsageError | null =
   return null;
 };
 
-const valueAfter = (args: readonly string[], index: number, flag: string): string | UsageError => {
+const valueAfter = (
+  args: readonly string[],
+  index: number,
+  flag: string,
+  command: string,
+): string | UsageError => {
   const value = args[index + 1];
   if (value === undefined || value === "") {
-    return UsageError.make({ message: `editor ${flag} needs a value` });
+    return UsageError.make({ message: `${command} ${flag} needs a value` });
   }
   return value;
+};
+
+/**
+ * A `--port` value: `0` asks the OS for a free port, and the ceiling is what a
+ * socket can bind. The string schema reads the argument the way `Number` does —
+ * a numeric literal is a number — so the filter states what a port has to be.
+ */
+const PortFromString = Schema.FiniteFromString.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 0, maximum: 65535 }),
+);
+const portOf = Schema.decodeOption(PortFromString);
+
+/** The port after `--port`, or the usage error that names the command. */
+const portAfter = (
+  args: readonly string[],
+  index: number,
+  command: string,
+): number | UsageError => {
+  const value = valueAfter(args, index, "--port", command);
+  if (Schema.is(UsageError)(value)) return value;
+  const port = portOf(value);
+  if (Option.isNone(port)) {
+    return UsageError.make({ message: `${command} --port needs a port number, received ${value}` });
+  }
+  return port.value;
 };
 
 const editorArgs = (args: readonly string[]): Command | UsageError => {
@@ -62,26 +93,22 @@ const editorArgs = (args: readonly string[]): Command | UsageError => {
       continue;
     }
     if (arg === "--log-file") {
-      const value = valueAfter(args, index, "--log-file");
+      const value = valueAfter(args, index, "--log-file", "editor");
       if (Schema.is(UsageError)(value)) return value;
       logFile = value;
       index += 1;
       continue;
     }
     if (arg === "--host") {
-      const value = valueAfter(args, index, "--host");
+      const value = valueAfter(args, index, "--host", "editor");
       if (Schema.is(UsageError)(value)) return value;
       host = value;
       index += 1;
       continue;
     }
     if (arg === "--port") {
-      const value = valueAfter(args, index, "--port");
-      if (Schema.is(UsageError)(value)) return value;
-      const parsed = Number(value);
-      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
-        return UsageError.make({ message: `editor --port needs a port number, received ${value}` });
-      }
+      const parsed = portAfter(args, index, "editor");
+      if (Schema.is(UsageError)(parsed)) return parsed;
       port = parsed;
       index += 1;
       continue;
@@ -155,12 +182,8 @@ const pageArgs = (command: "preview" | "dev", args: readonly string[]): Command 
       if (command !== "dev") {
         return UsageError.make({ message: `${command} does not take --port; it binds a free one` });
       }
-      const value = valueAfter(args, index, "--port");
-      if (Schema.is(UsageError)(value)) return value;
-      const parsed = Number(value);
-      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
-        return UsageError.make({ message: `dev --port needs a port number, received ${value}` });
-      }
+      const parsed = portAfter(args, index, "dev");
+      if (Schema.is(UsageError)(parsed)) return parsed;
       port = parsed;
       index += 1;
       continue;

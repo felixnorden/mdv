@@ -138,6 +138,25 @@ describe("parseArgs", () => {
     expect(message).toContain("--expose");
   });
 
+  it("names the command that owns a bad --port", () => {
+    // The schema refuses a fraction, a negative number and the port above the
+    // ceiling; the message says which command was asked.
+    for (const port of ["70000", "-1", "8.5", "http"]) {
+      const editor = parseArgs(["editor", "--port", port]);
+      expect(refusalOf(editor), port).toContain(
+        `editor --port needs a port number, received ${port}`,
+      );
+
+      const dev = parseArgs(["dev", "a.md", "--port", port]);
+      expect(refusalOf(dev), port).toContain(`dev --port needs a port number, received ${port}`);
+    }
+  });
+
+  it("names the command that owns a missing value", () => {
+    expect(refusalOf(parseArgs(["editor", "--port"]))).toContain("editor --port needs a value");
+    expect(refusalOf(parseArgs(["dev", "a.md", "--port"]))).toContain("dev --port needs a value");
+  });
+
   it("reports a usage error without a stack trace", () => {
     const result = parseArgs(["render"]);
 
