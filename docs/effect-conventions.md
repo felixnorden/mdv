@@ -277,6 +277,12 @@ the format has to hold rather than leaving a lenient parse behind an `if`.
 `packages/app/src/client/scroll-anchor.ts` decodes a `data-block-id` the same way:
 a page that wrote something else gets no offset, not a throw.
 
+`decodeOption` takes the schema's own type, so it fits a string schema.
+`decodeUnknownOption` takes `unknown`: use it when the value is a setting or a
+field the code cannot vouch for. `packages/app/src/export/target.ts` decodes a
+configured format that way, because `Schema.Literals(["pdf", "html"])` would
+refuse a `string` argument at the type level, before any value is read.
+
 ## Test a law with an `Arbitrary`
 
 Use a property test when the claim holds for every input of a pure function: a
