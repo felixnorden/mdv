@@ -10,9 +10,10 @@ const charCodeAt = (source: string, index: number): number =>
   Option.getOrElse(Str.charCodeAt(source, index), () => Number.NaN);
 
 /**
- * A pixel count the DOM can carry: a positive whole number and nothing above
- * what an integer holds. The digits are unbounded, so a long spec reads as
- * `Infinity`, which a plain `> 0` would have written into the attribute.
+ * A pixel count the code can carry: a positive whole number the number type
+ * holds exactly. The digits are unbounded, so a long spec reads as `Infinity`,
+ * and a count past `MAX_SAFE_INTEGER` would be rounded — a plain `> 0` would
+ * have written both into the attribute.
  */
 const PixelsFromString = Schema.FiniteFromString.check(
   Schema.isInt(),
