@@ -1,12 +1,13 @@
-# mdv
-
 <p align="center">
-  <img src="docs/assets/readme-preview.gif" alt="The mdv preview rendering this README, split on a diagonal: light mode in the top-left half, dark mode in the bottom-right half, scrolled to the Commands table." width="880">
+  <img src="docs/assets/brand/hero-banner.png" alt="mdv: a two-tone mark cut on the diagonal, and one screen of the preview page rendering a Markdown document with a highlighted code fence and a table." width="1200">
 </p>
 
 Markdown preview for Neovim and Vim. The editor sends the buffer over a local
 socket. A browser page on a loopback port renders it. The buffer stays on the
 machine.
+
+The server speaks a documented JSON protocol, so another editor is a client, not
+a fork. See [the editor protocol](docs/editor-protocol.md).
 
 The renderer is a TypeScript package, the page is React, and the editor adapters
 are Lua and Vimscript. Effect and Bun build the app.
@@ -28,6 +29,10 @@ are Lua and Vimscript. Effect and Bun build the app.
   export.
 - `:MarkdownExport` writes a PDF or one self-contained HTML file, with page
   size, margins, TOC, header, and footer.
+
+<p align="center">
+  <img src="docs/assets/readme-preview.gif" alt="The mdv preview rendering this README, split on a diagonal: light mode in the top-left half, dark mode in the bottom-right half, scrolled to the Commands table." width="880">
+</p>
 - Optional Discord mention expansion. See [Discord mentions](docs/mentions/discord.md) for setup, scopes, and permissions.
 
 The familiar `g:mkdp_*` keys and `<Plug>` maps still resolve, so a move from
@@ -195,7 +200,7 @@ bun run dev:client  # Vite, proxying /rpc and /local to 4317
 Open Vite's URL and edit `fixtures/kitchen-sink.md`.
 
 ```sh
-bun run check              # types, lint, format, unit tests
+bun run check              # types, lint, format, design, brand, unit tests
 bun run check:a11y         # needs Chromium: axe, contrast, focus, scroll
 bun run check:page         # needs Chromium: the page's own suite, smoke and every example
 bun run editor:conformance # replays the recorded adapter cases in both editors
@@ -222,7 +227,12 @@ bun run fixtures:generate  # large Markdown fixtures
 bun run themes:generate    # theme sheets and the offerable theme list
 bun run config:generate    # the Lua and Vim configuration tables
 bun run frames:generate    # editor wire frames and both codecs
+bun run brand:build        # the brand assets and the page favicon (Chromium)
 ```
+
+[`docs/brand.md`](docs/brand.md) is the rule for those assets: the roles the
+brand draws with, the mark and wordmark geometry, and how each file is
+regenerated.
 
 ## Layout
 

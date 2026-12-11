@@ -9,7 +9,7 @@ import {
 } from "@mdv/core/protocol";
 import { stylesheetAddress } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Array as Arr, Effect, Exit, Layer, Option, Schema, Stream } from "effect";
+import { Array as Arr, Effect, Exit, Layer, Option, Record as Rec, Schema, Stream } from "effect";
 import { Digest } from "effect/crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,9 +53,13 @@ describe("startServer asset routes", () => {
     imageRoot: string | null,
     use: (url: string) => Effect.Effect<A>,
     localRoot?: string | null,
+    clientFiles: Readonly<Record<string, string>> = {},
   ): Promise<A> => {
     const clientDir = makeRoot();
     writeFileSync(join(clientDir, "index.html"), "page");
+    for (const [name, contents] of Rec.toEntries(clientFiles)) {
+      writeFileSync(join(clientDir, name), contents);
+    }
     const boundLocalRoot = localRoot === undefined ? makeRoot() : localRoot;
     if (boundLocalRoot !== null) {
       writeFileSync(join(boundLocalRoot, "pixel.png"), "png");
@@ -144,6 +148,19 @@ describe("startServer asset routes", () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(page);
+  });
+
+  it("serves a client asset with the type the browser must not guess", async () => {
+    const response = await withServer(
+      null,
+      (url) => Effect.promise(() => fetch(new URL("favicon.svg", url))),
+      null,
+      { "favicon.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/svg+xml");
+    await drain(response);
   });
 
   it("serves an image-root reference from the configured root", async () => {

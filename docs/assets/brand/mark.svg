@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="mdv">
+  <title>mdv</title>
+  <defs>
+    <clipPath id="mdv-tile">
+      <rect width="96" height="96" rx="20"/>
+    </clipPath>
+    <clipPath id="mdv-ink-half">
+      <polygon points="0,0 96,0 0,96"/>
+    </clipPath>
+    <clipPath id="mdv-paper-half">
+      <polygon points="96,0 96,96 0,96"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#mdv-tile)">
+    <rect width="96" height="96" fill="oklch(18% 0.008 250)"/>
+    <g clip-path="url(#mdv-paper-half)">
+      <rect width="96" height="96" fill="oklch(97.2% 0.004 250)"/>
+    </g>
+    <g fill="oklch(100% 0 0)" clip-path="url(#mdv-ink-half)">
+      <rect x="18" y="18" width="60" height="6" rx="3"/>
+      <rect x="18" y="36" width="42" height="6" rx="3"/>
+      <rect x="18" y="54" width="54" height="6" rx="3"/>
+      <rect x="18" y="72" width="34" height="6" rx="3"/>
+    </g>
+    <g fill="oklch(18% 0.008 250)" clip-path="url(#mdv-paper-half)">
+      <rect x="18" y="18" width="60" height="6" rx="3"/>
+      <rect x="18" y="36" width="42" height="6" rx="3"/>
+      <rect x="18" y="54" width="54" height="6" rx="3"/>
+      <rect x="18" y="72" width="34" height="6" rx="3"/>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="95" height="95" rx="20" fill="none" stroke="oklch(88.5% 0.009 250)" stroke-width="1"/>
+</svg>

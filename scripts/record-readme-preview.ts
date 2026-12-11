@@ -6,9 +6,9 @@
  *
  *   bun run banner:record
  *
- * Writes `docs/assets/readme-preview.gif`. The banner image block is removed
- * from the recorded copy, so the GIF never shows itself. Re-run after the
- * README's opening sections change.
+ * Writes `docs/assets/readme-preview.gif`. Every centred image block is removed
+ * from the recorded copy, so the GIF never shows the banner or itself. Re-run
+ * after the README's opening sections change.
  *
  * `MDV_SCROLL_TO` picks the last heading, `MDV_GIF_WIDTH`, `MDV_GIF_COLORS`,
  * and `MDV_GIF_DITHER` tune the encode, and `MDV_KEEP_FRAMES=1` keeps the PNG
@@ -17,16 +17,15 @@
  * Needs `bunx playwright install chromium`, `ffmpeg`, and ImageMagick
  * (`magick`) on PATH.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { chromium, type Browser, type Page } from "@playwright/test";
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const repo = resolve(here, "..");
+import { repo, startPreview } from "./preview-server.ts";
+
 const readmePath = resolve(repo, "README.md");
 const outPath = resolve(repo, "docs/assets/readme-preview.gif");
 
@@ -44,53 +43,12 @@ const GIF_COLORS = Number(process.env.MDV_GIF_COLORS ?? 96);
 const GIF_DITHER = process.env.MDV_GIF_DITHER ?? "floyd_steinberg";
 const KEEP_FRAMES = process.env.MDV_KEEP_FRAMES === "1";
 
-const startPreview = async (file: string): Promise<{ url: string; stop: () => Promise<void> }> => {
-  const child: ChildProcess = spawn(
-    "bun",
-    [resolve(repo, "packages/app/src/main.ts"), "dev", file],
-    {
-      cwd: repo,
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-
-  const url = await new Promise<string>((resolveUrl, rejectUrl) => {
-    let buffer = "";
-    let errors = "";
-    const timer = setTimeout(() => rejectUrl(new Error(`no URL from preview: ${buffer}`)), 30_000);
-    child.stdout?.on("data", (chunk: Buffer) => {
-      buffer += chunk.toString();
-      const match = /http:\/\/127\.0\.0\.1:\d+\/?/u.exec(buffer);
-      if (match?.[0] !== undefined) {
-        clearTimeout(timer);
-        resolveUrl(match[0].endsWith("/") ? match[0] : `${match[0]}/`);
-      }
-    });
-    child.stderr?.on("data", (chunk: Buffer) => {
-      errors += chunk.toString();
-    });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      rejectUrl(new Error(`preview exited with ${String(code)}: ${buffer}${errors}`));
-    });
-  });
-
-  return {
-    url,
-    stop: async () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      child.kill("SIGKILL");
-      await new Promise<void>((done) => {
-        child.once("exit", () => done());
-        setTimeout(done, 2_000);
-      });
-    },
-  };
-};
-
-/** Remove the top banner block so the GIF does not contain itself. */
+/**
+ * Remove every centred image block, so the recorded copy never shows the
+ * banner or the GIF that it produces.
+ */
 const stripBanner = (source: string): string =>
-  source.replace(/^<p align="center">[\s\S]*?<\/p>\s*/mu, "");
+  source.replace(/^<p align="center">[\s\S]*?<\/p>\n*/gmu, "");
 
 const run = async (command: string, args: readonly string[]): Promise<void> => {
   await new Promise<void>((done, fail) => {

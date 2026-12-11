@@ -158,15 +158,21 @@ const STATUS_SECTIONS = [
   ["### Not started", "## 2. Baseline analysis"],
 ] as const;
 
-const REQUIREMENT_ID = /^\|\s*([A-Z]{2,3}-\d+)\s*\|/u;
+/** A §1.1 status entry names its requirement id first, in two shapes. */
+const STATUS_ROW_ID = /^\|\s*([A-Z]{2,3}-\d+)\s*\|/u;
+const STATUS_BULLET_ID = /^-\s+`([A-Z]{2,3}-\d+)`/u;
 const ID_TOKEN = /\b([A-Z]{2,3}-\d+)\b/gu;
 
-/** A §1.1 status row's first cell is the id the row implements. */
+/**
+ * The id a §1.1 status entry implements: the first cell of a status table row,
+ * or the first code span of a Done bullet.
+ */
 const statusIds = (text: string): ReadonlySet<string> => {
   const ids = new Set<string>();
   for (const [heading, next] of STATUS_SECTIONS) {
     for (const line of Str.split(sectionOf(text, heading, next), "\n")) {
-      const found = REQUIREMENT_ID.exec(Str.trim(line));
+      const trimmed = Str.trim(line);
+      const found = STATUS_ROW_ID.exec(trimmed) ?? STATUS_BULLET_ID.exec(trimmed);
       if (found?.[1] !== undefined) ids.add(found[1]);
     }
   }
@@ -188,8 +194,8 @@ const citedIds = (text: string): ReadonlySet<string> => {
   return ids;
 };
 
-/** A cited id without a §1.1 status row is a claim with no record. */
-const missingRequirementRows = (text: string): readonly string[] => {
+/** A cited id without a §1.1 status entry is a claim with no record. */
+const missingStatusEntries = (text: string): readonly string[] => {
   const documented = statusIds(text);
   return Arr.sort(
     Arr.filter([...citedIds(text)], (id) => !documented.has(id)),
@@ -251,8 +257,8 @@ describe("§1.1 configuration class table", () => {
 });
 
 describe("§5 configuration documentation", () => {
-  it("cites only requirement ids that have a §1.1 status row", () => {
-    expect(missingRequirementRows(readFileSync(requirementsPath, "utf8"))).toEqual([]);
+  it("cites only requirement ids that have a §1.1 status entry", () => {
+    expect(missingStatusEntries(readFileSync(requirementsPath, "utf8"))).toEqual([]);
   });
 
   it("cites TH-11 on the page keys and TH-3 on the code keys", () => {
@@ -269,13 +275,15 @@ describe("§5 configuration documentation", () => {
     expect(requirementOf.get("theme.print")).toBe("TH-7");
   });
 
-  it("does not count a class table's disposition as a status row", () => {
+  it("does not count a class table's disposition as a status entry", () => {
     const text = readFileSync(requirementsPath, "utf8");
-    const doctored = Str.replace(text, /^\| TH-11 \|.*$/mu, "");
+    // The §1.1 Done bullet is TH-11's only status entry. The class table names it
+    // in a Disposition cell, which must not stand in for one.
+    const doctored = Str.replace(text, /^- `TH-11`.*$/mu, "");
 
     expect(doctored).not.toBe(text);
     // §5.3 still cites TH-11 and the class table still names it in a Disposition.
-    expect(missingRequirementRows(doctored)).toEqual(["TH-11"]);
+    expect(missingStatusEntries(doctored)).toEqual(["TH-11"]);
   });
 
   it("compares documented keys, defaults and Vim names with the declaration", () => {

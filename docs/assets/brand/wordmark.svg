@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5.125 5.875 141.75 51.25" width="141.75" height="51.25" role="img" aria-label="mdv">
+  <title>mdv</title>
+  <g color="oklch(18% 0.008 250)">
+    <path d="M0 52 V36 a13.5 11 0 0 1 27 0 V52" fill="none" stroke="currentColor" stroke-width="6.25" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M27 52 V36 a13.5 11 0 0 1 27 0 V52" fill="none" stroke="currentColor" stroke-width="6.25" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M92.75 38.5 a13.5 13.5 0 1 0 -27 0 a13.5 13.5 0 1 0 27 0" fill="none" stroke="currentColor" stroke-width="6.25" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M92.75 11 V52" fill="none" stroke="currentColor" stroke-width="6.25" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M104.5 25 L118 48.875 L131.5 25" fill="none" stroke="currentColor" stroke-width="6.25" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+</svg>
