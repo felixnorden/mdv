@@ -26,6 +26,17 @@ const notice = (request: MentionLookupRequest): void => {
 const DEBUG_ENV = "MDV_DEBUG_MENTIONS";
 const DEBUG_BODY_LIMIT = 400;
 
+/**
+ * `MDV_DEBUG_MENTIONS` read the way a boolean is spelled: `1`, `true` and `yes`
+ * are on, `0` and `false` are off, and a value that is neither is off rather
+ * than a failed lookup — a debug flag must not cost the render its answer.
+ */
+const debugEnabled = (): Effect.Effect<boolean> =>
+  Config.Boolean(DEBUG_ENV).pipe(
+    Config.withDefault(false),
+    Effect.orElseSucceed(() => false),
+  );
+
 /** One opt-in line per request and per response; the Authorization header never appears. */
 const debugLine = (
   request: MentionLookupRequest,
@@ -143,7 +154,7 @@ const send = (
   Effect.suspend(() => {
     notice(request);
     return Effect.gen(function* () {
-      const debug = (yield* Config.String(DEBUG_ENV).pipe(Config.withDefault(""))) === "1";
+      const debug = yield* debugEnabled();
       const started = yield* Clock.currentTimeMillis;
       const elapsed = Clock.currentTimeMillis.pipe(Effect.map((now) => now - started));
       debugLine(request, "request", debug);

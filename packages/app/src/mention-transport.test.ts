@@ -133,6 +133,42 @@ describe("httpMentionTransport", () => {
     }
   });
 
+  it("reads the debug flag the way a boolean is spelled", async () => {
+    vi.restoreAllMocks();
+    const spy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const { impl } = fakeFetch(404, { message: "Unknown User", code: 10013 });
+
+      for (const on of ["true", "yes"]) {
+        spy.mockClear();
+        vi.stubEnv("MDV_DEBUG_MENTIONS", on);
+        await send(impl, adapter.request(KEY, "token"));
+        const lines = Arr.map(spy.mock.calls, (call) => String(call[0]));
+        expect(
+          Arr.some(lines, (line) => Str.includes(line, "-> request")),
+          on,
+        ).toBe(true);
+      }
+
+      // A value that is neither spelled form reads as off, not as a failed lookup.
+      for (const off of ["0", "banana"]) {
+        spy.mockClear();
+        vi.stubEnv("MDV_DEBUG_MENTIONS", off);
+        await expect(send(impl, adapter.request(KEY, "token"))).resolves.toEqual({
+          _tag: "failed",
+        });
+        const lines = Arr.map(spy.mock.calls, (call) => String(call[0]));
+        expect(
+          Arr.some(lines, (line) => Str.includes(line, "-> request")),
+          off,
+        ).toBe(false);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      spy.mockRestore();
+    }
+  });
+
   it("redacts the token from a response excerpt", async () => {
     vi.restoreAllMocks();
     const spy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
