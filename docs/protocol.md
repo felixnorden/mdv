@@ -11,6 +11,30 @@ server reports the exporter's stages, then one result. The editor wire carries
 the same conversation beside it, so the exporter has one entry point and two
 carriers (`docs/editor-protocol.md`).
 
+## Encoding
+
+The page wire is JSON in both directions. Both ends build Effect's RPC layer with
+`RpcSerialization.layerJson` (`packages/app/src/client/transport.ts`,
+`packages/app/src/server.ts`), and every server message is encoded by a JSON
+schema in `packages/core/src/protocol.ts`. The editor wire is one compact JSON
+payload and one `0x0A` terminator per frame
+(`packages/core/src/editor-frame.ts`).
+
+Binary is rejected on measurement, not preference. Swapping both ends to
+`RpcSerialization.layerSchemaBinary` built 152.1 KB gzip, while the JSON build
+read 129.5 KB against a 131.7 KB ceiling with 2.2 KB of headroom. A block tree is
+mostly HAST, which a schema binary layout falls back on, so the byte win is
+compression while the page pays for `effect/encoding/SchemaBinary`. A binary port
+would also move the replay capture, the a11y rows that read `_tag` from JSON
+frames, and the golden frames. The run is dated 2026-12-08 and recorded in commit
+`d6529ea`.
+
+The `undefined` member that raised the question — Shiki's `pre` carried an own
+`data: undefined` — is dropped at the highlight boundary instead, with two tests
+pinning it: the real Shiki path in `highlight.test.ts`, and all 28 fidelity
+fixtures. A frame member must therefore be JSON-serializable; the encoder rejects
+`undefined` and every other value JSON cannot hold.
+
 ## Messages
 
 | Direction | `_tag`            | Fields                                                                                                                                                                                                                                                                                 |
