@@ -1,11 +1,10 @@
 #!/usr/bin/env bun
 /**
  * A claim whose pointer does not resolve is a claim with no evidence. Read the
- * `### Done` table and the `### Evidence` bullets under it in
- * `docs/requirements.md`, collect every backticked path, and resolve each
- * against the repository root and the source-convention roots the document
- * already uses. Dated notes and prose sit outside the scan, because they record
- * history rather than live evidence.
+ * `### Done` list in `docs/requirements.md`, collect every backticked path, and
+ * resolve each against the repository root and the source-convention roots the
+ * document already uses. Dated notes and prose sit outside the scan, because
+ * they record history rather than live evidence.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -108,10 +107,10 @@ if (start < 0 || end <= start) {
   console.error("FAIL the `### Done` and `### Configuration keys` markers are missing");
   process.exit(1);
 }
-const section = text.slice(start, end);
-const sectionLines = evidenceLines(section);
+const sectionLines = evidenceLines(text.slice(start, end));
 const skipped = sectionLines.filter((line) => line.length > MAX_LINE);
 const widest = Math.max(...sectionLines.map((line) => line.length), 0);
+const section = text.slice(start, end);
 const pointers = pointersOf(section);
 const editorScripts = editorScriptsOf(section);
 const rootPackage = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {

@@ -65,8 +65,9 @@ motion, and focus rules from source.
   width option for a cell, so `bun run check:pointers` enforces the bound: it
   fails a line in `docs/requirements.md` section 1.1 that passes 900 characters.
   The widest line there is 746 today, and no other tracked table passes 400.
-- Put evidence, boundaries, and history in a list below the table, one bullet
-  per row. `docs/requirements.md` section 1.1 is the worked example: its table
-  carries ID and claim, and its `### Evidence` bullets carry the pointers.
-- Write each fact once. A page that restates another page's table links to it
-  instead, so the copy cannot drift.
+- Put evidence, boundaries, and history in a list, not a table. A table stays a
+  short reference. `docs/requirements.md` section 1.1 is the worked example: one
+  group per requirement section, each heading linked to that section in part 4,
+  and one evidence bullet per requirement.
+- Write each fact once. The requirement statement lives in section 4; section 1.1
+  links to it instead of copying it, so the two cannot drift.
