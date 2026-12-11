@@ -6,6 +6,8 @@ All notable changes to mdv are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Changed
 
 - The page is the effect-ui port. Its client subtree is `packages/app/src/client/`, its entry is
@@ -124,7 +126,8 @@ All notable changes to mdv are recorded here. The format follows
 - `MDV_DEBUG_MENTIONS` response excerpts redact the Discord authorization
   token.
 
-[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/felixnorden/mdv/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/felixnorden/mdv/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/felixnorden/mdv/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/felixnorden/mdv/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/felixnorden/mdv/compare/v0.4.0...v0.4.1
