@@ -14,6 +14,7 @@
  */
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { Array as Arr, Order } from "effect";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,9 +43,15 @@ const settle = (page: Page): Promise<unknown> =>
 const scan = async (page: Page): Promise<Scan> => {
   const results = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
   return {
-    violations: results.violations.map((violation) => violation.id),
-    passes: results.passes.map((pass) => pass.id).toSorted(),
-    incomplete: results.incomplete.map((row) => row.id).toSorted(),
+    violations: Arr.map(results.violations, (violation) => violation.id),
+    passes: Arr.sort(
+      Arr.map(results.passes, (pass) => pass.id),
+      Order.String,
+    ),
+    incomplete: Arr.sort(
+      Arr.map(results.incomplete, (row) => row.id),
+      Order.String,
+    ),
   };
 };
 

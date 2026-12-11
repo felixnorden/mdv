@@ -20,6 +20,7 @@
  * `FIXTURES_RECORD=1` writes the table to `docs/effect-ui/fixtures-report.json`.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { Array as Arr, Number as Num, Order, Record as Rec, String as Str } from "effect";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +33,7 @@ import { startPreview } from "../e2e-harness/preview-server.ts";
 const REPO = new URL("../../../", import.meta.url);
 
 /** The renderer's own sentences: the only copy either region may print. */
-const SENTENCES: readonly string[] = Object.values(DIAGRAM_FAILURES);
+const SENTENCES: readonly string[] = Rec.values(DIAGRAM_FAILURES);
 
 /** Every example document, relative to `fixtures/`, in path order. */
 const examples = (): readonly string[] => {
@@ -43,13 +44,13 @@ const examples = (): readonly string[] => {
       const path = `${folder}${entry.name}`;
       if (entry.isDirectory()) {
         if (entry.name !== "generated") walk(`${path}/`);
-      } else if (entry.name.endsWith(".md")) {
+      } else if (Str.endsWith(entry.name, ".md")) {
         found.push(path);
       }
     }
   };
   walk("");
-  return found.toSorted();
+  return Arr.sort(found, Order.String);
 };
 
 type Facts = {
@@ -203,8 +204,7 @@ const paintFixture = async (browser: Browser, name: string): Promise<FixtureRow>
     // Every fixture paints something: an empty surface is a failed render, not
     // a row. An image-only fixture carries no block id and no text, so the
     // element counts are what a reading asserts on.
-    const painted =
-      Object.values(facts.counts).reduce((total, count) => total + count, 0) + facts.placeholders;
+    const painted = Num.sumAll(Rec.values(facts.counts)) + facts.placeholders;
     expect(painted, name).toBeGreaterThan(0);
     if (facts.diagrams.length === 0) {
       // No region, no reason for a diagram line.
@@ -213,7 +213,7 @@ const paintFixture = async (browser: Browser, name: string): Promise<FixtureRow>
     }
     for (const line of facts.diagramLines) {
       expect(
-        SENTENCES.some((sentence) => line.startsWith(sentence)),
+        Arr.some(SENTENCES, (sentence) => Str.startsWith(line, sentence)),
         `${name}: ${line}`,
       ).toBe(true);
     }
@@ -238,7 +238,7 @@ test("the fixture set is the repository's", () => {
 for (const name of names) {
   test(`paints ${name}`, async ({ browser }) => {
     const row = await paintFixture(browser, name);
-    await test.info().attach(`fixtures-report-${name.replaceAll("/", "-")}.json`, {
+    await test.info().attach(`fixtures-report-${Str.replaceAll(name, "/", "-")}.json`, {
       contentType: "application/json",
       body: JSON.stringify({ table: [row] }, null, 2),
     });
