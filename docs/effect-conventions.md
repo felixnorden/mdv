@@ -209,6 +209,53 @@ error channel, the interruption and the span the caller would get from
 `Effect.fn`. When the graph needs such an interface, wrap it once in a service
 the layer provides and call the service.
 
+## Reach for the Effect module the rules name
+
+`Array`, `String`, `Record`, `Number` and `Order` come from the package root,
+aliased so they never shadow the language's own names:
+
+```ts
+import { Array as Arr, Number as Num, Order, Record as Rec, String as Str } from "effect";
+```
+
+`Array`, `Record`, `String` and `Number` are dual: the value-first call reads like
+the native one, and the single-argument call is a pipe step.
+
+```ts
+Arr.map(items, render); // items.map(render)
+Str.replace(route, /\/$/u, ""); // route.replace(/\/$/u, "")
+```
+
+A partial is worth a name when it carries meaning or is used twice, and `pipe`
+reads better than a nest when three calls chain on one value:
+
+```ts
+const toPosix = Str.replaceAll("\\", "/");
+const segments = toPosix(decoded).split("/");
+
+const slug = pipe(heading, Str.trim, Str.toLowerCase, Str.replace(/\s+/gu, "-"));
+```
+
+`Str.replace` takes a string replacement. Where the rewrite reads the matched
+text — decoding an HTML entity, escaping a markup character — the native
+`replace` with a replacer function stays, with its reason on the line.
+
+A conversion that changes the shape of the result says so:
+
+- `Arr.findFirst` and `Str.indexOf` return an `Option`. Test it with
+  `Option.isSome`. Where the number itself is the point, bind the default once —
+  `const indexOrMinusOne = Option.getOrElse(() => -1)` — and reuse it, or pass the
+  value first: `Option.getOrElse(found, () => -1)`. Both are data-first and
+  data-last, as everywhere in Effect.
+- `Arr.sort` takes an `Order` and returns a new array. Build the order once and
+  name it: `const bySize = Order.mapInput(Order.Number, (file: File) => file.size)`.
+  A comparator over a domain table is an `Order.make`, not a subtraction. The
+  built-in orders are `Order.String` and `Order.Number`, capitalised.
+- `Str.localeCompare` returns an `Ordering` of `-1`, `0` or `1`, so it is a
+  comparison, not a distance.
+- `Num.clamp({ minimum, maximum })` and `Num.between({ minimum, maximum })`
+  replace nested `Math.min`/`Math.max` and range guards.
+
 ## Test a law with an `Arbitrary`
 
 Use a property test when the claim holds for every input of a pure function: a
