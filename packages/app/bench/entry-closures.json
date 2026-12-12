@@ -1,6 +1,6 @@
 {
   "index": {
-    "recordedKb": 121.705078125,
+    "recordedKb": 122.927734375,
     "toleranceKb": 2,
     "modules": [
       "\u0000vite/modulepreload-polyfill.js",
@@ -133,10 +133,11 @@
       "node_modules/effect/dist/ui/internal/transitionRun.js",
       "node_modules/effect/dist/ui/internal/runtime.js",
       "node_modules/effect/dist/ui/Renderer.js",
+      "node_modules/effect/dist/ui/internal/sharedRun.js",
       "node_modules/effect/dist/ui/internal/layerRun.js",
       "node_modules/effect/dist/ui/internal/partsRun.js",
-      "node_modules/effect/dist/ui/internal/sharedRun.js",
       "node_modules/effect/dist/ui/internal/subscriptions.js",
+      "node_modules/effect/dist/ui/internal/viewTransition.js",
       "node_modules/effect/dist/ui/UiStruct.js",
       "node_modules/effect/dist/ui/Component.js",
       "node_modules/effect/dist/ui/html/internal/cssProperty.js",
