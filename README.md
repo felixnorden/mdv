@@ -33,6 +33,7 @@ are Lua and Vimscript. Effect and Bun build the app.
 <p align="center">
   <img src="docs/assets/readme-preview.gif" alt="The mdv preview rendering this README, split on a diagonal: light mode in the top-left half, dark mode in the bottom-right half, scrolled to the Commands table." width="880">
 </p>
+
 - Optional Discord mention expansion. See [Discord mentions](docs/mentions/discord.md) for setup, scopes, and permissions.
 
 The familiar `g:mkdp_*` keys and `<Plug>` maps still resolve, so a move from
