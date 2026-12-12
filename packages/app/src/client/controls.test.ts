@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the controls are the port's own markup.
 /**
  * The control vocabulary's evidence, on the framework's own test host: each

@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the reading surface issues the Command.
 /**
  * The reading surface's settlements, as Commands: the ingest edge computes the

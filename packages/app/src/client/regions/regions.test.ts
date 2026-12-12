@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the regions are the experiment.
 /**
  * The region set's evidence: the toolbar writes the one card slot once, a
@@ -104,7 +104,7 @@ describe("the region set", () => {
     const edge = readFileSync(path.join(here, "../ingest.ts"), "utf8");
 
     expect(reading).toContain("SettleReading.make");
-    expect(reading).toContain("owner: FrameKey");
+    expect(reading).toContain("provider: FrameKey");
     // The edge computes the facts and settles nothing itself.
     expect(edge).not.toContain("restoreAnchorHere");
     expect(edge).not.toContain("placeCursorHere");

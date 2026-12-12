@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the reading surface reads the atom graph.
 /**
  * The reading surface region: the reconnect notice, the store's banner and the
@@ -42,7 +42,7 @@ export const ReadingSurface = Html.component({
     reconnect: ReconnectKey,
     // One settlement message per new frame, never for the same facts twice.
     settle: {
-      owner: FrameKey,
+      provider: FrameKey,
       onChange: (value: Settle | null) =>
         value === null ? undefined : ReadingMessage.Settle(value),
     },

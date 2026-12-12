@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the ported block list is the experiment.
 /**
  * The ported HAST mapper. It reads the same sanitised tree the React arm reads

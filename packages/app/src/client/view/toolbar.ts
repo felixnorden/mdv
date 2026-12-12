@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/html is @stability unstable API: this module paints the toolbar.
 /**
  * The toolbar's trailing edge: two quick toggles, the issues trigger while

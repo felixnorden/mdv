@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the shell composes the regions.
 /**
  * The shell region: the page's outer element and the order of the six regions
@@ -72,16 +72,16 @@ export const Shell = Html.component({
     // A session names the configured sheets and the page's own axes, so the
     // head follows the frame; the shell is the page's owner, not a region.
     session: {
-      owner: SessionKey,
+      provider: SessionKey,
       onChange: () => ShellMessage.SessionArrived(),
     },
     code: {
-      owner: CodeKey,
+      provider: CodeKey,
       onChange: () => ShellMessage.CodeArrived(),
     },
     job: ExportJobKey,
     identity: {
-      owner: IdentityKey,
+      provider: IdentityKey,
       onChange: (value: { readonly title: string }) =>
         ShellMessage.IdentityArrived({ title: value.title }),
     },

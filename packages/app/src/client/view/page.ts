@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the page's markup is the ported arm's.
 /**
  * The reading surface and the shell, as markup over plain data. The regions

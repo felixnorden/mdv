@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the inspector panel is the ported chrome.
 /**
  * The inspector panel: one dialog under the toolbar, a head with its title and

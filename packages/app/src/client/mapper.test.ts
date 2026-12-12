@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the mapper's fidelity is the experiment.
 /**
  * The mapper against the React arm's own output, recorded before that arm was

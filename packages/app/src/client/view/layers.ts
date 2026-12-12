@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: a layer's mount is how the port hears the page.
 /**
  * The two mounts the chrome needs, so the page's keyboard, pointer and

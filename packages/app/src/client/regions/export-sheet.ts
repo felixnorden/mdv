@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the export sheet reads the atom graph.
 /**
  * The export sheet region: the one modal sheet, its format pair, the request it
@@ -71,7 +71,7 @@ export const ExportSheet = Html.component({
     // The request in flight is cancelled by a flag, and this sheet owns the
     // interrupt: the accessor interrupt a run of the instance that issued it.
     job: {
-      owner: ExportJobKey,
+      provider: ExportJobKey,
       onChange: (job: ExportJob) =>
         job.pending !== null && job.cancelling ? SheetMessage.Cancelled() : undefined,
     },
@@ -80,7 +80,7 @@ export const ExportSheet = Html.component({
     announcement: AnnouncementKey,
     // A written outcome is the one announcement; the same file announces once.
     written: {
-      owner: ExportOutcomeKey,
+      provider: ExportOutcomeKey,
       onChange: (value: { readonly fileName: string } | null) =>
         value === null ? undefined : SheetMessage.Written({ fileName: value.fileName }),
     },

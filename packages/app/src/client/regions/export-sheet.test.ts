@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the sheet is the ported chrome.
 /**
  * The sheet's evidence: a written export speaks once through the page's polite

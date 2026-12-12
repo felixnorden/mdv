@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // @effect-diagnostics strictEffectProvide:off
 // effect/reactivity is @stability unstable API: the page owns one AtomRegistry.
 /**

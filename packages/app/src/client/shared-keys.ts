@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui's atom sharing is @stability unstable API: a region reads the registry it declares.
 /**
  * The shared keys a region lists in `reads`. One key per atom a region reads,

@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the shell composes the regions.
 /**
  * The shell's evidence: a chrome toggle repaints the outer element and leaves

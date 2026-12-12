@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the regions are the experiment.
 /**
  * The split's evidence: a session frame moves the toolbar's heading and leaves

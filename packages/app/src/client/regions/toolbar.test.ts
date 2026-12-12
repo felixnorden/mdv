@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the regions are the experiment.
 /**
  * The toolbar's evidence: a press on the settings trigger is one write to the

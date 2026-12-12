@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the specimen is the port's review surface.
 /**
  * The design-system page as a mounted Effect UI tree. It has no document and no

@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/kit is @stability unstable API: this module is the port's only door to it.
 /**
  * The control vocabulary, one function per control the core needs. The kit

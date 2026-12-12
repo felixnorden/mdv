@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/html is @stability unstable API: this module paints the outline rail.
 /**
  * The outline rail: one row per derived heading, expanded at rest in the

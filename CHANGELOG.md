@@ -23,6 +23,9 @@ All notable changes to mdv are recorded here. The format follows
   strips every centred image block now, so the demo never contains the banner or itself.
 - The README says the server is editor-agnostic and links the editor protocol, while the tagline
   keeps naming the two adapters that ship.
+- Effect 4.2.1. A `reads` entry names its `provider` rather than its `owner`, and `effect/ui` moved
+  from `@stability unstable` to `@stability experimental`, so the files that import it silence
+  `experimentalApiUsage` beside the `unstableApiUsage` that `effect/reactivity` still needs.
 
 ## [0.5.0] - 2026-12-11
 

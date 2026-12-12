@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/testing is @stability unstable API: this module reads the test host's tree.
 /**
  * The comparison shape both fidelity tests read: React's static markup and the

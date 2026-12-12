@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/html is @stability unstable API: the export sheet is the ported chrome.
 /**
  * The export sheet: one modal dialog over a scrim, a head with its title and

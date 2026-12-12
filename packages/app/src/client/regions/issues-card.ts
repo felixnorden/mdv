@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the issues card reads the atom graph.
 /**
  * The issues card region: the one card the issues trigger opens, painted from
@@ -57,7 +57,7 @@ export const IssuesCard = Html.component({
   reads: {
     // The card closes on the transition to zero, not on a repeat reading.
     issues: {
-      owner: IssuesKey,
+      provider: IssuesKey,
       onChange: (value: { readonly total: number }) =>
         value.total === 0 ? IssuesMessage.Cleared() : undefined,
     },

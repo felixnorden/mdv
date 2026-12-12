@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: asking the runtime to run the write is the experiment.
 /**
  * The frame's side effects, as Commands: pure data the update returns, run after

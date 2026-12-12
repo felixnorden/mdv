@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui* is @stability unstable API: the ported copy affordances are the experiment.
 /**
  * The affordances that sit beside a payload: one copy cluster per code, table or

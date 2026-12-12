@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/html is @stability unstable API: the port draws its own glyphs here.
 /**
  * The system's glyphs for the ported arm: the same stroke frame and the same

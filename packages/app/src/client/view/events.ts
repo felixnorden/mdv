@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui's schema entry is @stability unstable API: the views' events are their own.
 /**
  * The events a view emits. A view names its own controls' intents here and

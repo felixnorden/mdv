@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the panel region reads the atom graph.
 /**
  * The settings panel region: the Appearance and Reading groups, their two

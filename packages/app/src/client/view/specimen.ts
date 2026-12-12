@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui/html is @stability unstable API: the specimen is the port's review surface.
 /**
  * The design system, shown rather than described, painted from the port's own

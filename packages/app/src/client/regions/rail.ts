@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the rail region reads the atom graph.
 /**
  * The outline rail region: one row per derived heading, one tab stop, and the

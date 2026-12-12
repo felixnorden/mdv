@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
 // effect/ui is @stability unstable API: the toolbar reads the atom graph.
 /**
  * The toolbar region: the bar's own controls, its heading and the page's one
