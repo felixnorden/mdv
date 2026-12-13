@@ -106,8 +106,9 @@ requesting connection is the address: no job id crosses the wire and a result is
 never published to another page. A second request while one runs is refused with
 an `error` frame naming the running destination and format.
 
-`exportProgress` names one of the exporter's seven stages — `discover`, `launch`,
-`build`, `load`, `print`, `write`, `teardown` — and a fraction of the whole run.
+`exportProgress` names one of the exporter's seven stages and a fraction of the
+whole run. The stages are `discover`, `launch`, `build`, `load`, `print`, `write`
+and `teardown`.
 The stages are the editor wire's own list, imported rather than restated. The
 fraction never moves backwards; the page clamps it to 0–1 and holds the highest
 value it has seen. Frames coalesce to one per 33 ms window, so a fast stage may be

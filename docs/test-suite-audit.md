@@ -70,13 +70,13 @@ branch gaps are `editor-frame.ts` (75 %), `session/block-diff.ts` (78.57 %),
 fast-check dependency is needed. A Schema is accepted directly and derived into
 an Arbitrary.
 
-- `session/block-diff.test.ts` — every previous id is either assigned once or
+- `session/block-diff.test.ts`: every previous id is either assigned once or
   removed, never both; an unchanged hash list keeps its ids in order.
-- `session/cursor.test.ts` — resolution returns the first containing span or
+- `session/cursor.test.ts`: resolution returns the first containing span or
   nothing, and carries the line, fraction, and sequence unchanged.
-- `render/options.test.ts` — changing any of the nine hashed members changes the
+- `render/options.test.ts`: changing any of the nine hashed members changes the
   salt, and `xhtmlOut` never changes it.
-- `render/image-size.test.ts` — every generated `=W`, `=WxH`, and `=xH` spec
+- `render/image-size.test.ts`: every generated `=W`, `=WxH`, and `=xH` spec
   normalizes to a positive side or null.
 
 ## Remaining gaps
