@@ -1,14 +1,23 @@
-import { Array as Arr, Record as Rec, String as Str } from "effect";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+import { Array as Arr, Effect, Record as Rec, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
 import { describe, expect, it } from "vitest";
 
 import { contrastRatio, mixOklab } from "../contrast.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
 
-const clientDir = fileURLToPath(new URL(".", import.meta.url));
-const palette = readFileSync(path.join(clientDir, "daisyui.css"), "utf8");
-const styles = readFileSync(path.join(clientDir, "styles.css"), "utf8");
+/** One sheet beside this test, read before the suites it generates exist. */
+const sheetOf = (name: string): Promise<string> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      return yield* fileSystem.readFileString(`${import.meta.dirname}/${name}`).pipe(Effect.orDie);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+// The matrix is the file's own list, so both sheets are read first.
+const palette = await sheetOf("daisyui.css");
+const styles = await sheetOf("styles.css");
 
 const THEME_BLOCK = /@plugin\s+"daisyui\/theme"\s*\{([\s\S]*?)\}/gu;
 const DECLARATION = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gu;

@@ -1,13 +1,16 @@
-import { Array as Arr, Option, Order, pipe, String as Str } from "effect";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, Order, pipe, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
+import { jsonTextOf, jsonValueOf } from "../json-text.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
 import { configClassOf, configKeys, type ConfigKey } from "./declaration.ts";
 
-const requirementsPath = fileURLToPath(
-  new URL("../../../../docs/requirements.md", import.meta.url),
-);
+/** The requirements document, four directories above this file. */
+const requirementsPath = `${import.meta.dirname}/../../../../docs/requirements.md`;
 
 type KeyRow = {
   readonly key: string;
@@ -63,7 +66,7 @@ const parseDefaultCell = (cell: string): unknown => {
       (value) => value !== "",
     );
   }
-  if (Str.startsWith(inner, '"')) return JSON.parse(inner) as unknown;
+  if (Str.startsWith(inner, '"')) return jsonValueOf(inner);
   return inner;
 };
 
@@ -104,7 +107,7 @@ const parseKeyRows = (text: string): readonly KeyRow[] => {
 };
 
 const sameValue = (left: unknown, right: unknown): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
+  jsonTextOf(left) === jsonTextOf(right);
 
 const compareKeyTables = (rows: readonly KeyRow[], declared: readonly ConfigKey[]): string[] => {
   const failures: string[] = [];
@@ -123,12 +126,12 @@ const compareKeyTables = (rows: readonly KeyRow[], declared: readonly ConfigKey[
     if (entry.container) {
       if (!sameValue(row.default, {})) {
         failures.push(
-          `container ${row.key} is documented with a value ${JSON.stringify(row.default)}`,
+          `container ${row.key} is documented with a value ${jsonTextOf(row.default) ?? "undefined"}`,
         );
       }
     } else if (!sameValue(row.default, entry.default)) {
       failures.push(
-        `default for ${row.key}: declared ${JSON.stringify(entry.default)}, documented ${JSON.stringify(row.default)}`,
+        `default for ${row.key}: declared ${jsonTextOf(entry.default) ?? "undefined"}, documented ${jsonTextOf(row.default) ?? "undefined"}`,
       );
     }
 
@@ -146,7 +149,24 @@ const compareKeyTables = (rows: readonly KeyRow[], declared: readonly ConfigKey[
   return failures;
 };
 
-const realRows = (): readonly KeyRow[] => parseKeyRows(readFileSync(requirementsPath, "utf8"));
+/** The requirements document as text, read through the platform layer. */
+const requirementsOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  string,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.readFileString(requirementsPath).pipe(Effect.orDie);
+});
+
+const realRowsOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly KeyRow[],
+  never,
+  FileSystem.FileSystem
+> {
+  const text = yield* requirementsOf();
+  return parseKeyRows(text);
+});
 
 /** The six §1.1 status tables, each ending where the next section starts. */
 const STATUS_SECTIONS = [
@@ -224,147 +244,176 @@ const classRows = (text: string): readonly ClassRow[] =>
   }));
 
 describe("§1.1 configuration class table", () => {
-  it("states every key's class as the declaration does", () => {
-    const rows = classRows(readFileSync(requirementsPath, "utf8"));
+  it.effect("states every key's class as the declaration does", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
+      const rows = classRows(text);
 
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) {
-      expect(row.class, row.key).toBe(configClassOf(row.key) ?? "container");
-    }
-  });
-
-  it("states each appearance row's disposition from its class", () => {
-    const rows = classRows(readFileSync(requirementsPath, "utf8"));
-    const appearance = Arr.filter(rows, (row) =>
-      /^theme\.(?:page|code)_(?:light|dark)$/u.test(row.key),
-    );
-
-    expect(Arr.map(appearance, (row) => row.key)).toEqual([
-      "theme.code_dark",
-      "theme.code_light",
-      "theme.page_dark",
-      "theme.page_light",
-    ]);
-
-    for (const row of appearance) {
-      if (configClassOf(row.key) === "page-display") {
-        expect(row.disposition, row.key).toBe("behaviour: TH-11");
-      } else {
-        expect(row.disposition, row.key).toMatch(/^accept-and-validate: /u);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(row.class, row.key).toBe(configClassOf(row.key) ?? "container");
       }
-    }
-  });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("states each appearance row's disposition from its class", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
+      const rows = classRows(text);
+      const appearance = Arr.filter(rows, (row) =>
+        /^theme\.(?:page|code)_(?:light|dark)$/u.test(row.key),
+      );
+
+      expect(Arr.map(appearance, (row) => row.key)).toEqual([
+        "theme.code_dark",
+        "theme.code_light",
+        "theme.page_dark",
+        "theme.page_light",
+      ]);
+
+      for (const row of appearance) {
+        if (configClassOf(row.key) === "page-display") {
+          expect(row.disposition, row.key).toBe("behaviour: TH-11");
+        } else {
+          expect(row.disposition, row.key).toMatch(/^accept-and-validate: /u);
+        }
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("§5 configuration documentation", () => {
-  it("cites only requirement ids that have a §1.1 status entry", () => {
-    expect(missingStatusEntries(readFileSync(requirementsPath, "utf8"))).toEqual([]);
-  });
+  it.effect("cites only requirement ids that have a §1.1 status entry", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
 
-  it("cites TH-11 on the page keys and TH-3 on the code keys", () => {
-    const text = readFileSync(requirementsPath, "utf8");
-    const rows = tableRows(sectionOf(text, "### 5.3 New settings", "### 5.4"));
-    const requirementOf = new Map(
-      Arr.map(rows, (cells) => [codeOf(cells[0] ?? ""), cells[2] ?? ""] as const),
-    );
+      expect(missingStatusEntries(text)).toEqual([]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(requirementOf.get("theme.page_light")).toBe("TH-11");
-    expect(requirementOf.get("theme.page_dark")).toBe("TH-11");
-    expect(requirementOf.get("theme.code_light")).toBe("TH-3");
-    expect(requirementOf.get("theme.code_dark")).toBe("TH-3");
-    expect(requirementOf.get("theme.print")).toBe("TH-7");
-  });
+  it.effect("cites TH-11 on the page keys and TH-3 on the code keys", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
+      const rows = tableRows(sectionOf(text, "### 5.3 New settings", "### 5.4"));
+      const requirementOf = new Map(
+        Arr.map(rows, (cells) => [codeOf(cells[0] ?? ""), cells[2] ?? ""] as const),
+      );
 
-  it("does not count a class table's disposition as a status entry", () => {
-    const text = readFileSync(requirementsPath, "utf8");
-    // The §1.1 Done bullet is TH-11's only status entry. The class table names it
-    // in a Disposition cell, which must not stand in for one.
-    const doctored = Str.replace(text, /^- `TH-11`.*$/mu, "");
+      expect(requirementOf.get("theme.page_light")).toBe("TH-11");
+      expect(requirementOf.get("theme.page_dark")).toBe("TH-11");
+      expect(requirementOf.get("theme.code_light")).toBe("TH-3");
+      expect(requirementOf.get("theme.code_dark")).toBe("TH-3");
+      expect(requirementOf.get("theme.print")).toBe("TH-7");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(doctored).not.toBe(text);
-    // §5.3 still cites TH-11 and the class table still names it in a Disposition.
-    expect(missingStatusEntries(doctored)).toEqual(["TH-11"]);
-  });
+  it.effect("does not count a class table's disposition as a status entry", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
+      // The §1.1 Done bullet is TH-11's only status entry. The class table names it
+      // in a Disposition cell, which must not stand in for one.
+      const doctored = Str.replace(text, /^- `TH-11`.*$/mu, "");
 
-  it("compares documented keys, defaults and Vim names with the declaration", () => {
-    const rows = realRows();
-    const declared = configKeys();
+      expect(doctored).not.toBe(text);
+      // §5.3 still cites TH-11 and the class table still names it in a Disposition.
+      expect(missingStatusEntries(doctored)).toEqual(["TH-11"]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(compareKeyTables(rows, declared)).toEqual([]);
-    expect(rows).toHaveLength(declared.length);
-    expect(Arr.filter(rows, (row) => row.key === "preview.options")).toHaveLength(1);
-    expect(Arr.filter(rows, (row) => row.default !== null)).not.toHaveLength(0);
-  });
+  it.effect("compares documented keys, defaults and Vim names with the declaration", () =>
+    Effect.gen(function* () {
+      const rows = yield* realRowsOf();
+      const declared = configKeys();
 
-  it("documents the twelve nested preview option children", () => {
-    const text = readFileSync(requirementsPath, "utf8");
-    const rows = tableRows(sectionOf(text, "### 5.2 `g:mkdp_preview_options` keys", "### 5.3"));
+      expect(compareKeyTables(rows, declared)).toEqual([]);
+      expect(rows).toHaveLength(declared.length);
+      expect(Arr.filter(rows, (row) => row.key === "preview.options")).toHaveLength(1);
+      expect(Arr.filter(rows, (row) => row.default !== null)).not.toHaveLength(0);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(Arr.map(rows, (cells) => codeOf(cells[1] ?? ""))).toEqual([
-      "render.markdown_it",
-      "render.katex",
-      "render.plantuml",
-      "render.mermaid",
-      "render.toc",
-      "render.hide_front_matter",
-      "scroll.enabled",
-      "scroll.mode",
-      "render.sequence_diagrams",
-      "render.flowchart",
-      "preview.content_editable",
-      "preview.show_filename",
-    ]);
-  });
+  it.effect("documents the twelve nested preview option children", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
+      const rows = tableRows(sectionOf(text, "### 5.2 `g:mkdp_preview_options` keys", "### 5.3"));
 
-  it("fails on a Vim name that disagrees, naming the key and both names", () => {
-    const declared = configKeys();
-    const doctored = replaced(realRows(), "preview.width", {
-      vimName: "g:markdown_viewer_width",
-    });
+      expect(Arr.map(rows, (cells) => codeOf(cells[1] ?? ""))).toEqual([
+        "render.markdown_it",
+        "render.katex",
+        "render.plantuml",
+        "render.mermaid",
+        "render.toc",
+        "render.hide_front_matter",
+        "scroll.enabled",
+        "scroll.mode",
+        "render.sequence_diagrams",
+        "render.flowchart",
+        "preview.content_editable",
+        "preview.show_filename",
+      ]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    const failures = compareKeyTables(doctored, declared);
+  it.effect("fails on a Vim name that disagrees, naming the key and both names", () =>
+    Effect.gen(function* () {
+      const declared = configKeys();
+      const rows = yield* realRowsOf();
+      const doctored = replaced(rows, "preview.width", {
+        vimName: "g:markdown_viewer_width",
+      });
 
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain("preview.width");
-    expect(failures[0]).toContain("g:markdown_viewer_preview_width");
-    expect(failures[0]).toContain("g:markdown_viewer_width");
-  });
+      const failures = compareKeyTables(doctored, declared);
 
-  it("fails on a default that disagrees, naming the key and both values", () => {
-    const declared = configKeys();
-    const doctored = replaced(realRows(), "preview.width", { default: "800px" });
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("preview.width");
+      expect(failures[0]).toContain("g:markdown_viewer_preview_width");
+      expect(failures[0]).toContain("g:markdown_viewer_width");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    const failures = compareKeyTables(doctored, declared);
+  it.effect("fails on a default that disagrees, naming the key and both values", () =>
+    Effect.gen(function* () {
+      const declared = configKeys();
+      const rows = yield* realRowsOf();
+      const doctored = replaced(rows, "preview.width", { default: "800px" });
 
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain("preview.width");
-    expect(failures[0]).toContain("1024px");
-    expect(failures[0]).toContain("800px");
-  });
+      const failures = compareKeyTables(doctored, declared);
 
-  it("fails on a key documented and not declared", () => {
-    const declared = configKeys();
-    const doctored = [
-      ...realRows(),
-      {
-        key: "preview.invented",
-        default: "x",
-        container: false,
-        vimName: "g:markdown_viewer_preview_invented",
-      },
-    ];
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("preview.width");
+      expect(failures[0]).toContain("1024px");
+      expect(failures[0]).toContain("800px");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    const failures = compareKeyTables(doctored, declared);
+  it.effect("fails on a key documented and not declared", () =>
+    Effect.gen(function* () {
+      const declared = configKeys();
+      const rows = yield* realRowsOf();
+      const doctored = [
+        ...rows,
+        {
+          key: "preview.invented",
+          default: "x",
+          container: false,
+          vimName: "g:markdown_viewer_preview_invented",
+        },
+      ];
 
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain("preview.invented");
-  });
+      const failures = compareKeyTables(doctored, declared);
 
-  it("throws on a default cell the parser cannot read", () => {
-    const text = readFileSync(requirementsPath, "utf8");
-    const doctored = Str.replace(text, /(?<=\| `preview\.width`\s*\| )`"1024px"`/, "1024px");
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("preview.invented");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(doctored).not.toBe(text);
-    expect(() => parseKeyRows(doctored)).toThrow(/unreadable documentation cell/);
-  });
+  it.effect("throws on a default cell the parser cannot read", () =>
+    Effect.gen(function* () {
+      const text = yield* requirementsOf();
+      const doctored = Str.replace(text, /(?<=\| `preview\.width`\s*\| )`"1024px"`/, "1024px");
+
+      expect(doctored).not.toBe(text);
+      expect(() => parseKeyRows(doctored)).toThrow(/unreadable documentation cell/);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

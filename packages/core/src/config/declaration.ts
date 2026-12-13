@@ -12,6 +12,7 @@
 import { Array as Arr, Match, Order, Record as Rec, String as Str } from "effect";
 
 import { themeNames } from "../theme/registry.ts";
+import { jsonTextOf } from "../json-text.ts";
 
 /** What consumes a key's value. `process` is accepted, validated, never sent. */
 export type ConfigValueClass = "editor" | "endpoint" | "render" | "page-display" | "process";
@@ -356,7 +357,7 @@ const receivedText = (value: unknown): string => {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value === null) return "nil";
   if (Arr.isArray(value)) return `[${Arr.join(Arr.map(value, receivedText), ", ")}]`;
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") return jsonTextOf(value) ?? "nil";
   if (typeof value === "function") return "function";
   if (typeof value === "symbol") return "symbol";
   if (typeof value === "bigint") return value.toString();

@@ -1,15 +1,15 @@
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 // effect/reactivity is @stability unstable API: the atom graph is the page's state.
 /**
  * The atom graph's evidence: one fold at the edge, one batch per message, and a
  * derived atom that keeps its value object when its inputs did not move.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Array as Arr, Option, String as Str } from "effect";
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import { AtomRegistry } from "effect/reactivity";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import {
   MENTION_ATTR_KIND,
@@ -22,11 +22,10 @@ import {
   type WireBlock,
 } from "@mdv/core/protocol";
 
+import { PlatformTestLayer } from "../test-platform.ts";
 import { documentAtom, identityAtom, issuesAtom, outlineAtom } from "./atoms.ts";
 import { ingest, type IngestDeps } from "./ingest.ts";
 import { environmentStub } from "./test-environment.ts";
-
-const here = fileURLToPath(new URL(".", import.meta.url));
 
 const blockOf = (id: string, tagName: string, text: string): WireBlock => ({
   id: id as BlockId,
@@ -99,50 +98,63 @@ const depsOf = (registry: AtomRegistry.AtomRegistry = AtomRegistry.make()): Inge
   captureAnchor: () => {},
 });
 
+type Source = { readonly file: string; readonly text: string };
+
 /** Every source under the effect page, as the writer scan reads them. */
-const sourcesUnder = (dir: string): readonly { readonly file: string; readonly text: string }[] => {
-  const entries = readdirSync(dir, { withFileTypes: true });
-  const sources: { file: string; text: string }[] = [];
-  for (const entry of entries) {
+const sourcesUnder = Effect.fnUntraced(function* (
+  dir: string,
+): Effect.fn.Return<readonly Source[], never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const sources: Source[] = [];
+  for (const entry of yield* fileSystem.readDirectoryEntries(dir).pipe(Effect.orDie)) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      sources.push(...sourcesUnder(full));
+    if (entry.type === "Directory") {
+      sources.push(...(yield* sourcesUnder(full)));
       continue;
     }
     if (!Str.endsWith(entry.name, ".ts") && !Str.endsWith(entry.name, ".tsx")) continue;
     if (Str.endsWith(entry.name, ".test.ts") || Str.endsWith(entry.name, ".test.tsx")) continue;
-    sources.push({ file: full, text: readFileSync(full, "utf8") });
+    sources.push({ file: full, text: yield* fileSystem.readFileString(full).pipe(Effect.orDie) });
   }
   return sources;
-};
+});
 
 describe("the atom graph's writers", () => {
-  it("names one mutation function per atom and keeps every writer used", () => {
-    const atoms = readFileSync(path.join(here, "atoms.ts"), "utf8");
-    const writers = Arr.map(
-      [...Str.matchAll(atoms, /export const (write[A-Za-z]+)/gu)],
-      (match) => match[1],
-    );
-    expect(writers.length).toBeGreaterThan(0);
+  it.effect("names one mutation function per atom and keeps every writer used", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const atoms = yield* fileSystem
+        .readFileString(path.join(import.meta.dirname, "atoms.ts"))
+        .pipe(Effect.orDie);
+      const writers = Arr.map(
+        [...Str.matchAll(atoms, /export const (write[A-Za-z]+)/gu)],
+        (match) => match[1],
+      );
+      expect(writers.length).toBeGreaterThan(0);
 
-    const sources = Arr.filter(
-      sourcesUnder(here),
-      ({ file }) => path.basename(file) !== "atoms.ts",
-    );
-    for (const writer of writers) {
-      const used = Arr.some(sources, ({ text }) => new RegExp(`\\b${writer}\\b`, "u").test(text));
-      expect(used, `${writer} has no caller`).toBe(true);
-    }
-  });
+      const all = yield* sourcesUnder(import.meta.dirname);
+      const sources = Arr.filter(all, ({ file }) => path.basename(file) !== "atoms.ts");
+      for (const writer of writers) {
+        const used = Arr.some(sources, ({ text }) => new RegExp(`\\b${writer}\\b`, "u").test(text));
+        expect(used, `${writer} has no caller`).toBe(true);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("sets no atom outside its own module", () => {
-    for (const { file, text } of sourcesUnder(here)) {
-      if (path.basename(file) === "atoms.ts") continue;
-      // A region writes through the shared key's `set`, never the registry.
-      expect(text, path.relative(here, file)).not.toMatch(/registry\.set\(/u);
-      expect(text, path.relative(here, file)).not.toMatch(/Atom\.set\(/u);
-    }
-  });
+  it.effect("sets no atom outside its own module", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+
+      for (const { file, text } of yield* sourcesUnder(import.meta.dirname)) {
+        if (path.basename(file) === "atoms.ts") continue;
+        // A region writes through the shared key's `set`, never the registry.
+        expect(text, path.relative(import.meta.dirname, file)).not.toMatch(/registry\.set\(/u);
+        expect(text, path.relative(import.meta.dirname, file)).not.toMatch(/Atom\.set\(/u);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("the atom graph", () => {
@@ -222,12 +234,20 @@ describe("the atom graph", () => {
     expect(after.heading).toBe("Renamed");
   });
 
-  it("folds with the shared reducer, imported rather than copied", () => {
-    const source = readFileSync(path.join(here, "ingest.ts"), "utf8");
+  it.effect("folds with the shared reducer, imported rather than copied", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const source = yield* fileSystem
+        .readFileString(path.join(import.meta.dirname, "ingest.ts"))
+        .pipe(Effect.orDie);
 
-    expect(source).toContain('import { applyServerMessage, type PreviewState } from "./store.ts"');
-    // One fold: the edge defines no reducer of its own.
-    expect(source).not.toMatch(/const applyServerMessage/u);
-    expect(Option.getOrUndefined(Str.match(source, /applyServerMessage\(/gu))).toHaveLength(1);
-  });
+      expect(source).toContain(
+        'import { applyServerMessage, type PreviewState } from "./store.ts"',
+      );
+      // One fold: the edge defines no reducer of its own.
+      expect(source).not.toMatch(/const applyServerMessage/u);
+      expect(Option.getOrUndefined(Str.match(source, /applyServerMessage\(/gu))).toHaveLength(1);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

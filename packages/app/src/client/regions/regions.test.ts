@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off strictEffectProvide:off
 // effect/ui* is @stability unstable API: the regions are the experiment.
 /**
  * The region set's evidence: the toolbar writes the one card slot once, a
@@ -10,18 +10,40 @@
  * document prop, no region reaches `infrastructure.ts`, and every atom write
  * names the atom module's own mutation function.
  */
-import { Array as Arr, Effect, Layer, String as Str } from "effect";
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Exit, Layer, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
 import { AtomRegistry } from "effect/reactivity";
 import { TestHost } from "effect/ui/testing";
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, vi } from "vitest";
 
 import { chromeAtom } from "../atoms.ts";
+import { PlatformTestLayer } from "../../test-platform.ts";
 import { Toolbar, ToolbarMessage } from "./toolbar.ts";
 
-const here = fileURLToPath(new URL(".", import.meta.url));
+type Source = { readonly file: string; readonly text: string };
+
+/** Every region source, as the scans read them. */
+const regionSources = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly Source[],
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const entries = yield* fileSystem.readDirectory(import.meta.dirname).pipe(Effect.orDie);
+  const names = Arr.filter(
+    entries,
+    (name) => Str.endsWith(name, ".ts") && !Str.endsWith(name, ".test.ts"),
+  );
+  const sources: Source[] = [];
+  for (const name of names) {
+    sources.push({
+      file: name,
+      text: yield* fileSystem.readFileString(`${import.meta.dirname}/${name}`).pipe(Effect.orDie),
+    });
+  }
+  return sources;
+});
 
 /** The page's storage, stubbed: a region writes the slot through it. */
 beforeAll(() => {
@@ -38,75 +60,91 @@ beforeAll(() => {
   });
 });
 
-/** Every region source, as the scans read them. */
-const regionSources = (): readonly { readonly file: string; readonly text: string }[] =>
-  Arr.map(
-    Arr.filter(
-      readdirSync(here),
-      (name) => Str.endsWith(name, ".ts") && !Str.endsWith(name, ".test.ts"),
-    ),
-    (name) => ({ file: name, text: readFileSync(path.join(here, name), "utf8") }),
-  );
-
-/** The layers every region mount needs: the test host and one registry. */
-const layers = (registry: AtomRegistry.AtomRegistry) =>
+/** The RegionsTestLayer every region mount needs: the test host and one registry. */
+const RegionsTestLayer = (registry: AtomRegistry.AtomRegistry) =>
   Layer.merge(TestHost.layer(), Layer.succeed(AtomRegistry.AtomRegistry, registry));
 
 describe("the region set", () => {
-  it("writes the card slot once when the settings trigger is pressed", async () => {
-    const registry = AtomRegistry.make();
-    let writes = 0;
-    registry.subscribe(chromeAtom, () => {
-      writes += 1;
-    });
+  it.effect("writes the card slot once when the settings trigger is pressed", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
+      let writes = 0;
+      registry.subscribe(chromeAtom, () => {
+        writes += 1;
+      });
 
-    await Effect.runPromise(
-      Effect.gen(function* () {
+      yield* Effect.gen(function* () {
         const root = yield* TestHost.mount(Toolbar, {});
         root.send(ToolbarMessage.InspectorToggled());
         yield* TestHost.settle;
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
+      }).pipe(Effect.scoped, Effect.provide(RegionsTestLayer(registry)));
 
-    // One write, not one per render: the key's set is the whole act.
-    expect(writes).toBe(1);
-    expect(registry.get(chromeAtom)).toBe("settings");
-  });
+      // One write, not one per render: the key's set is the whole act.
+      expect(writes).toBe(1);
+      expect(registry.get(chromeAtom)).toBe("settings");
+    }),
+  );
 
-  it("reads the session in the toolbar and not in the reading surface", () => {
-    const toolbar = readFileSync(path.join(here, "toolbar.ts"), "utf8");
-    const reading = readFileSync(path.join(here, "reading-surface.ts"), "utf8");
+  it.effect("reads the session in the toolbar and not in the reading surface", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const toolbar = yield* fileSystem
+        .readFileString(`${import.meta.dirname}/toolbar.ts`)
+        .pipe(Effect.orDie);
+      const reading = yield* fileSystem
+        .readFileString(`${import.meta.dirname}/reading-surface.ts`)
+        .pipe(Effect.orDie);
 
-    expect(toolbar).toContain("session: SessionKey");
-    expect(reading).not.toContain("SessionKey");
-  });
+      expect(toolbar).toContain("session: SessionKey");
+      expect(reading).not.toContain("SessionKey");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("declares no document prop and reaches no infrastructure module", () => {
-    for (const { file, text } of regionSources()) {
-      expect(text, file).not.toContain("infrastructure.ts");
-      // A props schema with a document field would make a region a second owner.
-      expect(text, file).not.toMatch(/document:\s*Schema\./u);
-    }
-  });
+  it.effect("declares no document prop and reaches no infrastructure module", () =>
+    Effect.gen(function* () {
+      const sources = yield* regionSources();
 
-  it("names only the atom module's writers, never an inline set", () => {
-    for (const { file, text } of regionSources()) {
-      expect(text, file).not.toMatch(/registry\.set\(/u);
-      expect(text, file).not.toMatch(/Atom\.set\(/u);
-    }
+      for (const { file, text } of sources) {
+        expect(text, file).not.toContain("infrastructure.ts");
+        // A props schema with a document field would make a region a second owner.
+        expect(text, file).not.toMatch(/document:\s*Schema\./u);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    // The page's one union module is gone; each region declares its own.
-    expect(() => readFileSync(path.join(here, "../messages.ts"), "utf8")).toThrow();
-  });
+  it.effect("names only the atom module's writers, never an inline set", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const sources = yield* regionSources();
 
-  it("settles a frame on the reading surface's own message", () => {
-    const reading = readFileSync(path.join(here, "reading-surface.ts"), "utf8");
-    const edge = readFileSync(path.join(here, "../ingest.ts"), "utf8");
+      for (const { file, text } of sources) {
+        expect(text, file).not.toMatch(/registry\.set\(/u);
+        expect(text, file).not.toMatch(/Atom\.set\(/u);
+      }
 
-    expect(reading).toContain("SettleReading.make");
-    expect(reading).toContain("provider: FrameKey");
-    // The edge computes the facts and settles nothing itself.
-    expect(edge).not.toContain("restoreAnchorHere");
-    expect(edge).not.toContain("placeCursorHere");
-  });
+      // The page's one union module is gone; each region declares its own.
+      const messages = yield* fileSystem
+        .readFileString(`${import.meta.dirname}/../messages.ts`)
+        .pipe(Effect.exit);
+      expect(Exit.isFailure(messages)).toBe(true);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("settles a frame on the reading surface's own message", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const reading = yield* fileSystem
+        .readFileString(`${import.meta.dirname}/reading-surface.ts`)
+        .pipe(Effect.orDie);
+      const edge = yield* fileSystem
+        .readFileString(`${import.meta.dirname}/../ingest.ts`)
+        .pipe(Effect.orDie);
+
+      expect(reading).toContain("SettleReading.make");
+      expect(reading).toContain("provider: FrameKey");
+      // The edge computes the facts and settles nothing itself.
+      expect(edge).not.toContain("restoreAnchorHere");
+      expect(edge).not.toContain("placeCursorHere");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

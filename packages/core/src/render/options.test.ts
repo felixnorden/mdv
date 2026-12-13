@@ -1,5 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 import { Array as Arr, Effect, Order, Record as Rec, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { it } from "@effect/vitest";
@@ -78,14 +77,14 @@ describe("RenderOptionsSchema", () => {
   it("rejects a non-boolean html", () => {
     const input = { ...defaultRenderOptions, html: "no" };
 
-    expect(() => Schema.decodeUnknownSync(RenderOptionsSchema)(input)).toThrow();
+    expect(Result.isFailure(Schema.decodeUnknownResult(RenderOptionsSchema)(input))).toBe(true);
     expect(defaultRenderOptions.html).toBe(true);
   });
 
   it("rejects an unknown list type", () => {
     const input = { ...defaultRenderOptions, tocListType: "table" };
 
-    expect(() => Schema.decodeUnknownSync(RenderOptionsSchema)(input)).toThrow();
+    expect(Result.isFailure(Schema.decodeUnknownResult(RenderOptionsSchema)(input))).toBe(true);
   });
 });
 

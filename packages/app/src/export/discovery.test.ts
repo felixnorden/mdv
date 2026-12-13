@@ -1,5 +1,4 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Layer, Option, Result, String as Str } from "effect";
@@ -7,7 +6,7 @@ import { describe, expect } from "vitest";
 
 import { discover, engineRows } from "./discovery.ts";
 
-const layer = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+const DiscoveryTestLayer = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 /** The index a comparison needs, or `-1` when the search text is absent. */
 const indexOrMinusOne = Option.getOrElse((): number => -1);
@@ -30,7 +29,7 @@ describe("engine discovery", () => {
       if (Result.isSuccess(result)) {
         expect(result.success[0]).toEqual({ path: hint, kind: "hint" });
       }
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(DiscoveryTestLayer)),
   );
 
   it.effect("orders the catalogue as the probe walks it", () =>
@@ -44,7 +43,7 @@ describe("engine discovery", () => {
       );
       expect(rows.at(-2)).toBe("/dev/shell-1255/chrome-headless-shell");
       expect(rows.at(-1)).toBe("/dev/shell-1248/chrome-headless-shell");
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(DiscoveryTestLayer)),
   );
 
   it.effect("keeps every existing row so an unprintable one can be skipped", () =>
@@ -57,7 +56,7 @@ describe("engine discovery", () => {
       if (Result.isSuccess(result)) {
         expect(Arr.map(result.success, (row) => row.path)).toEqual(all);
       }
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(DiscoveryTestLayer)),
   );
 
   it.effect("refuses with every path tried and the two fixes when nothing exists", () =>
@@ -75,6 +74,6 @@ describe("engine discovery", () => {
         expect(result.failure).toContain("install a browser");
         expect(result.failure).toContain("wait for the downloader");
       }
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(DiscoveryTestLayer)),
   );
 });

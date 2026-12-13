@@ -1,16 +1,18 @@
-// @effect-diagnostics asyncFunction:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
 import { Array as Arr, ConfigProvider, Effect, Layer, Record as Rec, String as Str } from "effect";
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import type { DocumentModel } from "./document.ts";
-import { CodeHighlighting } from "./highlight.ts";
-import { MentionResolver } from "../mention/resolver.ts";
+import { CodeHighlightingBundledLayer } from "./highlight.ts";
+import { MentionResolverLayer } from "../mention/resolver.ts";
 import type { MentionTransport } from "../mention/transport.ts";
 import { defaultRenderOptions } from "./options.ts";
-import { Renderer } from "./renderer.ts";
-import { rendererTestLayer } from "./test-layer.ts";
+import { Renderer, RendererLayer } from "./renderer.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
+import { RendererTestLayer } from "./test-layer.ts";
 import { documentToHtml } from "./to-html.ts";
 
 const FIXTURE_NAMES = [
@@ -44,8 +46,15 @@ const FIXTURE_NAMES = [
   "mentions-unresolved-rejected",
 ] as const;
 
-const fixtureOf = (name: string): string =>
-  readFileSync(new URL(`../../../../fixtures/render-fidelity/${name}.md`, import.meta.url), "utf8");
+/** One committed render fixture, four directories above this file. */
+const fixtureOf = Effect.fnUntraced(function* (
+  name: string,
+): Effect.fn.Return<string, never, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(`${import.meta.dirname}/../../../../fixtures/render-fidelity/${name}.md`)
+    .pipe(Effect.orDie);
+});
 
 const GUILD_ROLES = [{ id: "111222333444555666", name: "mods" }];
 
@@ -68,8 +77,10 @@ const mentionTransport: MentionTransport = {
   roles: () => Effect.succeed({ _tag: "answer", payload: GUILD_ROLES }),
 };
 
-const TOKEN = ConfigProvider.layer(ConfigProvider.fromUnknown({ DISCORD_TOKEN: "token" }));
-const NO_TOKEN = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
+const DiscordTokenConfigLayer = ConfigProvider.layer(
+  ConfigProvider.fromUnknown({ DISCORD_TOKEN: "token" }),
+);
+const NoDiscordTokenConfigLayer = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
 
 /**
  * The fixtures that prove the missing-credential outcome, and the offline-tier
@@ -77,32 +88,36 @@ const NO_TOKEN = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
  */
 const NO_CREDENTIAL = new Set<string>(["mentions-offline", "mentions-unresolved-credentials"]);
 
-const layer = Layer.mergeAll(
-  Renderer.layer.pipe(
+const GoldenRenderLayer = Layer.mergeAll(
+  RendererLayer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        CodeHighlighting.layer,
+        CodeHighlightingBundledLayer,
         // A fixed clock makes every relative phrase deterministic; the stub
         // transport keeps every fixture off the network.
-        MentionResolver.layerOf({
+        MentionResolverLayer({
           transport: mentionTransport,
           now: () => 1_712_345_678_000 + 7_200_000,
           budgetMillis: 5,
         }),
-        rendererTestLayer,
+        RendererTestLayer,
       ),
     ),
   ),
-  rendererTestLayer,
+  RendererTestLayer,
 );
 
+const GoldenCredentialLayer = (credential: boolean) =>
+  Layer.merge(GoldenRenderLayer, credential ? DiscordTokenConfigLayer : NoDiscordTokenConfigLayer);
+
+const renderIn = Effect.fnUntraced(function* (source: string) {
+  const renderer = yield* Renderer;
+  return yield* renderer.render(source, defaultRenderOptions);
+});
+
+/** One fixture render: the credential decides whether the token is supplied. */
 const render = (source: string, credential: boolean) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const renderer = yield* Renderer;
-      return yield* renderer.render(source, defaultRenderOptions);
-    }).pipe(Effect.provide(Layer.merge(layer, credential ? TOKEN : NO_TOKEN))),
-  );
+  renderIn(source).pipe(Effect.provide(GoldenCredentialLayer(credential)));
 
 /**
  * The first value a JSON wire cannot carry, or null. A block's tree crosses to
@@ -137,31 +152,44 @@ const modelOf = (document: DocumentModel) => ({
 
 describe("renderer fidelity goldens", () => {
   for (const name of FIXTURE_NAMES) {
-    it(`pins the ${name} fixture`, async () => {
-      const document = await render(fixtureOf(name), !NO_CREDENTIAL.has(name));
+    it.effect(`pins the ${name} fixture`, () =>
+      Effect.gen(function* () {
+        const source = yield* fixtureOf(name);
+        const document = yield* render(source, !NO_CREDENTIAL.has(name));
 
-      await expect(documentToHtml(document)).toMatchFileSnapshot(
-        `__snapshots__/render-fidelity-${Str.replaceAll(name, "/", "-")}.html`,
-      );
-    });
-
-    it(`keeps the ${name} fixture's blocks JSON`, async () => {
-      const document = await render(fixtureOf(name), !NO_CREDENTIAL.has(name));
-
-      for (const [index, block] of document.blocks.entries()) {
-        expect(jsonUnsafe(block.hast), `blocks[${String(index)}]`).toBeNull();
-        if (block.diagram !== undefined) {
-          expect(jsonUnsafe(block.diagram), `blocks[${String(index)}].diagram`).toBeNull();
-        }
-      }
-    });
-  }
-
-  it("pins the block models together", async () => {
-    const documents = await Promise.all(
-      Arr.map(FIXTURE_NAMES, (name) => render(fixtureOf(name), !NO_CREDENTIAL.has(name))),
+        yield* Effect.promise(() =>
+          expect(documentToHtml(document)).toMatchFileSnapshot(
+            `__snapshots__/render-fidelity-${Str.replaceAll(name, "/", "-")}.html`,
+          ),
+        );
+      }).pipe(Effect.provide(PlatformTestLayer)),
     );
 
-    expect(Arr.map(documents, modelOf)).toMatchSnapshot();
-  });
+    it.effect(`keeps the ${name} fixture's blocks JSON`, () =>
+      Effect.gen(function* () {
+        const source = yield* fixtureOf(name);
+        const document = yield* render(source, !NO_CREDENTIAL.has(name));
+
+        for (const [index, block] of document.blocks.entries()) {
+          expect(jsonUnsafe(block.hast), `blocks[${String(index)}]`).toBeNull();
+          if (block.diagram !== undefined) {
+            expect(jsonUnsafe(block.diagram), `blocks[${String(index)}].diagram`).toBeNull();
+          }
+        }
+      }).pipe(Effect.provide(PlatformTestLayer)),
+    );
+  }
+
+  it.effect("pins the block models together", () =>
+    Effect.gen(function* () {
+      const documents = yield* Effect.forEach(
+        FIXTURE_NAMES,
+        (name) =>
+          Effect.flatMap(fixtureOf(name), (source) => render(source, !NO_CREDENTIAL.has(name))),
+        { concurrency: "unbounded" },
+      );
+
+      expect(Arr.map(documents, modelOf)).toMatchSnapshot();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

@@ -1,5 +1,4 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { layer } from "@effect/vitest";
 import { Renderer, RenderError, type DocumentModel } from "@mdv/core";
 import { Array as Arr, Effect, Layer, Option, String as Str } from "effect";
@@ -9,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
 import { runRender } from "./render-command.ts";
-import { testPlatform } from "./test-platform.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
 const document: DocumentModel = {
   title: "Kitchen Sink",
@@ -38,18 +37,32 @@ const document: DocumentModel = {
   ],
 };
 
-const platform = Layer.merge(Digest.layerWebCrypto, testPlatform);
+const RenderPlatformLayer = Layer.merge(Digest.layerWebCrypto, PlatformTestLayer);
 
-const okLayer = Layer.merge(
-  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(document) })),
-  platform,
+const OkRenderLayer = Layer.merge(
+  Layer.succeed(
+    Renderer,
+    Renderer.of({
+      render: Effect.fn("Renderer.render")(function* () {
+        return yield* Effect.succeed(document);
+      }),
+    }),
+  ),
+  RenderPlatformLayer,
 );
 
 const failingError = RenderError.make({ stage: "highlight", line: 7, message: "boom" });
 
-const failingLayer = Layer.merge(
-  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.fail(failingError) })),
-  platform,
+const FailingRenderLayer = Layer.merge(
+  Layer.succeed(
+    Renderer,
+    Renderer.of({
+      render: Effect.fn("Renderer.render")(function* () {
+        return yield* failingError;
+      }),
+    }),
+  ),
+  RenderPlatformLayer,
 );
 
 const longDocument: DocumentModel = {
@@ -72,9 +85,16 @@ const longDocument: DocumentModel = {
   ],
 };
 
-const longLayer = Layer.merge(
-  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(longDocument) })),
-  platform,
+const LongRenderLayer = Layer.merge(
+  Layer.succeed(
+    Renderer,
+    Renderer.of({
+      render: Effect.fn("Renderer.render")(function* () {
+        return yield* Effect.succeed(longDocument);
+      }),
+    }),
+  ),
+  RenderPlatformLayer,
 );
 
 const mentionDocument: DocumentModel = {
@@ -86,12 +106,19 @@ const mentionDocument: DocumentModel = {
   },
 };
 
-const mentionLayer = Layer.merge(
-  Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(mentionDocument) })),
-  platform,
+const MentionRenderLayer = Layer.merge(
+  Layer.succeed(
+    Renderer,
+    Renderer.of({
+      render: Effect.fn("Renderer.render")(function* () {
+        return yield* Effect.succeed(mentionDocument);
+      }),
+    }),
+  ),
+  RenderPlatformLayer,
 );
 
-layer(okLayer)("runRender", (tests) => {
+layer(OkRenderLayer)("runRender", (tests) => {
   tests.effect("prints title, options hash, block rows, then HTML", () =>
     Effect.gen(function* () {
       const lines: string[] = [];
@@ -122,7 +149,7 @@ layer(okLayer)("runRender", (tests) => {
   );
 });
 
-layer(mentionLayer)("runRender with a diagnostics record", (tests) => {
+layer(MentionRenderLayer)("runRender with a diagnostics record", (tests) => {
   tests.effect("writes the summary line to stderr after the document output", () =>
     Effect.gen(function* () {
       const lines: string[] = [];
@@ -144,7 +171,7 @@ layer(mentionLayer)("runRender with a diagnostics record", (tests) => {
   );
 });
 
-layer(failingLayer)("runRender with a failing renderer", (tests) => {
+layer(FailingRenderLayer)("runRender with a failing renderer", (tests) => {
   tests.effect("fails with the render error and writes nothing", () =>
     Effect.gen(function* () {
       const lines: string[] = [];
@@ -164,7 +191,7 @@ layer(failingLayer)("runRender with a failing renderer", (tests) => {
   );
 });
 
-layer(okLayer)("runRender with a real file", (tests) => {
+layer(OkRenderLayer)("runRender with a real file", (tests) => {
   tests.effect("uses the disk reader when none is injected", () => {
     const lines: string[] = [];
 
@@ -180,7 +207,7 @@ layer(okLayer)("runRender with a real file", (tests) => {
   });
 });
 
-layer(okLayer)("runRender with a missing file", (tests) => {
+layer(OkRenderLayer)("runRender with a missing file", (tests) => {
   tests.effect("fails with the read error and writes nothing", () => {
     const lines: string[] = [];
 
@@ -201,7 +228,7 @@ layer(okLayer)("runRender with a missing file", (tests) => {
   });
 });
 
-layer(longLayer)("runRender with long block HTML", (tests) => {
+layer(LongRenderLayer)("runRender with long block HTML", (tests) => {
   tests.effect("shortens only the preview that exceeds sixty characters", () =>
     Effect.gen(function* () {
       const lines: string[] = [];
@@ -226,7 +253,7 @@ layer(longLayer)("runRender with long block HTML", (tests) => {
   );
 });
 
-layer(okLayer)("runRender with a real file", (tests) => {
+layer(OkRenderLayer)("runRender with a real file", (tests) => {
   tests.effect("prints the same table when the default reader goes through the file system", () =>
     Effect.gen(function* () {
       const lines: string[] = [];
@@ -241,7 +268,7 @@ layer(okLayer)("runRender with a real file", (tests) => {
       expect(lines[1]).toBe("optionsHash: 0123456789abcdef");
       expect(lines[2]).toBe("blocks: 2");
       expect(Arr.some(lines, (line) => Str.includes(line, "heading"))).toBe(true);
-    }).pipe(Effect.provide(testPlatform)),
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
   tests.effect("reads through the file-system service, not the process file system", () =>

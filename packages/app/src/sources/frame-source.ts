@@ -44,11 +44,10 @@ export const createFrameSource = Effect.fnUntraced(function* (options: {
 
   const deps: PreviewSessionDeps = {
     events: Stream.fromQueue(events),
-    read: () =>
-      Effect.gen(function* () {
-        const held = yield* Ref.get(snapshot);
-        return held ?? { source: "", contentHash: "" };
-      }),
+    read: Effect.fnUntraced(function* () {
+      const held = yield* Ref.get(snapshot);
+      return held ?? { source: "", contentHash: "" };
+    }),
     // The first push is always a change.
     initial: null,
     render: options.render,

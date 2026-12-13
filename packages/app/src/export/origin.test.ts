@@ -1,10 +1,10 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { NodeHttpServer } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { describe, expect } from "vitest";
 
+import { fetchResponse } from "../test-http.ts";
 import { startExportOrigin } from "./origin.ts";
 
 const bytes = new TextEncoder().encode(
@@ -12,14 +12,13 @@ const bytes = new TextEncoder().encode(
 );
 const token = "s3cret-token";
 
-const withOrigin = <A>(use: (url: string) => Effect.Effect<A>) =>
-  Effect.gen(function* () {
-    const origin = yield* startExportOrigin({ document: bytes, token });
-    return yield* use(origin.url).pipe(Effect.ensuring(origin.close));
-  }).pipe(Effect.provide(NodeHttpServer.layerTest));
+const withOrigin = Effect.fnUntraced(function* <A>(use: (url: string) => Effect.Effect<A>) {
+  const origin = yield* startExportOrigin({ document: bytes, token });
+  return yield* use(origin.url).pipe(Effect.ensuring(origin.close));
+}, Effect.provide(NodeHttpServer.layerTest));
 
 const get = (url: string, origin?: string) =>
-  Effect.promise(() => fetch(url, origin === undefined ? {} : { headers: { origin } }));
+  fetchResponse(url, origin === undefined ? {} : { headers: { origin } });
 
 const text = (response: Response): Effect.Effect<string> => Effect.promise(() => response.text());
 

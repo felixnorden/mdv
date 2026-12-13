@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 
 import { clientBuildStale, newestMtime } from "../packages/app/src/client-assets.ts";
-import { platformLayer } from "../packages/app/src/platform.ts";
+import { PlatformLayer } from "../packages/app/src/platform.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const binDir = path.join(root, "bin");
@@ -98,7 +98,7 @@ const indexMtime = existsSync(clientIndex) ? statSync(clientIndex).mtimeMs : nul
 const exportMissing = !existsSync(path.join(clientSource, "export"));
 const mtimes = await Promise.all(
   clientInputs.map((input) =>
-    Effect.runPromise(newestMtime(input).pipe(Effect.provide(platformLayer))),
+    Effect.runPromise(newestMtime(input).pipe(Effect.provide(PlatformLayer))),
   ),
 );
 const newestSource = mtimes.reduce((newest, value) => Math.max(newest, value), 0);

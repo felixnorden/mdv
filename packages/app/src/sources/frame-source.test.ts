@@ -1,13 +1,12 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { layer } from "@effect/vitest";
-import { DocumentSession, type DocumentModel } from "@mdv/core";
+import { DocumentSessionLayer, type DocumentModel } from "@mdv/core";
 import { EDITOR_PROTOCOL_VERSION, type DocumentMessage } from "@mdv/core/editor-protocol";
 import { Array as Arr, Effect, Fiber, Layer, Number as Num, Ref, Stream } from "effect";
 import { expect } from "vitest";
 
-import { testPlatform } from "../test-platform.ts";
-import { PreviewSession } from "../preview-session.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
+import { PreviewSession, PreviewSessionLayer } from "../preview-session.ts";
 import { createFrameSource } from "./frame-source.ts";
 
 const documentOf = (text: string, path = "/docs/a.md"): DocumentMessage => ({
@@ -31,7 +30,7 @@ const modelOf = (source: string): DocumentModel => ({
   ],
 });
 
-layer(testPlatform)("createFrameSource", (tests) => {
+layer(PlatformTestLayer)("createFrameSource", (tests) => {
   tests.effect("emits one snapshot per pushed document and reads nothing", () =>
     Effect.gen(function* () {
       const source = yield* createFrameSource({
@@ -87,14 +86,14 @@ layer(testPlatform)("createFrameSource", (tests) => {
         refine: (text) => Effect.succeed(modelOf(text)),
       });
 
-      const previewLayer = PreviewSession.layer({
+      const FramePreviewLayer = PreviewSessionLayer({
         ...source.deps,
         read: () =>
           Effect.sync(() => {
             reads += 1;
             return { source: "from disk", contentHash: "disk" };
           }),
-      }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
+      }).pipe(Layer.provide(Layer.merge(DocumentSessionLayer, PlatformTestLayer)));
 
       const updates = yield* Effect.gen(function* () {
         const preview = yield* PreviewSession;
@@ -105,7 +104,7 @@ layer(testPlatform)("createFrameSource", (tests) => {
         );
         yield* source.push(documentOf("# from the buffer\n"));
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(previewLayer));
+      }).pipe(Effect.provide(FramePreviewLayer));
 
       expect(updates[0]?._tag).toBe("snapshot");
       expect(renders).toEqual(["# from the buffer\n"]);

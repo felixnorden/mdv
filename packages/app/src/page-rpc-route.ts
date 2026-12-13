@@ -198,10 +198,9 @@ export const pageRpcHandlers = (deps: PageRpcDeps) =>
         }),
       ),
 
-    followLink: ({ href }) =>
-      Effect.gen(function* () {
-        const link = deps.link;
-        if (link === undefined) return;
-        yield* link(href);
-      }),
+    followLink: Effect.fnUntraced(function* ({ href }) {
+      const link = deps.link;
+      if (link === undefined) return;
+      yield* link(href);
+    }),
   });

@@ -1,12 +1,11 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { validateConfiguration, type NormalizedConfiguration } from "@mdv/core/config";
 import { NodeHttpServer } from "@effect/platform-node";
 import { Array as Arr, Deferred, Effect, Layer, Ref, Result } from "effect";
 import { describe, expect } from "vitest";
 
-import { testPlatform } from "../test-platform.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
 import { ExportFailure, type ExportFailureStage } from "./build.ts";
 import type { ExportBuildOutput, RunningExport } from "./job.ts";
 import { runExportSlot, type ExportObservation, type ExportSlotDeps } from "./slot.ts";
@@ -69,7 +68,7 @@ const request = (
 });
 
 /** The slot's service set, including the two HTTP services the PDF branch needs. */
-const layer = Layer.mergeAll(testPlatform, NodeHttpServer.layerTest.pipe(Layer.orDie));
+const SlotTestLayer = Layer.mergeAll(PlatformTestLayer, NodeHttpServer.layerTest.pipe(Layer.orDie));
 
 const buildOnce =
   (output: ExportBuildOutput = { bytes: new Uint8Array([1, 2, 3]), fetchedRemote: false }) =>
@@ -99,7 +98,7 @@ describe("export slot", () => {
         format: "html",
       });
       expect(reports.at(-1)).toEqual(result);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(SlotTestLayer)),
   );
 
   it.effect("reports the exporter's stages as neutral progress", () =>
@@ -124,7 +123,7 @@ describe("export slot", () => {
         { _tag: "progress", stage: "print", fraction: fractionFor("print") },
       ]);
       expect(Arr.filter(reports, (observation) => observation._tag === "result")).toHaveLength(1);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(SlotTestLayer)),
   );
 
   it.effect("refuses a second request with the busy stage while naming the running export", () =>
@@ -139,7 +138,7 @@ describe("export slot", () => {
       expect(stage).toBe("busy");
       expect(failure.message).toContain("/docs/a.html");
       expect(failure.message).toContain("html");
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(SlotTestLayer)),
   );
 
   it.effect("answers one cancelled result and never writes when the cancel wins", () =>
@@ -169,7 +168,7 @@ describe("export slot", () => {
       expect(h.writes).toEqual([]);
       const running = yield* Ref.get(h.state);
       expect(running).toBeNull();
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(SlotTestLayer)),
   );
 
   it.effect("refuses a request whose source path is empty", () =>
@@ -182,6 +181,6 @@ describe("export slot", () => {
 
       expect(failure.message).toContain("no name");
       expect(h.writes).toEqual([]);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(SlotTestLayer)),
   );
 });

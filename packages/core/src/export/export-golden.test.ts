@@ -1,19 +1,22 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics asyncFunction:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Layer, Option, Record as Rec, Result, String as Str } from "effect";
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import type { DocumentModel } from "../render/document.ts";
-import { CodeHighlighting } from "../render/highlight.ts";
-import { MentionResolver } from "../mention/resolver.ts";
+import { CodeHighlightingBundledLayer } from "../render/highlight.ts";
+import { MentionResolverOfflineLayer } from "../mention/resolver.ts";
 import { defaultRenderOptions } from "../render/options.ts";
-import { Renderer } from "../render/renderer.ts";
-import { rendererTestLayer } from "../render/test-layer.ts";
+import { Renderer, RendererLayer, type RenderError } from "../render/renderer.ts";
+import { RendererTestLayer } from "../render/test-layer.ts";
 import { blockBodyHtml, documentToHtml } from "../render/to-html.ts";
 import { buildExportDocument, type ExportBlock } from "./document.ts";
 import type { ExportOptions } from "./options.ts";
 import { printSurface } from "./print-surface.ts";
+import { jsonTextOf, jsonTextPrettyOf } from "../json-text.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
 import { survivingAddresses } from "./self-contained.ts";
 
 const options: ExportOptions = {
@@ -36,23 +39,29 @@ const parts = {
   scripts: {},
 };
 
-const fixtureOf = (name: string): string =>
-  readFileSync(new URL(`../../../../fixtures/export/${name}.md`, import.meta.url), "utf8");
+/** One committed export fixture, four directories above this file. */
+const fixtureOf = Effect.fnUntraced(function* (
+  name: string,
+): Effect.fn.Return<string, never, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(`${import.meta.dirname}/../../../../fixtures/export/${name}.md`)
+    .pipe(Effect.orDie);
+});
 
-const layer = Layer.mergeAll(
-  Renderer.layer.pipe(
-    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer)),
+const ExportGoldenLayer = Layer.mergeAll(
+  RendererLayer.pipe(
+    Layer.provide(
+      Layer.mergeAll(CodeHighlightingBundledLayer, MentionResolverOfflineLayer, RendererTestLayer),
+    ),
   ),
-  rendererTestLayer,
+  RendererTestLayer,
 );
 
-const render = (source: string): Promise<DocumentModel> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const renderer = yield* Renderer;
-      return yield* renderer.render(source, defaultRenderOptions);
-    }).pipe(Effect.provide(layer)),
-  );
+const render = Effect.fnUntraced(function* (source: string) {
+  const renderer = yield* Renderer;
+  return yield* renderer.render(source, defaultRenderOptions);
+}, Effect.provide(ExportGoldenLayer));
 
 const ENTITIES: Readonly<Record<string, string>> = {
   "&amp;": "&",
@@ -122,19 +131,22 @@ const firstDifference = (expected: string, actual: string): string | null => {
   const length = Math.max(left.length, right.length);
   for (let index = 0; index < length; index += 1) {
     if (left[index] !== right[index]) {
-      return `word ${index + 1}: expected ${JSON.stringify(left[index] ?? "")}, received ${JSON.stringify(right[index] ?? "")}`;
+      return `word ${index + 1}: expected ${jsonTextOf(left[index] ?? "") ?? "undefined"}, received ${jsonTextOf(right[index] ?? "") ?? "undefined"}`;
     }
   }
   return "the texts differ";
 };
 
-const build = async (): Promise<
-  Record<(typeof FIXTURES)[number], { html: string; model: DocumentModel }>
-> => {
+const build = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Record<(typeof FIXTURES)[number], { html: string; model: DocumentModel }>,
+  RenderError,
+  FileSystem.FileSystem
+> {
   const built = {} as Record<(typeof FIXTURES)[number], { html: string; model: DocumentModel }>;
 
   for (const name of FIXTURES) {
-    const model = await render(fixtureOf(name));
+    const source = yield* fixtureOf(name);
+    const model = yield* render(source);
     const blocks: readonly ExportBlock[] = Arr.filter(
       Arr.map(model.blocks, (entry) => ({ id: entry.hash, html: blockBodyHtml(entry) })),
       (entry) => entry.html !== "",
@@ -146,45 +158,57 @@ const build = async (): Promise<
   }
 
   return built;
-};
+});
 
 describe("export document golden", () => {
-  it("pins the plain document when the model and stub parts are fixed", async () => {
-    const built = await build();
+  it.effect("pins the plain document when the model and stub parts are fixed", () =>
+    Effect.gen(function* () {
+      const built = yield* build();
 
-    await expect(built.plain.html).toMatchFileSnapshot("__snapshots__/export-document-plain.html");
-  });
+      yield* Effect.promise(() =>
+        expect(built.plain.html).toMatchFileSnapshot("__snapshots__/export-document-plain.html"),
+      );
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("pins the four clauses of the print-surface fixture", async () => {
-    const built = await build();
-    const clauses = Rec.fromEntries(
-      Arr.map(FIXTURES, (name) => [name, clausesOf(built[name].html)] as const),
-    );
+  it.effect("pins the four clauses of the print-surface fixture", () =>
+    Effect.gen(function* () {
+      const built = yield* build();
+      const clauses = Rec.fromEntries(
+        Arr.map(FIXTURES, (name) => [name, clausesOf(built[name].html)] as const),
+      );
 
-    await expect(JSON.stringify(clauses, null, 2)).toMatchFileSnapshot(
-      "__snapshots__/export-clauses.json",
-    );
-  });
+      yield* Effect.promise(() =>
+        expect(jsonTextPrettyOf(clauses) ?? "").toMatchFileSnapshot(
+          "__snapshots__/export-clauses.json",
+        ),
+      );
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("keeps the preview's own serialisation equal to the clauses' text and order", async () => {
-    const built = await build();
+  it.effect("keeps the preview's own serialisation equal to the clauses' text and order", () =>
+    Effect.gen(function* () {
+      const built = yield* build();
 
-    for (const name of FIXTURES) {
-      const preview = documentToHtml(built[name].model);
-      const clauses = clausesOf(built[name].html);
+      for (const name of FIXTURES) {
+        const preview = documentToHtml(built[name].model);
+        const clauses = clausesOf(built[name].html);
 
-      expect(firstDifference(textOf(preview), clauses.text), `${name} text`).toBeNull();
-      expect(orderOf(preview), `${name} order`).toEqual(clauses.order);
-      expect(clauses.addressCount).toBe(0);
-    }
-  });
+        expect(firstDifference(textOf(preview), clauses.text), `${name} text`).toBeNull();
+        expect(orderOf(preview), `${name} order`).toEqual(clauses.order);
+        expect(clauses.addressCount).toBe(0);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("fails when the preview's serialisation no longer matches the golden text", async () => {
-    const built = await build();
-    const clauses = clausesOf(built["print-surface"].html);
-    const changed = Str.replace(clauses.text, "Print surface", "Print surfacf");
+  it.effect("fails when the preview's serialisation no longer matches the golden text", () =>
+    Effect.gen(function* () {
+      const built = yield* build();
+      const clauses = clausesOf(built["print-surface"].html);
+      const changed = Str.replace(clauses.text, "Print surface", "Print surfacf");
 
-    expect(changed).not.toBe(clauses.text);
-    expect(firstDifference(clauses.text, changed)).toContain("surfacf");
-  });
+      expect(changed).not.toBe(clauses.text);
+      expect(firstDifference(clauses.text, changed)).toContain("surfacf");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

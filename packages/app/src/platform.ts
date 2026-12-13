@@ -21,7 +21,7 @@ export type PlatformServices =
   | HttpPlatform.HttpPlatform;
 
 /** The runtime stack: Bun's file system and path, and WebCrypto's crypto. */
-export const platformLayer: Layer.Layer<
+export const PlatformLayer: Layer.Layer<
   FileSystem.FileSystem | Path.Path | Digest.Digest | SecureRandom.SecureRandom
 > = Layer.mergeAll(
   BunFileSystem.layer,

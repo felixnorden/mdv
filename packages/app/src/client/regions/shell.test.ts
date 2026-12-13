@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off strictEffectProvide:off
 // effect/ui* is @stability unstable API: the shell composes the regions.
 /**
  * The shell's evidence: a chrome toggle repaints the outer element and leaves
@@ -8,14 +8,15 @@
 import { Effect, Layer } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { TestHost } from "effect/ui/testing";
-import { describe, expect, it } from "vitest";
+import { it } from "@effect/vitest";
+import { describe, expect } from "vitest";
 
 import { chromeAtom, issuesAtom, outlineAtom } from "../atoms.ts";
 import { FollowLink, StartExport } from "../commands.ts";
 import { Shell } from "./shell.ts";
 
 /** The two Commands the shell's children issue, as fakes. */
-const layers = (registry: AtomRegistry.AtomRegistry) =>
+const ShellTestLayer = (registry: AtomRegistry.AtomRegistry) =>
   Layer.mergeAll(
     TestHost.layer(),
     Layer.succeed(AtomRegistry.AtomRegistry, registry),
@@ -37,13 +38,13 @@ const elementWith = (root: Node, name: string, value: string): TestHost.TestElem
 };
 
 describe("the shell region", () => {
-  it("follows the one card slot without re-deriving the document", async () => {
-    const registry = AtomRegistry.make();
-    const issues = registry.get(issuesAtom);
-    const outline = registry.get(outlineAtom);
+  it.effect("follows the one card slot without re-deriving the document", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
+      const issues = registry.get(issuesAtom);
+      const outline = registry.get(outlineAtom);
 
-    const states = await Effect.runPromise(
-      Effect.gen(function* () {
+      const states = yield* Effect.gen(function* () {
         const root = yield* TestHost.mount(Shell, {});
         yield* TestHost.settle;
         const closed = elementWith(root.container, "data-inspector", "closed") !== null;
@@ -56,11 +57,11 @@ describe("the shell region", () => {
         yield* TestHost.settle;
         const closedAgain = elementWith(root.container, "data-inspector", "closed") !== null;
         return { closed, open, closedAgain };
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
+      }).pipe(Effect.scoped, Effect.provide(ShellTestLayer(registry)));
 
-    expect(states).toEqual({ closed: true, open: true, closedAgain: true });
-    expect(registry.get(issuesAtom)).toBe(issues);
-    expect(registry.get(outlineAtom)).toBe(outline);
-  });
+      expect(states).toEqual({ closed: true, open: true, closedAgain: true });
+      expect(registry.get(issuesAtom)).toBe(issues);
+      expect(registry.get(outlineAtom)).toBe(outline);
+    }),
+  );
 });

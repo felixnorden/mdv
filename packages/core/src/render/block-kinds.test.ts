@@ -1,9 +1,10 @@
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { BlockKindSchema } from "../model.ts";
 
-const decode = Schema.decodeUnknownSync(BlockKindSchema);
+const decode = (value: unknown) =>
+  Result.getOrThrow(Schema.decodeUnknownResult(BlockKindSchema)(value));
 
 describe("BlockKindSchema", () => {
   it("accepts the three additive kinds", () => {

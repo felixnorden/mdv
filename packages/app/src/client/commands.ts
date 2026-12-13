@@ -52,7 +52,7 @@ export const SettleReading = Command.make(
     Effect.gen(function* () {
       // The blocks land in the flush after this one, so the measurement waits
       // for the frame that paints them.
-      if (anchor) yield* Effect.promise(() => afterFrame(restoreAnchorHere));
+      if (anchor) yield* afterFrame(restoreAnchorHere);
       if (cursor !== null) placeCursorHere(cursor);
       // The draw is the command's wait, never the fold's: the region is read
       // after the paint barrier, and a held chunk leaves a silent skeleton.
@@ -238,20 +238,24 @@ export const ScrollHeading = Command.make(
 export class StartExport extends Command.Service<StartExport>()("mdv/StartExport", {
   args: { format: Schema.Literals(EXPORT_FORMATS), code: SlotsSchema },
   mode: "switch",
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const run = yield* ExportRun;
-      return ({
-        format,
-        code,
-      }: {
-        readonly format: (typeof EXPORT_FORMATS)[number];
-        readonly code: { readonly light: string; readonly dark: string };
-      }) => run.start({ format, codeThemeLight: code.light, codeThemeDark: code.dark });
-    }),
-  );
-}
+}) {}
+
+/**
+ * The export layer, at module scope so a module that imports the Command alone
+ * does not ship the layer.
+ */
+export const StartExportLayer = StartExport.toLayer(
+  Effect.gen(function* () {
+    const run = yield* ExportRun;
+    return ({
+      format,
+      code,
+    }: {
+      readonly format: (typeof EXPORT_FORMATS)[number];
+      readonly code: { readonly light: string; readonly dark: string };
+    }) => run.start({ format, codeThemeLight: code.light, codeThemeDark: code.dark });
+  }),
+);
 
 /** Cancel: the request in flight is interrupted, and the server answers it. */
 export const CancelExport = Command.interrupt(StartExport);
@@ -262,12 +266,13 @@ export const CancelExport = Command.interrupt(StartExport);
  */
 export class FollowLink extends Command.Service<FollowLink>()("mdv/FollowLink", {
   args: { href: Schema.String },
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const transport = yield* Transport;
-      return ({ href }: { readonly href: string }) =>
-        transport.followLink({ href }).pipe(Effect.ignore, Effect.as(Component.noop));
-    }),
-  );
-}
+}) {}
+
+/** The follow-link layer, at module scope for the same reason as `StartExportLayer`. */
+export const FollowLinkLayer = FollowLink.toLayer(
+  Effect.gen(function* () {
+    const transport = yield* Transport;
+    return ({ href }: { readonly href: string }) =>
+      transport.followLink({ href }).pipe(Effect.ignore, Effect.as(Component.noop));
+  }),
+);

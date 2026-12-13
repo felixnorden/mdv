@@ -59,15 +59,18 @@ import {
 import type { BuildError } from "./lifecycle.ts";
 import { bindLine, endLine, type LogSink } from "./log-sink.ts";
 
+/** The page's request for one export, as the page sends it. */
+export type PageExportRequest = {
+  readonly format: "pdf" | "html";
+  /** The page's resolved code slots; an older page omits both. */
+  readonly codeThemeLight?: string | null;
+  readonly codeThemeDark?: string | null;
+  readonly send: (message: ServerMessage) => void;
+};
+
 /** The published page face of the export slot; `null` clears it at teardown. */
 export type PageExportHandlers = {
-  readonly request: (input: {
-    readonly format: "pdf" | "html";
-    /** The page's resolved code slots; an older page omits both. */
-    readonly codeThemeLight?: string | null;
-    readonly codeThemeDark?: string | null;
-    readonly send: (message: ServerMessage) => void;
-  }) => Effect.Effect<void>;
+  readonly request: (input: PageExportRequest) => Effect.Effect<void>;
   readonly cancel: (send: (message: ServerMessage) => void) => Effect.Effect<void>;
 };
 
@@ -699,110 +702,108 @@ export const runEditorSession = Effect.fnUntraced(function* (
    * frame that answers a cancel always reaches the connection that sent it.
    */
   const pageExportHandlers = (): PageExportHandlers => ({
-    request: (input) =>
-      Effect.gen(function* () {
-        const source = retainedText;
-        const document = lastDocument;
-        if (source === null || document === null || document.path === "") {
-          input.send(
-            pageErrorFrame(
-              "Markdown Viewer: this page is not attached to a document, so there is nothing to export.",
-            ),
-          );
-          return;
-        }
+    request: Effect.fnUntraced(function* (input: PageExportRequest) {
+      const source = retainedText;
+      const document = lastDocument;
+      if (source === null || document === null || document.path === "") {
+        input.send(
+          pageErrorFrame(
+            "Markdown Viewer: this page is not attached to a document, so there is nothing to export.",
+          ),
+        );
+        return;
+      }
 
-        const cancel = yield* Deferred.make<void>();
-        pageCancels.add(cancel);
-        // Remembered even when the slot refuses this one: a later cancel that
-        // finds nothing running answers the request the reader last made.
-        pageRequest = {
-          format: input.format,
-          fileName: destinationNameOf(document.path, input.format),
-        };
+      const cancel = yield* Deferred.make<void>();
+      pageCancels.add(cancel);
+      // Remembered even when the slot refuses this one: a later cancel that
+      // finds nothing running answers the request the reader last made.
+      pageRequest = {
+        format: input.format,
+        fileName: destinationNameOf(document.path, input.format),
+      };
 
-        // Forked, not awaited: the connection's dispatch is sequential, so a
-        // blocking request would queue the cancel frame behind the whole job.
-        // A defect inside the fork is answered here, because the dispatch has
-        // already returned.
-        let sent = false;
-        const sendPage = (message: ServerMessage): void => {
-          sent = true;
-          input.send(message);
-        };
-        const fiber = yield* deps
-          .export(
-            {
-              source,
-              sourcePath: document.path,
-              format: input.format,
-              destination: null,
-              options: exportOptionEntries(configuration),
-              // The page's resolved slots ride beside the envelope, never in it.
-              pageCodeThemes: {
-                light: input.codeThemeLight ?? null,
-                dark: input.codeThemeDark ?? null,
-              },
-              browser: null,
-              configuration,
+      // Forked, not awaited: the connection's dispatch is sequential, so a
+      // blocking request would queue the cancel frame behind the whole job.
+      // A defect inside the fork is answered here, because the dispatch has
+      // already returned.
+      let sent = false;
+      const sendPage = (message: ServerMessage): void => {
+        sent = true;
+        input.send(message);
+      };
+      const fiber = yield* deps
+        .export(
+          {
+            source,
+            sourcePath: document.path,
+            format: input.format,
+            destination: null,
+            options: exportOptionEntries(configuration),
+            // The page's resolved slots ride beside the envelope, never in it.
+            pageCodeThemes: {
+              light: input.codeThemeLight ?? null,
+              dark: input.codeThemeDark ?? null,
             },
-            (observation) =>
-              Effect.sync(() => {
-                sendPage(pageObservationFrame(observation));
-              }),
-            Deferred.await(cancel),
-          )
-          .pipe(
-            Effect.matchEffect({
-              onFailure: (failure) =>
-                Effect.sync(() => {
-                  sendPage(pageErrorFrame(failure.message, failure.stage));
-                }),
-              onSuccess: () => Effect.void,
+            browser: null,
+            configuration,
+          },
+          (observation) =>
+            Effect.sync(() => {
+              sendPage(pageObservationFrame(observation));
             }),
-            Effect.catchCause(() =>
+          Deferred.await(cancel),
+        )
+        .pipe(
+          Effect.matchEffect({
+            onFailure: (failure) =>
               Effect.sync(() => {
-                if (!sent) {
-                  sendPage(pageErrorFrame("Markdown Viewer: the export failed."));
-                }
+                sendPage(pageErrorFrame(failure.message, failure.stage));
               }),
-            ),
-            Effect.ensuring(Effect.sync(() => pageCancels.delete(cancel))),
-            Effect.forkChild,
-          );
-        exportFibers.push(fiber);
-      }).pipe(Effect.provideContext(exportContext)),
-    cancel: (sendPage) =>
-      Effect.gen(function* () {
-        if (pageCancels.size > 0) {
-          // The page's own job answers with its result frame, so the sheet
-          // settles on a frame written to this connection. Another carrier's
-          // job is left alone: its frame goes to that carrier.
-          yield* cancelAll(pageCancels);
-          return;
-        }
+            onSuccess: () => Effect.void,
+          }),
+          Effect.catchCause(() =>
+            Effect.sync(() => {
+              if (!sent) {
+                sendPage(pageErrorFrame("Markdown Viewer: the export failed."));
+              }
+            }),
+          ),
+          Effect.ensuring(Effect.sync(() => pageCancels.delete(cancel))),
+          Effect.forkChild,
+        );
+      exportFibers.push(fiber);
+    }, Effect.provideContext(exportContext)),
+    cancel: Effect.fnUntraced(function* (sendPage: (message: ServerMessage) => void) {
+      if (pageCancels.size > 0) {
+        // The page's own job answers with its result frame, so the sheet
+        // settles on a frame written to this connection. Another carrier's
+        // job is left alone: its frame goes to that carrier.
+        yield* cancelAll(pageCancels);
+        return;
+      }
 
-        const document = lastDocument;
-        if (document === null || document.path === "") {
-          sendPage(
-            pageErrorFrame(
-              "Markdown Viewer: this page is not attached to a document, so there is nothing to export.",
-            ),
-          );
-          return;
-        }
+      const document = lastDocument;
+      if (document === null || document.path === "") {
+        sendPage(
+          pageErrorFrame(
+            "Markdown Viewer: this page is not attached to a document, so there is nothing to export.",
+          ),
+        );
+        return;
+      }
 
-        const remembered = pageRequest ?? {
-          format: configuredExportFormat(),
-          fileName: destinationNameOf(document.path, configuredExportFormat()),
-        };
-        sendPage({
-          _tag: "exportResult",
-          outcome: "cancelled",
-          fileName: remembered.fileName,
-          format: remembered.format,
-        });
-      }).pipe(Effect.provideContext(exportContext)),
+      const remembered = pageRequest ?? {
+        format: configuredExportFormat(),
+        fileName: destinationNameOf(document.path, configuredExportFormat()),
+      };
+      sendPage({
+        _tag: "exportResult",
+        outcome: "cancelled",
+        fileName: remembered.fileName,
+        format: remembered.format,
+      });
+    }, Effect.provideContext(exportContext)),
   });
 
   const onRead = (read: FrameRead): Effect.Effect<void, never, ExportServices> =>

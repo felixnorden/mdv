@@ -1,8 +1,9 @@
-import { Array as Arr, Option, Record as Rec, SchemaAST, String as Str } from "effect";
-import { Buffer } from "node:buffer";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, Record as Rec, SchemaAST, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import { MAX_FRAME_BYTES, encodeFrame } from "./editor-frame.ts";
 import {
@@ -10,16 +11,15 @@ import {
   EditorMessageSchema,
   type EditorMessage,
 } from "./editor-protocol.ts";
+import { jsonValueOf } from "./json-text.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
-const framesDir = fileURLToPath(
-  new URL("../../../fixtures/generated/editor-frames/", import.meta.url),
-);
-const nvimGenerated = fileURLToPath(
-  new URL("../../../lua/markdown_viewer/generated/", import.meta.url),
-);
-const vimGenerated = fileURLToPath(
-  new URL("../../../packages/editor/vim/autoload/markdown_viewer/generated/", import.meta.url),
-);
+/** The committed frame fixtures, three directories above this file. */
+const framesDir = `${import.meta.dirname}/../../../fixtures/generated/editor-frames/`;
+/** The generated Lua codec's directory, three directories above this file. */
+const nvimGenerated = `${import.meta.dirname}/../../../lua/markdown_viewer/generated/`;
+/** The generated Vim codec's directory, three directories above this file. */
+const vimGenerated = `${import.meta.dirname}/../../../packages/editor/vim/autoload/markdown_viewer/generated/`;
 
 type GoldenCase = {
   readonly name: string;
@@ -39,7 +39,16 @@ type GoldenManifest = {
   readonly cases: readonly GoldenCase[];
 };
 
-const manifest = JSON.parse(readFileSync(`${framesDir}cases.json`, "utf8")) as GoldenManifest;
+/** The committed manifest: it is the golden the encoders are held to. */
+const manifestOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  GoldenManifest,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(`${framesDir}cases.json`).pipe(Effect.orDie);
+  return jsonValueOf(text) as GoldenManifest;
+});
 
 const literalValue = (ast: SchemaAST.AST): unknown => {
   if (!SchemaAST.isLiteral(ast)) throw new Error("expected a literal AST");
@@ -59,64 +68,89 @@ const tagsOfSchema = (): readonly string[] => {
   });
 };
 
-const generatedText = (): readonly { readonly language: string; readonly text: string }[] => [
-  {
-    language: "lua",
-    text: `${readFileSync(`${nvimGenerated}wire.lua`, "utf8")}${readFileSync(`${nvimGenerated}codec.lua`, "utf8")}`,
-  },
-  {
-    language: "vim",
-    text: `${readFileSync(`${vimGenerated}wire.vim`, "utf8")}${readFileSync(`${vimGenerated}codec.vim`, "utf8")}`,
-  },
-];
+/** The two generated codecs, each as the concatenation of its two files. */
+const generatedTextOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly { readonly language: string; readonly text: string }[],
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const luaWire = yield* fileSystem.readFileString(`${nvimGenerated}wire.lua`).pipe(Effect.orDie);
+  const luaCodec = yield* fileSystem.readFileString(`${nvimGenerated}codec.lua`).pipe(Effect.orDie);
+  const vimWire = yield* fileSystem.readFileString(`${vimGenerated}wire.vim`).pipe(Effect.orDie);
+  const vimCodec = yield* fileSystem.readFileString(`${vimGenerated}codec.vim`).pipe(Effect.orDie);
+
+  return [
+    { language: "lua", text: `${luaWire}${luaCodec}` },
+    { language: "vim", text: `${vimWire}${vimCodec}` },
+  ];
+});
 
 const quoted = (value: string): readonly string[] => [`"${value}"`, `'${value}'`];
 
 describe("editor golden frames", () => {
-  it("encodes every committed case byte-for-byte", () => {
-    expect(manifest.editorProtocolVersion).toBe(EDITOR_PROTOCOL_VERSION);
-    expect(manifest.maxFrameBytes).toBe(MAX_FRAME_BYTES);
+  it.effect("encodes every committed case byte-for-byte", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const manifest = yield* manifestOf();
 
-    for (const entry of manifest.cases) {
-      const committed = readFileSync(`${framesDir}${entry.file}`);
-      const encoded = Buffer.from(encodeFrame(entry.message));
+      expect(manifest.editorProtocolVersion).toBe(EDITOR_PROTOCOL_VERSION);
+      expect(manifest.maxFrameBytes).toBe(MAX_FRAME_BYTES);
 
-      expect(encoded.equals(committed), entry.name).toBe(true);
-    }
-  });
+      for (const entry of manifest.cases) {
+        const committed = yield* fileSystem
+          .readFile(`${framesDir}${entry.file}`)
+          .pipe(Effect.orDie);
+        const encoded = encodeFrame(entry.message);
 
-  it("names every schema tag in the manifest", () => {
-    expect(new Set(manifest.tags)).toEqual(new Set(tagsOfSchema()));
-    expect(new Set(Arr.map(manifest.cases, (entry) => entry.tag))).toEqual(new Set(tagsOfSchema()));
-  });
-
-  it("carries the version, the cap, and every tag and field name in both generated codecs", () => {
-    const fields = Arr.flatten(Rec.values(manifest.fields));
-
-    for (const generated of generatedText()) {
-      expect(generated.text, generated.language).toContain(String(EDITOR_PROTOCOL_VERSION));
-      expect(generated.text, generated.language).toContain(String(MAX_FRAME_BYTES));
-
-      for (const tag of manifest.tags) {
-        expect(
-          Arr.some(quoted(tag), (literal) => Str.includes(generated.text, literal)),
-          `${generated.language} tag ${tag}`,
-        ).toBe(true);
+        expect(Arr.fromIterable(encoded), entry.name).toEqual(Arr.fromIterable(committed));
       }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-      for (const field of fields) {
-        expect(
-          Arr.some(quoted(field), (literal) => Str.includes(generated.text, literal)),
-          `${generated.language} field ${field}`,
-        ).toBe(true);
-      }
+  it.effect("names every schema tag in the manifest", () =>
+    Effect.gen(function* () {
+      const manifest = yield* manifestOf();
 
-      for (const stage of manifest.stages) {
-        expect(
-          Arr.some(quoted(stage), (literal) => Str.includes(generated.text, literal)),
-          `${generated.language} stage ${stage}`,
-        ).toBe(true);
-      }
-    }
-  });
+      expect(new Set(manifest.tags)).toEqual(new Set(tagsOfSchema()));
+      expect(new Set(Arr.map(manifest.cases, (entry) => entry.tag))).toEqual(
+        new Set(tagsOfSchema()),
+      );
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect(
+    "carries the version, the cap, and every tag and field name in both generated codecs",
+    () =>
+      Effect.gen(function* () {
+        const manifest = yield* manifestOf();
+        const fields = Arr.flatten(Rec.values(manifest.fields));
+
+        for (const generated of yield* generatedTextOf()) {
+          expect(generated.text, generated.language).toContain(String(EDITOR_PROTOCOL_VERSION));
+          expect(generated.text, generated.language).toContain(String(MAX_FRAME_BYTES));
+
+          for (const tag of manifest.tags) {
+            expect(
+              Arr.some(quoted(tag), (literal) => Str.includes(generated.text, literal)),
+              `${generated.language} tag ${tag}`,
+            ).toBe(true);
+          }
+
+          for (const field of fields) {
+            expect(
+              Arr.some(quoted(field), (literal) => Str.includes(generated.text, literal)),
+              `${generated.language} field ${field}`,
+            ).toBe(true);
+          }
+
+          for (const stage of manifest.stages) {
+            expect(
+              Arr.some(quoted(stage), (literal) => Str.includes(generated.text, literal)),
+              `${generated.language} stage ${stage}`,
+            ).toBe(true);
+          }
+        }
+      }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

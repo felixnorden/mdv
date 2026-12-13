@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Array as Arr, Option, Order, Record as Rec, String as Str, pipe } from "effect";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, Order, Record as Rec, String as Str, pipe } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import {
   admitsTheme,
@@ -19,9 +20,38 @@ import {
   PAGE_THEMES,
 } from "./client/page-theme.ts";
 import { THEME_OPTIONS } from "./client/theme-options.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
-const clientDir = fileURLToPath(new URL("./client/", import.meta.url));
-const entryCss = readFileSync(path.join(clientDir, "daisyui.css"), "utf8");
+/** The committed daisyUI entry sheet, which declares the page themes. */
+const entryCssOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  string,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(`${import.meta.dirname}/client/daisyui.css`)
+    .pipe(Effect.orDie);
+});
+
+/** The committed code sheets, named the way an option names its id. */
+const shippedSheetsOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly string[],
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const entries = yield* fileSystem
+    .readDirectory(`${import.meta.dirname}/client/public/theme-sheets`)
+    .pipe(Effect.orDie);
+  return Arr.sort(
+    Arr.map(
+      Arr.filter(entries, (file) => Str.endsWith(file, ".css")),
+      (file) => Str.slice(file, 0, -".css".length),
+    ),
+    Order.String,
+  );
+});
 
 const byName = Order.mapInput(Order.String, (entry: ThemeEntry) => entry.name);
 
@@ -39,13 +69,13 @@ const optionsOf = (block: string): Record<string, string> =>
 
 type Block = { readonly name: string; readonly scheme: string };
 
-const blocks = (): readonly Block[] =>
+const blocksOf = (entryCss: string): readonly Block[] =>
   Arr.map([...Str.matchAll(entryCss, THEME_BLOCK)], (match) => {
     const options = optionsOf(match[1] ?? "");
     return { name: options["name"] ?? "", scheme: options["color-scheme"] ?? "" };
   });
 
-const pluginPresets = (): readonly string[] => {
+const pluginPresetsOf = (entryCss: string): readonly string[] => {
   const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
   return pipe(
     optionsOf(block)["themes"] ?? "",
@@ -77,62 +107,59 @@ const labelOf = (name: string): string =>
 const pageEntries = Arr.filter(THEMES, (entry) => entry.axes.includes("page"));
 const codeEntries = Arr.filter(THEMES, (entry) => entry.axes.includes("code"));
 
-const sheetDir = fileURLToPath(new URL("./client/public/theme-sheets/", import.meta.url));
-const shippedSheets = Arr.sort(
-  Arr.map(
-    Arr.filter(readdirSync(sheetDir), (file) => Str.endsWith(file, ".css")),
-    (file) => Str.slice(file, 0, -".css".length),
-  ),
-  Order.String,
-);
-
 describe("the theme registry", () => {
-  it("states every declared page block, with its scheme, label, and provenance", () => {
-    const declared = blocks();
-    const entries = Arr.filter(pageEntries, (entry) => entry.pageProvenance === "declared");
+  it.effect("states every declared page block, with its scheme, label, and provenance", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* entryCssOf();
+      const declared = blocksOf(entryCss);
+      const entries = Arr.filter(pageEntries, (entry) => entry.pageProvenance === "declared");
 
-    expect(
-      Arr.sort(
-        Arr.map(entries, (entry) => entry.name),
-        Order.String,
-      ),
-    ).toEqual(
-      Arr.sort(
-        Arr.map(declared, (block) => block.name),
-        Order.String,
-      ),
-    );
-
-    for (const block of declared) {
-      const entry = Option.getOrUndefined(
-        Arr.findFirst(entries, (candidate) => candidate.name === block.name),
+      expect(
+        Arr.sort(
+          Arr.map(entries, (entry) => entry.name),
+          Order.String,
+        ),
+      ).toEqual(
+        Arr.sort(
+          Arr.map(declared, (block) => block.name),
+          Order.String,
+        ),
       );
 
-      expect(entry, block.name).toBeDefined();
-      expect(entry?.axes, block.name).toContain("page");
-      expect(entry?.schemes, block.name).toEqual([block.scheme]);
-      expect(entry?.label, block.name).toBe(labelOf(block.name));
-      expect(pageProvenanceOf(block.name), block.name).toBe("declared");
-    }
-  });
+      for (const block of declared) {
+        const entry = Option.getOrUndefined(
+          Arr.findFirst(entries, (candidate) => candidate.name === block.name),
+        );
 
-  it("states every bundled preset the plugin lists, with preset provenance", () => {
-    const declared = Arr.map(blocks(), (block) => block.name);
-    const presets = Arr.map(
-      Arr.filter(pageEntries, (entry) => entry.pageProvenance === "preset"),
-      (entry) => entry.name,
-    );
+        expect(entry, block.name).toBeDefined();
+        expect(entry?.axes, block.name).toContain("page");
+        expect(entry?.schemes, block.name).toEqual([block.scheme]);
+        expect(entry?.label, block.name).toBe(labelOf(block.name));
+        expect(pageProvenanceOf(block.name), block.name).toBe("declared");
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(presets).toEqual(pluginPresets());
-    expect(Arr.filter(presets, (name) => declared.includes(name))).toEqual([]);
-    expect(Arr.sort([...declared, ...presets], Order.String)).toEqual(
-      Arr.sort(
-        Arr.map(pageEntries, (entry) => entry.name),
-        Order.String,
-      ),
-    );
-    for (const name of presets) expect(pageProvenanceOf(name), name).toBe("preset");
-  });
+  it.effect("states every bundled preset the plugin lists, with preset provenance", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* entryCssOf();
+      const declared = Arr.map(blocksOf(entryCss), (block) => block.name);
+      const presets = Arr.map(
+        Arr.filter(pageEntries, (entry) => entry.pageProvenance === "preset"),
+        (entry) => entry.name,
+      );
+
+      expect(presets).toEqual(pluginPresetsOf(entryCss));
+      expect(Arr.filter(presets, (name) => declared.includes(name))).toEqual([]);
+      expect(Arr.sort([...declared, ...presets], Order.String)).toEqual(
+        Arr.sort(
+          Arr.map(pageEntries, (entry) => entry.name),
+          Order.String,
+        ),
+      );
+      for (const name of presets) expect(pageProvenanceOf(name), name).toBe("preset");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("ships the page catalogue as a projection of the registry", () => {
     expect(PAGE_THEMES).toEqual(
@@ -153,26 +180,30 @@ describe("the theme registry", () => {
     expect(admitsTheme(DEFAULT_DARK_PAGE_THEME, "page", "dark")).toBe(true);
   });
 
-  it("states every committed code sheet with the sheet's own mode", () => {
-    expect(
-      Arr.sort(
-        Arr.map(codeEntries, (entry) => entry.name),
-        Order.String,
-      ),
-    ).toEqual(shippedSheets);
+  it.effect("states every committed code sheet with the sheet's own mode", () =>
+    Effect.gen(function* () {
+      const shippedSheets = yield* shippedSheetsOf();
 
-    for (const entry of codeEntries) {
-      const option = Option.getOrUndefined(
-        Arr.findFirst(THEME_OPTIONS, (candidate) => candidate.id === entry.name),
-      );
+      expect(
+        Arr.sort(
+          Arr.map(codeEntries, (entry) => entry.name),
+          Order.String,
+        ),
+      ).toEqual(shippedSheets);
 
-      expect(option, entry.name).toBeDefined();
-      expect(entry.axes, entry.name).toContain("code");
-      expect(entry.schemes, entry.name).toEqual([option?.type]);
-      // A code-only sheet has no page duty; a shared name keeps its page record.
-      expect(entry.pageProvenance === null, entry.name).toBe(!entry.axes.includes("page"));
-    }
-  });
+      for (const entry of codeEntries) {
+        const option = Option.getOrUndefined(
+          Arr.findFirst(THEME_OPTIONS, (candidate) => candidate.id === entry.name),
+        );
+
+        expect(option, entry.name).toBeDefined();
+        expect(entry.axes, entry.name).toContain("code");
+        expect(entry.schemes, entry.name).toEqual([option?.type]);
+        // A code-only sheet has no page duty; a shared name keeps its page record.
+        expect(entry.pageProvenance === null, entry.name).toBe(!entry.axes.includes("page"));
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("names each theme once, with every axis it admits", () => {
     const names = Arr.map(THEMES, (entry) => entry.name);

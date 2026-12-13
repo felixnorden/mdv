@@ -1,5 +1,4 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Layer, Option, Ref, String as Str } from "effect";
@@ -8,7 +7,7 @@ import { describe, expect } from "vitest";
 import { capturePdf, type CaptureDeps, type CaptureInput } from "./capture.ts";
 import type { CdpSession } from "./cdp.ts";
 
-const layer = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+const CaptureTestLayer = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 const profileDir = "/tmp/mdv-capture-test";
 
@@ -30,72 +29,77 @@ const sessionDouble = (
   readiness: "ready" | "never" | "failed",
   asset = "/tmp/mdv-test/missing.png",
 ): CdpSession => ({
-  send: (method, params = {}) => {
+  send: Effect.fn("send")(function* (method: string, params: Record<string, unknown> = {}) {
     recorded.calls.push({ method, params });
-    if (method === "Target.createTarget") return Effect.succeed({ targetId: "t1" });
-    if (method === "Target.attachToTarget") return Effect.succeed({ sessionId: "s1" });
+    if (method === "Target.createTarget") return yield* Effect.succeed({ targetId: "t1" });
+    if (method === "Target.attachToTarget") return yield* Effect.succeed({ sessionId: "s1" });
     if (method === "Runtime.evaluate") {
       const expression = typeof params.expression === "string" ? params.expression : "";
       if (Str.startsWith(expression, "document.documentElement.getAttribute")) {
-        if (readiness === "never") return Effect.never;
-        return Effect.succeed({ result: { value: readiness === "failed" ? "failed" : "ready" } });
+        if (readiness === "never") return yield* Effect.never;
+        return yield* Effect.succeed({
+          result: { value: readiness === "failed" ? "failed" : "ready" },
+        });
       }
       if (Str.startsWith(expression, "(document.querySelector")) {
-        return Effect.succeed({ result: { value: asset } });
+        return yield* Effect.succeed({ result: { value: asset } });
       }
-      return Effect.succeed({ result: { value: "ready" } });
+      return yield* Effect.succeed({ result: { value: "ready" } });
     }
     if (method === "Page.printToPDF") {
-      return Effect.succeed({ data: Buffer.from("%PDF-1.4").toString("base64") });
+      return yield* Effect.succeed({ data: Buffer.from("%PDF-1.4").toString("base64") });
     }
-    return Effect.succeed({});
-  },
+    return yield* Effect.succeed({});
+  }),
   close: Effect.void,
 });
 
-const harness = (
-  input: Partial<CaptureInput> = {},
-  options: {
-    readonly neverAnswers?: boolean;
-    readonly failedAsset?: string;
-    readonly clock?: CaptureDeps["clock"];
-  } = {},
-) =>
-  Effect.gen(function* () {
-    const argv = yield* Ref.make<readonly string[]>([]);
-    const killed = yield* Ref.make(false);
-    const recorded: Recorded = { calls: [] };
+type HarnessOptions = {
+  readonly neverAnswers?: boolean;
+  readonly failedAsset?: string;
+  readonly clock?: CaptureDeps["clock"];
+};
 
-    const deps: CaptureDeps = {
-      profileDir,
-      platform: "darwin",
-      clock: options.clock ?? fakeClock(),
-      spawn: (vector) =>
-        Effect.gen(function* () {
-          yield* Ref.set(argv, vector);
-          return {
-            exited: Effect.never,
-            kill: Ref.set(killed, true),
-          };
-        }),
-      readActivePort: () => Effect.succeed({ port: 9222, browserPath: "/devtools/browser/abc" }),
-      connect: () =>
-        Effect.succeed(
-          sessionDouble(
-            recorded,
-            options.neverAnswers === true
-              ? "never"
-              : options.failedAsset === undefined
-                ? "ready"
-                : "failed",
-            options.failedAsset,
-          ),
+const harnessBody = Effect.fnUntraced(function* (
+  input: Partial<CaptureInput>,
+  options: HarnessOptions,
+) {
+  const argv = yield* Ref.make<readonly string[]>([]);
+  const killed = yield* Ref.make(false);
+  const recorded: Recorded = { calls: [] };
+
+  const deps: CaptureDeps = {
+    profileDir,
+    platform: "darwin",
+    clock: options.clock ?? fakeClock(),
+    spawn: Effect.fnUntraced(function* (vector: readonly string[]) {
+      yield* Ref.set(argv, vector);
+      return {
+        exited: Effect.never,
+        kill: Ref.set(killed, true),
+      };
+    }),
+    readActivePort: () => Effect.succeed({ port: 9222, browserPath: "/devtools/browser/abc" }),
+    connect: () =>
+      Effect.succeed(
+        sessionDouble(
+          recorded,
+          options.neverAnswers === true
+            ? "never"
+            : options.failedAsset === undefined
+              ? "ready"
+              : "failed",
+          options.failedAsset,
         ),
-    };
+      ),
+  };
 
-    const result = yield* Effect.result(capturePdf(deps, { ...baseInput, ...input }));
-    return { result, argv: yield* Ref.get(argv), killed: yield* Ref.get(killed), recorded };
-  }).pipe(Effect.provide(layer));
+  const result = yield* Effect.result(capturePdf(deps, { ...baseInput, ...input }));
+  return { result, argv: yield* Ref.get(argv), killed: yield* Ref.get(killed), recorded };
+}, Effect.provide(CaptureTestLayer));
+
+const harness = (input: Partial<CaptureInput> = {}, options: HarnessOptions = {}) =>
+  harnessBody(input, options);
 
 const fakeClock = () => {
   let time = 0;

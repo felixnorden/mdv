@@ -24,11 +24,10 @@ describe("coalesce", () => {
   it.effect("collapses a burst inside one window into one read", () =>
     Effect.gen(function* () {
       const reads = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          yield* Ref.update(reads, Num.increment);
-          return { source: "x", contentHash: "h" };
-        });
+      const read = Effect.fnUntraced(function* () {
+        yield* Ref.update(reads, Num.increment);
+        return { source: "x", contentHash: "h" };
+      });
 
       const fiber = yield* coalesce(
         Stream.fromIterable([event, event, event, event, event]),
@@ -49,11 +48,10 @@ describe("coalesce", () => {
     Effect.gen(function* () {
       const input = yield* Queue.unbounded<SaveEvent>();
       const reads = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          const count = yield* Ref.updateAndGet(reads, Num.increment);
-          return { source: `s${count}`, contentHash: `h${count}` };
-        });
+      const read = Effect.fnUntraced(function* () {
+        const count = yield* Ref.updateAndGet(reads, Num.increment);
+        return { source: `s${count}`, contentHash: `h${count}` };
+      });
 
       const fiber = yield* coalesce(Stream.fromQueue(input), read).pipe(
         Stream.take(2),
@@ -77,11 +75,10 @@ describe("coalesce", () => {
     Effect.gen(function* () {
       const input = yield* Queue.unbounded<SaveEvent, Cause.Done>();
       const reads = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          yield* Ref.update(reads, Num.increment);
-          return { source: "x", contentHash: "same" };
-        });
+      const read = Effect.fnUntraced(function* () {
+        yield* Ref.update(reads, Num.increment);
+        return { source: "x", contentHash: "same" };
+      });
 
       const fiber = yield* coalesce(Stream.fromQueue(input), read).pipe(
         Stream.runCollect,
@@ -104,12 +101,11 @@ describe("coalesce", () => {
     Effect.gen(function* () {
       const input = yield* Queue.unbounded<SaveEvent>();
       const calls = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          const call = yield* Ref.updateAndGet(calls, Num.increment);
-          if (call === 1) return yield* missingError;
-          return { source: "x", contentHash: "h" };
-        });
+      const read = Effect.fnUntraced(function* () {
+        const call = yield* Ref.updateAndGet(calls, Num.increment);
+        if (call === 1) return yield* missingError;
+        return { source: "x", contentHash: "h" };
+      });
 
       const fiber = yield* coalesce(Stream.fromQueue(input), read).pipe(
         Stream.take(1),
@@ -133,12 +129,11 @@ describe("coalesce", () => {
     Effect.gen(function* () {
       const input = yield* Queue.unbounded<SaveEvent>();
       const calls = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          const call = yield* Ref.updateAndGet(calls, Num.increment);
-          if (call === 1) return yield* permissionError;
-          return { source: "x", contentHash: "h" };
-        });
+      const read = Effect.fnUntraced(function* () {
+        const call = yield* Ref.updateAndGet(calls, Num.increment);
+        if (call === 1) return yield* permissionError;
+        return { source: "x", contentHash: "h" };
+      });
 
       const fiber = yield* coalesce(Stream.fromQueue(input), read).pipe(
         Stream.take(2),
@@ -160,12 +155,11 @@ describe("coalesce", () => {
     Effect.gen(function* () {
       const input = yield* Queue.unbounded<SaveEvent>();
       const calls = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          const call = yield* Ref.updateAndGet(calls, Num.increment);
-          yield* Effect.sleep("100 millis");
-          return { source: `s${call}`, contentHash: `h${call}` };
-        });
+      const read = Effect.fnUntraced(function* () {
+        const call = yield* Ref.updateAndGet(calls, Num.increment);
+        yield* Effect.sleep("100 millis");
+        return { source: `s${call}`, contentHash: `h${call}` };
+      });
 
       const fiber = yield* coalesce(Stream.fromQueue(input), read).pipe(
         Stream.take(2),
@@ -195,11 +189,10 @@ describe("coalesce", () => {
   it.effect("stops reading after the stream ends", () =>
     Effect.gen(function* () {
       const reads = yield* Ref.make(0);
-      const read = () =>
-        Effect.gen(function* () {
-          yield* Ref.update(reads, Num.increment);
-          return { source: "x", contentHash: `h${yield* Ref.get(reads)}` };
-        });
+      const read = Effect.fnUntraced(function* () {
+        yield* Ref.update(reads, Num.increment);
+        return { source: "x", contentHash: `h${yield* Ref.get(reads)}` };
+      });
 
       const fiber = yield* coalesce(Stream.fromIterable([event]), read).pipe(
         Stream.runCollect,

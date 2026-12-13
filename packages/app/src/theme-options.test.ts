@@ -1,29 +1,45 @@
-import { readdirSync } from "node:fs";
-import { Array as Arr, Option, Order, String as Str } from "effect";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Order, Option, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from "./client/theme-defaults.ts";
 import { THEME_OPTIONS } from "./client/theme-options.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
-const SHEET_DIR = new URL("./client/public/theme-sheets/", import.meta.url);
-
-const shipped = Arr.sort(
-  Arr.map(
-    Arr.filter(readdirSync(SHEET_DIR), (file) => Str.endsWith(file, ".css")),
-    (file) => Str.slice(file, 0, -".css".length),
-  ),
-  Order.String,
-);
+/** The committed sheets, named the way an option names its id. */
+const shippedSheets = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly string[],
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const entries = yield* fileSystem
+    .readDirectory(`${import.meta.dirname}/client/public/theme-sheets`)
+    .pipe(Effect.orDie);
+  return Arr.sort(
+    Arr.map(
+      Arr.filter(entries, (file) => Str.endsWith(file, ".css")),
+      (file) => Str.slice(file, 0, -".css".length),
+    ),
+    Order.String,
+  );
+});
 
 describe("THEME_OPTIONS", () => {
-  it("ships one option per committed sheet, in both directions", () => {
-    const ids = Arr.sort(
-      Arr.map(THEME_OPTIONS, (option) => option.id),
-      Order.String,
-    );
+  it.effect("ships one option per committed sheet, in both directions", () =>
+    Effect.gen(function* () {
+      const shipped = yield* shippedSheets();
+      const ids = Arr.sort(
+        Arr.map(THEME_OPTIONS, (option) => option.id),
+        Order.String,
+      );
 
-    expect(ids).toEqual(shipped);
-  });
+      expect(ids).toEqual(shipped);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("carries a label and a mode for every option", () => {
     for (const option of THEME_OPTIONS) {

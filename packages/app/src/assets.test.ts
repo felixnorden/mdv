@@ -1,121 +1,124 @@
-// @effect-diagnostics asyncFunction:off
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
-import { Effect, Layer, String as Str } from "effect";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { NodePath } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Effect, Layer, Path, String as Str } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
-import { NodePath } from "@effect/platform-node";
-import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { assetPolicy, resolveAsset } from "./assets.ts";
-import { testPlatform } from "./test-platform.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
-const roots: string[] = [];
-
-const makeRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), "preview-assets-"));
-  roots.push(root);
-  return root;
-};
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+/** A fresh root for one resolution, removed with its scope. */
+const makeRoot = Effect.fnUntraced(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* Effect.acquireRelease(
+    fileSystem.makeTempDirectory({ prefix: "preview-assets-" }).pipe(Effect.orDie),
+    (root) => fileSystem.remove(root, { recursive: true }).pipe(Effect.ignore),
+  );
 });
 
-const outcome = (root: string, urlPath: string, prefix = "/local/") =>
-  Effect.runPromise(
-    resolveAsset(root, urlPath, prefix).pipe(
-      Effect.match({
-        onFailure: (error) => ({ ok: false as const, error }),
-        onSuccess: (path) => ({ ok: true as const, path }),
-      }),
-      Effect.provide(testPlatform),
-    ),
+/** One resolution's outcome, as the assertions read it. */
+const outcomeOf = (root: string, urlPath: string, prefix = "/local/") =>
+  resolveAsset(root, urlPath, prefix).pipe(
+    Effect.match({
+      onFailure: (error) => ({ ok: false as const, error }),
+      onSuccess: (path) => ({ ok: true as const, path }),
+    }),
   );
 
 /** A file system whose real path is scripted, so the escape test sees the double. */
-const scriptedRealPath = (realPath: FileSystem.FileSystem["realPath"]) =>
+const ScriptedFileSystemLayer = (realPath: FileSystem.FileSystem["realPath"]) =>
   Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ realPath }));
 
 describe("resolveAsset", () => {
-  it("resolves a file inside the root", async () => {
-    const root = makeRoot();
-    mkdirSync(join(root, "img"));
-    writeFileSync(join(root, "img", "a.png"), "png");
+  it.effect("resolves a file inside the root", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* makeRoot();
+      yield* fileSystem.makeDirectory(path.join(root, "img")).pipe(Effect.orDie);
+      yield* fileSystem.writeFileString(path.join(root, "img", "a.png"), "png").pipe(Effect.orDie);
 
-    const result = await outcome(root, "/local/img/a.png");
+      const result = yield* outcomeOf(root, "/local/img/a.png");
 
-    expect(result.ok).toBe(true);
-    expect(result.ok ? result.path : "").toContain("img/a.png");
-  });
+      expect(result.ok).toBe(true);
+      expect(result.ok ? result.path : "").toContain("img/a.png");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("rejects a .. traversal", async () => {
-    const root = makeRoot();
+  it.effect("rejects a .. traversal", () =>
+    Effect.gen(function* () {
+      const root = yield* makeRoot();
 
-    const result = await outcome(root, "/local/../../secret");
+      const result = yield* outcomeOf(root, "/local/../../secret");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "traversal" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "traversal" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("rejects a percent-encoded traversal", async () => {
-    const root = makeRoot();
+  it.effect("rejects a percent-encoded traversal", () =>
+    Effect.gen(function* () {
+      const root = yield* makeRoot();
 
-    const result = await outcome(root, "/local/%2e%2e/secret");
+      const result = yield* outcomeOf(root, "/local/%2e%2e/secret");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "traversal" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "traversal" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("rejects a symlink that escapes the root", async () => {
-    const root = makeRoot();
-    const outside = makeRoot();
-    writeFileSync(join(outside, "secret.txt"), "secret");
-    symlinkSync(join(outside, "secret.txt"), join(root, "link.txt"));
+  it.effect("rejects a symlink that escapes the root", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* makeRoot();
+      const outside = yield* makeRoot();
+      yield* fileSystem
+        .writeFileString(path.join(outside, "secret.txt"), "secret")
+        .pipe(Effect.orDie);
+      yield* fileSystem
+        .symlink(path.join(outside, "secret.txt"), path.join(root, "link.txt"))
+        .pipe(Effect.orDie);
 
-    const result = await outcome(root, "/local/link.txt");
+      const result = yield* outcomeOf(root, "/local/link.txt");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "symlinkEscape" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "symlinkEscape" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("rejects an escape the platform's real path reports", async () => {
-    const result = await Effect.runPromise(
-      resolveAsset("/root", "/local/a.md").pipe(
+  it.effect("rejects an escape the platform's real path reports", () =>
+    Effect.gen(function* () {
+      const result = yield* outcomeOf("/root", "/local/a.md").pipe(
         Effect.provide([
-          scriptedRealPath((path) =>
-            Effect.succeed(path === "/root" ? "/root" : "/elsewhere/secret.md"),
+          ScriptedFileSystemLayer((target) =>
+            Effect.succeed(target === "/root" ? "/root" : "/elsewhere/secret.md"),
           ),
           NodePath.layer,
         ]),
-        Effect.match({
-          onFailure: (error) => ({ ok: false as const, error }),
-          onSuccess: (path) => ({ ok: true as const, path }),
-        }),
-      ),
-    );
+      );
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "symlinkEscape" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "symlinkEscape" },
+      });
+    }),
+  );
 
-  it("answers 404 with reason missing when the platform reports NotFound", async () => {
-    const result = await Effect.runPromise(
-      resolveAsset("/root", "/local/a.md").pipe(
+  it.effect("answers 404 with reason missing when the platform reports NotFound", () =>
+    Effect.gen(function* () {
+      const result = yield* outcomeOf("/root", "/local/a.md").pipe(
         Effect.provide([
-          scriptedRealPath(() =>
+          ScriptedFileSystemLayer(() =>
             Effect.fail(
               PlatformError.systemError({
                 _tag: "NotFound",
@@ -126,127 +129,164 @@ describe("resolveAsset", () => {
           ),
           NodePath.layer,
         ]),
-        Effect.match({
-          onFailure: (error) => ({ ok: false as const, error }),
-          onSuccess: (path) => ({ ok: true as const, path }),
-        }),
-      ),
-    );
+      );
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 404, reason: "missing" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 404, reason: "missing" },
+      });
+    }),
+  );
 
-  it("answers 404 for a missing file", async () => {
-    const root = makeRoot();
+  it.effect("answers 404 for a missing file", () =>
+    Effect.gen(function* () {
+      const root = yield* makeRoot();
 
-    const result = await outcome(root, "/local/missing.png");
+      const result = yield* outcomeOf(root, "/local/missing.png");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 404, reason: "missing" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 404, reason: "missing" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("ignores a query string", async () => {
-    const root = makeRoot();
-    writeFileSync(join(root, "a.png"), "png");
+  it.effect("ignores a query string", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* makeRoot();
+      yield* fileSystem.writeFileString(path.join(root, "a.png"), "png").pipe(Effect.orDie);
 
-    const bare = await outcome(root, "/local/a.png");
-    const queried = await outcome(root, "/local/a.png?v=2");
+      const bare = yield* outcomeOf(root, "/local/a.png");
+      const queried = yield* outcomeOf(root, "/local/a.png?v=2");
 
-    expect(queried).toEqual(bare);
-  });
+      expect(queried).toEqual(bare);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("is rooted at the source file's directory, not its parent", async () => {
-    const parent = makeRoot();
-    const root = join(parent, "docs");
-    mkdirSync(root);
-    writeFileSync(join(parent, "secret.txt"), "secret");
+  it.effect("is rooted at the source file's directory, not its parent", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const parent = yield* makeRoot();
+      const root = path.join(parent, "docs");
+      yield* fileSystem.makeDirectory(root).pipe(Effect.orDie);
+      yield* fileSystem
+        .writeFileString(path.join(parent, "secret.txt"), "secret")
+        .pipe(Effect.orDie);
 
-    const result = await outcome(root, "/local/../secret.txt");
+      const result = yield* outcomeOf(root, "/local/../secret.txt");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "traversal" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "traversal" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("assetPolicy", () => {
-  const policyOf = (file: string) =>
-    Effect.runPromise(assetPolicy(file).pipe(Effect.provide(testPlatform)));
+  it.effect("serves raster images inline", () =>
+    Effect.gen(function* () {
+      const png = yield* assetPolicy("a.png");
+      const jpeg = yield* assetPolicy("a.jpeg");
+      const gif = yield* assetPolicy("a.gif");
+      const webp = yield* assetPolicy("a.webp");
 
-  it("serves raster images inline", async () => {
-    expect(await policyOf("a.png")).toEqual({ contentType: "image/png", inline: true });
-    expect(await policyOf("a.jpeg")).toEqual({ contentType: "image/jpeg", inline: true });
-    expect(await policyOf("a.gif")).toEqual({ contentType: "image/gif", inline: true });
-    expect(await policyOf("a.webp")).toEqual({ contentType: "image/webp", inline: true });
-  });
+      expect(png).toEqual({ contentType: "image/png", inline: true });
+      expect(jpeg).toEqual({ contentType: "image/jpeg", inline: true });
+      expect(gif).toEqual({ contentType: "image/gif", inline: true });
+      expect(webp).toEqual({ contentType: "image/webp", inline: true });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("serves markdown and plain text inline", async () => {
-    expect((await policyOf("a.md")).contentType).toContain("text/markdown");
-    expect((await policyOf("a.txt")).contentType).toContain("text/plain");
-    expect((await policyOf("a.md")).inline).toBe(true);
-  });
+  it.effect("serves markdown and plain text inline", () =>
+    Effect.gen(function* () {
+      const markdown = yield* assetPolicy("a.md");
+      const text = yield* assetPolicy("a.txt");
+      const again = yield* assetPolicy("a.md");
 
-  it("serves every other file as an attachment that must not sniff", async () => {
-    for (const file of ["a.html", "a.svg", "a.js"]) {
-      const policy = await policyOf(file);
-      expect(policy.inline).toBe(false);
-      expect(policy.contentType).toBe("application/octet-stream");
-    }
-  });
+      expect(markdown.contentType).toContain("text/markdown");
+      expect(text.contentType).toContain("text/plain");
+      expect(again.inline).toBe(true);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("serves every other file as an attachment that must not sniff", () =>
+    Effect.gen(function* () {
+      for (const file of ["a.html", "a.svg", "a.js"]) {
+        const policy = yield* assetPolicy(file);
+        expect(policy.inline).toBe(false);
+        expect(policy.contentType).toBe("application/octet-stream");
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("resolveAsset with a route prefix", () => {
-  it("resolves a reference inside the image root", async () => {
-    const root = makeRoot();
-    writeFileSync(join(root, "a.png"), "png");
+  it.effect("resolves a reference inside the image root", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* makeRoot();
+      yield* fileSystem.writeFileString(path.join(root, "a.png"), "png").pipe(Effect.orDie);
 
-    const result = await outcome(root, "/image-root/a.png", "/image-root/");
+      const result = yield* outcomeOf(root, "/image-root/a.png", "/image-root/");
 
-    expect(result.ok).toBe(true);
-    expect(result.ok ? result.path : "").toContain("a.png");
-    const insideRoot = Str.startsWith(realpathSync(root));
-    expect(result.ok ? insideRoot(result.path) : false).toBe(true);
-  });
+      expect(result.ok).toBe(true);
+      expect(result.ok ? result.path : "").toContain("a.png");
+      const real = yield* fileSystem.realPath(root).pipe(Effect.orDie);
+      const insideRoot = Str.startsWith(real);
+      expect(result.ok ? insideRoot(result.path) : false).toBe(true);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("refuses a parent segment inside a root reference", async () => {
-    const root = makeRoot();
+  it.effect("refuses a parent segment inside a root reference", () =>
+    Effect.gen(function* () {
+      const root = yield* makeRoot();
 
-    const result = await outcome(root, "/image-root/../../secret", "/image-root/");
+      const result = yield* outcomeOf(root, "/image-root/../../secret", "/image-root/");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "traversal" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "traversal" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("refuses an encoded separator inside a root reference", async () => {
-    const root = makeRoot();
+  it.effect("refuses an encoded separator inside a root reference", () =>
+    Effect.gen(function* () {
+      const root = yield* makeRoot();
 
-    const result = await outcome(root, "/image-root/a%2Fb.png", "/image-root/");
+      const result = yield* outcomeOf(root, "/image-root/a%2Fb.png", "/image-root/");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "traversal" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "traversal" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("refuses a symlink that leaves the image root", async () => {
-    const root = makeRoot();
-    const outside = makeRoot();
-    writeFileSync(join(outside, "secret.txt"), "secret");
-    symlinkSync(join(outside, "secret.txt"), join(root, "link.txt"));
+  it.effect("refuses a symlink that leaves the image root", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* makeRoot();
+      const outside = yield* makeRoot();
+      yield* fileSystem
+        .writeFileString(path.join(outside, "secret.txt"), "secret")
+        .pipe(Effect.orDie);
+      yield* fileSystem
+        .symlink(path.join(outside, "secret.txt"), path.join(root, "link.txt"))
+        .pipe(Effect.orDie);
 
-    const result = await outcome(root, "/image-root/link.txt", "/image-root/");
+      const result = yield* outcomeOf(root, "/image-root/link.txt", "/image-root/");
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { status: 403, reason: "symlinkEscape" },
-    });
-  });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { status: 403, reason: "symlinkEscape" },
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

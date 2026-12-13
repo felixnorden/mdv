@@ -20,6 +20,7 @@ import {
   String as Str,
 } from "effect";
 import { encodeFrame, FRAME_TERMINATOR, MAX_FRAME_BYTES } from "@mdv/core/editor-frame";
+import { jsonTextOf, jsonTextPrettyOf } from "@mdv/core/json-text";
 import {
   EDITOR_PROTOCOL_VERSION,
   EditorMessageSchema,
@@ -329,9 +330,9 @@ const canonical = (value: unknown): unknown => {
   return value;
 };
 
-const json = (value: unknown): string => `${JSON.stringify(canonical(value), null, 2)}\n`;
+const json = (value: unknown): string => `${jsonTextPrettyOf(canonical(value)) ?? "null"}\n`;
 
-const luaString = (value: string): string => JSON.stringify(value);
+const luaString = (value: string): string => jsonTextOf(value) ?? '""';
 
 const luaList = (values: readonly string[]): string =>
   values.length === 0 ? "{}" : `{ ${Arr.join(Arr.map(values, luaString), ", ")} }`;

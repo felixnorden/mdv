@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off strictEffectProvide:off
 // effect/ui* is @stability unstable API: the sheet is the ported chrome.
 /**
  * The sheet's evidence: a written export speaks once through the page's polite
@@ -8,14 +8,15 @@
 import { Effect, Layer } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { TestHost } from "effect/ui/testing";
-import { describe, expect, it } from "vitest";
+import { it } from "@effect/vitest";
+import { describe, expect } from "vitest";
 
 import { announcementAtom, exportOutcomeAtom, writeExportOutcome } from "../atoms.ts";
 import { StartExport } from "../commands.ts";
 import { ExportSheet } from "./export-sheet.ts";
 
 /** The sheet's one Command, as a fake: the test asserts the announcement only. */
-const layers = (registry: AtomRegistry.AtomRegistry) =>
+const ExportSheetTestLayer = (registry: AtomRegistry.AtomRegistry) =>
   Layer.mergeAll(
     TestHost.layer(),
     Layer.succeed(AtomRegistry.AtomRegistry, registry),
@@ -23,15 +24,15 @@ const layers = (registry: AtomRegistry.AtomRegistry) =>
   );
 
 describe("the export sheet region", () => {
-  it("announces one written export once", async () => {
-    const registry = AtomRegistry.make();
-    let announcements = 0;
-    registry.subscribe(announcementAtom, () => {
-      announcements += 1;
-    });
+  it.effect("announces one written export once", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
+      let announcements = 0;
+      registry.subscribe(announcementAtom, () => {
+        announcements += 1;
+      });
 
-    await Effect.runPromise(
-      Effect.gen(function* () {
+      yield* Effect.gen(function* () {
         yield* TestHost.mount(ExportSheet, {});
         writeExportOutcome(registry, { fileName: "notes.html" });
         yield* TestHost.settle;
@@ -39,27 +40,27 @@ describe("the export sheet region", () => {
         // repeated outcome asks the sheet again but announces nothing.
         writeExportOutcome(registry, { fileName: "notes.html" });
         yield* TestHost.settle;
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
+      }).pipe(Effect.scoped, Effect.provide(ExportSheetTestLayer(registry)));
 
-    expect(announcements).toBe(1);
-    expect(registry.get(announcementAtom)).toBe("Exported to notes.html");
-    expect(registry.get(exportOutcomeAtom)?.fileName).toBe("notes.html");
-  });
+      expect(announcements).toBe(1);
+      expect(registry.get(announcementAtom)).toBe("Exported to notes.html");
+      expect(registry.get(exportOutcomeAtom)?.fileName).toBe("notes.html");
+    }),
+  );
 
-  it("keeps the sheet open while a request is in flight", async () => {
-    const registry = AtomRegistry.make();
+  it.effect("keeps the sheet open while a request is in flight", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
 
-    const state = await Effect.runPromise(
-      Effect.gen(function* () {
+      const state = yield* Effect.gen(function* () {
         const root = yield* TestHost.mount(ExportSheet, {});
         yield* TestHost.settle;
         registry.set(exportOutcomeAtom, null);
         return root;
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
+      }).pipe(Effect.scoped, Effect.provide(ExportSheetTestLayer(registry)));
 
-    // A closed sheet is hidden, not unmounted: the toolbar's control resolves.
-    expect(state.text()).not.toContain("Export");
-  });
+      // A closed sheet is hidden, not unmounted: the toolbar's control resolves.
+      expect(state.text()).not.toContain("Export");
+    }),
+  );
 });

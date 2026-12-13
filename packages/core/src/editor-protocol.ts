@@ -173,7 +173,15 @@ export class EditorProtocolError extends Schema.TaggedError<
 const editorMessageJson = Schema.fromJsonString(EditorMessageSchema);
 const jsonPayload = Schema.fromJsonString(Schema.Unknown);
 
-export const encodeEditorMessage = Schema.encodeSync(editorMessageJson);
+/**
+ * A protocol message as JSON text. The codec is pure by design: a value that
+ * does not encode is a defect here, so the named `SchemaError` is thrown rather
+ * than awaiting a runtime that never exists at this boundary.
+ */
+const encodeEditor = Schema.encodeResult(editorMessageJson);
+
+export const encodeEditorMessage = (message: EditorMessage): string =>
+  Result.getOrThrow(encodeEditor(message));
 
 const decodeJson = Schema.decodeUnknownResult(jsonPayload);
 const decodeUnion = Schema.decodeUnknownResult(EditorMessageSchema);

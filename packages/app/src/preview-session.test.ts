@@ -1,13 +1,12 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { it } from "@effect/vitest";
-import { DocumentSession, RenderError, type DocumentModel } from "@mdv/core";
+import { DocumentSessionLayer, RenderError, type DocumentModel } from "@mdv/core";
 import { Array as Arr, Deferred, Effect, Fiber, Layer, Queue, Stream, String as Str } from "effect";
 import { describe, expect } from "vitest";
 
 import type { CoalesceEvent } from "./coalesce.ts";
-import { PreviewSession } from "./preview-session.ts";
-import { testPlatform } from "./test-platform.ts";
+import { PreviewSession, PreviewSessionLayer } from "./preview-session.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 import { WatchError } from "./watch.ts";
 
 const documentOf = (
@@ -36,24 +35,23 @@ const render = (documents: Readonly<Record<string, DocumentModel>>) => (source: 
     ? Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "boom" }))
     : Effect.succeed(documents[source] ?? documentOf([source]));
 
-const layerOf = (
+const PreviewSessionTestLayer = (
   events: Stream.Stream<CoalesceEvent, WatchError>,
   documents: Readonly<Record<string, DocumentModel>>,
   refine?: (source: string) => Effect.Effect<DocumentModel, RenderError>,
 ) =>
-  PreviewSession.layer({
+  PreviewSessionLayer({
     events,
     read: () => Effect.succeed({ source: "restart", contentHash: "initial" }),
     initial: null,
     render: render(documents),
     refine: refine ?? render(documents),
-  }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
+  }).pipe(Layer.provide(Layer.merge(DocumentSessionLayer, PlatformTestLayer)));
 
-const collectUpdates = (count: number) =>
-  Effect.gen(function* () {
-    const preview = yield* PreviewSession;
-    return yield* preview.updates.pipe(Stream.take(count), Stream.runCollect);
-  });
+const collectUpdates = Effect.fnUntraced(function* (count: number) {
+  const preview = yield* PreviewSession;
+  return yield* preview.updates.pipe(Stream.take(count), Stream.runCollect);
+});
 
 describe("PreviewSession", () => {
   it.effect("emits a snapshot for the first source", () => {
@@ -63,7 +61,7 @@ describe("PreviewSession", () => {
       Effect.map((updates) => {
         expect(updates[0]).toMatchObject({ _tag: "snapshot", seq: 1, title: "Title" });
       }),
-      Effect.provide(layerOf(Stream.make(sourceEvent("a", "h1")), documents)),
+      Effect.provide(PreviewSessionTestLayer(Stream.make(sourceEvent("a", "h1")), documents)),
     );
   });
 
@@ -79,7 +77,9 @@ describe("PreviewSession", () => {
         expect(updates[1].upserts).toHaveLength(1);
       }),
       Effect.provide(
-        layerOf(Stream.make(sourceEvent("a", "h1")), { a: pending }, () => Effect.succeed(refined)),
+        PreviewSessionTestLayer(Stream.make(sourceEvent("a", "h1")), { a: pending }, () =>
+          Effect.succeed(refined),
+        ),
       ),
     );
   });
@@ -94,13 +94,13 @@ describe("PreviewSession", () => {
         expect(updates[1]?._tag).toBe("patch");
       }),
       Effect.provide(
-        PreviewSession.layer({
+        PreviewSessionLayer({
           events: Stream.empty,
           read: () => Effect.succeed({ source: "restart", contentHash: "initial" }),
           initial: { document: pending, source: "a", contentHash: "h1" },
           render: render({ a: pending }),
           refine: () => Effect.succeed(refined),
-        }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform))),
+        }).pipe(Layer.provide(Layer.merge(DocumentSessionLayer, PlatformTestLayer))),
       ),
     );
   });
@@ -115,15 +115,14 @@ describe("PreviewSession", () => {
       const secondRendered = yield* Deferred.make<void>();
       const events = yield* Queue.unbounded<CoalesceEvent>();
 
-      const layer = PreviewSession.layer({
+      const PreviewSessionInnerLayer = PreviewSessionLayer({
         events: Stream.fromQueue(events),
         read: () => Effect.succeed({ source: "restart", contentHash: "initial" }),
         initial: null,
-        render: (source) =>
-          Effect.gen(function* () {
-            if (source === "b") yield* Deferred.succeed(secondRendered, undefined);
-            return source === "b" ? pendingB : pendingA;
-          }),
+        render: Effect.fnUntraced(function* (source: string) {
+          if (source === "b") yield* Deferred.succeed(secondRendered, undefined);
+          return source === "b" ? pendingB : pendingA;
+        }),
         refine: (source) =>
           source === "a"
             ? Effect.gen(function* () {
@@ -132,9 +131,12 @@ describe("PreviewSession", () => {
                 return pendingA;
               })
             : Effect.succeed(refinedB),
-      }).pipe(Layer.provide(Layer.merge(DocumentSession.layer, testPlatform)));
+      }).pipe(Layer.provide(Layer.merge(DocumentSessionLayer, PlatformTestLayer)));
 
-      const fiber = yield* collectUpdates(3).pipe(Effect.provide(layer), Effect.forkChild);
+      const fiber = yield* collectUpdates(3).pipe(
+        Effect.provide(PreviewSessionInnerLayer),
+        Effect.forkChild,
+      );
       yield* Queue.offer(events, sourceEvent("a", "h-a"));
       yield* Deferred.await(firstStarted);
       yield* Queue.offer(events, sourceEvent("b", "h-b"));
@@ -166,7 +168,7 @@ describe("PreviewSession", () => {
         });
       }),
       Effect.provide(
-        layerOf(Stream.make(sourceEvent("a", "h1")), { a: pending }, () =>
+        PreviewSessionTestLayer(Stream.make(sourceEvent("a", "h1")), { a: pending }, () =>
           Effect.fail(RenderError.make({ stage: "parse", line: 1, message: "refine boom" })),
         ),
       ),
@@ -191,7 +193,10 @@ describe("PreviewSession", () => {
       expect(patch.upserts[0]?.id).toBe(snapshot.blocks[1]?.id);
     }).pipe(
       Effect.provide(
-        layerOf(Stream.make(sourceEvent("a", "h1"), sourceEvent("b", "h2")), documents),
+        PreviewSessionTestLayer(
+          Stream.make(sourceEvent("a", "h1"), sourceEvent("b", "h2")),
+          documents,
+        ),
       ),
     );
   });
@@ -218,7 +223,7 @@ describe("PreviewSession", () => {
       const after = yield* preview.state;
 
       expect(after?.seq).toBe(before?.seq);
-    }).pipe(Effect.provide(layerOf(Stream.fromQueue(input), documents)));
+    }).pipe(Effect.provide(PreviewSessionTestLayer(Stream.fromQueue(input), documents)));
   });
 
   it.effect("emits an error with stage render and keeps the last document", () => {
@@ -241,7 +246,7 @@ describe("PreviewSession", () => {
       const document = yield* preview.lastDocument;
       expect(document?.title).toBeNull();
       expect(document?.blocks).toHaveLength(1);
-    }).pipe(Effect.provide(layerOf(Stream.fromQueue(input), documents)));
+    }).pipe(Effect.provide(PreviewSessionTestLayer(Stream.fromQueue(input), documents)));
   });
 
   it.effect("emits an error with stage watch when the watcher fails", () => {
@@ -255,7 +260,7 @@ describe("PreviewSession", () => {
       Effect.map((updates) => {
         expect(updates[0]).toMatchObject({ _tag: "error", stage: "watch" });
       }),
-      Effect.provide(layerOf(Stream.fail(failure), {})),
+      Effect.provide(PreviewSessionTestLayer(Stream.fail(failure), {})),
     );
   });
 
@@ -275,7 +280,10 @@ describe("PreviewSession", () => {
       expect(patch.upserts).toEqual([]);
     }).pipe(
       Effect.provide(
-        layerOf(Stream.make(sourceEvent("a", "h1"), sourceEvent("b", "h2")), documents),
+        PreviewSessionTestLayer(
+          Stream.make(sourceEvent("a", "h1"), sourceEvent("b", "h2")),
+          documents,
+        ),
       ),
     );
   });
@@ -306,7 +314,7 @@ describe("PreviewSession", () => {
       expect(updates[1]).toMatchObject({ _tag: "error", stage: "watch" });
       const document = yield* preview.lastDocument;
       expect(document?.title).toBe("Title");
-    }).pipe(Effect.provide(layerOf(Stream.fromQueue(input), documents)));
+    }).pipe(Effect.provide(PreviewSessionTestLayer(Stream.fromQueue(input), documents)));
   });
 
   it.effect("answers a snapshot request with resnapshot and a higher seq", () => {
@@ -319,6 +327,8 @@ describe("PreviewSession", () => {
 
       const snapshot = yield* preview.currentSnapshot;
       expect(snapshot).toMatchObject({ _tag: "snapshot", seq: 2 });
-    }).pipe(Effect.provide(layerOf(Stream.make(sourceEvent("a", "h1")), documents)));
+    }).pipe(
+      Effect.provide(PreviewSessionTestLayer(Stream.make(sourceEvent("a", "h1")), documents)),
+    );
   });
 });

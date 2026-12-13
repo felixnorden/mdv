@@ -1,5 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SecureRandom } from "effect/crypto";

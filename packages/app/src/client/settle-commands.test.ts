@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off strictEffectProvide:off
 // effect/ui* is @stability unstable API: the reading surface issues the Command.
 /**
  * The reading surface's settlements, as Commands: the ingest edge computes the
@@ -14,11 +14,12 @@
 import { Effect, Layer } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { TestHost } from "effect/ui/testing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it } from "@effect/vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import { ReadingMessage, ReadingSurface } from "./regions/reading-surface.ts";
 
-const layers = (registry: AtomRegistry.AtomRegistry) =>
+const SettleCommandsTestLayer = (registry: AtomRegistry.AtomRegistry) =>
   Layer.merge(TestHost.layer(), Layer.succeed(AtomRegistry.AtomRegistry, registry));
 
 /** The page's handles, recorded in the order the Command reaches for them. */
@@ -56,7 +57,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const settle = async (facts: {
+const settle = (facts: {
   readonly anchor: boolean;
   readonly cursor: null | {
     readonly blockId: string;
@@ -67,52 +68,56 @@ const settle = async (facts: {
     readonly smooth: boolean;
   };
   readonly diagrams: readonly never[];
-}): Promise<void> => {
+}) => {
   const registry = AtomRegistry.make();
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      const root = yield* TestHost.mount(ReadingSurface, {});
-      root.send(ReadingMessage.Settle(facts));
-      yield* TestHost.settle;
-      // The Command's own promise resolves after the paint barrier.
-      yield* TestHost.settle;
-    }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-  );
+  return Effect.gen(function* () {
+    const root = yield* TestHost.mount(ReadingSurface, {});
+    root.send(ReadingMessage.Settle(facts));
+    yield* TestHost.settle;
+    // The Command's own promise resolves after the paint barrier.
+    yield* TestHost.settle;
+  }).pipe(Effect.scoped, Effect.provide(SettleCommandsTestLayer(registry)));
 };
 
 describe("the reading surface's settlements", () => {
-  it("touches no document when the frame carries no facts", async () => {
-    await settle({ anchor: false, cursor: null, diagrams: [] });
+  it.effect("touches no document when the frame carries no facts", () =>
+    Effect.gen(function* () {
+      yield* settle({ anchor: false, cursor: null, diagrams: [] });
 
-    expect(queries).toEqual([]);
-    expect(frames).toEqual([]);
-    expect(scrolls).toEqual([]);
-  });
+      expect(queries).toEqual([]);
+      expect(frames).toEqual([]);
+      expect(scrolls).toEqual([]);
+    }),
+  );
 
-  it("waits one frame before correcting a patch's anchor", async () => {
-    await settle({ anchor: true, cursor: null, diagrams: [] });
+  it.effect("waits one frame before correcting a patch's anchor", () =>
+    Effect.gen(function* () {
+      yield* settle({ anchor: true, cursor: null, diagrams: [] });
 
-    // The measurement runs after the frame that paints the new blocks.
-    expect(frames).toHaveLength(1);
-    expect(queries).toEqual([".preview-body"]);
-    expect(scrolls).toEqual([]);
-  });
+      // The measurement runs after the frame that paints the new blocks.
+      expect(frames).toHaveLength(1);
+      expect(queries).toEqual([".preview-body"]);
+      expect(scrolls).toEqual([]);
+    }),
+  );
 
-  it("places nothing when the cursor's block is not in the page", async () => {
-    await settle({
-      anchor: false,
-      cursor: {
-        blockId: "b2",
-        fraction: 0.5,
-        seq: 4,
-        appliedSeq: 4,
-        mode: "middle",
-        smooth: true,
-      },
-      diagrams: [],
-    });
+  it.effect("places nothing when the cursor's block is not in the page", () =>
+    Effect.gen(function* () {
+      yield* settle({
+        anchor: false,
+        cursor: {
+          blockId: "b2",
+          fraction: 0.5,
+          seq: 4,
+          appliedSeq: 4,
+          mode: "middle",
+          smooth: true,
+        },
+        diagrams: [],
+      });
 
-    expect(queries).toEqual(['[data-block-id="b2"]']);
-    expect(scrolls).toEqual([]);
-  });
+      expect(queries).toEqual(['[data-block-id="b2"]']);
+      expect(scrolls).toEqual([]);
+    }),
+  );
 });

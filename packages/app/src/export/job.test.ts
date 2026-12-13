@@ -1,5 +1,4 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { it } from "@effect/vitest";
 import {
   EDITOR_PROTOCOL_VERSION,
@@ -102,7 +101,7 @@ const reportInto = (reports: ExportProgressMessage[]) => (progress: ExportProgre
     reports.push(progress);
   });
 
-const layer = Layer.mergeAll(
+const ExportJobLayer = Layer.mergeAll(
   NodeFileSystem.layer,
   NodePath.layer,
   NodeHttpServer.layerTest.pipe(Layer.orDie),
@@ -115,7 +114,7 @@ const runJob = (
   request: ExportMessage,
   report: (progress: ExportProgressMessage) => Effect.Effect<void>,
   cancel: Effect.Effect<void>,
-) => runJobRaw(deps, request, report, cancel).pipe(Effect.provide(layer));
+) => runJobRaw(deps, request, report, cancel).pipe(Effect.provide(ExportJobLayer));
 
 describe("export job", () => {
   it.effect("reports one progress frame per stage transition when the build is slow", () =>
@@ -387,29 +386,23 @@ describe("export job", () => {
         { path: "/x/chrome", kind: "browser" as const },
         { path: "/x/shell", kind: "developer" as const },
       ];
-      const run = (stage: "load" | "print") =>
-        Effect.gen(function* () {
-          attempted.length = 0;
-          const h = yield* harness(clock, undefined, {
-            discover: () => Effect.succeed(Result.succeed(candidates)),
-            print: (input) => {
-              attempted.push(input.executable);
-              return attempted.length === 1
-                ? (Effect.fail(
-                    CaptureError.make({ stage, message: `the ${stage} stage failed` }),
-                  ) as Effect.Effect<Uint8Array, CaptureError>)
-                : Effect.succeed(new Uint8Array([37, 80, 68, 70]));
-            },
-          });
-          return yield* Effect.result(
-            runJob(
-              h.deps,
-              requestOf("/tmp/a/notes.pdf", "pdf"),
-              reportInto(h.reports),
-              Effect.never,
-            ),
-          );
+      const run = Effect.fnUntraced(function* (stage: "load" | "print") {
+        attempted.length = 0;
+        const h = yield* harness(clock, undefined, {
+          discover: () => Effect.succeed(Result.succeed(candidates)),
+          print: (input) => {
+            attempted.push(input.executable);
+            return attempted.length === 1
+              ? (Effect.fail(
+                  CaptureError.make({ stage, message: `the ${stage} stage failed` }),
+                ) as Effect.Effect<Uint8Array, CaptureError>)
+              : Effect.succeed(new Uint8Array([37, 80, 68, 70]));
+          },
         });
+        return yield* Effect.result(
+          runJob(h.deps, requestOf("/tmp/a/notes.pdf", "pdf"), reportInto(h.reports), Effect.never),
+        );
+      });
 
       const onLoad = yield* run("load");
       expect(attempted).toEqual(["/x/chrome"]);
@@ -435,12 +428,14 @@ describe("export job", () => {
               order.push("origin-close");
             }),
           }),
-        print: () =>
-          Effect.gen(function* () {
+        print: Effect.fnUntraced(
+          function* () {
             yield* Deferred.succeed(started, undefined);
             yield* Effect.sync(() => order.push("print-start"));
             return yield* Effect.never;
-          }).pipe(Effect.ensuring(Effect.sync(() => order.push("shutdown")))),
+          },
+          Effect.ensuring(Effect.sync(() => order.push("shutdown"))),
+        ),
       });
 
       const fiber = yield* Effect.forkChild(

@@ -1,13 +1,12 @@
-// @effect-diagnostics asyncFunction:off
-import { readFileSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, Record as Rec, String as Str, pipe } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import { register, render } from "pele/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
-const clientDir = fileURLToPath(new URL(".", import.meta.url));
+import { PlatformTestLayer } from "../test-platform.ts";
 
 /**
  * CSS Color 4 named colours, aliases included. `transparent`, `currentcolor`,
@@ -180,24 +179,42 @@ const COLOUR_LITERAL = new RegExp(
   "iu",
 );
 
-/** Recursive: `readdirSync` returned the `diagram` directory and dropped it. */
-const walk = (directory: string): string[] =>
-  Arr.flatMap(readdirSync(directory, { withFileTypes: true }), (entry) => {
+/** Recursive: a flat listing returns the `diagram` directory and nothing under it. */
+const walk = Effect.fnUntraced(function* (
+  directory: string,
+): Effect.fn.Return<readonly string[], never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const found: string[] = [];
+  for (const entry of yield* fileSystem.readDirectoryEntries(directory).pipe(Effect.orDie)) {
     const full = path.join(directory, entry.name);
-    return entry.isDirectory() ? walk(full) : [full];
-  });
+    if (entry.type === "Directory") {
+      found.push(...(yield* walk(full)));
+      continue;
+    }
+    found.push(full);
+  }
+  return found;
+});
 
-const componentFiles = (): string[] =>
-  Arr.map(
+const componentFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly string[],
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
+  const path = yield* Path.Path;
+  const files = yield* walk(import.meta.dirname);
+  return Arr.map(
     Arr.filter(
-      walk(clientDir),
+      files,
       (file) =>
         (Str.endsWith(file, ".ts") || Str.endsWith(file, ".tsx")) &&
         !Str.endsWith(file, ".test.ts") &&
         !Str.endsWith(file, ".test.tsx"),
     ),
-    (file) => path.relative(clientDir, file),
+    (file) => path.relative(import.meta.dirname, file),
   );
+});
 
 const ROLE_NAMES = [
   "--color-bg",
@@ -212,7 +229,15 @@ const ROLE_NAMES = [
   "--radius",
 ] as const;
 
-const stylesheet = (): string => readFileSync(path.join(clientDir, "styles.css"), "utf8");
+/** The app stylesheet, as every rule below reads it. */
+const stylesheetOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  string,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.readFileString(`${import.meta.dirname}/styles.css`).pipe(Effect.orDie);
+});
 
 /** The index `search` holds in `text`, with the `-1` miss the scan compares. */
 const indexIn = (text: string, search: string, from?: number): number =>
@@ -284,11 +309,13 @@ const FAMILY_SOURCES: Readonly<Record<string, string>> = {
 
 /** Renders each family once, so both alias tests read one renderer pass. */
 const renderedSvgs = new Map<string, string>();
-const svgOf = async (family: string): Promise<string> => {
+const svgOf = Effect.fnUntraced(function* (family: string): Effect.fn.Return<string> {
   const known = renderedSvgs.get(family);
   if (known !== undefined) return known;
 
-  const module = (await import(`pele/diagrams/${family}`)) as { readonly default: never };
+  const module = (yield* Effect.promise(() => import(`pele/diagrams/${family}`))) as {
+    readonly default: never;
+  };
   register(module.default);
   const svg = render(FAMILY_SOURCES[family] ?? "", {
     idPrefix: `styles-${family}`,
@@ -296,7 +323,7 @@ const svgOf = async (family: string): Promise<string> => {
   }).svg;
   renderedSvgs.set(family, svg);
   return svg;
-};
+});
 
 const expectedAlias = (value: string, name: string): void => {
   expect(value, name).toMatch(/^var\(--color-[a-z-]+\)$|^color-mix\(in oklab, /u);
@@ -316,273 +343,330 @@ const declaredValue = (block: string, name: string): string | undefined => {
 };
 
 describe("theme styles", () => {
-  it("aliases every page role onto a daisyUI token, without a value", () => {
-    const block = rootBlock(stylesheet());
+  it.effect("aliases every page role onto a daisyUI token, without a value", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const block = rootBlock(css);
 
-    for (const name of ROLE_NAMES) {
-      const value = declaredValue(block, name);
-      expect(value, `${name} is declared`).toBeDefined();
-      expect(value, `${name} aliases a token`).toMatch(
-        /^(?:var\(--(?:color|radius)-|color-mix\()/u,
-      );
-    }
-
-    expect(declaredValue(block, "--color-bg")).toBe("var(--color-base-100)");
-    expect(declaredValue(block, "--color-fg")).toBe("var(--color-base-content)");
-    expect(declaredValue(block, "--color-banner-bg")).toBe("var(--color-warning)");
-    expect(declaredValue(block, "--color-banner-fg")).toBe("var(--color-warning-content)");
-  });
-
-  it("declares no colour value and no second palette block", () => {
-    const css = stylesheet();
-
-    expect(Option.getOrUndefined(Str.match(css, /:root/g))).toHaveLength(1);
-    expect(css).not.toContain("[data-theme=");
-    expect(css).not.toContain("color-scheme:");
-    expect(css).not.toMatch(COLOUR_LITERAL);
-    expect(css).not.toMatch(/\boklch?\(/iu);
-  });
-
-  it("consumes role variables and no colour literal for fences", () => {
-    const css = stylesheet();
-    const shikiStart = indexIn(css, ".shiki");
-    const shiki = Str.slice(css, shikiStart, indexIn(css, "}", shikiStart) + 1);
-    const pre = Str.slice(
-      css,
-      indexIn(css, ".preview-body pre"),
-      indexIn(css, ".preview-body img"),
-    );
-
-    expect(shiki).toContain("background: var(--mdv-background)");
-    expect(shiki).toContain("color: var(--mdv-foreground)");
-    expect(shiki).not.toMatch(COLOUR_LITERAL);
-    expect(pre).not.toContain("--color-code-bg");
-  });
-
-  it("scopes the token rule to the role variables", () => {
-    const css = stylesheet();
-
-    expect(css).not.toContain("--shiki-light");
-    expect(css).not.toContain("--shiki-dark");
-    expect(css).toContain("color: var(--mdv-foreground)");
-  });
-
-  it("numbers lines through a counter scoped to the attribute", () => {
-    const css = stylesheet();
-
-    expect(css).toContain("counter-reset: mdv-line;");
-    expect(css).toContain('[data-line-numbers="on"] .shiki .line::before');
-    expect(css).toContain("counter-increment: mdv-line;");
-    expect(css).toContain("content: counter(mdv-line);");
-  });
-
-  it("paints the gutter from the sheet's role variable", () => {
-    const css = stylesheet();
-    const gutterStart = indexIn(css, '[data-line-numbers="on"] .shiki .line::before');
-    const gutter = Str.slice(css, gutterStart, indexIn(css, "}", gutterStart));
-
-    expect(gutter).toContain("color: var(--mdv-token-comment)");
-    expect(gutter).not.toContain("--color-muted");
-    expect(gutter).not.toMatch(COLOUR_LITERAL);
-  });
-
-  it("guards the phantom line", () => {
-    const css = stylesheet();
-
-    expect(css).toContain(".shiki .line:last-child:empty::before");
-    expect(css).toContain("genuinely blank final source line");
-  });
-
-  it("contains no colour literal outside the theme file", () => {
-    const offenders = Arr.filter(componentFiles(), (file) =>
-      COLOUR_LITERAL.test(readFileSync(path.join(clientDir, file), "utf8")),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("keeps the affordances reachable and reveals them without reflow", () => {
-    const css = stylesheet();
-
-    expect(css).toContain("opacity: 0");
-    expect(css).toContain("pointer-events: none");
-    expect(css).not.toContain("visibility: hidden");
-    for (const selector of ["[data-block-id]:hover", "[data-block-id]:focus-within"]) {
-      expect(css, selector).toContain(selector);
-    }
-    // A link carries no control, so no reveal rule should name one.
-    expect(css).not.toContain("[data-mdv-link]");
-    expect(css).toContain("position: absolute");
-    expect(css).toContain("@media (prefers-reduced-motion: no-preference)");
-    expect(css).toContain("@media (hover: none)");
-    expect(css).toContain("position: static");
-  });
-
-  it("binds every name the installed renderer reads in every covered family", async () => {
-    const block = rootBlock(stylesheet());
-    const declared = peleNames(block);
-
-    for (const family of Rec.keys(FAMILY_SOURCES)) {
-      const extracted = peleNames(await svgOf(family));
-
-      expect(extracted.length, family).toBeGreaterThan(0);
-      expect(
-        Arr.filter(extracted, (name) => !declared.includes(name)),
-        family,
-      ).toEqual([]);
-
-      for (const name of extracted) {
+      for (const name of ROLE_NAMES) {
         const value = declaredValue(block, name);
-        expect(value, `${family} paints ${name}`).toBeDefined();
-        if (WEIGHT_ALIASES.has(name))
-          expect(value ?? "", `${family} weights ${name}`).toMatch(/^\d+$/u);
-        if (!NON_COLOUR_ALIASES.has(name)) expectedAlias(value ?? "", name);
+        expect(value, `${name} is declared`).toBeDefined();
+        expect(value, `${name} aliases a token`).toMatch(
+          /^(?:var\(--(?:color|radius)-|color-mix\()/u,
+        );
       }
-    }
 
-    for (let index = 1; index <= 8; index += 1) {
-      expect(declared, `series-${index}`).toContain(`--pele-series-${index}`);
-    }
-  });
+      expect(declaredValue(block, "--color-bg")).toBe("var(--color-base-100)");
+      expect(declaredValue(block, "--color-fg")).toBe("var(--color-base-content)");
+      expect(declaredValue(block, "--color-banner-bg")).toBe("var(--color-warning)");
+      expect(declaredValue(block, "--color-banner-fg")).toBe("var(--color-warning-content)");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("binds no alias the renderer never reads", async () => {
-    const require = createRequire(import.meta.url);
-    const dist = path.join(path.dirname(require.resolve("pele/package.json")), "dist");
-    const readNames = new Set(
-      peleNames(
-        Arr.join(
-          Arr.map(
-            Arr.filter(walk(dist), (file) => Str.endsWith(file, ".js")),
-            (file) => readFileSync(file, "utf8"),
-          ),
-          "\n",
-        ),
-      ),
-    );
-    for (const family of Rec.keys(FAMILY_SOURCES)) {
-      for (const name of peleNames(await svgOf(family))) readNames.add(name);
-    }
+  it.effect("declares no colour value and no second palette block", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
 
-    // The dist text names error-path variables; the renders name dynamic ones.
-    // An eight-slice pie reads every series name the sheet binds.
-    const unread = Arr.filter(peleNames(rootBlock(stylesheet())), (name) => !readNames.has(name));
+      expect(Option.getOrUndefined(Str.match(css, /:root/g))).toHaveLength(1);
+      expect(css).not.toContain("[data-theme=");
+      expect(css).not.toContain("color-scheme:");
+      expect(css).not.toMatch(COLOUR_LITERAL);
+      expect(css).not.toMatch(/\boklch?\(/iu);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(unread).toEqual([]);
-  });
+  it.effect("consumes role variables and no colour literal for fences", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const shikiStart = indexIn(css, ".shiki");
+      const shiki = Str.slice(css, shikiStart, indexIn(css, "}", shikiStart) + 1);
+      const pre = Str.slice(
+        css,
+        indexIn(css, ".preview-body pre"),
+        indexIn(css, ".preview-body img"),
+      );
 
-  it("names the zoom variables as excluded when the alias block is read", () => {
-    const block = rootBlock(stylesheet());
-    const zoom = [
-      "--pele-zoom-top",
-      "--pele-zoom-right",
-      "--pele-zoom-bottom",
-      "--pele-zoom-left",
-      "--pele-zoom-cursor",
-    ];
+      expect(shiki).toContain("background: var(--mdv-background)");
+      expect(shiki).toContain("color: var(--mdv-foreground)");
+      expect(shiki).not.toMatch(COLOUR_LITERAL);
+      expect(pre).not.toContain("--color-code-bg");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    for (const name of zoom) {
-      expect(block, `${name} is excluded: no zoom affordance ships`).not.toContain(name);
-    }
-  });
+  it.effect("scopes the token rule to the role variables", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
 
-  it("tints the eight series from one accent when no series palette exists", () => {
-    const block = rootBlock(stylesheet());
-    const series = Array.from({ length: 8 }, (_, index) =>
-      declaredValue(block, `--pele-series-${index + 1}`),
-    );
+      expect(css).not.toContain("--shiki-light");
+      expect(css).not.toContain("--shiki-dark");
+      expect(css).toContain("color: var(--mdv-foreground)");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(new Set(series).size).toBe(8);
-    for (const value of series) {
-      expect(value).toMatch(/^color-mix\(in oklab, var\(--color-accent\).*var\(--color-bg\)\)$/u);
-    }
-  });
+  it.effect("numbers lines through a counter scoped to the attribute", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
 
-  it("keeps one root block and no colour literal when the alias layer lands", () => {
-    const css = stylesheet();
+      expect(css).toContain("counter-reset: mdv-line;");
+      expect(css).toContain('[data-line-numbers="on"] .shiki .line::before');
+      expect(css).toContain("counter-increment: mdv-line;");
+      expect(css).toContain("content: counter(mdv-line);");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(Option.getOrUndefined(Str.match(css, /:root/gu))).toHaveLength(1);
-    expect(css).not.toMatch(COLOUR_LITERAL);
-  });
+  it.effect("paints the gutter from the sheet's role variable", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const gutterStart = indexIn(css, '[data-line-numbers="on"] .shiki .line::before');
+      const gutter = Str.slice(css, gutterStart, indexIn(css, "}", gutterStart));
 
-  it("reaches every client source when the target list is read", () => {
-    const files = componentFiles();
+      expect(gutter).toContain("color: var(--mdv-token-comment)");
+      expect(gutter).not.toContain("--color-muted");
+      expect(gutter).not.toMatch(COLOUR_LITERAL);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    for (const file of [
-      "diagram/sanitize.ts",
-      "diagram/engine.ts",
-      "diagram/loader.ts",
-      "diagram/state.ts",
-      "view/blocks.ts",
-      "main.ts",
-    ]) {
-      expect(files, file).toContain(file);
-    }
-  });
+  it.effect("guards the phantom line", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
 
-  it("adds no palette of its own when the theme catalogue is read", () => {
-    const css = stylesheet();
+      expect(css).toContain(".shiki .line:last-child:empty::before");
+      expect(css).toContain("genuinely blank final source line");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(css).not.toContain("[data-theme=");
-    expect(css).not.toContain("color-scheme:");
-    for (const name of peleNames(rootBlock(css))) {
-      expect(Str.startsWith(name, "--pele-")).toBe(true);
-    }
-  });
+  it.effect("contains no colour literal outside the theme file", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const files = yield* componentFiles();
+      const offenders: string[] = [];
+      for (const file of files) {
+        const text = yield* fileSystem
+          .readFileString(`${import.meta.dirname}/${file}`)
+          .pipe(Effect.orDie);
+        if (COLOUR_LITERAL.test(text)) offenders.push(file);
+      }
 
-  it("hands shapes to the system palette when forced colours are active", () => {
-    const css = stylesheet();
-    const blocks = mediaBlocks(css, "forced-colors: active");
-    const [block = ""] = blocks;
+      expect(offenders).toEqual([]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(blocks).toHaveLength(1);
-    expect(block).toContain(":is(rect, circle, ellipse, polygon)");
-    expect(block).toContain("fill: Canvas");
-    expect(block).toContain("stroke: CanvasText");
-    expect(block).toContain(":is(path, line, polyline)");
-    expect(block).toContain("fill: none");
-    expect(block).toContain(":is(text, tspan)");
-    expect(block).not.toContain("var(--pele-");
-    expect(block).not.toMatch(COLOUR_LITERAL);
-  });
+  it.effect("keeps the affordances reachable and reveals them without reflow", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
 
-  it("keeps drawing geometry when forced colours are active", () => {
-    const [block = ""] = mediaBlocks(stylesheet(), "forced-colors: active");
+      expect(css).toContain("opacity: 0");
+      expect(css).toContain("pointer-events: none");
+      expect(css).not.toContain("visibility: hidden");
+      for (const selector of ["[data-block-id]:hover", "[data-block-id]:focus-within"]) {
+        expect(css, selector).toContain(selector);
+      }
+      // A link carries no control, so no reveal rule should name one.
+      expect(css).not.toContain("[data-mdv-link]");
+      expect(css).toContain("position: absolute");
+      expect(css).toContain("@media (prefers-reduced-motion: no-preference)");
+      expect(css).toContain("@media (hover: none)");
+      expect(css).toContain("position: static");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(block).not.toContain("display: none");
-    expect(block).not.toContain("visibility: hidden");
-    expect(block).not.toContain("opacity: 0");
-  });
+  it.effect("binds every name the installed renderer reads in every covered family", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const block = rootBlock(css);
+      const declared = peleNames(block);
 
-  it("gates the skeleton's only transition on the motion preference", () => {
-    const css = stylesheet();
-    const motion = Arr.filter(mediaBlocks(css, "prefers-reduced-motion: no-preference"), (block) =>
-      Str.includes(block, '[data-mdv-diagram-state="pending"]'),
-    );
+      for (const family of Rec.keys(FAMILY_SOURCES)) {
+        const svg = yield* svgOf(family);
+        const extracted = peleNames(svg);
 
-    expect(motion).toHaveLength(1);
-    expect(motion[0]).toContain("transition:");
+        expect(extracted.length, family).toBeGreaterThan(0);
+        expect(
+          Arr.filter(extracted, (name) => !declared.includes(name)),
+          family,
+        ).toEqual([]);
 
-    const outside = pipe(
-      css,
-      Str.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/gu, ""),
-      Str.split("}"),
-      Arr.filter((rule) => Str.includes(rule, '[data-mdv-diagram-state="pending"]')),
-    );
-    for (const rule of outside) {
-      expect(rule).not.toContain("transition");
-    }
-  });
+        for (const name of extracted) {
+          const value = declaredValue(block, name);
+          expect(value, `${family} paints ${name}`).toBeDefined();
+          if (WEIGHT_ALIASES.has(name))
+            expect(value ?? "", `${family} weights ${name}`).toMatch(/^\d+$/u);
+          if (!NON_COLOUR_ALIASES.has(name)) expectedAlias(value ?? "", name);
+        }
+      }
 
-  it("declares no keyframes when the pending state is styled", () => {
-    const css = stylesheet();
-    const diagramRules = pipe(
-      css,
-      Str.split("}"),
-      Arr.filter((rule) => Str.includes(rule, "data-mdv-diagram")),
-      Arr.join("}"),
-    );
+      for (let index = 1; index <= 8; index += 1) {
+        expect(declared, `series-${index}`).toContain(`--pele-series-${index}`);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(diagramRules).not.toContain("@keyframes");
-    expect(diagramRules).not.toContain("animation:");
-  });
+  it.effect("binds no alias the renderer never reads", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      // The installed renderer's own directory, resolved the way the bundler does.
+      const manifest = yield* path
+        .fromFileUrl(new URL(import.meta.resolve("pele/package.json")))
+        .pipe(Effect.orDie);
+      const dist = path.join(path.dirname(manifest), "dist");
+      const distListing = yield* walk(dist);
+      const distFiles = Arr.filter(distListing, (file) => Str.endsWith(file, ".js"));
+      const texts = yield* Effect.forEach(
+        distFiles,
+        (file) => fileSystem.readFileString(file).pipe(Effect.orDie),
+        { concurrency: 1 },
+      );
+      const readNames = new Set(peleNames(Arr.join(texts, "\n")));
+      for (const family of Rec.keys(FAMILY_SOURCES)) {
+        const svg = yield* svgOf(family);
+        for (const name of peleNames(svg)) readNames.add(name);
+      }
+
+      // The dist text names error-path variables; the renders name dynamic ones.
+      // An eight-slice pie reads every series name the sheet binds.
+      const css = yield* stylesheetOf();
+      const unread = Arr.filter(peleNames(rootBlock(css)), (name) => !readNames.has(name));
+
+      expect(unread).toEqual([]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("names the zoom variables as excluded when the alias block is read", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const block = rootBlock(css);
+      const zoom = [
+        "--pele-zoom-top",
+        "--pele-zoom-right",
+        "--pele-zoom-bottom",
+        "--pele-zoom-left",
+        "--pele-zoom-cursor",
+      ];
+
+      for (const name of zoom) {
+        expect(block, `${name} is excluded: no zoom affordance ships`).not.toContain(name);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("tints the eight series from one accent when no series palette exists", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const block = rootBlock(css);
+      const series = Array.from({ length: 8 }, (_, index) =>
+        declaredValue(block, `--pele-series-${index + 1}`),
+      );
+
+      expect(new Set(series).size).toBe(8);
+      for (const value of series) {
+        expect(value).toMatch(/^color-mix\(in oklab, var\(--color-accent\).*var\(--color-bg\)\)$/u);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("keeps one root block and no colour literal when the alias layer lands", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+
+      expect(Option.getOrUndefined(Str.match(css, /:root/gu))).toHaveLength(1);
+      expect(css).not.toMatch(COLOUR_LITERAL);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("reaches every client source when the target list is read", () =>
+    Effect.gen(function* () {
+      const files = yield* componentFiles();
+
+      for (const file of [
+        "diagram/sanitize.ts",
+        "diagram/engine.ts",
+        "diagram/loader.ts",
+        "diagram/state.ts",
+        "view/blocks.ts",
+        "main.ts",
+      ]) {
+        expect(files, file).toContain(file);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("adds no palette of its own when the theme catalogue is read", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+
+      expect(css).not.toContain("[data-theme=");
+      expect(css).not.toContain("color-scheme:");
+      for (const name of peleNames(rootBlock(css))) {
+        expect(Str.startsWith(name, "--pele-")).toBe(true);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("hands shapes to the system palette when forced colours are active", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const blocks = mediaBlocks(css, "forced-colors: active");
+      const [block = ""] = blocks;
+
+      expect(blocks).toHaveLength(1);
+      expect(block).toContain(":is(rect, circle, ellipse, polygon)");
+      expect(block).toContain("fill: Canvas");
+      expect(block).toContain("stroke: CanvasText");
+      expect(block).toContain(":is(path, line, polyline)");
+      expect(block).toContain("fill: none");
+      expect(block).toContain(":is(text, tspan)");
+      expect(block).not.toContain("var(--pele-");
+      expect(block).not.toMatch(COLOUR_LITERAL);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("keeps drawing geometry when forced colours are active", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const [block = ""] = mediaBlocks(css, "forced-colors: active");
+
+      expect(block).not.toContain("display: none");
+      expect(block).not.toContain("visibility: hidden");
+      expect(block).not.toContain("opacity: 0");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("gates the skeleton's only transition on the motion preference", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const motion = Arr.filter(
+        mediaBlocks(css, "prefers-reduced-motion: no-preference"),
+        (block) => Str.includes(block, '[data-mdv-diagram-state="pending"]'),
+      );
+
+      expect(motion).toHaveLength(1);
+      expect(motion[0]).toContain("transition:");
+
+      const outside = pipe(
+        css,
+        Str.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/gu, ""),
+        Str.split("}"),
+        Arr.filter((rule) => Str.includes(rule, '[data-mdv-diagram-state="pending"]')),
+      );
+      for (const rule of outside) {
+        expect(rule).not.toContain("transition");
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("declares no keyframes when the pending state is styled", () =>
+    Effect.gen(function* () {
+      const css = yield* stylesheetOf();
+      const diagramRules = pipe(
+        css,
+        Str.split("}"),
+        Arr.filter((rule) => Str.includes(rule, "data-mdv-diagram")),
+        Arr.join("}"),
+      );
+
+      expect(diagramRules).not.toContain("@keyframes");
+      expect(diagramRules).not.toContain("animation:");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

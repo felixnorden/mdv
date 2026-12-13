@@ -1,41 +1,45 @@
-// @effect-diagnostics asyncFunction:off
-// @effect-diagnostics unstableApiUsage:off
-import { mkdtempSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { describe, expect, it } from "vitest";
-import path from "node:path";
-import { Effect } from "effect";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
+import { DateTime, Effect, Option, Path } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
-import { testPlatform } from "./test-platform.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 import { clientBuildStale, isCompiled, newestMtime, resolveClientDir } from "./client-assets.ts";
 
 const existsOnly = (candidate: string) => (file: string) => Effect.succeed(file === candidate);
 
+/** The modification time a stat reports, in milliseconds, or 0 when it has none. */
+const mtimeMsOf = (info: FileSystem.File.Info): number =>
+  Option.match(info.mtime, { onNone: () => 0, onSome: (date) => date.getTime() });
+
 describe("client assets", () => {
-  it("prefers the client directory beside a compiled binary", async () => {
-    const root = "/opt/mdv/bin";
-    const dir = await Effect.runPromise(
-      resolveClientDir({
+  it.effect("prefers the client directory beside a compiled binary", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const root = "/opt/mdv/bin";
+      const dir = yield* resolveClientDir({
         exists: existsOnly(path.join(root, "client", "index.html")),
         execPath: path.join(root, "mdv-darwin-arm64"),
         importMetaUrl: "file:///$bunfs/root/mdv-darwin-arm64",
-      }).pipe(Effect.provide(testPlatform)),
-    );
+      });
 
-    expect(dir).toBe(path.join(root, "client"));
-  });
+      expect(dir).toBe(path.join(root, "client"));
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("falls back to the checkout build when no client sits beside the executable", async () => {
-    const dir = await Effect.runPromise(
-      resolveClientDir({
+  it.effect("falls back to the checkout build when no client sits beside the executable", () =>
+    Effect.gen(function* () {
+      const dir = yield* resolveClientDir({
         exists: () => Effect.succeed(false),
         execPath: "/Users/me/.bun/bin/bun",
         importMetaUrl: "file:///repo/packages/app/src/main.ts",
-      }).pipe(Effect.provide(testPlatform)),
-    );
+      });
 
-    expect(dir).toBe("/repo/packages/app/dist/client");
-  });
+      expect(dir).toBe("/repo/packages/app/dist/client");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("detects the compiled virtual filesystem", () => {
     expect(isCompiled("file:///$bunfs/root/mdv-darwin-arm64")).toBe(true);
@@ -44,31 +48,42 @@ describe("client assets", () => {
 });
 
 describe("client build staleness", () => {
-  it("reads the newest mtime under a tree and skips build output", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "mdv-client-assets-"));
-    try {
-      writeFileSync(path.join(root, "old.ts"), "");
-      mkdirSync(path.join(root, "nested"));
-      writeFileSync(path.join(root, "nested", "new.ts"), "");
-      mkdirSync(path.join(root, "dist"));
-      const future = path.join(root, "dist", "built.ts");
-      writeFileSync(future, "");
-      utimesSync(future, new Date(), new Date(Date.now() + 60_000));
-
-      const newest = await Effect.runPromise(newestMtime(root).pipe(Effect.provide(testPlatform)));
-      const missing = await Effect.runPromise(
-        newestMtime(path.join(root, "missing")).pipe(Effect.provide(testPlatform)),
+  it.effect("reads the newest mtime under a tree and skips build output", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* Effect.acquireRelease(
+        fileSystem.makeTempDirectory({ prefix: "mdv-client-assets-" }).pipe(Effect.orDie),
+        (dir) => fileSystem.remove(dir, { recursive: true }).pipe(Effect.ignore),
       );
 
-      const nestedMtime = Math.floor(statSync(path.join(root, "nested", "new.ts")).mtimeMs);
+      yield* fileSystem.writeFileString(path.join(root, "old.ts"), "").pipe(Effect.orDie);
+      yield* fileSystem.makeDirectory(path.join(root, "nested")).pipe(Effect.orDie);
+      yield* fileSystem.writeFileString(path.join(root, "nested", "new.ts"), "").pipe(Effect.orDie);
+      yield* fileSystem.makeDirectory(path.join(root, "dist")).pipe(Effect.orDie);
+      const future = path.join(root, "dist", "built.ts");
+      yield* fileSystem.writeFileString(future, "").pipe(Effect.orDie);
+      const now = DateTime.nowUnsafe();
+      yield* fileSystem
+        .utimes(
+          future,
+          DateTime.toDate(now),
+          now.pipe(DateTime.add({ seconds: 60 }), DateTime.toDate),
+        )
+        .pipe(Effect.orDie);
+
+      const newest = yield* newestMtime(root);
+      const missing = yield* newestMtime(path.join(root, "missing"));
+
+      const nested = yield* fileSystem.stat(path.join(root, "nested", "new.ts")).pipe(Effect.orDie);
+      const nestedMtime = Math.floor(mtimeMsOf(nested));
+      const built = yield* fileSystem.stat(future).pipe(Effect.orDie);
 
       expect(newest).toBeGreaterThanOrEqual(nestedMtime);
-      expect(newest).toBeLessThan(statSync(future).mtimeMs);
+      expect(newest).toBeLessThan(mtimeMsOf(built));
       expect(missing).toBe(0);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("rebuilds a missing index and a source newer than the index", () => {
     expect(clientBuildStale({ indexMtime: null, newestSourceMtime: 10 })).toBe(true);

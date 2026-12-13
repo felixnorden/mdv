@@ -49,6 +49,10 @@
     "./log-directory": {
       "types": "./src/log-directory.ts",
       "default": "./src/log-directory.ts"
+    },
+    "./json-text": {
+      "types": "./src/json-text.ts",
+      "default": "./src/json-text.ts"
     }
   },
   "scripts": {

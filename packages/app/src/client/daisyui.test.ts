@@ -1,16 +1,13 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Array as Arr, Option, Order, pipe, Record as Rec, String as Str } from "effect";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, Order, pipe, Record as Rec, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import { pageProvenanceOf } from "@mdv/core/theme";
 
+import { PlatformTestLayer } from "../test-platform.ts";
 import { PAGE_THEMES } from "./page-theme.ts";
-
-const clientDir = fileURLToPath(new URL(".", import.meta.url));
-const entryCss = readFileSync(path.join(clientDir, "daisyui.css"), "utf8");
-const entrySource = readFileSync(path.join(clientDir, "main.ts"), "utf8");
 
 const PLUGIN_BLOCK = /@plugin\s+"daisyui"\s*\{([\s\S]*?)\}/u;
 const THEME_BLOCK = /@plugin\s+"daisyui\/theme"\s*\{([\s\S]*?)\}/gu;
@@ -33,6 +30,14 @@ const BUNDLED_PRESETS = Arr.map(
   Arr.filter(PAGE_THEMES, (theme) => pageProvenanceOf(theme.name) === "preset"),
   (theme) => theme.name,
 );
+
+/** One source beside this test, as the entry ships it. */
+const clientSourceOf = Effect.fnUntraced(function* (
+  name: string,
+): Effect.fn.Return<string, never, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.readFileString(`${import.meta.dirname}/${name}`).pipe(Effect.orDie);
+});
 
 /** The published surface of each flavor, written beside its published hex. */
 const PUBLISHED_SURFACES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -129,15 +134,15 @@ const declarationsOf = (block: string): Record<string, string> =>
     Arr.map([...Str.matchAll(block, DECLARATION)], (match) => [match[1] ?? "", match[2] ?? ""]),
   );
 
-const themes = (): readonly Theme[] =>
-  Arr.map([...Str.matchAll(entryCss, THEME_BLOCK)], (match) => {
+const themes = (css: string): readonly Theme[] =>
+  Arr.map([...Str.matchAll(css, THEME_BLOCK)], (match) => {
     const block = match[1] ?? "";
     return { options: optionsOf(block), declarations: declarationsOf(block) };
   });
 
-const themeNamed = (name: string): Theme => {
+const themeNamed = (css: string, name: string): Theme => {
   const found = Option.getOrUndefined(
-    Arr.findFirst(themes(), (theme) => theme.options["name"] === name),
+    Arr.findFirst(themes(css), (theme) => theme.options["name"] === name),
   );
   if (found === undefined) throw new Error(`no theme block named ${name}`);
   return found;
@@ -149,105 +154,131 @@ const coloursOutside = (css: string): string =>
 const COLOUR_VALUE = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch?\(|\boklab\(/iu;
 
 describe("daisyui.css", () => {
-  it("loads the framework before configuring the plugin", () => {
-    const framework = Option.getOrElse(Str.indexOf(entryCss, '@import "tailwindcss"'), () => -1);
-    const plugin = Option.getOrElse(Str.indexOf(entryCss, '@plugin "daisyui"'), () => -1);
+  it.effect("loads the framework before configuring the plugin", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* clientSourceOf("daisyui.css");
+      const framework = Option.getOrElse(Str.indexOf(entryCss, '@import "tailwindcss"'), () => -1);
+      const plugin = Option.getOrElse(Str.indexOf(entryCss, '@plugin "daisyui"'), () => -1);
 
-    expect(framework).toBeGreaterThanOrEqual(0);
-    expect(plugin).toBeGreaterThan(framework);
-  });
+      expect(framework).toBeGreaterThanOrEqual(0);
+      expect(plugin).toBeGreaterThan(framework);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("offers the four bundled presets and leaves every declared block to its own", () => {
-    const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
-    const list = optionsOf(block)["themes"] ?? "";
-    const names = pipe(
-      Str.split(list, ","),
-      Arr.map((part) => Str.trim(part)),
-      Arr.filter((part) => part.length > 0),
-    );
-
-    expect(names).toEqual([...BUNDLED_PRESETS]);
-    for (const declared of DECLARED_THEMES) expect(names).not.toContain(declared);
-  });
-
-  it("declares six page blocks with every token and a declared scheme", () => {
-    const declared = Arr.map(themes(), (theme) => theme.options["name"]);
-
-    expect(Arr.sort(declared, Order.String)).toEqual(Arr.sort(DECLARED_THEMES, Order.String));
-    expect(declared.length).toBe(6);
-
-    for (const name of DECLARED_THEMES) {
-      const theme = themeNamed(name);
-      for (const token of [...COLOUR_TOKENS, ...SHAPE_TOKENS]) {
-        expect(theme.declarations[token], `${name} ${token}`).toBeDefined();
-      }
-      expect(["light", "dark"], `${name} color-scheme`).toContain(theme.options["color-scheme"]);
-      const light = name === "mdv-light" || name === "catppuccin-latte";
-      expect(theme.options["color-scheme"], `${name} color-scheme`).toBe(light ? "light" : "dark");
-    }
-
-    expect(themeNamed("mdv-light").options["default"]).toBe("true");
-    expect(themeNamed("mdv-dark").options["prefersdark"]).toBe("true");
-    for (const name of CATPPUCCIN_THEMES) {
-      expect(themeNamed(name).options["default"]).toBeUndefined();
-      expect(themeNamed(name).options["prefersdark"]).toBeUndefined();
-    }
-  });
-
-  it("keeps each Catppuccin block's published surface tokens", () => {
-    for (const [name, surfaces] of Rec.toEntries(PUBLISHED_SURFACES)) {
-      const theme = themeNamed(name);
-
-      for (const [token, value] of Rec.toEntries(surfaces)) {
-        expect(theme.declarations[token], `${name} ${token}`).toBe(value);
-      }
-    }
-  });
-
-  it("keeps every colour inside a theme block and in oklch", () => {
-    const outside = coloursOutside(entryCss);
-
-    expect(outside).not.toMatch(COLOUR_VALUE);
-    // Outside the theme blocks only the framework import and the plugin remain.
-    expect(pipe(outside, Str.replace(PLUGIN_BLOCK, ""), Str.trim)).toBe('@import "tailwindcss";');
-
-    for (const theme of themes()) {
-      for (const token of COLOUR_TOKENS) {
-        expect(theme.declarations[token], `${theme.options["name"]} ${token}`).toMatch(/^oklch\(/u);
-      }
-    }
-  });
-
-  it("excludes the pinned modules", () => {
-    const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
-    const excluded = Arr.sort(
-      pipe(
-        Str.split(optionsOf(block)["exclude"] ?? "", ","),
+  it.effect("offers the four bundled presets and leaves every declared block to its own", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* clientSourceOf("daisyui.css");
+      const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
+      const list = optionsOf(block)["themes"] ?? "";
+      const names = pipe(
+        Str.split(list, ","),
         Arr.map((part) => Str.trim(part)),
-      ),
-      Order.String,
-    );
+        Arr.filter((part) => part.length > 0),
+      );
 
-    expect(excluded).toEqual(
-      Arr.sort(
-        ["checkbox", "radio", "rootscrollgutter", "rootscrolllock", "scrollbar"],
+      expect(names).toEqual([...BUNDLED_PRESETS]);
+      for (const declared of DECLARED_THEMES) expect(names).not.toContain(declared);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("declares six page blocks with every token and a declared scheme", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* clientSourceOf("daisyui.css");
+      const declared = Arr.map(themes(entryCss), (theme) => theme.options["name"]);
+
+      expect(Arr.sort(declared, Order.String)).toEqual(Arr.sort(DECLARED_THEMES, Order.String));
+      expect(declared.length).toBe(6);
+
+      for (const name of DECLARED_THEMES) {
+        const theme = themeNamed(entryCss, name);
+        for (const token of [...COLOUR_TOKENS, ...SHAPE_TOKENS]) {
+          expect(theme.declarations[token], `${name} ${token}`).toBeDefined();
+        }
+        expect(["light", "dark"], `${name} color-scheme`).toContain(theme.options["color-scheme"]);
+        const light = name === "mdv-light" || name === "catppuccin-latte";
+        expect(theme.options["color-scheme"], `${name} color-scheme`).toBe(
+          light ? "light" : "dark",
+        );
+      }
+
+      expect(themeNamed(entryCss, "mdv-light").options["default"]).toBe("true");
+      expect(themeNamed(entryCss, "mdv-dark").options["prefersdark"]).toBe("true");
+      for (const name of CATPPUCCIN_THEMES) {
+        expect(themeNamed(entryCss, name).options["default"]).toBeUndefined();
+        expect(themeNamed(entryCss, name).options["prefersdark"]).toBeUndefined();
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("keeps each Catppuccin block's published surface tokens", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* clientSourceOf("daisyui.css");
+
+      for (const [name, surfaces] of Rec.toEntries(PUBLISHED_SURFACES)) {
+        const theme = themeNamed(entryCss, name);
+
+        for (const [token, value] of Rec.toEntries(surfaces)) {
+          expect(theme.declarations[token], `${name} ${token}`).toBe(value);
+        }
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("keeps every colour inside a theme block and in oklch", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* clientSourceOf("daisyui.css");
+      const outside = coloursOutside(entryCss);
+
+      expect(outside).not.toMatch(COLOUR_VALUE);
+      // Outside the theme blocks only the framework import and the plugin remain.
+      expect(pipe(outside, Str.replace(PLUGIN_BLOCK, ""), Str.trim)).toBe('@import "tailwindcss";');
+
+      for (const theme of themes(entryCss)) {
+        for (const token of COLOUR_TOKENS) {
+          expect(theme.declarations[token], `${theme.options["name"]} ${token}`).toMatch(
+            /^oklch\(/u,
+          );
+        }
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
+
+  it.effect("excludes the pinned modules", () =>
+    Effect.gen(function* () {
+      const entryCss = yield* clientSourceOf("daisyui.css");
+      const block = PLUGIN_BLOCK.exec(entryCss)?.[1] ?? "";
+      const excluded = Arr.sort(
+        pipe(
+          Str.split(optionsOf(block)["exclude"] ?? "", ","),
+          Arr.map((part) => Str.trim(part)),
+        ),
         Order.String,
-      ),
-    );
-  });
+      );
+
+      expect(excluded).toEqual(
+        Arr.sort(
+          ["checkbox", "radio", "rootscrollgutter", "rootscrolllock", "scrollbar"],
+          Order.String,
+        ),
+      );
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("the page entry", () => {
-  it("imports the app stylesheet after the framework entry and after KaTeX", () => {
-    const entry = Option.getOrElse(Str.indexOf(entrySource, '"./daisyui.css"'), () => -1);
-    const katex = Option.getOrElse(
-      Str.indexOf(entrySource, '"katex/dist/katex.min.css"'),
-      () => -1,
-    );
-    const app = Option.getOrElse(Str.indexOf(entrySource, '"./styles.css"'), () => -1);
+  it.effect("imports the app stylesheet after the framework entry and after KaTeX", () =>
+    Effect.gen(function* () {
+      const entrySource = yield* clientSourceOf("main.ts");
+      const entry = Option.getOrElse(Str.indexOf(entrySource, '"./daisyui.css"'), () => -1);
+      const katex = Option.getOrElse(
+        Str.indexOf(entrySource, '"katex/dist/katex.min.css"'),
+        () => -1,
+      );
+      const app = Option.getOrElse(Str.indexOf(entrySource, '"./styles.css"'), () => -1);
 
-    expect(entry).toBeGreaterThanOrEqual(0);
-    expect(app).toBeGreaterThan(entry);
-    expect(app).toBeGreaterThan(katex);
-  });
+      expect(entry).toBeGreaterThanOrEqual(0);
+      expect(app).toBeGreaterThan(entry);
+      expect(app).toBeGreaterThan(katex);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

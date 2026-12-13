@@ -1,8 +1,8 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics asyncFunction:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 import { Array as Arr, Effect, Record as Rec } from "effect";
 import { Digest } from "effect/crypto";
-import { describe, expect, it } from "vitest";
+import { it } from "@effect/vitest";
+import { describe, expect } from "vitest";
 
 import { defaultRenderOptions, optionsHash } from "../render/options.ts";
 
@@ -60,29 +60,43 @@ describe("render option projection", () => {
     expect(options).toEqual(defaultRenderOptions);
   });
 
-  it("a changed render value changes the options hash and an unchanged one does not", async () => {
-    const first = projectRenderOptions(
-      configOf([
-        { key: "render.markdown_it", value: { breaks: true }, source: "setup:render.markdown_it" },
-      ]),
-    );
-    const second = projectRenderOptions(
-      configOf([
-        { key: "render.markdown_it", value: { breaks: false }, source: "setup:render.markdown_it" },
-      ]),
-    );
-    const same = projectRenderOptions(
-      configOf([
-        { key: "render.markdown_it", value: { breaks: true }, source: "g:markdown_viewer_mkit" },
-      ]),
-    );
+  it.effect("a changed render value changes the options hash and an unchanged one does not", () =>
+    Effect.gen(function* () {
+      const first = projectRenderOptions(
+        configOf([
+          {
+            key: "render.markdown_it",
+            value: { breaks: true },
+            source: "setup:render.markdown_it",
+          },
+        ]),
+      );
+      const second = projectRenderOptions(
+        configOf([
+          {
+            key: "render.markdown_it",
+            value: { breaks: false },
+            source: "setup:render.markdown_it",
+          },
+        ]),
+      );
+      const same = projectRenderOptions(
+        configOf([
+          { key: "render.markdown_it", value: { breaks: true }, source: "g:markdown_viewer_mkit" },
+        ]),
+      );
 
-    const saltOf = (options: Parameters<typeof optionsHash>[0]) =>
-      Effect.runPromise(optionsHash(options).pipe(Effect.provide(Digest.layerWebCrypto)));
+      const saltOf = (options: Parameters<typeof optionsHash>[0]) =>
+        optionsHash(options).pipe(Effect.provide(Digest.layerWebCrypto));
 
-    expect(await saltOf(first)).not.toBe(await saltOf(second));
-    expect(await saltOf(first)).toBe(await saltOf(same));
-  });
+      const firstSalt = yield* saltOf(first);
+      const secondSalt = yield* saltOf(second);
+      const sameSalt = yield* saltOf(same);
+
+      expect(firstSalt).not.toBe(secondSalt);
+      expect(firstSalt).toBe(sameSalt);
+    }),
+  );
 
   it("ignores a markdown_it value that is not an object", () => {
     for (const value of [null, "text", 42]) {

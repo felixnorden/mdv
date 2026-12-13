@@ -1,27 +1,38 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics asyncFunction:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
 import { assert, it, layer } from "@effect/vitest";
 import { Array as Arr, Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
+import * as FileSystem from "effect/FileSystem";
 import type { Element } from "hast";
-import { readFileSync } from "node:fs";
 import { describe, expect } from "vitest";
 
 import { collectBlocks, createMarkdownIt } from "./blocks.ts";
 import { documentToHtml } from "./to-html.ts";
 import { readFrontMatter } from "./front-matter.ts";
-import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
-import { MentionResolver } from "../mention/resolver.ts";
+import {
+  CodeHighlightingBundledLayer,
+  CodeHighlightingLayer,
+  type HighlighterPort,
+} from "./highlight.ts";
+import { MentionResolverOfflineLayer } from "../mention/resolver.ts";
 import { defaultRenderOptions, optionsHash } from "./options.ts";
-import { Renderer, RenderError } from "./renderer.ts";
-import { rendererTestLayer } from "./test-layer.ts";
+import { Renderer, RendererLayer, RenderError } from "./renderer.ts";
+import { RendererTestLayer } from "./test-layer.ts";
 import type { DocumentModel } from "./document.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
 
-const kitchenSink = readFileSync(
-  new URL("../../../../fixtures/kitchen-sink.md", import.meta.url),
-  "utf8",
-);
+/** The committed kitchen-sink fixture, four directories above this file. */
+const kitchenSinkOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  string,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(`${import.meta.dirname}/../../../../fixtures/kitchen-sink.md`)
+    .pipe(Effect.orDie);
+});
 
 const preWithText = (code: string): Element => ({
   type: "element",
@@ -38,58 +49,61 @@ const preWithText = (code: string): Element => ({
 });
 
 const stubPort = (overrides: Partial<HighlighterPort> = {}): HighlighterPort => ({
-  codeToHast: async (code) => ({ type: "root", children: [preWithText(code)] }),
+  codeToHast: (code) => Promise.resolve({ type: "root", children: [preWithText(code)] }),
   getLoadedLanguages: () => ["text"],
-  loadLanguage: async () => {},
+  loadLanguage: () => Promise.resolve(),
   ...overrides,
 });
 
-const stubLayer = (port: HighlighterPort = stubPort()) =>
+const RendererControlLayer = (port: HighlighterPort = stubPort()) =>
   Layer.mergeAll(
-    Renderer.layer.pipe(
+    RendererLayer.pipe(
       Layer.provide(
-        Layer.mergeAll(CodeHighlighting.layerOf(port), MentionResolver.layer, rendererTestLayer),
+        Layer.mergeAll(CodeHighlightingLayer(port), MentionResolverOfflineLayer, RendererTestLayer),
       ),
     ),
-    rendererTestLayer,
+    RendererTestLayer,
   );
 
 const preloadState: { loaded: string[]; loads: string[][] } = { loaded: [], loads: [] };
 const preloadPort = stubPort({
   getLoadedLanguages: () => preloadState.loaded,
-  loadLanguage: async (...langs) => {
+  loadLanguage: (...langs) => {
     preloadState.loads.push([...langs]);
     preloadState.loaded.push(...langs);
+    return Promise.resolve();
   },
 });
 
-const realLayer = Layer.mergeAll(
-  Renderer.layer.pipe(
-    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer)),
+const RendererRealLayer = Layer.mergeAll(
+  RendererLayer.pipe(
+    Layer.provide(
+      Layer.mergeAll(CodeHighlightingBundledLayer, MentionResolverOfflineLayer, RendererTestLayer),
+    ),
   ),
-  rendererTestLayer,
+  RendererTestLayer,
 );
 
 /** A digest double that records every call and answers one fixed hex. */
 const recordingDigest = (hex = "0123456789abcdef" + Str.repeat("f", 48)) => {
   const calls: Array<{ readonly algorithm: Digest.Algorithm; readonly data: Uint8Array }> = [];
   const service = Digest.Digest.of({
-    digest: () => Effect.succeed(new Uint8Array()),
-    digestHex: (algorithm, data) =>
-      Effect.sync(() => {
-        calls.push({ algorithm, data });
-        return hex;
-      }),
+    digest: Effect.fn("Digest.Digest.digest")(function* () {
+      return yield* Effect.succeed(new Uint8Array());
+    }),
+    digestHex: Effect.fn("Digest.Digest.digestHex")(function* (algorithm, data) {
+      calls.push({ algorithm, data });
+      return yield* Effect.succeed(hex);
+    }),
   });
 
   return { calls, hex, layer: Layer.succeed(Digest.Digest, service) };
 };
 
-const render = (source: string, options = defaultRenderOptions) =>
-  Effect.gen(function* () {
-    const renderer = yield* Renderer;
-    return yield* renderer.render(source, options);
-  });
+const render = Effect.fnUntraced(function* (source: string, options = defaultRenderOptions) {
+  const renderer = yield* Renderer;
+  return yield* renderer.render(source, options);
+});
 
 const elementsOf = (document: DocumentModel, tagName: string): Element[] => {
   const found: Element[] = [];
@@ -104,9 +118,10 @@ const elementsOf = (document: DocumentModel, tagName: string): Element[] => {
   return found;
 };
 
-layer(stubLayer())("renderer with a stub highlighter", (tests) => {
+layer(RendererControlLayer())("renderer with a stub highlighter", (tests) => {
   tests.effect("returns one block per top-level block with kind, range, and hash", () =>
     Effect.gen(function* () {
+      const kitchenSink = yield* kitchenSinkOf().pipe(Effect.provide(PlatformTestLayer));
       const document = yield* render(kitchenSink);
       const body = readFrontMatter(kitchenSink)?.body ?? kitchenSink;
       const skeletons = collectBlocks(
@@ -147,6 +162,7 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
 
   tests.effect("puts the option hash on the document", () =>
     Effect.gen(function* () {
+      const kitchenSink = yield* kitchenSinkOf().pipe(Effect.provide(PlatformTestLayer));
       const document = yield* render(kitchenSink);
       const expected = yield* optionsHash(defaultRenderOptions);
 
@@ -156,6 +172,7 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
 
   tests.effect("changes only the edited block's hash", () =>
     Effect.gen(function* () {
+      const kitchenSink = yield* kitchenSinkOf().pipe(Effect.provide(PlatformTestLayer));
       const before = yield* render(kitchenSink);
       const after = yield* render(
         Str.replace(kitchenSink, "A paragraph with", "A changed paragraph with"),
@@ -244,7 +261,7 @@ layer(stubLayer())("renderer with a stub highlighter", (tests) => {
   );
 });
 
-layer(stubLayer())("renderer with a recording digest", (tests) => {
+layer(RendererControlLayer())("renderer with a recording digest", (tests) => {
   tests.effect("asks the digest service once for the salt and once per block", () =>
     Effect.gen(function* () {
       const recording = recordingDigest();
@@ -264,7 +281,7 @@ layer(stubLayer())("renderer with a recording digest", (tests) => {
   );
 });
 
-layer(stubLayer(preloadPort))("renderer preload", (tests) => {
+layer(RendererControlLayer(preloadPort))("renderer preload", (tests) => {
   tests.effect("preloads each unique fence language once", () =>
     Effect.gen(function* () {
       preloadState.loaded.length = 0;
@@ -282,7 +299,7 @@ layer(stubLayer(preloadPort))("renderer preload", (tests) => {
   );
 });
 
-layer(realLayer)("renderer with the real highlighter", (tests) => {
+layer(RendererRealLayer)("renderer with the real highlighter", (tests) => {
   tests.effect("falls back to plain text for an unknown fence language", () =>
     Effect.gen(function* () {
       const document = yield* render("```notalang\nplain text fallback\n```");
@@ -296,11 +313,9 @@ layer(realLayer)("renderer with the real highlighter", (tests) => {
 });
 
 layer(
-  stubLayer(
+  RendererControlLayer(
     stubPort({
-      codeToHast: async () => {
-        throw new Error("boom");
-      },
+      codeToHast: () => Promise.reject(new Error("boom")),
     }),
   ),
 )("renderer with a failing highlighter", (tests) => {
@@ -318,10 +333,15 @@ layer(
 });
 
 describe("kitchen-sink snapshot", () => {
-  it("pins the blocks and the rendered HTML", async () => {
-    const document = await Effect.runPromise(render(kitchenSink).pipe(Effect.provide(realLayer)));
+  it.effect("pins the blocks and the rendered HTML", () =>
+    Effect.gen(function* () {
+      const kitchenSink = yield* kitchenSinkOf();
+      const document = yield* render(kitchenSink).pipe(Effect.provide(RendererRealLayer));
 
-    expect(document.blocks).toMatchSnapshot();
-    await expect(documentToHtml(document)).toMatchFileSnapshot("__snapshots__/kitchen-sink.html");
-  });
+      expect(document.blocks).toMatchSnapshot();
+      yield* Effect.promise(() =>
+        expect(documentToHtml(document)).toMatchFileSnapshot("__snapshots__/kitchen-sink.html"),
+      );
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

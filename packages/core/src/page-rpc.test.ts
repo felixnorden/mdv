@@ -1,4 +1,6 @@
-import { Schema } from "effect";
+// @effect-diagnostics unstableApiUsage:off
+// `RpcSchema.isStreamSchema` is the check under test: the member's shape is the evidence.
+import { Result, Schema } from "effect";
 import { isStreamSchema } from "effect/rpc/RpcSchema";
 import { describe, expect, it } from "vitest";
 
@@ -12,8 +14,8 @@ import {
 import { PROTOCOL_VERSION, type ServerMessage } from "./protocol.ts";
 
 const roundTrip = <A, I>(schema: Schema.Codec<A, I>, value: A): A => {
-  const encoded = Schema.encodeSync(schema)(value);
-  return Schema.decodeSync(schema)(encoded);
+  const encoded = Result.getOrThrow(Schema.encodeResult(schema)(value));
+  return Result.getOrThrow(Schema.decodeResult(schema)(encoded));
 };
 
 describe("PageRpc", () => {

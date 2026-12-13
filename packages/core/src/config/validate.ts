@@ -10,6 +10,8 @@ import {
 
 import { Array as Arr, Record as Rec, Result } from "effect";
 
+import { jsonTextOf } from "../json-text.ts";
+
 /** One resolved key: its value and the carrier spelling that produced it. */
 export type NormalizedValue = {
   readonly value: unknown;
@@ -49,7 +51,7 @@ const rejectionOf = (
 ): ConfigurationRejection => ({ reason, key, expected, received, source });
 
 const receivedText = (value: unknown): string =>
-  typeof value === "string" ? value : (JSON.stringify(value) ?? "nil");
+  typeof value === "string" ? value : (jsonTextOf(value) ?? "nil");
 
 /** The server-owned classes a configuration frame may change. */
 const sendable = (valueClass: ConfigValueClass | null): boolean =>

@@ -1,10 +1,13 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
-import { NodePath } from "@effect/platform-node";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { readFileSync } from "node:fs";
+import * as FileSystem from "effect/FileSystem";
 import { describe, expect } from "vitest";
+
+import { jsonValueOf } from "@mdv/core/json-text";
+
+import { PlatformTestLayer } from "../test-platform.ts";
 
 import { resolveExportTarget } from "./target.ts";
 
@@ -22,14 +25,24 @@ type Case = {
 
 type Suite = { readonly cases: readonly Case[] };
 
-const suitePath = new URL("../../../editor/tests/export-cases.json", import.meta.url);
-
-const suite = (): Suite => JSON.parse(readFileSync(suitePath, "utf8")) as Suite;
+/** The shared export table, read from the editor package that owns it. */
+const suiteOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Suite,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem
+    .readFileString(`${import.meta.dirname}/../../../editor/tests/export-cases.json`)
+    .pipe(Effect.orDie);
+  return jsonValueOf(text) as Suite;
+});
 
 describe("export target", () => {
   it.effect("resolves every case in the shared export table as written", () =>
     Effect.gen(function* () {
-      const cases = suite().cases;
+      const suite = yield* suiteOf();
+      const cases = suite.cases;
       expect(cases.length).toBeGreaterThan(0);
 
       for (const entry of cases) {
@@ -51,7 +64,7 @@ describe("export target", () => {
           format: entry.expect.format,
         });
       }
-    }).pipe(Effect.provide(NodePath.layer)),
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
   it.effect("matches the configured format the way it matches an extension", () =>
@@ -66,7 +79,7 @@ describe("export target", () => {
       expect(lower).toEqual({ destination: "/tmp/a.html", format: "html" });
       expect(upper).toEqual({ destination: "/tmp/a.html", format: "html" });
       expect(shouting).toEqual({ destination: "/tmp/a.pdf", format: "pdf" });
-    }).pipe(Effect.provide(NodePath.layer)),
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
   it.effect("falls back to the default for a configured format it does not know", () =>
@@ -78,6 +91,6 @@ describe("export target", () => {
       });
 
       expect(resolved).toEqual({ destination: "/tmp/a.pdf", format: "pdf" });
-    }).pipe(Effect.provide(NodePath.layer)),
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 });

@@ -1,12 +1,14 @@
 // @effect-diagnostics strictEffectProvide:off
 import {
-  CodeHighlighting,
+  CodeHighlightingBundledLayer,
   defaultRenderOptions,
   diffBlocks,
   DocumentSession,
+  DocumentSessionLayer,
   encodeServerMessage,
-  MentionResolver,
+  MentionResolverOfflineLayer,
   Renderer,
+  RendererLayer,
   type DocumentModel,
   type PatchMessage,
   type SessionState,
@@ -16,7 +18,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { platformLayer } from "./platform.ts";
+import { PlatformLayer } from "./platform.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -29,12 +31,14 @@ const FIXTURES = [
 
 const RUNS = 5;
 
-const layer = Layer.mergeAll(
-  Renderer.layer.pipe(
-    Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, platformLayer)),
+const BenchLayer = Layer.mergeAll(
+  RendererLayer.pipe(
+    Layer.provide(
+      Layer.mergeAll(CodeHighlightingBundledLayer, MentionResolverOfflineLayer, PlatformLayer),
+    ),
   ),
-  DocumentSession.layer,
-  platformLayer,
+  DocumentSessionLayer,
+  PlatformLayer,
 );
 
 const median = (values: readonly number[]): number => {
@@ -140,4 +144,4 @@ const program = Effect.gen(function* () {
   }
 });
 
-await Effect.runPromise(program.pipe(Effect.provide(layer)));
+await Effect.runPromise(program.pipe(Effect.provide(BenchLayer)));

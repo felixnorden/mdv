@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIG_ERROR_FORMAT, configKeys } from "@mdv/core/config";
 import { themeNames } from "@mdv/core/theme";
 
+import { jsonTextOf } from "@mdv/core/json-text";
 import { renderConfig } from "./render-config.ts";
 
 const namesIn = (source: string, pattern: RegExp): readonly string[] =>
@@ -91,7 +92,7 @@ describe("rendered configuration tables", () => {
   it("carries one identical error format string", () => {
     expect(rendered.errorFormat).toBe(CONFIG_ERROR_FORMAT);
     expect(rendered.nvim.source).toContain(
-      `M.error_format = ${JSON.stringify(CONFIG_ERROR_FORMAT)}`,
+      `M.error_format = ${jsonTextOf(CONFIG_ERROR_FORMAT) ?? ""}`,
     );
     expect(rendered.vim.source).toContain(`'error_format': '${CONFIG_ERROR_FORMAT}'`);
   });

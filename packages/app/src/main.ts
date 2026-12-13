@@ -3,12 +3,14 @@
 // @effect-diagnostics asyncFunction:off
 import { BunHttpServer } from "@effect/platform-bun";
 import {
-  CodeHighlighting,
+  CodeHighlightingBundledLayer,
   defaultRenderOptions,
   diagnosticLines,
-  DocumentSession,
-  MentionResolver,
+  DocumentSessionLayer,
+  MentionResolverOfflineLayer,
+  MentionResolverLayer,
   Renderer,
+  RendererLayer,
   resolveLine,
   type CursorBlock,
   type DocumentModel,
@@ -28,6 +30,7 @@ import {
   Cause,
   Clock,
   Config,
+  Console,
   Context,
   Effect,
   Exit,
@@ -49,7 +52,7 @@ import { homedir, tmpdir } from "node:os";
 import appPackage from "../package.json" with { type: "json" };
 
 import { openBrowser } from "./browser.ts";
-import { platformLayer } from "./platform.ts";
+import { PlatformLayer } from "./platform.ts";
 import { resolveAsset } from "./assets.ts";
 import { buildHtmlExport, ExportFailure } from "./export/build.ts";
 import { capturePdf } from "./export/capture.ts";
@@ -68,7 +71,7 @@ import { runEditorSession, type PageExportHandlers, type PageHandle } from "./ed
 import { stdinChunks, writeStdout } from "./editor-stdio.ts";
 import { BuildError, ensureClientBuild, preparePreview } from "./lifecycle.ts";
 import { createLogSink, logFilePath } from "./log-sink.ts";
-import { PreviewSession } from "./preview-session.ts";
+import { PreviewSession, PreviewSessionLayer } from "./preview-session.ts";
 import { ReadError, runRender } from "./render-command.ts";
 import { startServer, type StylesheetMap } from "./server.ts";
 import { mintSessionId } from "./session-identity.ts";
@@ -103,20 +106,22 @@ const missingClient = (): BuildError =>
 /** One megabyte per process; rotation waits for OP-7. */
 const LOG_CAP_BYTES = 1024 * 1024;
 
-const buildClient = (viteConfig: string): Effect.Effect<void, BuildError> =>
-  compiled
-    ? Effect.fail(missingClient())
-    : Effect.tryPromise({
-        try: async () => {
-          console.log("building client…");
-          const { build } = await import("vite");
-          await build({ configFile: viteConfig });
-        },
-        catch: (cause) =>
-          BuildError.make({
-            message: cause instanceof Error ? cause.message : String(cause),
-          }),
-      });
+const buildClient = Effect.fnUntraced(function* (
+  viteConfig: string,
+): Effect.fn.Return<void, BuildError> {
+  if (compiled) return yield* missingClient();
+  yield* Console.log("building client…");
+  yield* Effect.tryPromise({
+    try: async () => {
+      const { build } = await import("vite");
+      await build({ configFile: viteConfig });
+    },
+    catch: (cause) =>
+      BuildError.make({
+        message: cause instanceof Error ? cause.message : String(cause),
+      }),
+  });
+});
 
 /** Editor mode's standard output is the frame stream: Vite must stay silent. */
 const buildClientQuietly = (viteConfig: string): Effect.Effect<void, BuildError> =>
@@ -224,9 +229,9 @@ const runExportCommand = Effect.fnUntraced(function* (file: string, destination:
         : yield* printExportBytes({ built, options, source, sourcePath }),
   }).pipe(Effect.mapError((error) => UsageError.make({ message: error.message })));
 
-  console.log(target.destination);
+  yield* Console.log(target.destination);
   // The printing edge reduces at the declared default: it has no configuration source.
-  for (const line of diagnosticLines(built.mentions, "summary")) console.error(line);
+  for (const line of diagnosticLines(built.mentions, "summary")) yield* Console.error(line);
   return written;
 });
 
@@ -244,62 +249,60 @@ const runServer = Effect.fnUntraced(function* (file: string, open: boolean) {
   const initialSource = yield* Ref.make("");
 
   return yield* preparePreview({
-    render: () =>
-      Effect.gen(function* () {
-        const source = yield* readSource(absolute);
-        const document = yield* renderer.render(source, defaultRenderOptions, "defer");
-        yield* Ref.set(rendered, document);
-        yield* Ref.set(initialSource, source);
-      }),
+    render: Effect.fnUntraced(function* () {
+      const source = yield* readSource(absolute);
+      const document = yield* renderer.render(source, defaultRenderOptions, "defer");
+      yield* Ref.set(rendered, document);
+      yield* Ref.set(initialSource, source);
+    }),
     ensureClient: ensureClientBuild({
       exists: () => fs.exists(clientIndex).pipe(Effect.orElseSucceed(() => false)),
       build: () => buildClient(viteConfig),
     }),
-    start: () =>
-      Effect.gen(function* () {
-        const document = yield* Ref.get(rendered);
-        if (document === null) {
-          return yield* Effect.die(new Error("render did not produce a document"));
-        }
-        const source = yield* Ref.get(initialSource);
-        const contentHash = yield* hashSource(source);
-        const fileProducer = yield* fileSource(absolute);
+    start: Effect.fnUntraced(function* () {
+      const document = yield* Ref.get(rendered);
+      if (document === null) {
+        return yield* Effect.die(new Error("render did not produce a document"));
+      }
+      const source = yield* Ref.get(initialSource);
+      const contentHash = yield* hashSource(source);
+      const fileProducer = yield* fileSource(absolute);
 
-        const previewLayer = PreviewSession.layer({
-          events: fileProducer.events,
-          read: fileProducer.read,
-          initial: { document, source, contentHash },
-          render: (next) => renderer.render(next, defaultRenderOptions, "defer"),
-          refine: (next) => renderer.render(next, defaultRenderOptions),
-        }).pipe(Layer.provide(DocumentSession.layer));
+      const PreviewLayer = PreviewSessionLayer({
+        events: fileProducer.events,
+        read: fileProducer.read,
+        initial: { document, source, contentHash },
+        render: (next) => renderer.render(next, defaultRenderOptions, "defer"),
+        refine: (next) => renderer.render(next, defaultRenderOptions),
+      }).pipe(Layer.provide(DocumentSessionLayer));
 
-        // The layer scope must outlive the startup read: the watcher and the
-        // update stream live as long as the server, so this effect never ends.
-        return yield* Effect.gen(function* () {
-          const preview = yield* PreviewSession;
-          const handle = yield* startServer({
-            clientDir,
-            localRoot: fileProducer.localRoot,
-            imageRoot: defaultRenderOptions.imageRoot,
-            fileName: path.basename(file),
-            title: document.title,
-            currentSnapshot: preview.currentSnapshot,
-            currentSession: Effect.succeed(null),
-            currentCursor: Effect.succeed(null),
-            stylesheets: Effect.succeed({ markdown: null, code: null }),
-            updates: preview.updates,
-          });
-          // Catch a save that landed between the startup render and the watch.
-          yield* preview.readOnce;
+      // The layer scope must outlive the startup read: the watcher and the
+      // update stream live as long as the server, so this effect never ends.
+      return yield* Effect.gen(function* () {
+        const preview = yield* PreviewSession;
+        const handle = yield* startServer({
+          clientDir,
+          localRoot: fileProducer.localRoot,
+          imageRoot: defaultRenderOptions.imageRoot,
+          fileName: path.basename(file),
+          title: document.title,
+          currentSnapshot: preview.currentSnapshot,
+          currentSession: Effect.succeed(null),
+          currentCursor: Effect.succeed(null),
+          stylesheets: Effect.succeed({ markdown: null, code: null }),
+          updates: preview.updates,
+        });
+        // Catch a save that landed between the startup render and the watch.
+        yield* preview.readOnce;
 
-          // The address a reader opens. `open` is the only thing the two
-          // commands differ by: `preview` opens the browser, `dev` leaves it.
-          const address = handle.url;
-          console.log(address);
-          if (open) yield* openBrowser(address);
-          return yield* Effect.never;
-        }).pipe(Effect.provide(previewLayer));
-      }),
+        // The address a reader opens. `open` is the only thing the two
+        // commands differ by: `preview` opens the browser, `dev` leaves it.
+        const address = handle.url;
+        yield* Console.log(address);
+        if (open) yield* openBrowser(address);
+        return yield* Effect.never;
+      }).pipe(Effect.provide(PreviewLayer));
+    }),
   });
 });
 
@@ -384,10 +387,10 @@ const runEditor = Effect.fnUntraced(function* (
 
     // One page per process: the session layer's scope outlives this call.
     const pageScope = yield* Scope.make();
-    const pageLayer = PreviewSession.layer(frameProducer.deps).pipe(
-      Layer.provide(DocumentSession.layer),
+    const PageLayer = PreviewSessionLayer(frameProducer.deps).pipe(
+      Layer.provide(DocumentSessionLayer),
     );
-    const pageContext = yield* Layer.build(pageLayer).pipe(
+    const pageContext = yield* Layer.build(PageLayer).pipe(
       Effect.provideService(Scope.Scope, pageScope),
     );
     const preview = Context.get(pageContext, PreviewSession);
@@ -430,16 +433,15 @@ const runEditor = Effect.fnUntraced(function* (
       // The same root the /local/ route reads, so a rebind moves both. One
       // `stat` keeps `link` typed `Effect.Effect<void>` and leaves the
       // containment rule where it already lives.
-      link: (href: string) =>
-        Effect.gen(function* () {
-          const root = yield* frameProducer.localRoot;
-          if (root === null) return;
-          const resolved = yield* Effect.result(resolveAsset(root, href));
-          if (Result.isFailure(resolved)) return; // silent: no frame, no stage
-          const stats = yield* Effect.option(fileSystem.stat(resolved.success));
-          if (Option.isNone(stats) || stats.value.type !== "File") return;
-          yield* options.open(resolved.success);
-        }),
+      link: Effect.fnUntraced(function* (href: string) {
+        const root = yield* frameProducer.localRoot;
+        if (root === null) return;
+        const resolved = yield* Effect.result(resolveAsset(root, href));
+        if (Result.isFailure(resolved)) return; // silent: no frame, no stage
+        const stats = yield* Effect.option(fileSystem.stat(resolved.success));
+        if (Option.isNone(stats) || stats.value.type !== "File") return;
+        yield* options.open(resolved.success);
+      }),
       stylesheets: Ref.get(stylesheetsRef),
       pageExport: Ref.get(pageExportRef),
       updates: preview.updates,
@@ -448,16 +450,14 @@ const runEditor = Effect.fnUntraced(function* (
     return {
       url: handle.url,
       push: frameProducer.push,
-      pushSession: (member) =>
-        Effect.gen(function* () {
-          yield* Ref.set(sessionRef, member);
-          yield* Effect.sync(() => handle.broadcast(member));
-        }),
-      pushCursor: (member) =>
-        Effect.gen(function* () {
-          yield* Ref.set(cursorRef, member);
-          yield* Effect.sync(() => handle.broadcast(member));
-        }),
+      pushSession: Effect.fnUntraced(function* (member) {
+        yield* Ref.set(sessionRef, member);
+        yield* Effect.sync(() => handle.broadcast(member));
+      }),
+      pushCursor: Effect.fnUntraced(function* (member) {
+        yield* Ref.set(cursorRef, member);
+        yield* Effect.sync(() => handle.broadcast(member));
+      }),
       currentSeq: preview.state.pipe(Effect.map((state) => state?.seq ?? 0)),
       currentBlocks: preview.state.pipe(
         Effect.map((state): readonly CursorBlock[] => state?.blocks ?? []),
@@ -536,11 +536,10 @@ const runEditor = Effect.fnUntraced(function* (
       runExportSlot(
         {
           state: exportState,
-          build: (buildInput, stage) =>
-            Effect.gen(function* () {
-              yield* stage("build");
-              return yield* runExport(buildInput.request).pipe(Effect.provide(printing));
-            }),
+          build: Effect.fnUntraced(function* (buildInput, stage) {
+            yield* stage("build");
+            return yield* runExport(buildInput.request).pipe(Effect.provide(printing));
+          }),
           write: (writeInput) => writeOutput(writeInput),
           teardown: Effect.void,
           now: Clock.currentTimeMillis,
@@ -573,34 +572,40 @@ const editorCommand = Schema.is(UsageError)(command) || command._tag !== "editor
 if (editorCommand !== null) {
   const refused = loopbackOnly(editorCommand.host, editorCommand.expose);
   if (refused !== null) {
-    console.error(refused.message);
+    Effect.runSync(Console.error(refused.message));
     process.exit(1);
   }
 }
 
-const interactiveRenderer = Renderer.layer.pipe(
+const InteractiveRendererLayer = RendererLayer.pipe(
   Layer.provide(
     Layer.mergeAll(
-      CodeHighlighting.layer,
-      MentionResolver.layerOf({ transport: httpMentionTransport(fetch) }),
-      platformLayer,
+      CodeHighlightingBundledLayer,
+      MentionResolverLayer({ transport: httpMentionTransport(fetch) }),
+      PlatformLayer,
     ),
   ),
 );
 
-const printingRenderer = Renderer.layer.pipe(
-  Layer.provide(Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, platformLayer)),
+const PrintingRendererLayer = RendererLayer.pipe(
+  Layer.provide(
+    Layer.mergeAll(CodeHighlightingBundledLayer, MentionResolverOfflineLayer, PlatformLayer),
+  ),
 );
 
-const interactiveBaseLayer = Layer.mergeAll(
-  interactiveRenderer,
-  DocumentSession.layer,
-  platformLayer,
+const InteractiveBaseLayer = Layer.mergeAll(
+  InteractiveRendererLayer,
+  DocumentSessionLayer,
+  PlatformLayer,
 );
 
-const printingBaseLayer = Layer.mergeAll(printingRenderer, DocumentSession.layer, platformLayer);
+const PrintingBaseLayer = Layer.mergeAll(
+  PrintingRendererLayer,
+  DocumentSessionLayer,
+  PlatformLayer,
+);
 
-const httpLayer = BunHttpServer.layer({
+const BunHttpServerLayer = BunHttpServer.layer({
   hostname: editorCommand === null ? "127.0.0.1" : editorCommand.host,
   port:
     editorCommand !== null
@@ -697,29 +702,29 @@ const run = async (): Promise<string | null> => {
     Match.tag("version", () => {
       const text = formatVersion(currentVersion(appPackage.version, Bun.version));
       if (text === null) return VERSION_FAILURE;
-      console.log(text);
+      Effect.runSync(Console.log(text));
       return null;
     }),
     Match.tag("render", (selected) =>
       failureMessage(
         runRender({
           file: selected.file,
-          write: (line) => console.log(line),
-          writeError: (line) => console.error(line),
-        }).pipe(Effect.provide(printingBaseLayer)),
+          write: (line) => Effect.runSync(Console.log(line)),
+          writeError: (line) => Effect.runSync(Console.error(line)),
+        }).pipe(Effect.provide(PrintingBaseLayer)),
       ),
     ),
     Match.tag("export", (selected) =>
       failureMessage(
         runExportCommand(selected.file, selected.destination).pipe(
-          Effect.provide(Layer.merge(printingBaseLayer, httpLayer)),
+          Effect.provide(Layer.merge(PrintingBaseLayer, BunHttpServerLayer)),
         ),
       ),
     ),
     Match.tag("editor", async (selected) => {
       const exit = await Effect.runPromiseExit(
-        runEditor(selected.logFile, printingRenderer).pipe(
-          Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
+        runEditor(selected.logFile, PrintingRendererLayer).pipe(
+          Effect.provide(Layer.merge(InteractiveBaseLayer, BunHttpServerLayer)),
         ),
       );
       if (Exit.isFailure(exit)) {
@@ -740,14 +745,14 @@ const run = async (): Promise<string | null> => {
     Match.tag("preview", (selected) =>
       failureMessage(
         runServer(selected.file, true).pipe(
-          Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
+          Effect.provide(Layer.merge(InteractiveBaseLayer, BunHttpServerLayer)),
         ),
       ),
     ),
     Match.tag("dev", (selected) =>
       failureMessage(
         runServer(selected.file, false).pipe(
-          Effect.provide(Layer.merge(interactiveBaseLayer, httpLayer)),
+          Effect.provide(Layer.merge(InteractiveBaseLayer, BunHttpServerLayer)),
         ),
       ),
     ),
@@ -758,6 +763,6 @@ const run = async (): Promise<string | null> => {
 const failure = await run();
 
 if (failure !== null) {
-  console.error(failure);
+  Effect.runSync(Console.error(failure));
   process.exitCode = 1;
 }

@@ -1,4 +1,5 @@
 import { sentenceFor } from "../diagram/failures.ts";
+import { jsonTextOf } from "../json-text.ts";
 
 /**
  * The draw driver. It runs after the family bundles and before readiness, finds
@@ -9,8 +10,8 @@ import { sentenceFor } from "../diagram/failures.ts";
  * line the markup already carries.
  */
 export const drawScript = (input: { readonly families: readonly string[] }): string => {
-  const families = JSON.stringify(input.families);
-  const sentence = JSON.stringify(sentenceFor("uncovered"));
+  const families = jsonTextOf(input.families) ?? "[]";
+  const sentence = jsonTextOf(sentenceFor("uncovered")) ?? '""';
   return `(() => {
   const STATUS = "data-mdv-export-status";
   const FAILURE = "data-mdv-export-failure";

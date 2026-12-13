@@ -1,3 +1,5 @@
+import { jsonTextOf } from "../json-text.ts";
+
 /**
  * The server-authored readiness script. It reads the root attribute first and
  * writes exactly one value, `ready` or `failed`; the driver's poll only ever
@@ -6,7 +8,7 @@
  * kept on purpose, so it changes nothing.
  */
 export const readinessScript = (input: { readonly families: readonly string[] }): string => {
-  const families = JSON.stringify(input.families);
+  const families = jsonTextOf(input.families) ?? "[]";
   return `(() => {
   const STATUS = "data-mdv-export-status";
   const FAILURE = "data-mdv-export-failure";

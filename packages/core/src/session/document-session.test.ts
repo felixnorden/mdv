@@ -1,5 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect } from "effect";
 import { Digest } from "effect/crypto";
@@ -10,6 +9,7 @@ import type { BlockKind } from "../model.ts";
 import { defaultRenderOptions, optionsHash } from "../render/options.ts";
 import {
   DocumentSession,
+  DocumentSessionLayer,
   SessionError,
   type SessionResult,
   type SessionState,
@@ -34,17 +34,18 @@ const documentOf = (
   })),
 });
 
-const apply = (previous: SessionState | null, document: DocumentModel) =>
-  Effect.gen(function* () {
-    const session = yield* DocumentSession;
-    return yield* session.apply(previous, document);
-  }).pipe(Effect.provide(DocumentSession.layer));
+const apply = Effect.fnUntraced(function* (previous: SessionState | null, document: DocumentModel) {
+  const session = yield* DocumentSession;
+  return yield* session.apply(previous, document);
+}, Effect.provide(DocumentSessionLayer));
 
-const resnapshot = (previous: SessionState | null, document: DocumentModel) =>
-  Effect.gen(function* () {
-    const session = yield* DocumentSession;
-    return yield* session.resnapshot(previous, document);
-  }).pipe(Effect.provide(DocumentSession.layer));
+const resnapshot = Effect.fnUntraced(function* (
+  previous: SessionState | null,
+  document: DocumentModel,
+) {
+  const session = yield* DocumentSession;
+  return yield* session.resnapshot(previous, document);
+}, Effect.provide(DocumentSessionLayer));
 
 const snapshotOf = (result: SessionResult) => {
   if (result.update._tag !== "snapshot") throw new Error("expected a snapshot");

@@ -1,5 +1,7 @@
 import { Array as Arr } from "effect";
 
+import { jsonTextOf } from "@mdv/core/json-text";
+
 import { COLOR_MODE_ATTRIBUTE } from "./axes.ts";
 import {
   COLOR_MODE_KEY,
@@ -10,7 +12,7 @@ import {
 import { pageSlotOf } from "./appearance.ts";
 import { SCALE_KEY, SCALE_PRESETS, WIDTH_KEY, WIDTH_PRESETS } from "./view-presets.ts";
 
-const json = (value: unknown): string => JSON.stringify(value);
+const json = (value: unknown): string => jsonTextOf(value) ?? "null";
 
 const namesFor = (scheme: PageThemeScheme): readonly string[] =>
   Arr.map(

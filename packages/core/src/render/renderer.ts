@@ -64,119 +64,153 @@ export class Renderer extends Context.Service<
       mentionMode?: "await" | "defer",
     ) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
   }
->()("@mdv/core/render/renderer") {
-  static readonly layer: Layer.Layer<
-    Renderer,
-    never,
-    CodeHighlighting | Digest.Digest | Path.Path | MentionResolver
-  > = Layer.effect(
-    Renderer,
-    Effect.gen(function* () {
-      const highlighting = yield* CodeHighlighting;
-      const paths = yield* Path.Path;
-      // Captured here, never required by `render`, so its environment stays `Digest`.
-      const mentions = yield* MentionResolver;
+>()("@mdv/core/render/renderer") {}
 
-      const render = Effect.fn("Renderer.render")(function* (
-        source: string,
-        options: RenderOptions,
-        mentionMode: "await" | "defer" = "await",
-      ) {
-        const salt = yield* optionsHash(options);
-        const frontMatter = readFrontMatter(source);
-        const { profile, problem } = readMentionProfile(frontMatter?.root ?? null);
-        const markdownIt = createMarkdownIt(options, profile);
-        const body = frontMatter?.body ?? source;
+export const RendererLayer: Layer.Layer<
+  Renderer,
+  never,
+  CodeHighlighting | Digest.Digest | Path.Path | MentionResolver
+> = Layer.effect(
+  Renderer,
+  Effect.gen(function* () {
+    const highlighting = yield* CodeHighlighting;
+    const paths = yield* Path.Path;
+    // Captured here, never required by `render`, so its environment stays `Digest`.
+    const mentions = yield* MentionResolver;
 
-        const tokens = parseBody(markdownIt, body);
-        const { batch, byInlineToken } = collectMentions(tokens, profile);
-        let outcomes: readonly MentionOutcome[] = [];
-        if (batch.length > 0) {
-          if (mentionMode === "defer") {
-            const nowMillis = yield* Clock.currentTimeMillis;
-            outcomes = Arr.map(batch, (entry) => deferredOutcome(entry.key, nowMillis));
-          } else {
-            outcomes = yield* mentions.resolve(Arr.map(batch, (entry) => entry.key));
-          }
+    const render = Effect.fn("Renderer.render")(function* (
+      source: string,
+      options: RenderOptions,
+      mentionMode: "await" | "defer" = "await",
+    ) {
+      const salt = yield* optionsHash(options);
+      const frontMatter = readFrontMatter(source);
+      const { profile, problem } = readMentionProfile(frontMatter?.root ?? null);
+      const markdownIt = createMarkdownIt(options, profile);
+      const body = frontMatter?.body ?? source;
+
+      const tokens = parseBody(markdownIt, body);
+      const { batch, byInlineToken } = collectMentions(tokens, profile);
+      let outcomes: readonly MentionOutcome[] = [];
+      if (batch.length > 0) {
+        if (mentionMode === "defer") {
+          const nowMillis = yield* Clock.currentTimeMillis;
+          outcomes = Arr.map(batch, (entry) => deferredOutcome(entry.key, nowMillis));
+        } else {
+          outcomes = yield* mentions.resolve(Arr.map(batch, (entry) => entry.key));
         }
-        const mentionsPending =
-          mentionMode === "defer" && Arr.some(batch, (entry) => !isOfflineKind(entry.key.kind));
-        const outcomeByKey = new Map<string, MentionOutcome>();
-        for (const [index, entry] of batch.entries()) {
-          outcomeByKey.set(
-            mentionKeySignature(entry.key),
-            outcomes[index] ?? unresolved("lookup_failed"),
+      }
+      const mentionsPending =
+        mentionMode === "defer" && Arr.some(batch, (entry) => !isOfflineKind(entry.key.kind));
+      const outcomeByKey = new Map<string, MentionOutcome>();
+      for (const [index, entry] of batch.entries()) {
+        outcomeByKey.set(
+          mentionKeySignature(entry.key),
+          outcomes[index] ?? unresolved("lookup_failed"),
+        );
+      }
+      const outcomeOfToken = new Map<Token, MentionOutcome>();
+      for (const [token, key] of byInlineToken) {
+        const outcome = outcomeByKey.get(mentionKeySignature(key));
+        if (outcome !== undefined) outcomeOfToken.set(token, outcome);
+      }
+      const mentionProblems = problem === null ? [] : [problem];
+      const mentionRecord = buildMentionDiagnostics({
+        batch,
+        outcomes,
+        problems: mentionProblems,
+      });
+
+      const collected = yield* Effect.try({
+        try: () => collectDocument(markdownIt, body, options, tokens, outcomeOfToken),
+        catch: (cause) =>
+          RenderError.make({
+            stage: "parse",
+            line: 1,
+            message: describeCause(cause),
+          }),
+      });
+      const skeletons = collected.blocks;
+
+      const blocks: Block[] = [];
+
+      const languages = [
+        ...new Set(
+          Arr.flatMap(skeletons, (skeleton) => (skeleton.kind === "code" ? [skeleton.lang] : [])),
+        ),
+      ];
+      if (languages.length > 0) {
+        // Best effort: a failed preload must not move the error line. The
+        // per-block highlight retries and reports the exact line.
+        yield* highlighting.preload(languages).pipe(Effect.ignore);
+      }
+
+      if (frontMatter !== null) {
+        const frontMatterHast = yield* frontMatterBlock(frontMatter.range, salt, mentionProblems);
+        blocks.push(frontMatterHast);
+      }
+
+      for (const skeleton of skeletons) {
+        if (skeleton.kind === "diagram") {
+          const floor = reservationPx(
+            skeleton.classification.family,
+            skeleton.range.endLine - skeleton.range.startLine + 1,
           );
-        }
-        const outcomeOfToken = new Map<Token, MentionOutcome>();
-        for (const [token, key] of byInlineToken) {
-          const outcome = outcomeByKey.get(mentionKeySignature(key));
-          if (outcome !== undefined) outcomeOfToken.set(token, outcome);
-        }
-        const mentionProblems = problem === null ? [] : [problem];
-        const mentionRecord = buildMentionDiagnostics({
-          batch,
-          outcomes,
-          problems: mentionProblems,
-        });
-
-        const collected = yield* Effect.try({
-          try: () => collectDocument(markdownIt, body, options, tokens, outcomeOfToken),
-          catch: (cause) =>
-            RenderError.make({
-              stage: "parse",
-              line: 1,
-              message: describeCause(cause),
-            }),
-        });
-        const skeletons = collected.blocks;
-
-        const blocks: Block[] = [];
-
-        const languages = [
-          ...new Set(
-            Arr.flatMap(skeletons, (skeleton) => (skeleton.kind === "code" ? [skeleton.lang] : [])),
-          ),
-        ];
-        if (languages.length > 0) {
-          // Best effort: a failed preload must not move the error line. The
-          // per-block highlight retries and reports the exact line.
-          yield* highlighting.preload(languages).pipe(Effect.ignore);
-        }
-
-        if (frontMatter !== null) {
-          const frontMatterHast = yield* frontMatterBlock(frontMatter.range, salt, mentionProblems);
-          blocks.push(frontMatterHast);
-        }
-
-        for (const skeleton of skeletons) {
-          if (skeleton.kind === "diagram") {
-            const floor = reservationPx(
-              skeleton.classification.family,
-              skeleton.range.endLine - skeleton.range.startLine + 1,
-            );
-            const translation = skeleton.translation;
-            const diagramHast = yield* (
-              skeleton.classification.coverage !== "covered"
+          const translation = skeleton.translation;
+          const diagramHast = yield* (
+            skeleton.classification.coverage !== "covered"
+              ? fallbackBody(highlighting, {
+                  classification: skeleton.classification,
+                  source: skeleton.source,
+                  failure: skeleton.classification.coverage === "undrawn" ? "undrawn" : "uncovered",
+                })
+              : translation !== null && Result.isFailure(translation)
                 ? fallbackBody(highlighting, {
                     classification: skeleton.classification,
                     source: skeleton.source,
-                    failure:
-                      skeleton.classification.coverage === "undrawn" ? "undrawn" : "uncovered",
+                    failure: "untranslatable",
+                    line: translation.failure.line,
                   })
-                : translation !== null && Result.isFailure(translation)
-                  ? fallbackBody(highlighting, {
-                      classification: skeleton.classification,
-                      source: skeleton.source,
-                      failure: "untranslatable",
-                      line: translation.failure.line,
-                    })
-                  : reservationBody(highlighting, {
-                      classification: skeleton.classification,
-                      floor,
-                      source: skeleton.source,
-                    })
-            ).pipe(
+                : reservationBody(highlighting, {
+                    classification: skeleton.classification,
+                    floor,
+                    source: skeleton.source,
+                  })
+          ).pipe(
+            Effect.mapError((error) =>
+              RenderError.make({
+                stage: "highlight",
+                line: skeleton.range.startLine,
+                message: error.message,
+              }),
+            ),
+          );
+          const translated =
+            translation !== null && Result.isSuccess(translation) ? translation.success : null;
+          blocks.push({
+            kind: "diagram",
+            range: skeleton.range,
+            hash: yield* hashBlock(diagramHast, salt),
+            hast: diagramHast,
+            diagram: {
+              family: skeleton.classification.family,
+              syntax: skeleton.classification.syntax,
+              coverage: skeleton.classification.coverage,
+              source: skeleton.source,
+              translated: translated?.text ?? skeleton.source,
+              ...(translated?.lines !== undefined ? { lines: translated.lines } : {}),
+            },
+          });
+          continue;
+        }
+
+        if (skeleton.kind === "code") {
+          const pre = yield* highlighting
+            .highlight({
+              code: skeleton.code,
+              lang: skeleton.lang,
+            })
+            .pipe(
               Effect.mapError((error) =>
                 RenderError.make({
                   stage: "highlight",
@@ -185,97 +219,62 @@ export class Renderer extends Context.Service<
                 }),
               ),
             );
-            const translated =
-              translation !== null && Result.isSuccess(translation) ? translation.success : null;
-            blocks.push({
-              kind: "diagram",
-              range: skeleton.range,
-              hash: yield* hashBlock(diagramHast, salt),
-              hast: diagramHast,
-              diagram: {
-                family: skeleton.classification.family,
-                syntax: skeleton.classification.syntax,
-                coverage: skeleton.classification.coverage,
-                source: skeleton.source,
-                translated: translated?.text ?? skeleton.source,
-                ...(translated?.lines !== undefined ? { lines: translated.lines } : {}),
-              },
-            });
-            continue;
-          }
-
-          if (skeleton.kind === "code") {
-            const pre = yield* highlighting
-              .highlight({
-                code: skeleton.code,
-                lang: skeleton.lang,
-              })
-              .pipe(
-                Effect.mapError((error) =>
-                  RenderError.make({
-                    stage: "highlight",
-                    line: skeleton.range.startLine,
-                    message: error.message,
-                  }),
-                ),
-              );
-            blocks.push({
-              kind: "code",
-              range: skeleton.range,
-              hash: yield* hashBlock([pre], salt),
-              hast: [pre],
-            });
-            continue;
-          }
-
-          if (skeleton.kind === "html") {
-            const hast = yield* Effect.try({
-              try: () => sanitizeFragment(skeleton.fragment),
-              catch: (cause) =>
-                RenderError.make({
-                  stage: "assemble",
-                  line: skeleton.range.startLine,
-                  message: describeCause(cause),
-                }),
-            });
-            const resolved = yield* resolveAssets(hast, skeleton.range.startLine, options, paths);
-            blocks.push({
-              kind: "html",
-              range: skeleton.range,
-              hash: yield* hashBlock(resolved, salt),
-              hast: resolved,
-            });
-            continue;
-          }
-
-          const resolved = yield* resolveAssets(
-            skeleton.hast,
-            skeleton.range.startLine,
-            options,
-            paths,
-          );
           blocks.push({
-            kind: skeleton.kind,
+            kind: "code",
+            range: skeleton.range,
+            hash: yield* hashBlock([pre], salt),
+            hast: [pre],
+          });
+          continue;
+        }
+
+        if (skeleton.kind === "html") {
+          const hast = yield* Effect.try({
+            try: () => sanitizeFragment(skeleton.fragment),
+            catch: (cause) =>
+              RenderError.make({
+                stage: "assemble",
+                line: skeleton.range.startLine,
+                message: describeCause(cause),
+              }),
+          });
+          const resolved = yield* resolveAssets(hast, skeleton.range.startLine, options, paths);
+          blocks.push({
+            kind: "html",
             range: skeleton.range,
             hash: yield* hashBlock(resolved, salt),
             hast: resolved,
           });
+          continue;
         }
 
-        return {
-          title: frontMatter?.title ?? null,
-          optionsHash: salt,
-          blocks,
-          headings: collected.headings,
-          ...(isMentionDiagnosticsEmpty(mentionRecord) ? {} : { mentions: mentionRecord }),
-          ...(mentionsPending ? { mentionsPending: true } : {}),
-        };
-      });
+        const resolved = yield* resolveAssets(
+          skeleton.hast,
+          skeleton.range.startLine,
+          options,
+          paths,
+        );
+        blocks.push({
+          kind: skeleton.kind,
+          range: skeleton.range,
+          hash: yield* hashBlock(resolved, salt),
+          hast: resolved,
+        });
+      }
 
-      return Renderer.of({ render });
-    }),
-  );
-}
+      return {
+        title: frontMatter?.title ?? null,
+        optionsHash: salt,
+        blocks,
+        headings: collected.headings,
+        ...(isMentionDiagnosticsEmpty(mentionRecord) ? {} : { mentions: mentionRecord }),
+        ...(mentionsPending ? { mentionsPending: true } : {}),
+      };
+    });
+
+    return Renderer.of({ render });
+  }),
+);
 
 const elementNode = (
   tagName: string,

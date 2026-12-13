@@ -1,4 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off
+// @effect-diagnostics unstableApiUsage:off experimentalApiUsage:off strictEffectProvide:off
 // effect/ui* is @stability unstable API: the regions are the experiment.
 /**
  * The toolbar's evidence: a press on the settings trigger is one write to the
@@ -9,7 +9,8 @@
 import { Effect, Layer } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { TestHost } from "effect/ui/testing";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { it } from "@effect/vitest";
+import { beforeAll, describe, expect, vi } from "vitest";
 
 import { chromeAtom } from "../atoms.ts";
 import { Toolbar, ToolbarMessage } from "./toolbar.ts";
@@ -25,7 +26,7 @@ beforeAll(() => {
   });
 });
 
-const layers = (registry: AtomRegistry.AtomRegistry) =>
+const ToolbarTestLayer = (registry: AtomRegistry.AtomRegistry) =>
   Layer.merge(TestHost.layer(), Layer.succeed(AtomRegistry.AtomRegistry, registry));
 
 type Node = TestHost.TestNode;
@@ -42,41 +43,41 @@ const elementWith = (root: Node, name: string, value: string): TestHost.TestElem
 };
 
 describe("the toolbar region", () => {
-  it("writes the card slot once and the bar follows", async () => {
-    const registry = AtomRegistry.make();
-    const writes: string[] = [];
-    registry.subscribe(chromeAtom, (chrome) => {
-      writes.push(chrome);
-    });
+  it.effect("writes the card slot once and the bar follows", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
+      const writes: string[] = [];
+      registry.subscribe(chromeAtom, (chrome) => {
+        writes.push(chrome);
+      });
 
-    const expanded = await Effect.runPromise(
-      Effect.gen(function* () {
+      const expanded = yield* Effect.gen(function* () {
         const root = yield* TestHost.mount(Toolbar, {});
         root.send(ToolbarMessage.InspectorToggled());
         yield* TestHost.settle;
         return elementWith(root.container, "data-inspector-toggle", "true")?.attrs;
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
+      }).pipe(Effect.scoped, Effect.provide(ToolbarTestLayer(registry)));
 
-    // One write, not one per render: the key's set is the whole act.
-    expect(writes).toEqual(["settings"]);
-    expect(registry.get(chromeAtom)).toBe("settings");
-    expect(expanded?.["aria-expanded"]).toBe("true");
-  });
+      // One write, not one per render: the key's set is the whole act.
+      expect(writes).toEqual(["settings"]);
+      expect(registry.get(chromeAtom)).toBe("settings");
+      expect(expanded?.["aria-expanded"]).toBe("true");
+    }),
+  );
 
-  it("closes the card it already owns on a second press", async () => {
-    const registry = AtomRegistry.make();
+  it.effect("closes the card it already owns on a second press", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
 
-    await Effect.runPromise(
-      Effect.gen(function* () {
+      yield* Effect.gen(function* () {
         const root = yield* TestHost.mount(Toolbar, {});
         root.send(ToolbarMessage.InspectorToggled());
         yield* TestHost.settle;
         root.send(ToolbarMessage.InspectorToggled());
         yield* TestHost.settle;
-      }).pipe(Effect.scoped, Effect.provide(layers(registry))),
-    );
+      }).pipe(Effect.scoped, Effect.provide(ToolbarTestLayer(registry)));
 
-    expect(registry.get(chromeAtom)).toBe("nothing");
-  });
+      expect(registry.get(chromeAtom)).toBe("nothing");
+    }),
+  );
 });

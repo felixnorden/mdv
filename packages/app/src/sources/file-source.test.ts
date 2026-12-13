@@ -1,35 +1,29 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
 import { NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Fiber, Layer, Queue, Stream, String as Str } from "effect";
+import { Effect, Fiber, Layer, Path, Queue, Stream, String as Str } from "effect";
 import { Digest } from "effect/crypto";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import { TestClock } from "effect/testing";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 
-import { testPlatform } from "../test-platform.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
 
 import { fileSource, hashSource, readSnapshot } from "./file-source.ts";
 
-const roots: string[] = [];
-
-const root = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), "mdv-file-source-"));
-  roots.push(dir);
-  return dir;
-};
-
-afterEach(() => {
-  for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true });
+/** A fresh directory for one test's source, removed with its scope. */
+const root = Effect.fnUntraced(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* Effect.acquireRelease(
+    fileSystem.makeTempDirectory({ prefix: "mdv-file-source-" }).pipe(Effect.orDie),
+    (dir) => fileSystem.remove(dir, { recursive: true }).pipe(Effect.ignore),
+  );
 });
 
 /** A digest double answering one fixed hex. */
-const digestOf = (hex: string) =>
+const FixedDigestLayer = (hex: string) =>
   Layer.mock(Digest.Digest)({
     digest: () => Effect.succeed(new Uint8Array()),
     digestHex: () => Effect.succeed(hex),
@@ -54,69 +48,80 @@ describe("hashSource", () => {
       expect(first).toBe(again);
       expect(first).not.toBe(other);
       expect(empty).toMatch(/^[0-9a-f]{64}$/);
-    }).pipe(Effect.provide(testPlatform)),
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 });
 
 describe("readSnapshot", () => {
-  it.effect("reads the file and hashes its source", () => {
-    const file = join(root(), "a.md");
-    writeFileSync(file, "# hello\n");
+  it.effect("reads the file and hashes its source", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* root();
+      const file = path.join(dir, "a.md");
+      yield* fileSystem.writeFileString(file, "# hello\n").pipe(Effect.orDie);
 
-    return Effect.gen(function* () {
       const snapshot = yield* readSnapshot(file);
 
       expect(snapshot.source).toBe("# hello\n");
       const contentHash = yield* hashSource("# hello\n");
 
       expect(snapshot.contentHash).toBe(contentHash);
-    }).pipe(Effect.provide(testPlatform));
-  });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it.effect("maps a missing file to a missing watch error", () =>
     Effect.gen(function* () {
-      const file = join(root(), "missing.md");
+      const path = yield* Path.Path;
+      const dir = yield* root();
+      const file = path.join(dir, "missing.md");
       const error = yield* Effect.flip(readSnapshot(file));
 
       expect(error.path).toBe(file);
       expect(error.reason).toBe("missing");
-    }).pipe(Effect.provide(testPlatform)),
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
-  it.effect("maps a directory read to an other watch error", () => {
-    const directory = join(root(), "nested");
-    mkdirSync(directory);
+  it.effect("maps a directory read to an other watch error", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* root();
+      const directory = path.join(dir, "nested");
+      yield* fileSystem.makeDirectory(directory).pipe(Effect.orDie);
 
-    return Effect.gen(function* () {
       const error = yield* Effect.flip(readSnapshot(directory));
 
       expect(error.reason).toBe("other");
-    }).pipe(Effect.provide(testPlatform));
-  });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("fileSource", () => {
-  it.effect("exposes the file's directory and reads the same file", () => {
-    const file = join(root(), "a.md");
-    writeFileSync(file, "# a\n");
+  it.effect("exposes the file's directory and reads the same file", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* root();
+      const file = path.join(dir, "a.md");
+      yield* fileSystem.writeFileString(file, "# a\n").pipe(Effect.orDie);
 
-    return Effect.gen(function* () {
       const source = yield* fileSource(file);
       const snapshot = yield* source.read();
 
-      expect(source.localRoot).toBe(dirname(file));
+      expect(source.localRoot).toBe(path.dirname(file));
       expect(snapshot.source).toBe("# a\n");
-    }).pipe(Effect.provide(testPlatform));
-  });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it.effect("emits one snapshot when the platform reports a change to the file", () => {
     const hex = Str.repeat("a", 64);
 
     return Effect.gen(function* () {
       const queue = yield* Queue.unbounded<FileSystem.WatchEvent>();
-      const layer = Layer.mergeAll(
+      const FileSourceTestLayer = Layer.mergeAll(
         NodePath.layer,
-        digestOf(hex),
+        FixedDigestLayer(hex),
         Layer.succeed(
           FileSystem.FileSystem,
           FileSystem.makeNoop({
@@ -139,7 +144,7 @@ describe("fileSource", () => {
         yield* TestClock.adjust("40 millis");
 
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(FileSourceTestLayer));
 
       expect(events).toEqual([
         { _tag: "source", snapshot: { source: "# hi\n", contentHash: hex } },
@@ -150,7 +155,7 @@ describe("fileSource", () => {
   it.effect("emits a readError when the read fails with a permission fault", () =>
     Effect.gen(function* () {
       const queue = yield* Queue.unbounded<FileSystem.WatchEvent>();
-      const layer = Layer.mergeAll(
+      const FileSourceTestLayer = Layer.mergeAll(
         NodePath.layer,
         Digest.layerWebCrypto,
         Layer.succeed(
@@ -175,7 +180,7 @@ describe("fileSource", () => {
         yield* TestClock.adjust("40 millis");
 
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(FileSourceTestLayer));
 
       expect(events).toMatchObject([{ _tag: "readError", error: { reason: "permission" } }]);
     }),

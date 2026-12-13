@@ -1,4 +1,3 @@
-// @effect-diagnostics asyncFunction:off
 // @effect-diagnostics strictEffectProvide:off
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Option, Record as Rec } from "effect";
@@ -10,6 +9,8 @@ import { describe, expect } from "vitest";
 
 import {
   CodeHighlighting,
+  CodeHighlightingBundledLayer,
+  CodeHighlightingLayer,
   FALLBACK_ROLE,
   HighlightError,
   ROLES,
@@ -47,14 +48,15 @@ type Call = { readonly method: string; readonly args: readonly unknown[] };
 const stubHighlighter = (overrides: Partial<HighlighterPort> = {}) => {
   const calls: Call[] = [];
   const port: HighlighterPort = {
-    codeToHast: async (code, options) => {
+    codeToHast: (code, options) => {
       calls.push({ method: "codeToHast", args: [code, options] });
       const root: Root = { type: "root", children: [preElement()] };
-      return root;
+      return Promise.resolve(root);
     },
     getLoadedLanguages: () => [],
-    loadLanguage: async (...langs) => {
+    loadLanguage: (...langs) => {
       calls.push({ method: "loadLanguage", args: langs });
+      return Promise.resolve();
     },
     ...overrides,
   };
@@ -68,13 +70,13 @@ const run = (
   Effect.gen(function* () {
     const highlighting = yield* CodeHighlighting;
     return yield* highlighting.highlight(request);
-  }).pipe(Effect.provide(CodeHighlighting.layerOf(port)));
+  }).pipe(Effect.provide(CodeHighlightingLayer(port)));
 
 const runPreload = (port: HighlighterPort, langs: readonly (string | null)[]) =>
   Effect.gen(function* () {
     const highlighting = yield* CodeHighlighting;
     return yield* highlighting.preload(langs);
-  }).pipe(Effect.provide(CodeHighlighting.layerOf(port)));
+  }).pipe(Effect.provide(CodeHighlightingLayer(port)));
 
 const codeToHastOptions = (calls: readonly Call[]): HighlightOptions | undefined => {
   const call = Option.getOrUndefined(
@@ -110,7 +112,7 @@ describe("CodeHighlighting", () => {
         expect(html).toContain(`color:var(--mdv-token-${role})`);
       }
       expect(html).not.toMatch(/#[0-9a-f]{3,8}\b/iu);
-    }).pipe(Effect.provide(CodeHighlighting.layer)),
+    }).pipe(Effect.provide(CodeHighlightingBundledLayer)),
   );
 
   it.effect("falls back to the foreground role for an uncovered token", () =>
@@ -119,7 +121,7 @@ describe("CodeHighlighting", () => {
       const pre = yield* highlighting.highlight({ code: "plain text", lang: null });
 
       expect(toHtml(pre)).toContain("color:var(--mdv-foreground)");
-    }).pipe(Effect.provide(CodeHighlighting.layer)),
+    }).pipe(Effect.provide(CodeHighlightingBundledLayer)),
   );
 
   it.effect("returns a subtree a JSON wire can carry", () =>
@@ -131,7 +133,7 @@ describe("CodeHighlighting", () => {
       // RPC boundary encodes the block as JSON, so the member must not survive.
       expect("data" in pre).toBe(false);
       expect(jsonUnsafe(pre)).toBeNull();
-    }).pipe(Effect.provide(CodeHighlighting.layer)),
+    }).pipe(Effect.provide(CodeHighlightingBundledLayer)),
   );
 
   it.effect("names no theme in the class", () =>
@@ -142,7 +144,7 @@ describe("CodeHighlighting", () => {
         const pre = yield* highlighting.highlight({ code, lang: "typescript" });
         expect(toHtml(pre)).toContain('class="shiki mdv-roles"');
       }
-    }).pipe(Effect.provide(CodeHighlighting.layer)),
+    }).pipe(Effect.provide(CodeHighlightingBundledLayer)),
   );
 
   it.effect("returns the highlighter's pre subtree for a loaded language", () =>
@@ -293,9 +295,7 @@ describe("CodeHighlighting", () => {
     Effect.gen(function* () {
       const { port } = stubHighlighter({
         getLoadedLanguages: () => [],
-        loadLanguage: async () => {
-          throw new Error("unavailable");
-        },
+        loadLanguage: () => Promise.reject(new Error("unavailable")),
       });
 
       const error = yield* Effect.flip(runPreload(port, ["rust"]));
@@ -309,9 +309,7 @@ describe("CodeHighlighting", () => {
     Effect.gen(function* () {
       const { port } = stubHighlighter({
         getLoadedLanguages: () => [],
-        loadLanguage: async () => {
-          throw new Error("unavailable");
-        },
+        loadLanguage: () => Promise.reject(new Error("unavailable")),
       });
 
       const error = yield* Effect.flip(run(port, { code: "x", lang: "rust" }));
@@ -325,9 +323,7 @@ describe("CodeHighlighting", () => {
     Effect.gen(function* () {
       const { port } = stubHighlighter({
         getLoadedLanguages: () => ["typescript"],
-        codeToHast: async () => {
-          throw new Error("boom");
-        },
+        codeToHast: () => Promise.reject(new Error("boom")),
       });
 
       const error = yield* Effect.flip(run(port, { code: "x", lang: "typescript" }));
@@ -350,22 +346,26 @@ describe("role contract", () => {
     }
   });
 
-  it("paints the role markup for a role theme", async () => {
-    const highlighter = await createHighlighterCore({
-      themes: [ROLE_THEME as never],
-      langs: [],
-      engine: createJavaScriptRegexEngine(),
-    });
-    const grammar = await import("shiki/langs/typescript.mjs");
-    await highlighter.loadLanguage(grammar.default);
+  it.effect("paints the role markup for a role theme", () =>
+    Effect.gen(function* () {
+      const highlighter = yield* Effect.promise(() =>
+        createHighlighterCore({
+          themes: [ROLE_THEME as never],
+          langs: [],
+          engine: createJavaScriptRegexEngine(),
+        }),
+      );
+      const grammar = yield* Effect.promise(() => import("shiki/langs/typescript.mjs"));
+      yield* Effect.promise(() => highlighter.loadLanguage(grammar.default));
 
-    const html = highlighter.codeToHtml("const x = 1; // c", {
-      lang: "typescript",
-      theme: ROLE_THEME.name,
-    });
+      const html = highlighter.codeToHtml("const x = 1; // c", {
+        lang: "typescript",
+        theme: ROLE_THEME.name,
+      });
 
-    expect(html).toContain("color:var(--mdv-token-keyword)");
-    expect(html).toContain("background-color:var(--mdv-background)");
-    expect(html).toContain("color:var(--mdv-foreground)");
-  });
+      expect(html).toContain("color:var(--mdv-token-keyword)");
+      expect(html).toContain("background-color:var(--mdv-background)");
+      expect(html).toContain("color:var(--mdv-foreground)");
+    }),
+  );
 });

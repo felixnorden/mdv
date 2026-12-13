@@ -39,11 +39,10 @@ export const coalesce = <R>(
         ),
         Effect.matchCauseEffect({
           onFailure: (cause) => Queue.failCause(output, cause),
-          onSuccess: () =>
-            Effect.gen(function* () {
-              yield* Ref.set(done, true);
-              yield* Queue.offer(wake, undefined);
-            }),
+          onSuccess: Effect.fnUntraced(function* () {
+            yield* Ref.set(done, true);
+            yield* Queue.offer(wake, undefined);
+          }),
         }),
         Effect.forkScoped,
       );

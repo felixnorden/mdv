@@ -1,16 +1,17 @@
-// @effect-diagnostics asyncFunction:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 /**
  * The imperative-DOM role's evidence: one module owns every direct DOM call, its
  * roles are enumerable and counted, and a view that grows a call is reported by
  * file and line. The register and the core-complete proof are tested here too,
  * because both are preconditions a later slice reads.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Array as Arr, Order, Record as Rec, Result, String as Str } from "effect";
-import { describe, expect, it } from "vitest";
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Order, Record as Rec, Result, String as Str } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import { describe, expect } from "vitest";
 
+import { PlatformTestLayer } from "../test-platform.ts";
 import { coreComplete, selectedSurface, surfacesLanded } from "./core-complete.ts";
 import {
   debtsValid,
@@ -22,18 +23,43 @@ import {
 } from "./divergences.ts";
 import { imperativeCalls, infrastructureItems } from "./infrastructure.ts";
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const repoRoot = path.resolve(here, "../../../..");
+/** The repository root, four directories above this file. */
+const repoRoot = `${import.meta.dirname}/../../../..`;
 
 /** Every page source: tests are not shipped, so they are not counted. */
-const portedSources = (): readonly { readonly file: string; readonly text: string }[] =>
-  Arr.map(
-    Arr.filter(
-      readdirSync(here, { recursive: true, encoding: "utf8" }),
-      (name) => Str.endsWith(name, ".ts") && !Str.endsWith(name, ".test.ts"),
-    ),
-    (name) => ({ file: name, text: readFileSync(path.join(here, name), "utf8") }),
+const portedSources = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly { readonly file: string; readonly text: string }[],
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const entries = yield* fileSystem
+    .readDirectory(import.meta.dirname, { recursive: true })
+    .pipe(Effect.orDie);
+  const names = Arr.filter(
+    entries,
+    (name) => Str.endsWith(name, ".ts") && !Str.endsWith(name, ".test.ts"),
   );
+  const sources: { readonly file: string; readonly text: string }[] = [];
+  for (const name of names) {
+    sources.push({
+      file: name,
+      text: yield* fileSystem
+        .readFileString(path.join(import.meta.dirname, name))
+        .pipe(Effect.orDie),
+    });
+  }
+  return sources;
+});
+
+/** One document under `docs/`, as the register reads it. */
+const docOf = Effect.fnUntraced(function* (
+  relative: string,
+): Effect.fn.Return<string, never, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.readFileString(`${repoRoot}/${relative}`).pipe(Effect.orDie);
+});
 
 describe("the imperative-DOM role", () => {
   it("is one module, and its roles are enumerable and counted", () => {
@@ -65,38 +91,41 @@ describe("the imperative-DOM role", () => {
     for (const item of items) expect(Rec.keys(item)).toEqual(["role", "purpose"]);
   });
 
-  it("confines direct DOM calls to a named set of modules, file by file", () => {
-    const hits = imperativeCalls(portedSources());
-    const byFile = new Map<string, number>();
-    for (const hit of hits) byFile.set(hit.file, (byFile.get(hit.file) ?? 0) + 1);
+  it.effect("confines direct DOM calls to a named set of modules, file by file", () =>
+    Effect.gen(function* () {
+      const sources = yield* portedSources();
+      const hits = imperativeCalls(sources);
+      const byFile = new Map<string, number>();
+      for (const hit of hits) byFile.set(hit.file, (byFile.get(hit.file) ?? 0) + 1);
 
-    // The page touches the DOM in nine modules, and each one has a reason:
-    // `infrastructure` is the imperative role, `content-actions` installs the
-    // reading surface's clicks and fallbacks, `axes` and `boot-snippet` write
-    // the boot attributes, `theme-sheets` swaps the head links, `placeholder`
-    // and `scroll-anchor` resolve geometry, `outline-live` scrolls a heading
-    // into place, and `diagram/paint` builds the region's own nodes. The map is
-    // the evidence: a module that grows a call, or a new one that touches the
-    // tree, changes a number here and is reviewed.
-    expect(
-      Rec.fromEntries(
-        Arr.sort(
-          [...byFile],
-          Order.mapInput(Order.String, ([file]: readonly [string, number]) => file),
+      // The page touches the DOM in nine modules, and each one has a reason:
+      // `infrastructure` is the imperative role, `content-actions` installs the
+      // reading surface's clicks and fallbacks, `axes` and `boot-snippet` write
+      // the boot attributes, `theme-sheets` swaps the head links, `placeholder`
+      // and `scroll-anchor` resolve geometry, `outline-live` scrolls a heading
+      // into place, and `diagram/paint` builds the region's own nodes. The map is
+      // the evidence: a module that grows a call, or a new one that touches the
+      // tree, changes a number here and is reviewed.
+      expect(
+        Rec.fromEntries(
+          Arr.sort(
+            [...byFile],
+            Order.mapInput(Order.String, ([file]: readonly [string, number]) => file),
+          ),
         ),
-      ),
-    ).toEqual({
-      "axes.ts": 4,
-      "boot-snippet.ts": 4,
-      "content-actions.ts": 19,
-      "diagram/paint.ts": 15,
-      "infrastructure.ts": 29,
-      "outline-live.ts": 4,
-      "placeholder.ts": 4,
-      "scroll-anchor.ts": 1,
-      "theme-sheets.ts": 9,
-    });
-  });
+      ).toEqual({
+        "axes.ts": 4,
+        "boot-snippet.ts": 4,
+        "content-actions.ts": 19,
+        "diagram/paint.ts": 15,
+        "infrastructure.ts": 29,
+        "outline-live.ts": 4,
+        "placeholder.ts": 4,
+        "scroll-anchor.ts": 1,
+        "theme-sheets.ts": 9,
+      });
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("reports a view that grows a call, by file and line", () => {
     const hits = imperativeCalls([
@@ -150,64 +179,80 @@ describe("the core-complete proof", () => {
 });
 
 describe("the divergence register", () => {
-  const register = (): string =>
-    readFileSync(path.join(repoRoot, "docs/effect-ui/divergences.md"), "utf8");
-  const debtsSource = (): string =>
-    readFileSync(path.join(repoRoot, "docs/effect-ui/divergence-debts.md"), "utf8");
+  const registerOf = (): Effect.Effect<string, never, FileSystem.FileSystem> =>
+    docOf("docs/effect-ui/divergences.md");
+  const debtsSourceOf = (): Effect.Effect<string, never, FileSystem.FileSystem> =>
+    docOf("docs/effect-ui/divergence-debts.md");
 
-  it("holds entries that each name a reason and a browser assertion", () => {
-    const entries = parseDivergences(register());
+  it.effect("holds entries that each name a reason and a browser assertion", () =>
+    Effect.gen(function* () {
+      const register = yield* registerOf();
+      const entries = parseDivergences(register);
 
-    // Zero is the target, not a smell: slice 15e paid both signed entries. The
-    // cap is a comment rather than an assertion, because `toHaveLength(0)` above
-    // already refuses a new entry; the parsed cap would be a check that cannot
-    // fail. Raising it is still a decision in the diff, next to this sentence.
-    expect(entries).toHaveLength(0);
-    expect(divergencesValid(entries)).toEqual(Result.succeed(entries));
-    for (const entry of entries) {
-      expect(entry.source).toMatch(/^e2e\/[a-z-]+\.spec\.ts$/u);
-    }
-  });
+      // Zero is the target, not a smell: slice 15e paid both signed entries. The
+      // cap is a comment rather than an assertion, because `toHaveLength(0)` above
+      // already refuses a new entry; the parsed cap would be a check that cannot
+      // fail. Raising it is still a decision in the diff, next to this sentence.
+      expect(entries).toHaveLength(0);
+      expect(divergencesValid(entries)).toEqual(Result.succeed(entries));
+      for (const entry of entries) {
+        expect(entry.source).toMatch(/^e2e\/[a-z-]+\.spec\.ts$/u);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("transcribes every entry's assertion into its named suite", () => {
-    const entries = parseDivergences(register());
+  it.effect("transcribes every entry's assertion into its named suite", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const register = yield* registerOf();
+      const entries = parseDivergences(register);
 
-    for (const entry of entries) {
-      const source = readFileSync(path.join(repoRoot, "packages/app", entry.source), "utf8");
-      const spelling = (text: string): string => Str.replaceAll(text, /\s+/gu, "");
-      expect(spelling(source), `${entry.source} asserts ${entry.assertion}`).toContain(
-        spelling(entry.assertion),
-      );
-    }
-  });
+      for (const entry of entries) {
+        const source = yield* fileSystem
+          .readFileString(`${repoRoot}/packages/app/${entry.source}`)
+          .pipe(Effect.orDie);
+        const spelling = (text: string): string => Str.replaceAll(text, /\s+/gu, "");
+        expect(spelling(source), `${entry.source} asserts ${entry.assertion}`).toContain(
+          spelling(entry.assertion),
+        );
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("keeps every unpaid absence in the debts file, with an owner, a fixture and a price", () => {
-    const debts = parseDebts(debtsSource());
+  it.effect(
+    "keeps every unpaid absence in the debts file, with an owner, a fixture and a price",
+    () =>
+      Effect.gen(function* () {
+        const debtsSource = yield* debtsSourceOf();
+        const debts = parseDebts(debtsSource);
 
-    // No debts and two scope lines: the count is a record, not a description.
-    // All seven rows left this table when slice 15e paid them; a row that
-    // returns without a decisions entry fails here.
-    expect(debts).toHaveLength(0);
-    expect(debtsValid(debts)).toEqual(Result.succeed(debts));
-    // A debt names the slice that pays it; an unnamed owner is how a debt rots.
-    for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);
-    // A debt already in the register would be counted twice; the same holds
-    // inside the file, so the ids are compared across both tables too.
-    const registered = new Set(Arr.map(parseDivergences(register()), (entry) => entry.id));
-    for (const debt of debts) expect(registered.has(debt.id)).toBe(false);
+        // No debts and two scope lines: the count is a record, not a description.
+        // All seven rows left this table when slice 15e paid them; a row that
+        // returns without a decisions entry fails here.
+        expect(debts).toHaveLength(0);
+        expect(debtsValid(debts)).toEqual(Result.succeed(debts));
+        // A debt names the slice that pays it; an unnamed owner is how a debt rots.
+        for (const debt of debts) expect(debt.owner).toMatch(/^\d+/u);
+        // A debt already in the register would be counted twice; the same holds
+        // inside the file, so the ids are compared across both tables too.
+        const register = yield* registerOf();
+        const registered = new Set(Arr.map(parseDivergences(register), (entry) => entry.id));
+        for (const debt of debts) expect(registered.has(debt.id)).toBe(false);
 
-    const scope = parseScopeLines(debtsSource());
-    // No ruling outside the register either: slice 19 built the two features
-    // the plan had ruled out, so the diagram region and the export sheet's
-    // generation both left this table.
-    expect(scope).toHaveLength(0);
-    expect(scopeLinesValid(scope)).toEqual(Result.succeed(scope));
-    // A scope line already in the register would record the same absence twice.
-    for (const line of scope) expect(registered.has(line.id)).toBe(false);
-    expect(
-      new Set([...Arr.map(debts, (debt) => debt.id), ...Arr.map(scope, (line) => line.id)]).size,
-    ).toBe(debts.length + scope.length);
-  });
+        const scope = parseScopeLines(debtsSource);
+        // No ruling outside the register either: slice 19 built the two features
+        // the plan had ruled out, so the diagram region and the export sheet's
+        // generation both left this table.
+        expect(scope).toHaveLength(0);
+        expect(scopeLinesValid(scope)).toEqual(Result.succeed(scope));
+        // A scope line already in the register would record the same absence twice.
+        for (const line of scope) expect(registered.has(line.id)).toBe(false);
+        expect(
+          new Set([...Arr.map(debts, (debt) => debt.id), ...Arr.map(scope, (line) => line.id)])
+            .size,
+        ).toBe(debts.length + scope.length);
+      }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("names a row whose column count changed", () => {
     const row = "| `x` | a | b | c | `expect(1).toBe(1)` | extra |";

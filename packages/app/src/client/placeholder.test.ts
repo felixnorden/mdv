@@ -1,6 +1,8 @@
-import { Array as Arr, Option } from "effect";
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import { installImageFallback } from "./content-actions.ts";
 import {
@@ -9,6 +11,8 @@ import {
   replaceWithPlaceholder,
   type PlaceholderDescription,
 } from "./placeholder.ts";
+import { jsonValueOf } from "@mdv/core/json-text";
+import { PlatformTestLayer } from "../test-platform.ts";
 
 type ClientCase = {
   readonly producer: string;
@@ -33,11 +37,18 @@ type Contract = {
   readonly cases: readonly ClientCase[];
 };
 
-const contract = JSON.parse(
-  readFileSync(new URL("../../../../fixtures/placeholder-cases.json", import.meta.url), "utf8"),
-) as Contract;
-
-const clientCases = Arr.filter(contract.cases, (entry) => entry.producer === "client");
+/** The fixture both arms are held to, as the renderer wrote it. */
+const contractOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Contract,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem
+    .readFileString(`${import.meta.dirname}/../../../../fixtures/placeholder-cases.json`)
+    .pipe(Effect.orDie);
+  return jsonValueOf(text) as Contract;
+});
 
 type FakeImage = {
   readonly attributes: Record<string, string>;
@@ -74,29 +85,34 @@ const capture = (): {
 };
 
 describe("placeholderFor", () => {
-  it("builds the contract shape for every client case", () => {
-    for (const entry of clientCases) {
-      const description = placeholderFor(
-        entry.source,
-        entry.resolved,
-        { width: entry.width, height: entry.height },
-        entry.alt,
-      );
+  it.effect("builds the contract shape for every client case", () =>
+    Effect.gen(function* () {
+      const contract = yield* contractOf();
+      const clientCases = Arr.filter(contract.cases, (entry) => entry.producer === "client");
 
-      const expected: Record<string, string> = {
-        [contract.marker.attribute]: "",
-        [contract.authoredSource.attribute]: entry.source,
-        [contract.resolvedPath.attribute]: entry.resolved,
-        role: contract.accessibleName.role,
-        ...(entry.alt === "" ? {} : { [contract.accessibleName.attribute]: entry.alt }),
-        [contract.box.attribute]: `width:${entry.expect.width};height:${entry.expect.height}`,
-      };
+      for (const entry of clientCases) {
+        const description = placeholderFor(
+          entry.source,
+          entry.resolved,
+          { width: entry.width, height: entry.height },
+          entry.alt,
+        );
 
-      expect(description.tagName).toBe("span");
-      expect(description.attributes).toEqual(expected);
-      expect(description.text).toBe(entry.resolved);
-    }
-  });
+        const expected: Record<string, string> = {
+          [contract.marker.attribute]: "",
+          [contract.authoredSource.attribute]: entry.source,
+          [contract.resolvedPath.attribute]: entry.resolved,
+          role: contract.accessibleName.role,
+          ...(entry.alt === "" ? {} : { [contract.accessibleName.attribute]: entry.alt }),
+          [contract.box.attribute]: `width:${entry.expect.width};height:${entry.expect.height}`,
+        };
+
+        expect(description.tagName).toBe("span");
+        expect(description.attributes).toEqual(expected);
+        expect(description.text).toBe(entry.resolved);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("keeps the declared box", () => {
     expect(

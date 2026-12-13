@@ -225,7 +225,7 @@ export const startServer = Effect.fnUntraced(function* (
 
   // One layer for the route: the handlers, the JSON framing, and the scope
   // the protocol outlives its upgrade response in.
-  const rpcLayer = Layer.mergeAll(
+  const RpcLayer = Layer.mergeAll(
     PageRpc.toLayer(rpcHandlers),
     RpcSerialization.layerJson,
     Layer.succeed(Scope.Scope, serveScope),
@@ -240,7 +240,7 @@ export const startServer = Effect.fnUntraced(function* (
       // forked into `serveScope`, so it survives this response.
       const upgrade = yield* RpcServer.toHttpEffectWebsocket(PageRpc).pipe(
         // @effect-diagnostics-next-line strictEffectProvide:off
-        Effect.provide(rpcLayer),
+        Effect.provide(RpcLayer),
       );
       return yield* upgrade;
     }

@@ -1,21 +1,33 @@
-// @effect-diagnostics asyncFunction:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
 import type { Element, ElementContent } from "hast";
 import { Array as Arr, Effect, Layer } from "effect";
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import { collectBlocks, createMarkdownIt } from "./blocks.ts";
 import { readFrontMatter } from "./front-matter.ts";
-import { CodeHighlighting } from "./highlight.ts";
-import { MentionResolver } from "../mention/resolver.ts";
+import { CodeHighlightingBundledLayer } from "./highlight.ts";
+import { MentionResolverOfflineLayer } from "../mention/resolver.ts";
 import { defaultRenderOptions } from "./options.ts";
-import { Renderer } from "./renderer.ts";
-import { rendererTestLayer } from "./test-layer.ts";
+import { Renderer, RendererLayer } from "./renderer.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
+import { RendererTestLayer } from "./test-layer.ts";
 
-const fixture = readFileSync(
-  new URL("../../../../fixtures/render-fidelity/heading-structure.md", import.meta.url),
-  "utf8",
-);
+/** The committed heading-structure fixture, four directories above this file. */
+const fixtureOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  string,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(
+      `${import.meta.dirname}/../../../../fixtures/render-fidelity/heading-structure.md`,
+    )
+    .pipe(Effect.orDie);
+});
 
 const markdownIt = createMarkdownIt(defaultRenderOptions);
 
@@ -49,67 +61,86 @@ const headingsOfBlock = (source: string, index: number): Element[] => {
 };
 
 describe("heading demotion on the fixture", () => {
-  it("the model carries one heading entry per rendered heading with the same ids", async () => {
-    const source = "## Same\n\n### Child\n\n## Same\n";
-    const document = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("the model carries one heading entry per rendered heading with the same ids", () =>
+    Effect.gen(function* () {
+      const source = "## Same\n\n### Child\n\n## Same\n";
+      const document = yield* Effect.gen(function* () {
         const renderer = yield* Renderer;
         return yield* renderer.render(source, defaultRenderOptions);
       }).pipe(
         Effect.provide([
-          Renderer.layer.pipe(
+          RendererLayer.pipe(
             Layer.provide(
-              Layer.mergeAll(CodeHighlighting.layer, MentionResolver.layer, rendererTestLayer),
+              Layer.mergeAll(
+                CodeHighlightingBundledLayer,
+                MentionResolverOfflineLayer,
+                RendererTestLayer,
+              ),
             ),
           ),
-          rendererTestLayer,
+          RendererTestLayer,
         ]),
-      ),
-    );
+      );
 
-    const rendered = Arr.flatMap(document.blocks, (block) =>
-      Arr.flatMap(HEADING_TAGS, (tagName) => collect(block.hast, tagName)),
-    );
-    const ids = Arr.map(rendered, (heading) => heading.properties.id);
+      const rendered = Arr.flatMap(document.blocks, (block) =>
+        Arr.flatMap(HEADING_TAGS, (tagName) => collect(block.hast, tagName)),
+      );
+      const ids = Arr.map(rendered, (heading) => heading.properties.id);
 
-    expect(Arr.map(document.headings, (entry) => entry.id)).toEqual(ids);
-    expect(Arr.map(document.headings, (entry) => entry.sourceLevel)).toEqual([2, 3, 2]);
-    expect(new Set(Arr.map(document.headings, (entry) => entry.id)).size).toBe(
-      document.headings.length,
-    );
-    for (const entry of document.headings) {
-      expect(Arr.filter(rendered, (heading) => heading.properties.id === entry.id)).toHaveLength(1);
-    }
-  });
-  it("demotes the fixture's source h1 to h2 and keeps its slug id", () => {
-    const headings = headingsOf(fixture);
+      expect(Arr.map(document.headings, (entry) => entry.id)).toEqual(ids);
+      expect(Arr.map(document.headings, (entry) => entry.sourceLevel)).toEqual([2, 3, 2]);
+      expect(new Set(Arr.map(document.headings, (entry) => entry.id)).size).toBe(
+        document.headings.length,
+      );
+      for (const entry of document.headings) {
+        expect(Arr.filter(rendered, (heading) => heading.properties.id === entry.id)).toHaveLength(
+          1,
+        );
+      }
+    }),
+  );
 
-    expect(headings[0]?.tagName).toBe("h2");
-    expect(headings[0]?.properties.id).toBe("document-head");
-  });
+  it.effect("demotes the fixture's source h1 to h2 and keeps its slug id", () =>
+    Effect.gen(function* () {
+      const fixture = yield* fixtureOf();
+      const headings = headingsOf(fixture);
 
-  it("does not synthesise the fixture's skipped level", () => {
-    const headings = headingsOfBlock(fixture, 2);
+      expect(headings[0]?.tagName).toBe("h2");
+      expect(headings[0]?.properties.id).toBe("document-head");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(headings).toHaveLength(1);
-    expect(headings[0]?.tagName).toBe("h4");
-    expect(headings[0]?.properties.id).toBe("skipped-level");
-  });
+  it.effect("does not synthesise the fixture's skipped level", () =>
+    Effect.gen(function* () {
+      const fixture = yield* fixtureOf();
+      const headings = headingsOfBlock(fixture, 2);
 
-  it("leaves the fixture's h6 at h6 and produces no h7", () => {
-    const headings = headingsOfBlock(fixture, 4);
+      expect(headings).toHaveLength(1);
+      expect(headings[0]?.tagName).toBe("h4");
+      expect(headings[0]?.properties.id).toBe("skipped-level");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(headings).toHaveLength(1);
-    expect(headings[0]?.tagName).toBe("h6");
-    expect(headings[0]?.properties.id).toBe("deepest-level");
-  });
+  it.effect("leaves the fixture's h6 at h6 and produces no h7", () =>
+    Effect.gen(function* () {
+      const fixture = yield* fixtureOf();
+      const headings = headingsOfBlock(fixture, 4);
 
-  it("starts a document without front matter with a heading", () => {
-    const blocks = collectBlocks(markdownIt, fixture, defaultRenderOptions);
+      expect(headings).toHaveLength(1);
+      expect(headings[0]?.tagName).toBe("h6");
+      expect(headings[0]?.properties.id).toBe("deepest-level");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-    expect(readFrontMatter(fixture)).toBeNull();
-    expect(blocks[0]?.kind).toBe("heading");
-  });
+  it.effect("starts a document without front matter with a heading", () =>
+    Effect.gen(function* () {
+      const fixture = yield* fixtureOf();
+      const blocks = collectBlocks(markdownIt, fixture, defaultRenderOptions);
+
+      expect(readFrontMatter(fixture)).toBeNull();
+      expect(blocks[0]?.kind).toBe("heading");
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("keeps duplicate ids stable across the demotion", () => {
     const headings = headingsOf("## Same\n\n## Same");

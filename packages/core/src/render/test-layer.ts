@@ -8,7 +8,7 @@ import { Digest, SecureRandom } from "effect/crypto";
  * services, nothing else. Imported by tests only, so `@effect/platform-node`
  * never reaches the compiled graph.
  */
-export const rendererTestLayer = Layer.mergeAll(
+export const RendererTestLayer = Layer.mergeAll(
   NodeFileSystem.layer,
   NodePath.layer,
   Digest.layerWebCrypto,

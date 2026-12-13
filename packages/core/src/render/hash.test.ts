@@ -1,5 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 import { it } from "@effect/vitest";
 import { Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
@@ -24,12 +23,13 @@ const tree = (value: string): ElementContent[] => [
 const digestOf = (hex: string) => {
   const calls: Array<{ readonly algorithm: Digest.Algorithm; readonly data: Uint8Array }> = [];
   const service = Digest.Digest.of({
-    digest: () => Effect.succeed(new Uint8Array()),
-    digestHex: (algorithm, data) =>
-      Effect.sync(() => {
-        calls.push({ algorithm, data });
-        return hex;
-      }),
+    digest: Effect.fn("Digest.Digest.digest")(function* () {
+      return yield* Effect.succeed(new Uint8Array());
+    }),
+    digestHex: Effect.fn("Digest.Digest.digestHex")(function* (algorithm, data) {
+      calls.push({ algorithm, data });
+      return yield* Effect.succeed(hex);
+    }),
   });
 
   return { calls, layer: Layer.succeed(Digest.Digest, service) };

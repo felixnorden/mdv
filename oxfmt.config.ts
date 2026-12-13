@@ -6,6 +6,8 @@ import { defineConfig } from "oxfmt";
 export default defineConfig({
   // Committed generator output and pinned snapshot HTML are not hand-formatted.
   ignorePatterns: [
+    // Build output is never read by hand and never formatted.
+    "**/dist/**",
     "fixtures/generated/**",
     "**/__snapshots__/*.html",
     "**/__snapshots__/*.json",

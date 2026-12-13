@@ -2,6 +2,7 @@ import { Array as Arr, Match, Result, String as Str, pipe } from "effect";
 
 import { configDefaults, validateConfigValue } from "../config/declaration.ts";
 import type { ConfigurationRejection, NormalizedConfiguration } from "../config/validate.ts";
+import { jsonTextOf } from "../json-text.ts";
 import { admitsTheme } from "../theme/registry.ts";
 
 /**
@@ -111,7 +112,7 @@ const rejection = (
   reason,
   key,
   expected,
-  received: typeof received === "string" ? received : (JSON.stringify(received) ?? "nil"),
+  received: typeof received === "string" ? received : (jsonTextOf(received) ?? "nil"),
   source,
 });
 

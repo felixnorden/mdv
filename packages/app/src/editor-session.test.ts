@@ -1,9 +1,8 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { NodeHttpServer } from "@effect/platform-node";
 import {
-  DocumentSession,
+  DocumentSessionLayer,
   RenderError,
   resolveLine,
   type BlockId,
@@ -48,9 +47,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpServer from "effect/http/HttpServer";
 import { Digest } from "effect/crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import {
@@ -60,11 +56,13 @@ import {
   type PageHandle,
 } from "./editor-session.ts";
 import { ExportFailure } from "./export/build.ts";
+import type { ExportObservation, ExportSlotRequest, ExportServices } from "./export/slot.ts";
 import { BuildError } from "./lifecycle.ts";
-import { PreviewSession } from "./preview-session.ts";
+import { PreviewSession, PreviewSessionLayer } from "./preview-session.ts";
 import { startServer } from "./server.ts";
 import { createFrameSource } from "./sources/frame-source.ts";
-import { testPlatform } from "./test-platform.ts";
+import { fetchResponse } from "./test-http.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
 const documentOf = (text: string, path = "/docs/a.md"): DocumentMessage => ({
   _tag: "document",
@@ -180,14 +178,20 @@ const concat = (frames: readonly Uint8Array[]): Uint8Array => {
   return result;
 };
 
+/** The page surface a custom `startPage` receives. */
+type StartPageOptions = {
+  readonly fileName: string;
+  readonly path: string;
+  readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
+  readonly open: (path: string) => Effect.Effect<void>;
+};
+
+/** The slot's reporter: an export sends what it observed through it. */
+type ReportObservation = (observation: ExportObservation) => Effect.Effect<void>;
+
 type HarnessOptions = {
   readonly chunks?: readonly (readonly Uint8Array[])[];
-  readonly startPage?: (options: {
-    readonly fileName: string;
-    readonly path: string;
-    readonly render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
-    readonly open: (path: string) => Effect.Effect<void>;
-  }) => Effect.Effect<PageHandle, PageError>;
+  readonly startPage?: (options: StartPageOptions) => Effect.Effect<PageHandle, PageError>;
   readonly render?: (
     text: string,
     options: RenderOptions,
@@ -195,157 +199,156 @@ type HarnessOptions = {
   readonly ensureClient?: Effect.Effect<void, BuildError>;
   readonly stylesheet?: (slot: "markdown" | "code", path: string) => Effect.Effect<string | null>;
   readonly export?: (
-    request: import("./export/slot.ts").ExportSlotRequest,
-    report: (observation: import("./export/slot.ts").ExportObservation) => Effect.Effect<void>,
+    request: ExportSlotRequest,
+    report: ReportObservation,
     cancel: Effect.Effect<void>,
-  ) => Effect.Effect<
-    import("./export/slot.ts").ExportObservation,
-    import("./export/build.ts").ExportFailure,
-    import("./export/slot.ts").ExportServices
-  >;
+  ) => Effect.Effect<ExportObservation, ExportFailure, ExportServices>;
   readonly sinkSuffix?: string;
   readonly sinkGate?: (line: string) => Effect.Effect<void>;
   readonly sessionId?: string;
 };
 
-const runSessionMachine = (options: HarnessOptions = {}) =>
-  Effect.gen(function* () {
-    const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
-    const written: ServerToEditorMessage[] = [];
-    const lines: string[] = [];
-    const renders: string[] = [];
-    const renderOptions: RenderOptions[] = [];
-    const pushes: DocumentMessage[] = [];
-    const sessions: SessionMessage[] = [];
-    const cursors: CursorMessage[] = [];
-    const pages: { fileName: string; path: string }[] = [];
-    const published: (import("./editor-session.ts").PageExportHandlers | null)[] = [];
-    const order: string[] = [];
-    let pageSeq = 0;
+const runSessionMachine = Effect.fnUntraced(function* (options: HarnessOptions = {}) {
+  const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
+  const written: ServerToEditorMessage[] = [];
+  const lines: string[] = [];
+  const renders: string[] = [];
+  const renderOptions: RenderOptions[] = [];
+  const pushes: DocumentMessage[] = [];
+  const sessions: SessionMessage[] = [];
+  const cursors: CursorMessage[] = [];
+  const pages: { fileName: string; path: string }[] = [];
+  const published: (import("./editor-session.ts").PageExportHandlers | null)[] = [];
+  const order: string[] = [];
+  let pageSeq = 0;
 
-    const startPage =
-      options.startPage ??
-      (() =>
-        Effect.succeed({
-          url: "http://127.0.0.1:4321/",
-          push: (document: DocumentMessage) =>
-            Effect.sync(() => {
-              pushes.push(document);
-              pageSeq += 1;
-            }),
-          pushSession: (member: SessionMessage) =>
-            Effect.sync(() => {
-              sessions.push(member);
-            }),
-          pushCursor: (member: CursorMessage) =>
-            Effect.sync(() => {
-              cursors.push(member);
-            }),
-          currentSeq: Effect.sync(() => pageSeq),
-          currentBlocks: Effect.succeed(fixtureBlocks),
-          setStylesheet: () => Effect.void,
-          publishPageExport: (handlers) =>
-            Effect.sync(() => {
-              published.push(handlers);
-            }),
-        }));
-
-    const fiber = yield* Effect.forkChild(
-      runEditorSession({
-        input: Stream.fromQueue(queue),
-        write: (message) =>
+  const startPage =
+    options.startPage ??
+    (() =>
+      Effect.succeed({
+        url: "http://127.0.0.1:4321/",
+        push: (document: DocumentMessage) =>
           Effect.sync(() => {
-            written.push(message);
-            order.push(message._tag === "ready" ? "ready" : "error");
+            pushes.push(document);
+            pageSeq += 1;
           }),
-        startPage: (pageOptions) =>
+        pushSession: (member: SessionMessage) =>
           Effect.sync(() => {
-            pages.push({ fileName: pageOptions.fileName, path: pageOptions.path });
-            order.push("bind");
-          }).pipe(Effect.andThen(startPage(pageOptions))),
-        render: (text, renderOptionsValue) =>
+            sessions.push(member);
+          }),
+        pushCursor: (member: CursorMessage) =>
           Effect.sync(() => {
-            renders.push(text);
-            renderOptions.push(renderOptionsValue);
-            order.push("render");
-          }).pipe(
-            Effect.andThen(options.render?.(text, renderOptionsValue) ?? Effect.succeed(modelOf())),
-          ),
-        ensureClient: Effect.sync(() => {
-          order.push("build");
-        }).pipe(Effect.andThen(options.ensureClient ?? Effect.void)),
-        stylesheet: options.stylesheet ?? (() => Effect.succeed("/stylesheet/slot/hash")),
-        export:
-          options.export ??
-          ((_request, report) =>
-            Effect.gen(function* () {
-              const result = {
-                _tag: "result" as const,
-                outcome: "written" as const,
-                fileName: "a.html",
-                format: "html" as const,
-              };
-              yield* report(result);
-              return result;
-            })),
-        resolveCursor: (input) => {
-          const resolved = resolveLine(input);
-          return resolved === null ? null : { _tag: "cursor", ...resolved };
-        },
-        sink: {
-          write: (line) => {
-            const text = options.sinkSuffix === undefined ? line : `${line} ${options.sinkSuffix}`;
-            return Effect.sync(() => {
-              lines.push(text);
-            }).pipe(Effect.andThen(options.sinkGate?.(text) ?? Effect.void));
-          },
-        },
-        sessionId: options.sessionId ?? "session-1",
-      }),
-    );
+            cursors.push(member);
+          }),
+        currentSeq: Effect.sync(() => pageSeq),
+        currentBlocks: Effect.succeed(fixtureBlocks),
+        setStylesheet: () => Effect.void,
+        publishPageExport: (handlers) =>
+          Effect.sync(() => {
+            published.push(handlers);
+          }),
+      }));
 
-    for (const chunk of options.chunks ?? []) {
-      Queue.offerUnsafe(queue, concat(chunk));
-    }
-
-    return {
-      records: {
-        written,
-        lines,
-        renders,
-        renderOptions,
-        pushes,
-        sessions,
-        cursors,
-        pages,
-        order,
-        published,
-      },
-      push: (chunk: readonly Uint8Array[]): Effect.Effect<void> =>
+  const fiber = yield* Effect.forkChild(
+    runEditorSession({
+      input: Stream.fromQueue(queue),
+      write: (message) =>
         Effect.sync(() => {
-          Queue.offerUnsafe(queue, concat(chunk));
+          written.push(message);
+          order.push(message._tag === "ready" ? "ready" : "error");
         }),
-      /** Ends the stream and joins the session: its one completion reason. */
-      finish: Queue.end(queue).pipe(Effect.andThen(Fiber.join(fiber))),
-    };
-  });
+      startPage: (pageOptions) =>
+        Effect.sync(() => {
+          pages.push({ fileName: pageOptions.fileName, path: pageOptions.path });
+          order.push("bind");
+        }).pipe(Effect.andThen(startPage(pageOptions))),
+      render: (text, renderOptionsValue) =>
+        Effect.sync(() => {
+          renders.push(text);
+          renderOptions.push(renderOptionsValue);
+          order.push("render");
+        }).pipe(
+          Effect.andThen(options.render?.(text, renderOptionsValue) ?? Effect.succeed(modelOf())),
+        ),
+      ensureClient: Effect.sync(() => {
+        order.push("build");
+      }).pipe(Effect.andThen(options.ensureClient ?? Effect.void)),
+      stylesheet: options.stylesheet ?? (() => Effect.succeed("/stylesheet/slot/hash")),
+      export:
+        options.export ??
+        ((_request, report) =>
+          Effect.gen(function* () {
+            const result = {
+              _tag: "result" as const,
+              outcome: "written" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          })),
+      resolveCursor: (input) => {
+        const resolved = resolveLine(input);
+        return resolved === null ? null : { _tag: "cursor", ...resolved };
+      },
+      sink: {
+        write: (line) => {
+          const text = options.sinkSuffix === undefined ? line : `${line} ${options.sinkSuffix}`;
+          return Effect.sync(() => {
+            lines.push(text);
+          }).pipe(Effect.andThen(options.sinkGate?.(text) ?? Effect.void));
+        },
+      },
+      sessionId: options.sessionId ?? "session-1",
+    }),
+  );
+
+  for (const chunk of options.chunks ?? []) {
+    Queue.offerUnsafe(queue, concat(chunk));
+  }
+
+  return {
+    records: {
+      written,
+      lines,
+      renders,
+      renderOptions,
+      pushes,
+      sessions,
+      cursors,
+      pages,
+      order,
+      published,
+    },
+    push: (chunk: readonly Uint8Array[]): Effect.Effect<void> =>
+      Effect.sync(() => {
+        Queue.offerUnsafe(queue, concat(chunk));
+      }),
+    /** Ends the stream and joins the session: its one completion reason. */
+    finish: Queue.end(queue).pipe(Effect.andThen(Fiber.join(fiber))),
+  };
+});
 
 /** One session with the platform layers every export path needs, run to its end. */
-const runSession = (options: HarnessOptions = {}) =>
-  Effect.gen(function* () {
+const runSession = Effect.fnUntraced(
+  function* (options: HarnessOptions) {
     const session = yield* runSessionMachine(options);
     return { ...session.records, reason: yield* session.finish };
-  }).pipe(Effect.provide([testPlatform, NodeHttpServer.layerTest]));
+  },
+  Effect.provide([PlatformTestLayer, NodeHttpServer.layerTest]),
+);
 
 /**
  * One session left open, so a test can feed a frame while an export is live and
  * then close it with `end`, which ends the stream and joins the session.
  */
-const runOpenSession = (options: HarnessOptions = {}) =>
-  Effect.gen(function* () {
+const runOpenSession = Effect.fnUntraced(
+  function* (options: HarnessOptions) {
     const session = yield* runSessionMachine(options);
     return { ...session.records, push: session.push, end: session.finish };
-  }).pipe(Effect.provide([testPlatform, NodeHttpServer.layerTest]));
+  },
+  Effect.provide([PlatformTestLayer, NodeHttpServer.layerTest]),
+);
 
 describe("runEditorSession", () => {
   it.effect("answers ready after one document frame", () =>
@@ -397,11 +400,10 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        startPage: (pageOptions) =>
-          Effect.gen(function* () {
-            yield* pageOptions.open("/docs/target.md");
-            return fakePage();
-          }),
+        startPage: Effect.fnUntraced(function* (pageOptions: StartPageOptions) {
+          yield* pageOptions.open("/docs/target.md");
+          return fakePage();
+        }),
       });
 
       expect(run.written).toEqual([
@@ -420,11 +422,10 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        startPage: (pageOptions) =>
-          Effect.gen(function* () {
-            yield* pageOptions.open("/docs/target.md");
-            return fakePage();
-          }),
+        startPage: Effect.fnUntraced(function* (pageOptions: StartPageOptions) {
+          yield* pageOptions.open("/docs/target.md");
+          return fakePage();
+        }),
       });
 
       const open = Option.getOrUndefined(
@@ -442,12 +443,11 @@ describe("runEditorSession", () => {
     Effect.gen(function* () {
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        startPage: (pageOptions) =>
-          Effect.gen(function* () {
-            yield* pageOptions.open("/docs/first.md");
-            yield* pageOptions.open("/docs/second.md");
-            return fakePage();
-          }),
+        startPage: Effect.fnUntraced(function* (pageOptions: StartPageOptions) {
+          yield* pageOptions.open("/docs/first.md");
+          yield* pageOptions.open("/docs/second.md");
+          return fakePage();
+        }),
       });
 
       const opens = Arr.filter(run.written, (message) => message._tag === "open");
@@ -558,7 +558,7 @@ describe("runEditorSession", () => {
 
   it.effect("ends the loop at end-of-input", () =>
     Effect.gen(function* () {
-      const run = yield* runSession();
+      const run = yield* runSession({});
 
       expect(run.reason).toBe("eof");
       expect(run.lines.at(-1)).toContain("eof");
@@ -626,19 +626,22 @@ describe("runEditorSession", () => {
             }),
           ],
         ],
-        export: (_input, report, cancel) =>
-          Effect.gen(function* () {
-            yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
-            yield* cancel;
-            const result = {
-              _tag: "result" as const,
-              outcome: "cancelled" as const,
-              fileName: "a.html",
-              format: "html" as const,
-            };
-            yield* report(result);
-            return result;
-          }),
+        export: Effect.fnUntraced(function* (
+          _input: ExportSlotRequest,
+          report: ReportObservation,
+          cancel: Effect.Effect<void>,
+        ) {
+          yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
+          yield* cancel;
+          const result = {
+            _tag: "result" as const,
+            outcome: "cancelled" as const,
+            fileName: "a.html",
+            format: "html" as const,
+          };
+          yield* report(result);
+          return result;
+        }),
       });
 
       expect(Arr.map(run.written, (message) => message._tag)).toEqual([
@@ -658,26 +661,28 @@ describe("runEditorSession", () => {
         const requested: import("./export/slot.ts").ExportSlotRequest[] = [];
         const run = yield* runSession({
           chunks: [[encodeFrame(documentOf("# hello\n"))]],
-          export: (request, report) =>
-            Effect.gen(function* () {
-              requested.push(request);
-              yield* report({ _tag: "progress", stage: "print", fraction: 0.5 });
-              const result = {
-                _tag: "result" as const,
-                outcome: "written" as const,
-                fileName: "a.html",
-                format: "html" as const,
-              };
-              yield* report(result);
-              return result;
-            }),
+          export: Effect.fnUntraced(function* (
+            request: ExportSlotRequest,
+            report: ReportObservation,
+          ) {
+            requested.push(request);
+            yield* report({ _tag: "progress", stage: "print", fraction: 0.5 });
+            const result = {
+              _tag: "result" as const,
+              outcome: "written" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
         });
 
         const handlers = lastPublished(run.published);
         const frames: ServerMessage[] = [];
         yield* handlers
           .request({ format: "html", send: (message) => frames.push(message) })
-          .pipe(Effect.provide(testPlatform));
+          .pipe(Effect.provide(PlatformTestLayer));
         yield* until(() => frames.length === 2);
 
         expect(requested[0]?.source).toBe("# hello\n");
@@ -718,18 +723,20 @@ describe("runEditorSession", () => {
             encodeFrame(documentOf("# hello\n")),
           ],
         ],
-        export: (request, report) =>
-          Effect.gen(function* () {
-            requested.push(request);
-            const result = {
-              _tag: "result" as const,
-              outcome: "written" as const,
-              fileName: "a.html",
-              format: "html" as const,
-            };
-            yield* report(result);
-            return result;
-          }),
+        export: Effect.fnUntraced(function* (
+          request: ExportSlotRequest,
+          report: ReportObservation,
+        ) {
+          requested.push(request);
+          const result = {
+            _tag: "result" as const,
+            outcome: "written" as const,
+            fileName: "a.html",
+            format: "html" as const,
+          };
+          yield* report(result);
+          return result;
+        }),
       });
 
       const handlers = lastPublished(run.published);
@@ -741,7 +748,7 @@ describe("runEditorSession", () => {
           codeThemeDark: "catppuccin-mocha",
           send: (message) => frames.push(message),
         })
-        .pipe(Effect.provide(testPlatform));
+        .pipe(Effect.provide(PlatformTestLayer));
       yield* until(() => frames.length === 1);
 
       const request = requested[0];
@@ -762,30 +769,32 @@ describe("runEditorSession", () => {
       Effect.gen(function* () {
         const run = yield* runSession({
           chunks: [[encodeFrame(documentOf("# hello\n"))]],
-          export: (_request, report) =>
-            Effect.gen(function* () {
-              const result = {
-                _tag: "result" as const,
-                outcome: "written" as const,
-                fileName: "a.html",
-                format: "html" as const,
-              };
-              yield* report(result);
-              return result;
-            }),
+          export: Effect.fnUntraced(function* (
+            _request: ExportSlotRequest,
+            report: ReportObservation,
+          ) {
+            const result = {
+              _tag: "result" as const,
+              outcome: "written" as const,
+              fileName: "a.html",
+              format: "html" as const,
+            };
+            yield* report(result);
+            return result;
+          }),
         });
 
         const handlers = lastPublished(run.published);
         const requested: ServerMessage[] = [];
         yield* handlers
           .request({ format: "html", send: (message) => requested.push(message) })
-          .pipe(Effect.provide(testPlatform));
+          .pipe(Effect.provide(PlatformTestLayer));
         yield* until(() => requested.length === 1);
 
         const frames: ServerMessage[] = [];
         yield* handlers
           .cancel((message) => frames.push(message))
-          .pipe(Effect.provide(testPlatform));
+          .pipe(Effect.provide(PlatformTestLayer));
 
         expect(frames).toEqual([
           { _tag: "exportResult", outcome: "cancelled", fileName: "a.html", format: "html" },
@@ -798,27 +807,30 @@ describe("runEditorSession", () => {
       let attempts = 0;
       const run = yield* runSession({
         chunks: [[encodeFrame(documentOf("# hello\n"))]],
-        export: (_request, report, cancel) =>
-          Effect.gen(function* () {
-            attempts += 1;
-            if (attempts > 1) {
-              return yield* ExportFailure.make({
-                stage: "busy",
-                message: "Markdown Viewer: an export to /docs/a.html as html is already running.",
-              });
-            }
+        export: Effect.fnUntraced(function* (
+          _request: ExportSlotRequest,
+          report: ReportObservation,
+          cancel: Effect.Effect<void>,
+        ) {
+          attempts += 1;
+          if (attempts > 1) {
+            return yield* ExportFailure.make({
+              stage: "busy",
+              message: "Markdown Viewer: an export to /docs/a.html as html is already running.",
+            });
+          }
 
-            yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
-            yield* cancel;
-            const result = {
-              _tag: "result" as const,
-              outcome: "cancelled" as const,
-              fileName: "a.html",
-              format: "html" as const,
-            };
-            yield* report(result);
-            return result;
-          }),
+          yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
+          yield* cancel;
+          const result = {
+            _tag: "result" as const,
+            outcome: "cancelled" as const,
+            fileName: "a.html",
+            format: "html" as const,
+          };
+          yield* report(result);
+          return result;
+        }),
       });
 
       const handlers = lastPublished(run.published);
@@ -826,17 +838,19 @@ describe("runEditorSession", () => {
       const second: ServerMessage[] = [];
       yield* handlers
         .request({ format: "html", send: (message) => first.push(message) })
-        .pipe(Effect.provide(testPlatform));
+        .pipe(Effect.provide(PlatformTestLayer));
       yield* until(() => first.length === 1);
 
       // The refused request arrives while the first one is still building.
       yield* handlers
         .request({ format: "pdf", send: (message) => second.push(message) })
-        .pipe(Effect.provide(testPlatform));
+        .pipe(Effect.provide(PlatformTestLayer));
       yield* until(() => second.length === 1);
 
       // The first request's own cancel still reaches its job.
-      yield* handlers.cancel((message) => first.push(message)).pipe(Effect.provide(testPlatform));
+      yield* handlers
+        .cancel((message) => first.push(message))
+        .pipe(Effect.provide(PlatformTestLayer));
       yield* until(() => first.length === 2);
 
       expect(second).toEqual([
@@ -888,31 +902,34 @@ describe("runEditorSession", () => {
             }),
           ],
         ],
-        export: (_input, report, cancel) =>
-          Effect.gen(function* () {
-            const record = { cancelled: false };
-            attempts.push(record);
-            // The slot's admission refuses the second request; it must answer
-            // its own frame and leave the first request's cancel alone.
-            if (attempts.length > 1) {
-              return yield* ExportFailure.make({
-                stage: "busy",
-                message: "Markdown Viewer: an export is already running.",
-              });
-            }
+        export: Effect.fnUntraced(function* (
+          _input: ExportSlotRequest,
+          report: ReportObservation,
+          cancel: Effect.Effect<void>,
+        ) {
+          const record = { cancelled: false };
+          attempts.push(record);
+          // The slot's admission refuses the second request; it must answer
+          // its own frame and leave the first request's cancel alone.
+          if (attempts.length > 1) {
+            return yield* ExportFailure.make({
+              stage: "busy",
+              message: "Markdown Viewer: an export is already running.",
+            });
+          }
 
-            yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
-            yield* cancel;
-            record.cancelled = true;
-            const result = {
-              _tag: "result" as const,
-              outcome: "cancelled" as const,
-              fileName: "a.html",
-              format: "html" as const,
-            };
-            yield* report(result);
-            return result;
-          }),
+          yield* report({ _tag: "progress", stage: "build", fraction: 0.5 });
+          yield* cancel;
+          record.cancelled = true;
+          const result = {
+            _tag: "result" as const,
+            outcome: "cancelled" as const,
+            fileName: "a.html",
+            format: "html" as const,
+          };
+          yield* report(result);
+          return result;
+        }),
       });
 
       expect(attempts).toEqual([{ cancelled: true }, { cancelled: false }]);
@@ -949,20 +966,19 @@ describe("runEditorSession", () => {
         // Held open until the test releases it, so the cancel arrives while the
         // job is live. This job is never the one cancelled, so it reports a
         // written result and no cancel reaches its own signal.
-        export: (_input, report) =>
-          Effect.gen(function* () {
-            started.push("start");
-            yield* Deferred.await(gate);
-            outcome.push("released");
-            const result = {
-              _tag: "result" as const,
-              outcome: "written" as const,
-              fileName: "a.html",
-              format: "html" as const,
-            };
-            yield* report(result);
-            return result;
-          }),
+        export: Effect.fnUntraced(function* (_input: ExportSlotRequest, report: ReportObservation) {
+          started.push("start");
+          yield* Deferred.await(gate);
+          outcome.push("released");
+          const result = {
+            _tag: "result" as const,
+            outcome: "written" as const,
+            fileName: "a.html",
+            format: "html" as const,
+          };
+          yield* report(result);
+          return result;
+        }),
       });
       yield* until(() => run.published.length === 1);
 
@@ -985,7 +1001,7 @@ describe("runEditorSession", () => {
       const page: ServerMessage[] = [];
       yield* lastPublished(run.published)
         .cancel((message) => page.push(message))
-        .pipe(Effect.provide(testPlatform));
+        .pipe(Effect.provide(PlatformTestLayer));
       yield* Deferred.succeed(gate, undefined);
       yield* until(() => run.written.length === 2);
       yield* run.end;
@@ -1015,27 +1031,26 @@ describe("runEditorSession", () => {
         // Held open until the test releases it, so the cancel arrives while the
         // job is live. This job is never the one cancelled, so it reports a
         // written result and no cancel reaches its own signal.
-        export: (_input, report) =>
-          Effect.gen(function* () {
-            started.push("start");
-            yield* Deferred.await(gate);
-            outcome.push("released");
-            const result = {
-              _tag: "result" as const,
-              outcome: "written" as const,
-              fileName: "a.html",
-              format: "html" as const,
-            };
-            yield* report(result);
-            return result;
-          }),
+        export: Effect.fnUntraced(function* (_input: ExportSlotRequest, report: ReportObservation) {
+          started.push("start");
+          yield* Deferred.await(gate);
+          outcome.push("released");
+          const result = {
+            _tag: "result" as const,
+            outcome: "written" as const,
+            fileName: "a.html",
+            format: "html" as const,
+          };
+          yield* report(result);
+          return result;
+        }),
       });
       yield* until(() => run.published.length === 1);
 
       const page: ServerMessage[] = [];
       yield* lastPublished(run.published)
         .request({ format: "html", send: (message) => page.push(message) })
-        .pipe(Effect.provide(testPlatform));
+        .pipe(Effect.provide(PlatformTestLayer));
       yield* until(() => started.length === 1);
 
       // The editor has no job of its own, so it is told so, and the page's
@@ -1066,7 +1081,7 @@ describe("runEditorSession", () => {
       const frames: ServerMessage[] = [];
       yield* lastPublished(run.published)
         .cancel((message) => frames.push(message))
-        .pipe(Effect.provide(testPlatform));
+        .pipe(Effect.provide(PlatformTestLayer));
 
       expect(frames).toEqual([
         { _tag: "exportResult", outcome: "cancelled", fileName: "a.pdf", format: "pdf" },
@@ -1219,7 +1234,7 @@ describe("runEditorSession", () => {
       const source = yield* createFrameSource({
         render: () => Effect.succeed(modelOf()),
         refine: () => Effect.succeed(modelOf()),
-      }).pipe(Effect.provide(testPlatform));
+      }).pipe(Effect.provide(PlatformTestLayer));
       yield* runSession({
         chunks: [
           [encodeFrame(documentOf("# one\n", "/docs/a.md"))],
@@ -1291,116 +1306,119 @@ describe("runEditorSession", () => {
 
   it.effect("serves the pushed text at the page address", () =>
     Effect.gen(function* () {
-      const clientDir = mkdtempSync(join(tmpdir(), "mdv-editor-page-"));
-      writeFileSync(join(clientDir, "index.html"), "page");
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const clientDir = yield* fileSystem
+        .makeTempDirectory({ prefix: "mdv-editor-page-" })
+        .pipe(Effect.orDie);
+      yield* fileSystem
+        .writeFileString(path.join(clientDir, "index.html"), "page")
+        .pipe(Effect.orDie);
 
-      const run = yield* Effect.gen(function* () {
-        const httpContext = yield* Effect.context<
-          | HttpServer.HttpServer
-          | HttpPlatform.HttpPlatform
-          | FileSystem.FileSystem
-          | Digest.Digest
-          | Path.Path
-        >();
-        let snapshot: Effect.Effect<ServerMessage | null> = Effect.succeed(null);
+      const httpContext = yield* Effect.context<
+        | HttpServer.HttpServer
+        | HttpPlatform.HttpPlatform
+        | FileSystem.FileSystem
+        | Digest.Digest
+        | Path.Path
+      >();
+      let snapshot: Effect.Effect<ServerMessage | null> = Effect.succeed(null);
 
-        const startPage = (options: {
-          fileName: string;
-          path: string;
-          render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
-          refine: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
-        }) =>
-          Effect.gen(function* () {
-            const source = yield* createFrameSource({
-              render: options.render,
-              refine: options.refine,
-            });
-            const pageScope = yield* Scope.make();
-            const pageContext = yield* Layer.build(
-              PreviewSession.layer(source.deps).pipe(Layer.provide(DocumentSession.layer)),
-            ).pipe(Effect.provideService(Scope.Scope, pageScope));
-            const preview = Context.get(pageContext, PreviewSession);
-            snapshot = preview.currentSnapshot;
+      const startPage = Effect.fnUntraced(function* (options: {
+        fileName: string;
+        path: string;
+        render: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
+        refine: (text: string) => Effect.Effect<DocumentModel, RenderError, Digest.Digest>;
+      }) {
+        const source = yield* createFrameSource({
+          render: options.render,
+          refine: options.refine,
+        });
+        const pageScope = yield* Scope.make();
+        const pageContext = yield* Layer.build(
+          PreviewSessionLayer(source.deps).pipe(Layer.provide(DocumentSessionLayer)),
+        ).pipe(Effect.provideService(Scope.Scope, pageScope));
+        const preview = Context.get(pageContext, PreviewSession);
+        snapshot = preview.currentSnapshot;
 
-            const handle = yield* startServer({
-              clientDir,
-              localRoot: null,
-              imageRoot: null,
-              fileName: options.fileName,
-              title: null,
-              currentSnapshot: preview.currentSnapshot,
-              currentSession: Effect.succeed(null),
-              currentCursor: Effect.succeed(null),
-              stylesheets: Effect.succeed({ markdown: null, code: null }),
-              updates: preview.updates,
-            });
+        const handle = yield* startServer({
+          clientDir,
+          localRoot: null,
+          imageRoot: null,
+          fileName: options.fileName,
+          title: null,
+          currentSnapshot: preview.currentSnapshot,
+          currentSession: Effect.succeed(null),
+          currentCursor: Effect.succeed(null),
+          stylesheets: Effect.succeed({ markdown: null, code: null }),
+          updates: preview.updates,
+        });
 
-            return {
-              url: handle.url,
-              push: source.push,
-              pushSession: () => Effect.void,
-              pushCursor: () => Effect.void,
-              currentSeq: preview.state.pipe(Effect.map((state) => state?.seq ?? 0)),
-              currentBlocks: preview.state.pipe(
-                Effect.map((state): readonly CursorBlock[] => state?.blocks ?? []),
-              ),
-              setStylesheet: () => Effect.void,
-              publishPageExport: () => Effect.void,
-            };
-          }).pipe(Effect.provideContext(httpContext));
-
-        const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
-        const written: ServerToEditorMessage[] = [];
-        const readySignal =
-          yield* Deferred.make<Extract<ServerToEditorMessage, { _tag: "ready" }>>();
-        const fiber = yield* runEditorSession({
-          input: Stream.fromQueue(queue),
-          write: (message) =>
-            Effect.sync(() => {
-              written.push(message);
-              if (message._tag === "ready") {
-                Deferred.doneUnsafe(readySignal, Effect.succeed(message));
-              }
-            }),
-          startPage,
-          render: (text) => Effect.succeed(modelOfWithText(text)),
-          ensureClient: Effect.void,
-          stylesheet: () => Effect.succeed("/stylesheet/slot/hash"),
-          export: () =>
-            Effect.succeed({
-              _tag: "result",
-              outcome: "written",
-              fileName: "a.html",
-              format: "html",
-            }),
-          resolveCursor: () => null,
-          sink: { write: () => Effect.void },
-          sessionId: "session-1",
-        }).pipe(Effect.forkChild);
-
-        Queue.offerUnsafe(queue, encodeFrame(documentOf("# from the buffer\n")));
-
-        const readyOption = yield* Deferred.await(readySignal).pipe(
-          Effect.timeoutOption("10 seconds"),
-        );
-        if (Option.isNone(readyOption)) {
-          return yield* Effect.die(new Error("no ready frame"));
-        }
-        const ready = readyOption.value;
-
-        for (let attempt = 0; attempt < 50; attempt += 1) yield* Effect.yieldNow;
-        const current = yield* snapshot;
-        const response = yield* Effect.promise(() => fetch(ready.url));
-
-        yield* Queue.end(queue);
-        yield* Fiber.await(fiber);
         return {
-          ready,
-          current,
-          status: response.status,
-          body: yield* Effect.promise(() => response.text()),
+          url: handle.url,
+          push: source.push,
+          pushSession: () => Effect.void,
+          pushCursor: () => Effect.void,
+          currentSeq: preview.state.pipe(Effect.map((state) => state?.seq ?? 0)),
+          currentBlocks: preview.state.pipe(
+            Effect.map((state): readonly CursorBlock[] => state?.blocks ?? []),
+          ),
+          setStylesheet: () => Effect.void,
+          publishPageExport: () => Effect.void,
         };
-      }).pipe(Effect.provide(Layer.merge(testPlatform, NodeHttpServer.layerTest)));
+      }, Effect.provideContext(httpContext));
+
+      const queue = yield* Queue.unbounded<Uint8Array, Cause.Done>();
+      const written: ServerToEditorMessage[] = [];
+      const readySignal = yield* Deferred.make<Extract<ServerToEditorMessage, { _tag: "ready" }>>();
+      const fiber = yield* runEditorSession({
+        input: Stream.fromQueue(queue),
+        write: (message) =>
+          Effect.sync(() => {
+            written.push(message);
+            if (message._tag === "ready") {
+              Deferred.doneUnsafe(readySignal, Effect.succeed(message));
+            }
+          }),
+        startPage,
+        render: (text) => Effect.succeed(modelOfWithText(text)),
+        ensureClient: Effect.void,
+        stylesheet: () => Effect.succeed("/stylesheet/slot/hash"),
+        export: () =>
+          Effect.succeed({
+            _tag: "result",
+            outcome: "written",
+            fileName: "a.html",
+            format: "html",
+          }),
+        resolveCursor: () => null,
+        sink: { write: () => Effect.void },
+        sessionId: "session-1",
+      }).pipe(Effect.forkChild);
+
+      Queue.offerUnsafe(queue, encodeFrame(documentOf("# from the buffer\n")));
+
+      const readyOption = yield* Deferred.await(readySignal).pipe(
+        Effect.timeoutOption("10 seconds"),
+      );
+      if (Option.isNone(readyOption)) {
+        return yield* Effect.die(new Error("no ready frame"));
+      }
+      const ready = readyOption.value;
+
+      for (let attempt = 0; attempt < 50; attempt += 1) yield* Effect.yieldNow;
+      const current = yield* snapshot;
+      const response = yield* fetchResponse(ready.url);
+
+      yield* Queue.end(queue);
+      yield* Fiber.await(fiber);
+      const body = yield* Effect.promise(() => response.text());
+      const run = {
+        ready,
+        current,
+        status: response.status,
+        body,
+      };
 
       expect(run.status).toBe(200);
       expect(run.body).toBe("page");
@@ -1416,8 +1434,8 @@ describe("runEditorSession", () => {
         ).toContain("from the buffer");
       }
 
-      rmSync(clientDir, { recursive: true, force: true });
-    }),
+      yield* fileSystem.remove(clientDir, { recursive: true }).pipe(Effect.orDie);
+    }).pipe(Effect.provide(Layer.merge(PlatformTestLayer, NodeHttpServer.layerTest))),
   );
 
   it.effect("renders once with the configuration frame that arrives first", () =>
@@ -1526,21 +1544,20 @@ describe("runEditorSession", () => {
       let calls = 0;
       const pending = { ...modelOf(), mentionsPending: true };
       const run = yield* runOpenSession({
-        render: () =>
-          Effect.gen(function* () {
-            calls += 1;
-            if (calls === 1) return pending;
-            if (calls === 2) {
-              yield* Deferred.succeed(firstStarted, undefined);
-              yield* Deferred.await(releaseFirst);
-              return { ...modelOf(), mentions: mentionsOf(1) };
-            }
-            if (calls === 3) {
-              yield* Deferred.succeed(secondSeen, undefined);
-              return pending;
-            }
-            return modelOf();
-          }),
+        render: Effect.fnUntraced(function* () {
+          calls += 1;
+          if (calls === 1) return pending;
+          if (calls === 2) {
+            yield* Deferred.succeed(firstStarted, undefined);
+            yield* Deferred.await(releaseFirst);
+            return { ...modelOf(), mentions: mentionsOf(1) };
+          }
+          if (calls === 3) {
+            yield* Deferred.succeed(secondSeen, undefined);
+            return pending;
+          }
+          return modelOf();
+        }),
         chunks: [[encodeFrame(documentOf("# one\n"))]],
       });
 

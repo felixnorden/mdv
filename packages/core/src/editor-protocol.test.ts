@@ -1,7 +1,9 @@
-import { Array as Arr, Option, Record as Rec, Result, SchemaAST, Struct } from "effect";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
+import { Array as Arr, Effect, Option, Record as Rec, Result, SchemaAST, Struct } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import { describe, expect } from "vitest";
 
 import {
   EDITOR_PROTOCOL_VERSION,
@@ -11,11 +13,12 @@ import {
   type EditorMessage,
 } from "./editor-protocol.ts";
 import { PROTOCOL_VERSION, decodeServerMessage, encodeServerMessage } from "./protocol.ts";
+import { jsonTextOf, jsonValueOf } from "./json-text.ts";
 import { additiveViolations } from "./protocol-baseline.ts";
+import { PlatformTestLayer } from "./test-platform.ts";
 
-const casesPath = fileURLToPath(
-  new URL("../../../fixtures/generated/editor-frames/cases.json", import.meta.url),
-);
+/** The committed manifest, three directories above this file. */
+const casesPath = `${import.meta.dirname}/../../../fixtures/generated/editor-frames/cases.json`;
 
 type ManifestCase = {
   readonly tag: string;
@@ -31,7 +34,15 @@ type Manifest = {
   readonly cases: readonly ManifestCase[];
 };
 
-const manifest = (): Manifest => JSON.parse(readFileSync(casesPath, "utf8")) as Manifest;
+const manifestOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Manifest,
+  never,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(casesPath).pipe(Effect.orDie);
+  return jsonValueOf(text) as Manifest;
+});
 
 const decode = (text: string): EditorMessage => {
   const result = decodeEditorMessage(text);
@@ -217,9 +228,9 @@ const shapes = (): readonly MessageShape[] => {
 };
 
 const withVersion = (message: EditorMessage, version: number): string => {
-  const payload = JSON.parse(encodeEditorMessage(message)) as Record<string, unknown>;
+  const payload = jsonValueOf(encodeEditorMessage(message)) as Record<string, unknown>;
   payload.editorProtocolVersion = version;
-  return JSON.stringify(payload);
+  return jsonTextOf(payload) ?? "";
 };
 
 const stageValues = (): readonly string[] => {
@@ -297,28 +308,30 @@ describe("editor protocol", () => {
     expect(Result.isFailure(decodeServerMessage(editorReady))).toBe(true);
   });
 
-  it("pins the tag, field, and version table against a regenerate", () => {
-    const committed = manifest();
-    const schemaShapes = shapes();
+  it.effect("pins the tag, field, and version table against a regenerate", () =>
+    Effect.gen(function* () {
+      const committed = yield* manifestOf();
+      const schemaShapes = shapes();
 
-    expect(EDITOR_PROTOCOL_VERSION).toBe(pinned.version);
-    expect(committed.editorProtocolVersion).toBe(pinned.version);
-    expect(additiveViolations(pinned, ADDITIVE, schemaShapes, stageValues())).toEqual([]);
-    expect(additiveViolations(pinned, ADDITIVE, schemaShapes, committed.stages)).toEqual([]);
+      expect(EDITOR_PROTOCOL_VERSION).toBe(pinned.version);
+      expect(committed.editorProtocolVersion).toBe(pinned.version);
+      expect(additiveViolations(pinned, ADDITIVE, schemaShapes, stageValues())).toEqual([]);
+      expect(additiveViolations(pinned, ADDITIVE, schemaShapes, committed.stages)).toEqual([]);
 
-    const expectedTags = new Set([...pinned.tags, ...ADDITIVE.tags]);
-    expect(new Set(committed.tags)).toEqual(expectedTags);
-    expect(new Set(Arr.map(schemaShapes, (shape) => shape.tag))).toEqual(expectedTags);
-    expect(new Set(Arr.map(committed.cases, (entry) => entry.tag))).toEqual(expectedTags);
+      const expectedTags = new Set([...pinned.tags, ...ADDITIVE.tags]);
+      expect(new Set(committed.tags)).toEqual(expectedTags);
+      expect(new Set(Arr.map(schemaShapes, (shape) => shape.tag))).toEqual(expectedTags);
+      expect(new Set(Arr.map(committed.cases, (entry) => entry.tag))).toEqual(expectedTags);
 
-    for (const shape of schemaShapes) {
-      const expected = (pinned.tags as readonly string[]).includes(shape.tag)
-        ? pinned.fields[shape.tag as keyof typeof pinned.fields]
-        : ADDITIVE.fields[shape.tag as keyof typeof ADDITIVE.fields];
-      expect(shape.fields, shape.tag).toEqual(expected);
-      expect(committed.fields[shape.tag], shape.tag).toEqual(expected);
-    }
-  });
+      for (const shape of schemaShapes) {
+        const expected = (pinned.tags as readonly string[]).includes(shape.tag)
+          ? pinned.fields[shape.tag as keyof typeof pinned.fields]
+          : ADDITIVE.fields[shape.tag as keyof typeof ADDITIVE.fields];
+        expect(shape.fields, shape.tag).toEqual(expected);
+        expect(committed.fields[shape.tag], shape.tag).toEqual(expected);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("fails a breaking baseline edit and an unlisted additive field", () => {
     const schemaShapes = shapes();
@@ -364,15 +377,19 @@ describe("editor protocol", () => {
     expect(Result.isFailure(unknown)).toBe(true);
   });
 
-  it("decodes each export member and lists it as additive while the baseline holds", () => {
-    for (const tag of ["export", "exportProgress", "exportResult", "exportCancel"] as const) {
-      expect(decode(encodeEditorMessage(fixtures[tag])), tag).toEqual(fixtures[tag]);
-    }
+  it.effect("decodes each export member and lists it as additive while the baseline holds", () =>
+    Effect.gen(function* () {
+      for (const tag of ["export", "exportProgress", "exportResult", "exportCancel"] as const) {
+        expect(decode(encodeEditorMessage(fixtures[tag])), tag).toEqual(fixtures[tag]);
+      }
 
-    const schemaShapes = shapes();
-    expect(additiveViolations(pinned, ADDITIVE, schemaShapes, stageValues())).toEqual([]);
-    expect(additiveViolations(pinned, ADDITIVE, schemaShapes, manifest().stages)).toEqual([]);
-  });
+      const schemaShapes = shapes();
+      const committed = yield* manifestOf();
+
+      expect(additiveViolations(pinned, ADDITIVE, schemaShapes, stageValues())).toEqual([]);
+      expect(additiveViolations(pinned, ADDITIVE, schemaShapes, committed.stages)).toEqual([]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
   it("rejects an export request whose format is not the closed pair", () => {
     const invalid = `{"_tag":"export","editorProtocolVersion":${EDITOR_PROTOCOL_VERSION},"path":"/tmp/a.md","text":"# a\n","destination":"/tmp/a.docx","format":"docx","options":[]}`;

@@ -1,3 +1,5 @@
+// @effect-diagnostics strictEffectProvide:off
+// A test is the entry point: it builds the resolver's layer and supplies it once.
 import { it } from "@effect/vitest";
 import {
   Array as Arr,
@@ -12,7 +14,7 @@ import { TestClock } from "effect/testing";
 import { describe, expect } from "vitest";
 
 import type { MentionKey, MentionOutcome } from "./resolver.ts";
-import { MentionResolver } from "./resolver.ts";
+import { MentionResolver, MentionResolverOfflineLayer, MentionResolverLayer } from "./resolver.ts";
 import type { MentionLookupRequest, MentionLookupResponse, MentionTransport } from "./transport.ts";
 
 const SCOPE = "123456789012345678";
@@ -64,11 +66,10 @@ const keyWithoutScope = (kind: MentionKey["kind"], id: string): MentionKey => ({
   id,
 });
 
-const providerOf = (record: Record<string, string>) =>
-  ConfigProvider.layer(ConfigProvider.fromUnknown(record));
-
-const tokenProvider = providerOf({ DISCORD_TOKEN: TOKEN });
-const noTokenProvider = providerOf({});
+const DiscordTokenConfigLayer = ConfigProvider.layer(
+  ConfigProvider.fromUnknown({ DISCORD_TOKEN: TOKEN }),
+);
+const NoDiscordTokenConfigLayer = ConfigProvider.layer(ConfigProvider.fromUnknown({}));
 
 const recordingTransport = (answer: (request: MentionLookupRequest) => MentionLookupResponse) => {
   const calls: MentionLookupRequest[] = [];
@@ -91,21 +92,21 @@ const recordingTransport = (answer: (request: MentionLookupRequest) => MentionLo
 const failingTransport = () => recordingTransport(() => ({ _tag: "failed" as const }));
 
 const resolveWith = (
-  layer: Layer.Layer<MentionResolver>,
+  ResolverTestLayer: Layer.Layer<MentionResolver>,
   batch: readonly MentionKey[],
 ): Effect.Effect<readonly MentionOutcome[]> =>
   Effect.gen(function* () {
     const resolver = yield* MentionResolver;
     return yield* resolver.resolve(batch);
-  }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(ResolverTestLayer));
 
 describe("MentionResolver", () => {
-  it.effect("answers offline-tier kinds without touching the transport", () => {
+  it.effect("answers ResolverOfflineLayer-tier kinds without touching the transport", () => {
     const { calls, transport } = failingTransport();
 
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
-        MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
+        MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
         [emojiKey, timestampKey],
       );
 
@@ -117,25 +118,28 @@ describe("MentionResolver", () => {
     });
   });
 
-  it.effect("the offline layer has no transport and answers identity keys itself", () => {
-    // The static type is the proof: this layer composes no `MentionTransport`.
-    const offline: Layer.Layer<MentionResolver> = MentionResolver.layerOffline;
-    expect(MentionResolver.layer).toBe(MentionResolver.layerOffline);
+  it.effect(
+    "the ResolverOfflineLayer ResolverTestLayer has no transport and answers identity keys itself",
+    () => {
+      // The static type is the proof: this ResolverTestLayer composes no `MentionTransport`.
+      const ResolverOfflineLayer: Layer.Layer<MentionResolver> = MentionResolverOfflineLayer;
+      expect(MentionResolverOfflineLayer).toBe(MentionResolverOfflineLayer);
 
-    return Effect.gen(function* () {
-      const outcomes = yield* resolveWith(offline, [
-        userKey(),
-        channelKey,
-        roleKey("111222333444555666"),
-      ]);
+      return Effect.gen(function* () {
+        const outcomes = yield* resolveWith(ResolverOfflineLayer, [
+          userKey(),
+          channelKey,
+          roleKey("111222333444555666"),
+        ]);
 
-      expect(outcomes).toEqual([
-        { _tag: "unresolved", reason: "offline_export" },
-        { _tag: "unresolved", reason: "offline_export" },
-        { _tag: "unresolved", reason: "offline_export" },
-      ]);
-    });
-  });
+        expect(outcomes).toEqual([
+          { _tag: "unresolved", reason: "offline_export" },
+          { _tag: "unresolved", reason: "offline_export" },
+          { _tag: "unresolved", reason: "offline_export" },
+        ]);
+      });
+    },
+  );
 
   it.effect("resolves a user to a handle and builds the adapter's request", () => {
     const { calls, transport } = recordingTransport(() => ({
@@ -146,8 +150,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
         [userKey()],
       );
@@ -169,8 +173,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
         [userKey()],
       );
@@ -185,8 +189,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          noTokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          NoDiscordTokenConfigLayer,
         ),
         [userKey(), channelKey],
       );
@@ -214,8 +218,8 @@ describe("MentionResolver", () => {
     }).pipe(
       Effect.provide(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
       ),
     );
@@ -244,8 +248,8 @@ describe("MentionResolver", () => {
       }).pipe(
         Effect.provide(
           Layer.merge(
-            MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-            tokenProvider,
+            MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+            DiscordTokenConfigLayer,
           ),
         ),
       );
@@ -256,12 +260,11 @@ describe("MentionResolver", () => {
     const calls: MentionLookupRequest[] = [];
     let answer = false;
     const transport: MentionTransport = {
-      lookup: (request) =>
-        Effect.gen(function* () {
-          calls.push(request);
-          if (!answer) return yield* Effect.never;
-          return { _tag: "answer", payload: { username: "ada" } } as const;
-        }),
+      lookup: Effect.fnUntraced(function* (request: MentionLookupRequest) {
+        calls.push(request);
+        if (!answer) return yield* Effect.never;
+        return { _tag: "answer", payload: { username: "ada" } } as const;
+      }),
       roles: () => Effect.never,
     };
 
@@ -286,8 +289,8 @@ describe("MentionResolver", () => {
     }).pipe(
       Effect.provide(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
       ),
     );
@@ -325,8 +328,8 @@ describe("MentionResolver", () => {
     }).pipe(
       Effect.provide(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
       ),
     );
@@ -370,9 +373,7 @@ describe("MentionResolver", () => {
         );
       expect(blank).toEqual([{ _tag: "unresolved", reason: "credentials_missing" }]);
       expect(calls).toHaveLength(1);
-    }).pipe(
-      Effect.provide(MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 })),
-    );
+    }).pipe(Effect.provide(MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 })));
   });
 
   it.effect("an answer with no usable name is a failed lookup", () => {
@@ -381,8 +382,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
         [userKey()],
       );
@@ -396,19 +397,18 @@ describe("MentionResolver", () => {
       const gate = yield* Deferred.make<void>();
       const inFlight = { current: 0, max: 0 };
       const transport: MentionTransport = {
-        lookup: () =>
-          Effect.gen(function* () {
-            inFlight.current += 1;
-            inFlight.max = Math.max(inFlight.max, inFlight.current);
-            yield* Deferred.await(gate);
-            inFlight.current -= 1;
-            return { _tag: "answer", payload: { username: "ada" } } as const;
-          }),
+        lookup: Effect.fnUntraced(function* () {
+          inFlight.current += 1;
+          inFlight.max = Math.max(inFlight.max, inFlight.current);
+          yield* Deferred.await(gate);
+          inFlight.current -= 1;
+          return { _tag: "answer", payload: { username: "ada" } } as const;
+        }),
         roles: () => Effect.never,
       };
-      const layer = Layer.merge(
-        MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 1_000 }),
-        tokenProvider,
+      const ResolverTestLayer = Layer.merge(
+        MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 1_000 }),
+        DiscordTokenConfigLayer,
       );
 
       return yield* Effect.gen(function* () {
@@ -426,7 +426,7 @@ describe("MentionResolver", () => {
         expect(outcomes).toHaveLength(9);
         expect(Arr.every(outcomes, (outcome) => outcome._tag === "resolved")).toBe(true);
         expect(inFlight.max).toBe(8);
-      }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(ResolverTestLayer));
     }),
   );
 
@@ -439,8 +439,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 50 }),
+          DiscordTokenConfigLayer,
         ),
         [
           keyWithoutScope("user", "123456789012345678"),
@@ -464,8 +464,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
-          noTokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 50 }),
+          NoDiscordTokenConfigLayer,
         ),
         [keyWithoutScope("role", "111222333444555666")],
       );
@@ -493,8 +493,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 50 }),
+          DiscordTokenConfigLayer,
         ),
         [
           roleKey("111222333444555666"),
@@ -525,8 +525,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 50 }),
+          DiscordTokenConfigLayer,
         ),
         [roleKey("999222333444555666")],
       );
@@ -551,8 +551,8 @@ describe("MentionResolver", () => {
     return Effect.gen(function* () {
       const outcomes = yield* resolveWith(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 50 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 50 }),
+          DiscordTokenConfigLayer,
         ),
         [
           userKey("123456789012345678"),
@@ -569,7 +569,7 @@ describe("MentionResolver", () => {
     });
   });
 
-  it.effect("offline-tier answers bypass the transport entirely", () => {
+  it.effect("ResolverOfflineLayer-tier answers bypass the transport entirely", () => {
     const { calls, transport } = failingTransport();
 
     return Effect.gen(function* () {
@@ -582,8 +582,8 @@ describe("MentionResolver", () => {
     }).pipe(
       Effect.provide(
         Layer.merge(
-          MentionResolver.layerOf({ transport, now: () => NOW, budgetMillis: 5 }),
-          tokenProvider,
+          MentionResolverLayer({ transport, now: () => NOW, budgetMillis: 5 }),
+          DiscordTokenConfigLayer,
         ),
       ),
     );

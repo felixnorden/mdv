@@ -410,21 +410,25 @@ describe("diagram block", () => {
   };
 
   it("decodes a diagram payload when every field is present", () => {
-    const decoded = Schema.decodeSync(WireBlockSchema)(structuredClone(diagramBlock));
+    const decoded = Result.getOrThrow(
+      Schema.decodeResult(WireBlockSchema)(structuredClone(diagramBlock)),
+    );
 
     expect(decoded.diagram).toEqual(diagramBlock.diagram);
-    expect(() =>
-      Schema.decodeUnknownSync(WireBlockSchema)({
-        ...diagramBlock,
-        diagram: { ...diagramBlock.diagram, coverage: "drawing" },
-      }),
-    ).toThrow();
+    expect(
+      Result.isFailure(
+        Schema.decodeUnknownResult(WireBlockSchema)({
+          ...diagramBlock,
+          diagram: { ...diagramBlock.diagram, coverage: "drawing" },
+        }),
+      ),
+    ).toBe(true);
   });
 
   it("decodes a diagram block whose payload is absent", () => {
     const { diagram: _diagram, ...withoutPayload } = diagramBlock;
 
-    expect(() => Schema.decodeSync(WireBlockSchema)(withoutPayload)).not.toThrow();
+    expect(Result.isSuccess(Schema.decodeResult(WireBlockSchema)(withoutPayload))).toBe(true);
   });
 });
 

@@ -1,8 +1,9 @@
-// @effect-diagnostics asyncFunction:off
-import { Result } from "effect";
-import { describe, expect, it, vi } from "vitest";
+import { Effect, Result } from "effect";
+import { it } from "@effect/vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { DiagramModule } from "./loader.ts";
+import { jsonTextOf } from "@mdv/core/json-text";
 import { renderDiagram, type Engine } from "./engine.ts";
 
 const module: DiagramModule = { default: { type: "flowchart" } };
@@ -15,95 +16,121 @@ const engineOf = (overrides: Partial<Engine> = {}): Engine => ({
 });
 
 describe("renderDiagram", () => {
-  it("returns markup and a measureless outcome when the renderer succeeds", async () => {
-    const render = vi.fn(() => ({ svg: '<svg viewBox="0 0 10 20"></svg>' }));
-    const engine = engineOf({ render });
+  it.effect("returns markup and a measureless outcome when the renderer succeeds", () =>
+    Effect.gen(function* () {
+      const render = vi.fn(() => ({ svg: '<svg viewBox="0 0 10 20"></svg>' }));
+      const engine = engineOf({ render });
 
-    const outcome = await renderDiagram(
-      { family: "flowchart", translated: "flowchart TD\n", idPrefix: "mdv-h1" },
-      { importFamily: async () => module, engine },
-    );
+      const outcome = yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "flowchart TD\n", idPrefix: "mdv-h1" },
+          { importFamily: () => Promise.resolve(module), engine },
+        ),
+      );
 
-    expect(outcome).toEqual(Result.succeed('<svg viewBox="0 0 10 20"></svg>'));
-    expect(render).toHaveBeenCalledWith("flowchart TD\n", { idPrefix: "mdv-h1", links: false });
-  });
+      expect(outcome).toEqual(Result.succeed('<svg viewBox="0 0 10 20"></svg>'));
+      expect(render).toHaveBeenCalledWith("flowchart TD\n", { idPrefix: "mdv-h1", links: false });
+    }),
+  );
 
-  it("classifies a thrown PeleError as rejected when its code is syntax", async () => {
-    const engine = engineOf({
-      render: () => {
-        throw { code: "syntax", line: 4, message: "x" };
-      },
-    });
+  it.effect("classifies a thrown PeleError as rejected when its code is syntax", () =>
+    Effect.gen(function* () {
+      const engine = engineOf({
+        render: () => {
+          throw { code: "syntax", line: 4, message: "x" };
+        },
+      });
 
-    const outcome = await renderDiagram(
-      { family: "flowchart", translated: "a", idPrefix: "x" },
-      { importFamily: async () => ({ default: {} }), engine },
-    );
+      const outcome = yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "a", idPrefix: "x" },
+          { importFamily: () => Promise.resolve({ default: {} }), engine },
+        ),
+      );
 
-    expect(outcome).toEqual(Result.fail({ reason: "rejected", line: 4 }));
-  });
+      expect(outcome).toEqual(Result.fail({ reason: "rejected", line: 4 }));
+    }),
+  );
 
-  it("classifies an unsupported-diagram error as unregistered", async () => {
-    const engine = engineOf({
-      render: () => {
-        throw { code: "unsupported-diagram" };
-      },
-    });
+  it.effect("classifies an unsupported-diagram error as unregistered", () =>
+    Effect.gen(function* () {
+      const engine = engineOf({
+        render: () => {
+          throw { code: "unsupported-diagram" };
+        },
+      });
 
-    const outcome = await renderDiagram(
-      { family: "flowchart", translated: "a", idPrefix: "x" },
-      { importFamily: async () => ({ default: {} }), engine },
-    );
+      const outcome = yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "a", idPrefix: "x" },
+          { importFamily: () => Promise.resolve({ default: {} }), engine },
+        ),
+      );
 
-    expect(outcome).toEqual(Result.fail({ reason: "unregistered" }));
-  });
+      expect(outcome).toEqual(Result.fail({ reason: "unregistered" }));
+    }),
+  );
 
-  it("classifies a non-renderer throw as rejected with no line", async () => {
-    const engine = engineOf({
-      render: () => {
-        throw new TypeError("boom");
-      },
-    });
+  it.effect("classifies a non-renderer throw as rejected with no line", () =>
+    Effect.gen(function* () {
+      const engine = engineOf({
+        render: () => {
+          throw new TypeError("boom");
+        },
+      });
 
-    const outcome = await renderDiagram(
-      { family: "flowchart", translated: "a", idPrefix: "x" },
-      { importFamily: async () => ({ default: {} }), engine },
-    );
+      const outcome = yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "a", idPrefix: "x" },
+          { importFamily: () => Promise.resolve({ default: {} }), engine },
+        ),
+      );
 
-    expect(outcome).toEqual(Result.fail({ reason: "rejected" }));
-    expect(JSON.stringify(outcome)).not.toContain("boom");
-  });
+      expect(outcome).toEqual(Result.fail({ reason: "rejected" }));
+      expect(jsonTextOf(outcome) ?? "").not.toContain("boom");
+    }),
+  );
 
-  it("returns the unregistered failure when the family never registers", async () => {
-    const render = vi.fn(() => ({ svg: "" }));
-    const engine = engineOf({ registered: () => false, render });
+  it.effect("returns the unregistered failure when the family never registers", () =>
+    Effect.gen(function* () {
+      const render = vi.fn(() => ({ svg: "" }));
+      const engine = engineOf({ registered: () => false, render });
 
-    const outcome = await renderDiagram(
-      { family: "flowchart", translated: "a", idPrefix: "x" },
-      { importFamily: async () => ({ default: {} }), engine },
-    );
+      const outcome = yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "a", idPrefix: "x" },
+          { importFamily: () => Promise.resolve({ default: {} }), engine },
+        ),
+      );
 
-    expect(outcome).toEqual(Result.fail({ reason: "unregistered" }));
-    expect(render).not.toHaveBeenCalled();
-  });
+      expect(outcome).toEqual(Result.fail({ reason: "unregistered" }));
+      expect(render).not.toHaveBeenCalled();
+    }),
+  );
 
-  it("registers a family only once when two blocks share it", async () => {
-    const register = vi.fn();
-    const render = vi.fn(() => ({ svg: "" }));
-    const engine = engineOf({ register, render });
-    const shared: DiagramModule = { default: { type: "flowchart" } };
-    const importFamily = async (): Promise<DiagramModule> => shared;
+  it.effect("registers a family only once when two blocks share it", () =>
+    Effect.gen(function* () {
+      const register = vi.fn();
+      const render = vi.fn(() => ({ svg: "" }));
+      const engine = engineOf({ register, render });
+      const shared: DiagramModule = { default: { type: "flowchart" } };
+      const importFamily = (): Promise<DiagramModule> => Promise.resolve(shared);
 
-    await renderDiagram(
-      { family: "flowchart", translated: "a", idPrefix: "x" },
-      { importFamily, engine },
-    );
-    await renderDiagram(
-      { family: "flowchart", translated: "b", idPrefix: "y" },
-      { importFamily, engine },
-    );
+      yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "a", idPrefix: "x" },
+          { importFamily, engine },
+        ),
+      );
+      yield* Effect.promise(() =>
+        renderDiagram(
+          { family: "flowchart", translated: "b", idPrefix: "y" },
+          { importFamily, engine },
+        ),
+      );
 
-    expect(register).toHaveBeenCalledTimes(1);
-    expect(render).toHaveBeenCalledTimes(2);
-  });
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(render).toHaveBeenCalledTimes(2);
+    }),
+  );
 });

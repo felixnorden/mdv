@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 import { prePaintScript } from "./boot-snippet.ts";
+import { jsonValueOf } from "@mdv/core/json-text";
 import { PAGE_THEMES } from "./page-theme.ts";
 
 type SnippetOptions = {
@@ -102,7 +103,7 @@ describe("prePaintScript", () => {
     const literal = /var themes = (\{[^;]*\});/u.exec(prePaintScript)?.[1];
     if (literal === undefined) throw new Error("the snippet bakes no theme list");
 
-    const baked = JSON.parse(literal) as Record<string, readonly string[]>;
+    const baked = jsonValueOf(literal) as Record<string, readonly string[]>;
 
     expect(baked).toEqual({
       light: Arr.map(

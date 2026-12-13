@@ -10,7 +10,7 @@ import * as Path from "effect/Path";
  * layers the runtime uses. Imported by tests only, so `@effect/platform-node`
  * never reaches the compiled graph.
  */
-export const testPlatform: Layer.Layer<
+export const PlatformTestLayer: Layer.Layer<
   FileSystem.FileSystem | Path.Path | Digest.Digest | SecureRandom.SecureRandom
 > = Layer.mergeAll(
   NodeFileSystem.layer,

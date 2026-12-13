@@ -9,6 +9,7 @@ import {
   type MarkdownParser,
   type Token,
 } from "./blocks.ts";
+import { jsonTextOf } from "../json-text.ts";
 import { defaultRenderOptions } from "./options.ts";
 
 const collect = (nodes: readonly ElementContent[], tagName: string): Element[] => {
@@ -401,8 +402,8 @@ describe("footnotes, definition lists, and emoji", () => {
     const blocks = blocksOf(":tada: :notashortcode:");
     const hast = blocks[0]?.kind === "paragraph" ? blocks[0].hast : [];
 
-    expect(JSON.stringify(hast)).toContain("🎉");
-    expect(JSON.stringify(hast)).toContain(":notashortcode:");
+    expect(jsonTextOf(hast) ?? "").toContain("🎉");
+    expect(jsonTextOf(hast) ?? "").toContain(":notashortcode:");
   });
 
   it("reserves the footnote id family when the document has footnotes", () => {

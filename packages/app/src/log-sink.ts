@@ -35,24 +35,23 @@ export const createLogSink = <E, R = never>(deps: LogSinkDeps<E, R>): LogSink<R>
     deps.append(path, text).pipe(Effect.orElseSucceed(() => undefined));
 
   return {
-    write: (line) =>
-      Effect.gen(function* () {
-        if (truncated) return;
+    write: Effect.fnUntraced(function* (line) {
+      if (truncated) return;
 
-        const text = `${line}\n`;
-        // Reserve the note so the last accepted line is always the whole note.
-        if (written + text.length + TRUNCATION_NOTE.length > deps.capBytes) {
-          truncated = true;
-          if (written + TRUNCATION_NOTE.length <= deps.capBytes) {
-            yield* append(TRUNCATION_NOTE);
-            written += TRUNCATION_NOTE.length;
-          }
-          return;
+      const text = `${line}\n`;
+      // Reserve the note so the last accepted line is always the whole note.
+      if (written + text.length + TRUNCATION_NOTE.length > deps.capBytes) {
+        truncated = true;
+        if (written + TRUNCATION_NOTE.length <= deps.capBytes) {
+          yield* append(TRUNCATION_NOTE);
+          written += TRUNCATION_NOTE.length;
         }
+        return;
+      }
 
-        yield* append(text);
-        written += text.length;
-      }),
+      yield* append(text);
+      written += text.length;
+    }),
   };
 };
 

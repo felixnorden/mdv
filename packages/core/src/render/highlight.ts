@@ -321,68 +321,68 @@ export class CodeHighlighting extends Context.Service<
     readonly highlight: (request: HighlightRequest) => Effect.Effect<Element, HighlightError>;
     readonly preload: (langs: readonly (string | null)[]) => Effect.Effect<void, HighlightError>;
   }
->()("@mdv/core/render/highlight/CodeHighlighting") {
-  static readonly layer: Layer.Layer<CodeHighlighting> = Layer.unwrap(
-    Effect.promise(async () => CodeHighlighting.layerOf(await createRealHighlighter())),
-  );
+>()("@mdv/core/render/highlight/CodeHighlighting") {}
 
-  static readonly layerOf = (highlighter: HighlighterPort): Layer.Layer<CodeHighlighting> => {
-    const highlight = Effect.fn("CodeHighlighting.highlight")(function* (
-      request: HighlightRequest,
-    ) {
-      const grammar = resolveGrammar(request.lang);
+export const CodeHighlightingLayer = (
+  highlighter: HighlighterPort,
+): Layer.Layer<CodeHighlighting> => {
+  const highlight = Effect.fn("CodeHighlighting.highlight")(function* (request: HighlightRequest) {
+    const grammar = resolveGrammar(request.lang);
 
-      if (grammar !== TEXT && !highlighter.getLoadedLanguages().includes(grammar)) {
-        yield* Effect.tryPromise({
-          try: () => highlighter.loadLanguage(grammar),
-          catch: (cause) =>
-            HighlightError.make({
-              message: `failed to load grammar ${grammar}: ${describeCause(cause)}`,
-            }),
-        });
-      }
-
-      const root = yield* Effect.tryPromise({
-        try: () =>
-          highlighter.codeToHast(request.code, {
-            lang: grammar,
-            theme: ROLE_THEME.name,
-          }),
-        catch: (cause) =>
-          HighlightError.make({ message: `failed to highlight: ${describeCause(cause)}` }),
-      });
-
-      const pre = findPre(root);
-      if (pre === null) {
-        return yield* HighlightError.make({ message: "highlighter returned no pre element" });
-      }
-      return withoutUndefinedData(pre);
-    });
-
-    const preload = Effect.fn("CodeHighlighting.preload")(function* (
-      langs: readonly (string | null)[],
-    ) {
-      const grammars = [
-        ...new Set(Arr.filter(Arr.map(langs, resolveGrammar), (grammar) => grammar !== TEXT)),
-      ];
-      const missing = Arr.filter(
-        grammars,
-        (grammar) => !highlighter.getLoadedLanguages().includes(grammar),
-      );
-      if (missing.length === 0) return;
-
+    if (grammar !== TEXT && !highlighter.getLoadedLanguages().includes(grammar)) {
       yield* Effect.tryPromise({
-        try: () => highlighter.loadLanguage(...missing),
+        try: () => highlighter.loadLanguage(grammar),
         catch: (cause) =>
           HighlightError.make({
-            message: `failed to load grammars ${Arr.join(missing, ", ")}: ${describeCause(cause)}`,
+            message: `failed to load grammar ${grammar}: ${describeCause(cause)}`,
           }),
       });
+    }
+
+    const root = yield* Effect.tryPromise({
+      try: () =>
+        highlighter.codeToHast(request.code, {
+          lang: grammar,
+          theme: ROLE_THEME.name,
+        }),
+      catch: (cause) =>
+        HighlightError.make({ message: `failed to highlight: ${describeCause(cause)}` }),
     });
 
-    return Layer.succeed(CodeHighlighting, CodeHighlighting.of({ highlight, preload }));
-  };
-}
+    const pre = findPre(root);
+    if (pre === null) {
+      return yield* HighlightError.make({ message: "highlighter returned no pre element" });
+    }
+    return withoutUndefinedData(pre);
+  });
+
+  const preload = Effect.fn("CodeHighlighting.preload")(function* (
+    langs: readonly (string | null)[],
+  ) {
+    const grammars = [
+      ...new Set(Arr.filter(Arr.map(langs, resolveGrammar), (grammar) => grammar !== TEXT)),
+    ];
+    const missing = Arr.filter(
+      grammars,
+      (grammar) => !highlighter.getLoadedLanguages().includes(grammar),
+    );
+    if (missing.length === 0) return;
+
+    yield* Effect.tryPromise({
+      try: () => highlighter.loadLanguage(...missing),
+      catch: (cause) =>
+        HighlightError.make({
+          message: `failed to load grammars ${Arr.join(missing, ", ")}: ${describeCause(cause)}`,
+        }),
+    });
+  });
+
+  return Layer.succeed(CodeHighlighting, CodeHighlighting.of({ highlight, preload }));
+};
+
+export const CodeHighlightingBundledLayer: Layer.Layer<CodeHighlighting> = Layer.unwrap(
+  Effect.promise(async () => CodeHighlightingLayer(await createRealHighlighter())),
+);
 
 const createRealHighlighter = async (): Promise<HighlighterPort> => {
   const [{ createHighlighterCore }, { createOnigurumaEngine }] = await Promise.all([

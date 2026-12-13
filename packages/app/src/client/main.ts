@@ -26,11 +26,11 @@ import {
   showNotice,
   writeThemeSheets,
 } from "./infrastructure.ts";
-import { FollowLink, StartExport } from "./commands.ts";
+import { FollowLinkLayer, StartExportLayer } from "./commands.ts";
 import { ingest } from "./ingest.ts";
 import { Shell, ShellMessage } from "./regions/shell.ts";
 import { supervise } from "./supervisor.ts";
-import { layerTransport, Transport, transportUrl } from "./transport.ts";
+import { PageClientTransportLayer, Transport, transportUrl } from "./transport.ts";
 // The frame is the page, so it paints from the page's own sheets, in today's
 // order: the framework layer, the math sheet the markup needs, then the app
 // rules that alias both. `page-sheets.test.ts` holds the two entries to it.
@@ -119,8 +119,8 @@ const mountPage = (target: HTMLElement): void => {
 
   // The page's services: the transport and the two Commands that reach it.
   // `Effect.provide` runs here because this is the arm's only entrypoint.
-  const services = Layer.mergeAll(StartExport.layer, FollowLink.layer).pipe(
-    Layer.provideMerge(layerTransport({ url: transportUrl(), registry, read })),
+  const ServicesLayer = Layer.mergeAll(StartExportLayer, FollowLinkLayer).pipe(
+    Layer.provideMerge(PageClientTransportLayer({ url: transportUrl(), registry, read })),
   );
 
   const page = Effect.gen(function* () {
@@ -173,7 +173,7 @@ const mountPage = (target: HTMLElement): void => {
     return yield* Effect.never;
   });
 
-  page.pipe(Effect.provide(services), Scope.provide(pageScope), Effect.runFork);
+  page.pipe(Effect.provide(ServicesLayer), Scope.provide(pageScope), Effect.runFork);
 };
 
 if (container === null) {

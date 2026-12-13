@@ -46,8 +46,6 @@ export type FollowInput = typeof FollowMember.payloadSchema.Type;
 /** The client the layer builds once, and the type every method closes over. */
 const makeClient = () => RpcClient.make(PageRpc);
 
-export type PageClient = Effect.Success<ReturnType<typeof makeClient>>;
-
 /** The two edges a connect and a close write, as the page's own values. */
 export type TransportEdges = {
   readonly onConnect: () => void;
@@ -71,10 +69,21 @@ export const retrySchedule = Schedule.exponential(Duration.millis(250)).pipe(
   ),
 );
 
-/** The page's one client, as a service so two layers can share it. */
-class PageClientService extends Context.Service<PageClientService, PageClient>()(
-  "@mdv/preview/client/transport/PageClientService",
-) {}
+/**
+ * The page's one client, as a service so two layers can share it.
+ *
+ * Every transport method closes over the name `PageClient`, so the tag derives
+ * it. The contract is the RPC client's own generic type: no object literal can
+ * express it, which is the rule's documented exception.
+ */
+// oxlint-disable-next-line @ftrdotdev/effect-conventions/inline-service-shape -- the shape is `RpcClient`'s generic type, not an object literal this module can write
+class PageClientService extends Context.Service<
+  PageClientService,
+  Effect.Success<ReturnType<typeof makeClient>>
+>()("@mdv/preview/client/transport/PageClientService") {}
+
+/** The contract named once: the service's own type. */
+export type PageClient = PageClientService["Service"];
 
 /** The page's transport, one method per member. */
 export class Transport extends Context.Service<
@@ -184,7 +193,7 @@ export const exportRunOf = (
  * one export run. A typed RPC failure is not a socket error, so a mismatch never
  * resubscribes.
  */
-export const layerTransport = (options: {
+export const PageClientTransportLayer = (options: {
   readonly url: string;
   readonly registry: AtomRegistry.AtomRegistry;
   /** The ingest edge: export frames fold through it like any other frame. */
@@ -193,31 +202,31 @@ export const layerTransport = (options: {
   // The two edges are the protocol's hooks: a connect and a close are the
   // transport's, not a message's.
   const edges = edgesFor(options.registry);
-  const hooks = Layer.succeed(RpcClient.ConnectionHooks, {
+  const HooksLayer = Layer.succeed(RpcClient.ConnectionHooks, {
     onConnect: Effect.sync(edges.onConnect),
     onDisconnect: Effect.sync(edges.onDisconnect),
   });
 
-  const client = Layer.effect(PageClientService, makeClient()).pipe(
+  const ClientLayer = Layer.effect(PageClientService, makeClient()).pipe(
     Layer.provide(
       RpcClient.layerProtocolSocket({ retryPolicy: retrySchedule }).pipe(
         Layer.provide(Socket.layerWebSocket(options.url)),
         Layer.provide(RpcSerialization.layerJson),
         Layer.provide(Socket.layerWebSocketConstructorGlobal),
-        Layer.provide(hooks),
+        Layer.provide(HooksLayer),
       ),
     ),
   );
 
-  const transport = Layer.effect(
+  const TransportLayer = Layer.effect(
     Transport,
     PageClientService.pipe(Effect.map((page) => transportOf(page, { registry: options.registry }))),
   );
 
-  const exportRun = Layer.effect(
+  const ExportRunLayer = Layer.effect(
     ExportRun,
     PageClientService.pipe(Effect.map((page) => exportRunOf(page, options.read))),
   );
 
-  return Layer.merge(transport, exportRun).pipe(Layer.provide(client));
+  return Layer.merge(TransportLayer, ExportRunLayer).pipe(Layer.provide(ClientLayer));
 };

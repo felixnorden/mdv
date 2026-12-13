@@ -14,10 +14,10 @@
  * started with and a completion compares it before it writes.
  */
 import type { DiagramFailure, DiagramPayload } from "@mdv/core/protocol";
-import { Array as Arr, Result } from "effect";
+import { Array as Arr, Effect, Result } from "effect";
 
 import type { Engine } from "./diagram/engine.ts";
-import { afterPaint, load } from "./diagram/loader.ts";
+import { afterPaint, load, loadErrorOf } from "./diagram/loader.ts";
 import { sourceLineOf, type RegionElements } from "./diagram/paint.ts";
 import {
   diagramState,
@@ -196,13 +196,24 @@ export const createWatch = (deps: DiagramWatchDeps): DiagramWatch => {
   };
 };
 
-/** The barrier both feature modules wait for, as the React arm's region waits. */
+/**
+ * The barrier both feature modules wait for, as the React arm's region waits.
+ *
+ * `loadModules` memoizes the pair, so this runs twice for the page's life and
+ * keeps the promise its callers await. `Effect.callback` writes the wait
+ * without a hand-built executor.
+ */
 const afterPaintImport = <Module>(loadModule: () => Promise<Module>): Promise<Module> =>
-  new Promise<Module>((resolve, reject) => {
-    afterPaint(() => {
-      loadModule().then(resolve, reject);
-    });
-  });
+  Effect.runPromise(
+    Effect.callback<Module, Error>((resume) => {
+      afterPaint(() => {
+        loadModule().then(
+          (module) => resume(Effect.succeed(module)),
+          (cause: unknown) => resume(Effect.fail(loadErrorOf(cause))),
+        );
+      });
+    }),
+  );
 
 /** One load for the page's life: the two chunks arrive once, after a paint. */
 let modules: Promise<Modules> | null = null;

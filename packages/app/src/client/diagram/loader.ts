@@ -1,5 +1,11 @@
+import { Effect } from "effect";
+
 /** One family module, as a dynamic `import()` resolves it. */
 export type DiagramModule = { readonly default: unknown };
+
+/** An import rejection, as the module graph reports it. */
+export const loadErrorOf = (cause: unknown): Error =>
+  cause instanceof Error ? cause : new Error(String(cause));
 
 /** Default schedule: two frames, i.e. after the first paint (D6). */
 export const afterPaint = (run: () => void): void => {
@@ -38,6 +44,10 @@ export type LoaderDeps = {
  * The loader is a cache and nothing else: one import per family, coalesced, and
  * released after the page has painted. It never decides staleness, which the
  * block does.
+ *
+ * The promise is the cache key and the caller's own type, so it stays a
+ * promise. `Effect.callback` writes the wait without a hand-built executor, and
+ * a family pays for its runtime once, when it first arrives.
  */
 export const createLoader = (deps: LoaderDeps = {}) => {
   const pending = new Map<string, Promise<DiagramModule>>();
@@ -46,11 +56,16 @@ export const createLoader = (deps: LoaderDeps = {}) => {
     const known = pending.get(family);
     if (known !== undefined) return known;
 
-    const promise = new Promise<DiagramModule>((resolve, reject) => {
-      (deps.schedule ?? afterPaint)(() => {
-        (deps.importFamily ?? importFamily)(family).then(resolve, reject);
-      });
-    });
+    const promise = Effect.runPromise(
+      Effect.callback<DiagramModule, Error>((resume) => {
+        (deps.schedule ?? afterPaint)(() => {
+          (deps.importFamily ?? importFamily)(family).then(
+            (module) => resume(Effect.succeed(module)),
+            (cause: unknown) => resume(Effect.fail(loadErrorOf(cause))),
+          );
+        });
+      }),
+    );
     pending.set(family, promise);
     return promise;
   };

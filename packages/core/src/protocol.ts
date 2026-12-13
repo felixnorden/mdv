@@ -1,6 +1,6 @@
 // @effect-diagnostics schemaNumber:off
 // @effect-diagnostics schemaStructWithTag:off
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 
 // The exporter's own stage list, so the page wire and the editor wire name the
 // same seven stages instead of keeping a second list (grilled 68).
@@ -219,7 +219,18 @@ export type { MentionDiagnostics } from "./mention/diagnostics.ts";
 const serverMessageJson = Schema.fromJsonString(ServerMessageSchema);
 const clientMessageJson = Schema.fromJsonString(ClientMessageSchema);
 
-export const encodeServerMessage = Schema.encodeSync(serverMessageJson);
+/**
+ * A protocol message as JSON text. The codec is pure by design: a value that
+ * does not encode is a defect here, so the named `SchemaError` is thrown rather
+ * than awaiting a runtime that never exists at this boundary.
+ */
+const encodeServer = Schema.encodeResult(serverMessageJson);
+const encodeClient = Schema.encodeResult(clientMessageJson);
+
+export const encodeServerMessage = (message: ServerMessage): string =>
+  Result.getOrThrow(encodeServer(message));
+
 export const decodeServerMessage = Schema.decodeUnknownResult(serverMessageJson);
-export const encodeClientMessage = Schema.encodeSync(clientMessageJson);
+export const encodeClientMessage = (message: ClientMessage): string =>
+  Result.getOrThrow(encodeClient(message));
 export const decodeClientMessage = Schema.decodeUnknownResult(clientMessageJson);

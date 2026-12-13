@@ -52,120 +52,118 @@ export class DocumentSession extends Context.Service<
       document: DocumentModel,
     ) => Effect.Effect<SessionResult, SessionError>;
   }
->()("@mdv/core/session/document-session/DocumentSession") {
-  static readonly layer: Layer.Layer<DocumentSession> = Layer.effect(
-    DocumentSession,
-    Effect.gen(function* () {
-      const nextId = yield* Ref.make(1);
+>()("@mdv/core/session/document-session/DocumentSession") {}
 
-      const mint = Effect.fnUntraced(function* () {
-        const id = yield* Ref.getAndUpdate(nextId, Num.increment);
-        return yield* Schema.decodeEffect(BlockIdSchema)(`b${id}`).pipe(Effect.orDie);
-      });
+export const DocumentSessionLayer: Layer.Layer<DocumentSession> = Layer.effect(
+  DocumentSession,
+  Effect.gen(function* () {
+    const nextId = yield* Ref.make(1);
 
-      const assignIds = Effect.fnUntraced(function* (
-        previous: SessionState | null,
-        document: DocumentModel,
-      ) {
-        const diff = diffBlocks(
-          Arr.map(previous?.blocks ?? [], (block) => ({ id: block.id, hash: block.hash })),
-          Arr.map(document.blocks, (block) => block.hash),
-        );
+    const mint = Effect.fnUntraced(function* () {
+      const id = yield* Ref.getAndUpdate(nextId, Num.increment);
+      return yield* Schema.decodeEffect(BlockIdSchema)(`b${id}`).pipe(Effect.orDie);
+    });
 
-        const ids: BlockId[] = [];
-        for (const assignment of diff.assignments) {
-          ids.push(assignment ?? (yield* mint()));
+    const assignIds = Effect.fnUntraced(function* (
+      previous: SessionState | null,
+      document: DocumentModel,
+    ) {
+      const diff = diffBlocks(
+        Arr.map(previous?.blocks ?? [], (block) => ({ id: block.id, hash: block.hash })),
+        Arr.map(document.blocks, (block) => block.hash),
+      );
+
+      const ids: BlockId[] = [];
+      for (const assignment of diff.assignments) {
+        ids.push(assignment ?? (yield* mint()));
+      }
+      return { ids, removed: diff.removed };
+    });
+
+    const validate = Effect.fnUntraced(function* (previous: SessionState | null) {
+      if (previous === null) return;
+      const seen = new Set<string>();
+      for (const block of previous.blocks) {
+        if (seen.has(block.id)) {
+          // oxlint-disable-next-line typescript/consistent-return -- a yielded failure is the exit.
+          return yield* SessionError.make({
+            reason: "duplicateId",
+            message: `duplicate block id ${block.id}`,
+          });
         }
-        return { ids, removed: diff.removed };
+        seen.add(block.id);
+      }
+    });
+
+    const snapshot = Effect.fnUntraced(function* (
+      previous: SessionState | null,
+      document: DocumentModel,
+    ) {
+      const { ids } = yield* assignIds(previous, document);
+      const state: SessionState = {
+        seq: (previous?.seq ?? 0) + 1,
+        title: document.title,
+        optionsHash: document.optionsHash,
+        blocks: Arr.map(document.blocks, (block, index) => toWire(block, ids[index])),
+      };
+      const update: SnapshotMessage = {
+        _tag: "snapshot",
+        seq: state.seq,
+        title: state.title,
+        blocks: state.blocks,
+      };
+      return { state, update };
+    });
+
+    const patch = Effect.fnUntraced(function* (previous: SessionState, document: DocumentModel) {
+      const { ids, removed } = yield* assignIds(previous, document);
+      const blocks = Arr.map(document.blocks, (block, index) => toWire(block, ids[index]));
+      const previousById = new Map(Arr.map(previous.blocks, (block) => [block.id, block] as const));
+      const upserts = Arr.filter(blocks, (block) => {
+        const before = previousById.get(block.id);
+        return before === undefined || before.hash !== block.hash;
       });
 
-      const validate = Effect.fnUntraced(function* (previous: SessionState | null) {
-        if (previous === null) return;
-        const seen = new Set<string>();
-        for (const block of previous.blocks) {
-          if (seen.has(block.id)) {
-            // oxlint-disable-next-line typescript/consistent-return -- a yielded failure is the exit.
-            return yield* SessionError.make({
-              reason: "duplicateId",
-              message: `duplicate block id ${block.id}`,
-            });
-          }
-          seen.add(block.id);
-        }
-      });
+      const idSequenceChanged =
+        blocks.length !== previous.blocks.length ||
+        Arr.some(blocks, (block, index) => block.id !== previous.blocks[index]?.id);
 
-      const snapshot = Effect.fnUntraced(function* (
-        previous: SessionState | null,
-        document: DocumentModel,
-      ) {
-        const { ids } = yield* assignIds(previous, document);
-        const state: SessionState = {
-          seq: (previous?.seq ?? 0) + 1,
-          title: document.title,
-          optionsHash: document.optionsHash,
-          blocks: Arr.map(document.blocks, (block, index) => toWire(block, ids[index])),
-        };
-        const update: SnapshotMessage = {
-          _tag: "snapshot",
-          seq: state.seq,
-          title: state.title,
-          blocks: state.blocks,
-        };
-        return { state, update };
-      });
+      const state: SessionState = {
+        seq: previous.seq + 1,
+        title: document.title,
+        optionsHash: document.optionsHash,
+        blocks,
+      };
+      const update: PatchMessage = {
+        _tag: "patch",
+        seq: state.seq,
+        title: state.title,
+        ...(idSequenceChanged ? { order: ids } : {}),
+        upserts,
+        removed,
+      };
+      return { state, update };
+    });
 
-      const patch = Effect.fnUntraced(function* (previous: SessionState, document: DocumentModel) {
-        const { ids, removed } = yield* assignIds(previous, document);
-        const blocks = Arr.map(document.blocks, (block, index) => toWire(block, ids[index]));
-        const previousById = new Map(
-          Arr.map(previous.blocks, (block) => [block.id, block] as const),
-        );
-        const upserts = Arr.filter(blocks, (block) => {
-          const before = previousById.get(block.id);
-          return before === undefined || before.hash !== block.hash;
-        });
+    const apply = Effect.fn("DocumentSession.apply")(function* (
+      previous: SessionState | null,
+      document: DocumentModel,
+    ) {
+      yield* validate(previous);
+      if (previous !== null && previous.optionsHash === document.optionsHash) {
+        return yield* patch(previous, document);
+      }
+      return yield* snapshot(previous, document);
+    });
 
-        const idSequenceChanged =
-          blocks.length !== previous.blocks.length ||
-          Arr.some(blocks, (block, index) => block.id !== previous.blocks[index]?.id);
+    const resnapshot = Effect.fn("DocumentSession.resnapshot")(function* (
+      previous: SessionState | null,
+      document: DocumentModel,
+    ) {
+      yield* validate(previous);
+      return yield* snapshot(previous, document);
+    });
 
-        const state: SessionState = {
-          seq: previous.seq + 1,
-          title: document.title,
-          optionsHash: document.optionsHash,
-          blocks,
-        };
-        const update: PatchMessage = {
-          _tag: "patch",
-          seq: state.seq,
-          title: state.title,
-          ...(idSequenceChanged ? { order: ids } : {}),
-          upserts,
-          removed,
-        };
-        return { state, update };
-      });
-
-      const apply = Effect.fn("DocumentSession.apply")(function* (
-        previous: SessionState | null,
-        document: DocumentModel,
-      ) {
-        yield* validate(previous);
-        if (previous !== null && previous.optionsHash === document.optionsHash) {
-          return yield* patch(previous, document);
-        }
-        return yield* snapshot(previous, document);
-      });
-
-      const resnapshot = Effect.fn("DocumentSession.resnapshot")(function* (
-        previous: SessionState | null,
-        document: DocumentModel,
-      ) {
-        yield* validate(previous);
-        return yield* snapshot(previous, document);
-      });
-
-      return DocumentSession.of({ apply, resnapshot });
-    }),
-  );
-}
+    return DocumentSession.of({ apply, resnapshot });
+  }),
+);

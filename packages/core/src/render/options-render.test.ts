@@ -1,22 +1,30 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics asyncFunction:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
+import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Layer } from "effect";
 import { Digest } from "effect/crypto";
+import * as FileSystem from "effect/FileSystem";
 import type { Element } from "hast";
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { DocumentModel } from "./document.ts";
-import { CodeHighlighting, type HighlighterPort } from "./highlight.ts";
-import { MentionResolver } from "../mention/resolver.ts";
+import { CodeHighlightingLayer, type HighlighterPort } from "./highlight.ts";
+import { MentionResolverOfflineLayer } from "../mention/resolver.ts";
 import { defaultRenderOptions, optionsHash, type RenderOptions } from "./options.ts";
-import { Renderer } from "./renderer.ts";
-import { rendererTestLayer } from "./test-layer.ts";
+import { Renderer, RendererLayer } from "./renderer.ts";
+import { PlatformTestLayer } from "../test-platform.ts";
+import { RendererTestLayer } from "./test-layer.ts";
 import { documentToHtml } from "./to-html.ts";
 
-const fixtureOf = (name: string): string =>
-  readFileSync(new URL(`../../../../fixtures/render-fidelity/${name}.md`, import.meta.url), "utf8");
+/** One committed render fixture, four directories above this file. */
+const fixtureOf = Effect.fnUntraced(function* (
+  name: string,
+): Effect.fn.Return<string, never, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem
+    .readFileString(`${import.meta.dirname}/../../../../fixtures/render-fidelity/${name}.md`)
+    .pipe(Effect.orDie);
+});
 
 const preWithText = (code: string): Element => ({
   type: "element",
@@ -33,27 +41,31 @@ const preWithText = (code: string): Element => ({
 });
 
 const stubPort: HighlighterPort = {
-  codeToHast: async (code) => ({ type: "root", children: [preWithText(code)] }),
+  codeToHast: (code) => Promise.resolve({ type: "root", children: [preWithText(code)] }),
   getLoadedLanguages: () => ["text"],
-  loadLanguage: async () => {},
+  loadLanguage: () => Promise.resolve(),
 };
 
-const layer = Layer.mergeAll(
-  Renderer.layer.pipe(
+const OptionsRenderLayer = Layer.mergeAll(
+  RendererLayer.pipe(
     Layer.provide(
-      Layer.mergeAll(CodeHighlighting.layerOf(stubPort), MentionResolver.layer, rendererTestLayer),
+      Layer.mergeAll(
+        CodeHighlightingLayer(stubPort),
+        MentionResolverOfflineLayer,
+        RendererTestLayer,
+      ),
     ),
   ),
-  rendererTestLayer,
+  RendererTestLayer,
 );
 
+const renderIn = Effect.fnUntraced(function* (source: string, options: RenderOptions) {
+  const renderer = yield* Renderer;
+  return yield* renderer.render(source, options);
+});
+
 const render = (source: string, options: RenderOptions = defaultRenderOptions) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const renderer = yield* Renderer;
-      return yield* renderer.render(source, options);
-    }).pipe(Effect.provide(layer)),
-  );
+  renderIn(source, options).pipe(Effect.provide(OptionsRenderLayer));
 
 const elementsOf = (document: DocumentModel, tagName: string): Element[] => {
   const found: Element[] = [];
@@ -69,128 +81,163 @@ const elementsOf = (document: DocumentModel, tagName: string): Element[] => {
 };
 
 describe("option markup", () => {
-  it("changes markup when html changes", async () => {
-    const source = fixtureOf("options-html");
-    const off = documentToHtml(await render(source, { ...defaultRenderOptions, html: false }));
-    const on = documentToHtml(await render(source));
+  it.effect("changes markup when html changes", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-html");
+      const off = yield* render(source, { ...defaultRenderOptions, html: false }).pipe(
+        Effect.map(documentToHtml),
+      );
+      const on = yield* render(source).pipe(Effect.map(documentToHtml));
 
-    expect(off).toContain('&#x3C;div class="box">raw block&#x3C;/div>');
-    expect(off).toContain("&#x3C;b>bold&#x3C;/b>");
-    expect(on).toContain("<div>raw block</div>");
-    expect(on).toContain("<b>bold</b>");
-    expect({ off, on }).toMatchSnapshot();
-  });
+      expect(off).toContain('&#x3C;div class="box">raw block&#x3C;/div>');
+      expect(off).toContain("&#x3C;b>bold&#x3C;/b>");
+      expect(on).toContain("<div>raw block</div>");
+      expect(on).toContain("<b>bold</b>");
+      expect({ off, on }).toMatchSnapshot();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("changes markup when linkify changes", async () => {
-    const source = fixtureOf("options-linkify");
-    const off = documentToHtml(await render(source, { ...defaultRenderOptions, linkify: false }));
-    const on = documentToHtml(await render(source));
+  it.effect("changes markup when linkify changes", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-linkify");
+      const off = yield* render(source, { ...defaultRenderOptions, linkify: false }).pipe(
+        Effect.map(documentToHtml),
+      );
+      const on = yield* render(source).pipe(Effect.map(documentToHtml));
 
-    expect(off).not.toContain("<a");
-    expect(on).toContain('<a href="https://example.com/path">');
-    expect({ off, on }).toMatchSnapshot();
-  });
+      expect(off).not.toContain("<a");
+      expect(on).toContain('<a href="https://example.com/path">');
+      expect({ off, on }).toMatchSnapshot();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("changes markup when breaks changes", async () => {
-    const source = fixtureOf("options-breaks");
-    const off = documentToHtml(await render(source, { ...defaultRenderOptions, breaks: false }));
-    const on = documentToHtml(await render(source, { ...defaultRenderOptions, breaks: true }));
+  it.effect("changes markup when breaks changes", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-breaks");
+      const off = yield* render(source, { ...defaultRenderOptions, breaks: false }).pipe(
+        Effect.map(documentToHtml),
+      );
+      const on = yield* render(source, { ...defaultRenderOptions, breaks: true }).pipe(
+        Effect.map(documentToHtml),
+      );
 
-    expect(off).not.toContain("A soft break ends this line.<br>");
-    expect(on).toContain("A soft break ends this line.<br>");
-    expect({ off, on }).toMatchSnapshot();
-  });
+      expect(off).not.toContain("A soft break ends this line.<br>");
+      expect(on).toContain("A soft break ends this line.<br>");
+      expect({ off, on }).toMatchSnapshot();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("typographer and quotes", () => {
-  it("renders typographic replacements only when typographer is on", async () => {
-    const source = fixtureOf("options-typographer");
-    const off = documentToHtml(
-      await render(source, { ...defaultRenderOptions, typographer: false }),
-    );
-    const on = documentToHtml(await render(source, { ...defaultRenderOptions, typographer: true }));
+  it.effect("renders typographic replacements only when typographer is on", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-typographer");
+      const off = yield* render(source, { ...defaultRenderOptions, typographer: false }).pipe(
+        Effect.map(documentToHtml),
+      );
+      const on = yield* render(source, { ...defaultRenderOptions, typographer: true }).pipe(
+        Effect.map(documentToHtml),
+      );
 
-    for (const literal of ["--", "---", "...", "(c)", '"', "'"]) expect(off).toContain(literal);
-    for (const replaced of ["–", "—", "…", "©", "“", "”", "‘", "’"]) expect(on).toContain(replaced);
-    expect({ off, on }).toMatchSnapshot();
-  });
+      for (const literal of ["--", "---", "...", "(c)", '"', "'"]) expect(off).toContain(literal);
+      for (const replaced of ["–", "—", "…", "©", "“", "”", "‘", "’"])
+        expect(on).toContain(replaced);
+      expect({ off, on }).toMatchSnapshot();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("maps all to the four characters and any four-unit value verbatim", async () => {
-    const source = fixtureOf("options-quotes");
-    const all = documentToHtml(
-      await render(source, { ...defaultRenderOptions, typographer: true, quotes: "all" }),
-    );
-    const custom = documentToHtml(
-      await render(source, { ...defaultRenderOptions, typographer: true, quotes: "«»„‚" }),
-    );
+  it.effect("maps all to the four characters and any four-unit value verbatim", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-quotes");
+      const all = yield* render(source, {
+        ...defaultRenderOptions,
+        typographer: true,
+        quotes: "all",
+      }).pipe(Effect.map(documentToHtml));
+      const custom = yield* render(source, {
+        ...defaultRenderOptions,
+        typographer: true,
+        quotes: "«»„‚",
+      }).pipe(Effect.map(documentToHtml));
 
-    expect(all).toContain("“Double quotes”");
-    expect(all).toContain("‘single quotes’");
-    expect(custom).toContain("«Double quotes»");
-    expect(custom).toContain("„single quotes‚");
-    expect({ all, custom }).toMatchSnapshot();
-  });
+      expect(all).toContain("“Double quotes”");
+      expect(all).toContain("‘single quotes’");
+      expect(custom).toContain("«Double quotes»");
+      expect(custom).toContain("„single quotes‚");
+      expect({ all, custom }).toMatchSnapshot();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("leaves quotes inert while typographer is off", async () => {
-    const source = fixtureOf("options-quotes");
-    const all = await render(source, { ...defaultRenderOptions, quotes: "all" });
-    const custom = await render(source, { ...defaultRenderOptions, quotes: "«»„‚" });
+  it.effect("leaves quotes inert while typographer is off", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-quotes");
+      const all = yield* render(source, { ...defaultRenderOptions, quotes: "all" });
+      const custom = yield* render(source, {
+        ...defaultRenderOptions,
+        quotes: "«»„‚",
+      });
 
-    expect(documentToHtml(custom)).toBe(documentToHtml(all));
-    // The markup is inert, but `quotes` stays in the salt, so hashes differ by
-    // construction. A quotes-only change is therefore a snapshot, by design.
-    expect(Arr.map(custom.blocks, (block) => block.hash)).not.toEqual(
-      Arr.map(all.blocks, (block) => block.hash),
-    );
-  });
+      expect(documentToHtml(custom)).toBe(documentToHtml(all));
+      // The markup is inert, but `quotes` stays in the salt, so hashes differ by
+      // construction. A quotes-only change is therefore a snapshot, by design.
+      expect(Arr.map(custom.blocks, (block) => block.hash)).not.toEqual(
+        Arr.map(all.blocks, (block) => block.hash),
+      );
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });
 
 describe("fallback fence and xhtmlOut", () => {
-  it("applies langPrefix on the fallback fence only", async () => {
-    const source = fixtureOf("options-langprefix");
-    const language = await render(source, { ...defaultRenderOptions, langPrefix: "language-" });
-    const lang = await render(source, { ...defaultRenderOptions, langPrefix: "lang-" });
+  it.effect("applies langPrefix on the fallback fence only", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-langprefix");
+      const language = yield* render(source, {
+        ...defaultRenderOptions,
+        langPrefix: "language-",
+      });
+      const lang = yield* render(source, { ...defaultRenderOptions, langPrefix: "lang-" });
 
-    const languageCode = Arr.filter(
-      elementsOf(language, "code"),
-      (element) => element.properties.className !== undefined,
-    );
-    const langCode = Arr.filter(
-      elementsOf(lang, "code"),
-      (element) => element.properties.className !== undefined,
-    );
-    expect(languageCode).toHaveLength(1);
-    expect(langCode).toHaveLength(1);
-    expect(languageCode[0]?.properties.className).toEqual(["language-ts"]);
-    expect(langCode[0]?.properties.className).toEqual(["lang-ts"]);
+      const languageCode = Arr.filter(
+        elementsOf(language, "code"),
+        (element) => element.properties.className !== undefined,
+      );
+      const langCode = Arr.filter(
+        elementsOf(lang, "code"),
+        (element) => element.properties.className !== undefined,
+      );
+      expect(languageCode).toHaveLength(1);
+      expect(langCode).toHaveLength(1);
+      expect(languageCode[0]?.properties.className).toEqual(["language-ts"]);
+      expect(langCode[0]?.properties.className).toEqual(["lang-ts"]);
 
-    for (const document of [language, lang]) {
-      const pres = elementsOf(document, "pre");
-      expect(pres).toHaveLength(2);
-      expect(pres[0]?.properties.className).toBeUndefined();
-      expect(pres[1]?.properties.className).toEqual(["shiki"]);
-    }
-  });
+      for (const document of [language, lang]) {
+        const pres = elementsOf(document, "pre");
+        expect(pres).toHaveLength(2);
+        expect(pres[0]?.properties.className).toBeUndefined();
+        expect(pres[1]?.properties.className).toEqual(["shiki"]);
+      }
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("renders identical markup and identical hashes for both xhtmlOut values", async () => {
-    const source = fixtureOf("options-xhtml-out");
-    const off = await render(source, { ...defaultRenderOptions, xhtmlOut: false });
-    const on = await render(source, { ...defaultRenderOptions, xhtmlOut: true });
+  it.effect("renders identical markup and identical hashes for both xhtmlOut values", () =>
+    Effect.gen(function* () {
+      const source = yield* fixtureOf("options-xhtml-out");
+      const off = yield* render(source, { ...defaultRenderOptions, xhtmlOut: false });
+      const on = yield* render(source, { ...defaultRenderOptions, xhtmlOut: true });
 
-    // markdown-it emits `<br />`/`<hr />` when `xhtmlOut` is true, and the
-    // equality holds because every inline fragment is re-parsed into HAST and
-    // re-serialised before it is hashed.
-    expect(documentToHtml(on)).toBe(documentToHtml(off));
-    expect(Arr.map(on.blocks, (block) => block.hash)).toEqual(
-      Arr.map(off.blocks, (block) => block.hash),
-    );
-    expect(on.optionsHash).toBe(
-      await Effect.runPromise(
-        optionsHash({ ...defaultRenderOptions, xhtmlOut: true }).pipe(
-          Effect.provide(Digest.layerWebCrypto),
-        ),
-      ),
-    );
-    expect(on.optionsHash).toBe(off.optionsHash);
-  });
+      // markdown-it emits `<br />`/`<hr />` when `xhtmlOut` is true, and the
+      // equality holds because every inline fragment is re-parsed into HAST and
+      // re-serialised before it is hashed.
+      expect(documentToHtml(on)).toBe(documentToHtml(off));
+      expect(Arr.map(on.blocks, (block) => block.hash)).toEqual(
+        Arr.map(off.blocks, (block) => block.hash),
+      );
+      const expectedHash = yield* optionsHash({ ...defaultRenderOptions, xhtmlOut: true }).pipe(
+        Effect.provide(Digest.layerWebCrypto),
+      );
+
+      expect(on.optionsHash).toBe(expectedHash);
+      expect(on.optionsHash).toBe(off.optionsHash);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

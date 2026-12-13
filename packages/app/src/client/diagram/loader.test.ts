@@ -1,112 +1,153 @@
-// @effect-diagnostics asyncFunction:off
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+import { it } from "@effect/vitest";
 import { FAMILY_TABLE } from "@mdv/core/protocol";
-import { describe, expect, it, vi } from "vitest";
-import { Array as Arr, Order, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import { describe, expect, vi } from "vitest";
 
 import type { DiagramModule } from "./loader.ts";
+import { jsonValueOf } from "@mdv/core/json-text";
 import { createLoader, MODULES } from "./loader.ts";
+import { PlatformTestLayer } from "../../test-platform.ts";
+
+/** A promise the test releases by hand: the loader's import point is declared as one. */
+const gateOf = <A>(): { readonly promise: Promise<A>; readonly release: (value: A) => void } => {
+  let release: (value: A) => void = () => undefined;
+  const promise = Effect.runPromise(
+    Effect.callback<A>((resume) => {
+      release = (value) => resume(Effect.succeed(value));
+    }),
+  );
+  return { promise, release };
+};
 
 describe("load", () => {
-  it("imports a family once when two blocks request it", async () => {
-    let release: (module: DiagramModule) => void = () => {};
-    const module: DiagramModule = { default: { type: "flowchart" } };
-    const importFamily = vi.fn(
-      () =>
-        new Promise<DiagramModule>((resolve) => {
-          release = resolve;
-        }),
-    );
-    const load = createLoader({ importFamily, schedule: (run) => run() });
+  it.effect("imports a family once when two blocks request it", () =>
+    Effect.gen(function* () {
+      const { promise: arrival, release } = gateOf<DiagramModule>();
+      const module: DiagramModule = { default: { type: "flowchart" } };
+      const importFamily = vi.fn(() => arrival);
+      const load = createLoader({ importFamily, schedule: (run) => run() });
 
-    const first = load("flowchart");
-    const second = load("flowchart");
-    release(module);
+      const first = load("flowchart");
+      const second = load("flowchart");
+      release(module);
 
-    await expect(Promise.all([first, second])).resolves.toEqual([module, module]);
-    expect(importFamily).toHaveBeenCalledTimes(1);
-    expect(importFamily).toHaveBeenCalledWith("flowchart");
-  });
+      const settled = yield* Effect.promise(() => Promise.all([first, second]));
+      expect(settled).toEqual([module, module]);
+      expect(importFamily).toHaveBeenCalledTimes(1);
+      expect(importFamily).toHaveBeenCalledWith("flowchart");
+    }),
+  );
 
-  it("resolves the same module twice without importing when two callers finish", async () => {
-    const module: DiagramModule = { default: {} };
-    const importFamily = vi.fn(async (): Promise<DiagramModule> => module);
-    const load = createLoader({ importFamily, schedule: (run) => run() });
+  it.effect("resolves the same module twice without importing when two callers finish", () =>
+    Effect.gen(function* () {
+      const module: DiagramModule = { default: {} };
+      const importFamily = vi.fn((): Promise<DiagramModule> => Promise.resolve(module));
+      const load = createLoader({ importFamily, schedule: (run) => run() });
 
-    const first = await load("flowchart");
-    const second = await load("flowchart");
+      const first = yield* Effect.promise(() => load("flowchart"));
+      const second = yield* Effect.promise(() => load("flowchart"));
 
-    expect(first).toBe(module);
-    expect(second).toBe(module);
-    expect(importFamily).toHaveBeenCalledTimes(1);
-  });
+      expect(first).toBe(module);
+      expect(second).toBe(module);
+      expect(importFamily).toHaveBeenCalledTimes(1);
+    }),
+  );
 
-  it("imports each family once when a document names nine blocks of one family", async () => {
-    let release: (module: DiagramModule) => void = () => {};
-    const importFamily = vi.fn(
-      () =>
-        new Promise<DiagramModule>((resolve) => {
-          release = resolve;
-        }),
-    );
-    const load = createLoader({ importFamily, schedule: (run) => run() });
+  it.effect("imports each family once when a document names nine blocks of one family", () =>
+    Effect.gen(function* () {
+      const { promise: arrival, release } = gateOf<DiagramModule>();
+      const importFamily = vi.fn(() => arrival);
+      const load = createLoader({ importFamily, schedule: (run) => run() });
 
-    const promises = Array.from({ length: 9 }, () => load("flowchart"));
-    release({ default: {} });
-    await Promise.all(promises);
+      const promises = Array.from({ length: 9 }, () => load("flowchart"));
+      release({ default: {} });
+      // Every caller of one family holds the loader's own promise; await them all.
+      yield* Effect.forEach(promises, (promise) => Effect.promise(() => promise), {
+        concurrency: 1,
+      });
 
-    expect(importFamily).toHaveBeenCalledTimes(1);
-  });
+      expect(importFamily).toHaveBeenCalledTimes(1);
+    }),
+  );
 
-  it("requests nothing when the family has no module", async () => {
-    const load = createLoader({ schedule: (run) => run() });
+  it.effect("requests nothing when the family has no module", () =>
+    Effect.gen(function* () {
+      const load = createLoader({ schedule: (run) => run() });
 
-    await expect(load("quadrantChart")).rejects.toThrow("no diagram module for quadrantChart");
-  });
+      yield* Effect.promise(() =>
+        expect(load("quadrantChart")).rejects.toThrow("no diagram module for quadrantChart"),
+      );
+    }),
+  );
 
-  it("does not import before the scheduler releases it", async () => {
-    const importFamily = vi.fn(async (): Promise<DiagramModule> => ({ default: {} }));
-    const scheduler: { run: (() => void) | null } = { run: null };
-    const load = createLoader({
-      importFamily,
-      schedule: (run) => {
-        scheduler.run = run;
-      },
-    });
+  it.effect("does not import before the scheduler releases it", () =>
+    Effect.gen(function* () {
+      const importFamily = vi.fn((): Promise<DiagramModule> => Promise.resolve({ default: {} }));
+      const scheduler: { run: (() => void) | null } = { run: null };
+      const load = createLoader({
+        importFamily,
+        schedule: (run) => {
+          scheduler.run = run;
+        },
+      });
 
-    const promise = load("flowchart");
-    expect(importFamily).not.toHaveBeenCalled();
+      const promise = load("flowchart");
+      expect(importFamily).not.toHaveBeenCalled();
 
-    scheduler.run?.();
-    await expect(promise).resolves.toEqual({ default: {} });
-    expect(importFamily).toHaveBeenCalledTimes(1);
-  });
+      scheduler.run?.();
+      const loaded = yield* Effect.promise(() => promise);
+      expect(loaded).toEqual({ default: {} });
+      expect(importFamily).toHaveBeenCalledTimes(1);
+    }),
+  );
 });
 
-const clientDir = fileURLToPath(new URL("..", import.meta.url));
-
-const walk = (directory: string): string[] =>
-  Arr.flatMap(readdirSync(directory, { withFileTypes: true }), (entry) => {
+/** Every file under a directory, at any depth. */
+const walk = Effect.fnUntraced(function* (
+  directory: string,
+): Effect.fn.Return<readonly string[], never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const found: string[] = [];
+  for (const entry of yield* fileSystem.readDirectoryEntries(directory).pipe(Effect.orDie)) {
     const full = path.join(directory, entry.name);
-    return entry.isDirectory() ? walk(full) : [full];
-  });
+    if (entry.type === "Directory") {
+      found.push(...(yield* walk(full)));
+      continue;
+    }
+    found.push(full);
+  }
+  return found;
+});
 
-const sources = (): { path: string; source: string }[] =>
-  pipe(
-    walk(clientDir),
-    Arr.filter(
-      (file) =>
-        (Str.endsWith(file, ".ts") || Str.endsWith(file, ".tsx")) &&
-        !Str.endsWith(file, ".test.ts") &&
-        !Str.endsWith(file, ".test.tsx"),
-    ),
-    Arr.map((file) => ({
-      path: path.relative(clientDir, file),
-      source: readFileSync(file, "utf8"),
-    })),
+const sources = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly { readonly path: string; readonly source: string }[],
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const clientDir = path.join(import.meta.dirname, "..");
+  const files = yield* walk(clientDir);
+  const wanted = Arr.filter(
+    files,
+    (file) =>
+      (Str.endsWith(file, ".ts") || Str.endsWith(file, ".tsx")) &&
+      !Str.endsWith(file, ".test.ts") &&
+      !Str.endsWith(file, ".test.tsx"),
   );
+  const found: { readonly path: string; readonly source: string }[] = [];
+  for (const file of wanted) {
+    found.push({
+      path: path.relative(clientDir, file),
+      source: yield* fileSystem.readFileString(file).pipe(Effect.orDie),
+    });
+  }
+  return found;
+});
 
 describe("the lazy boundary", () => {
   it("registers exactly the table's covered families when both sets are read", () => {
@@ -118,43 +159,57 @@ describe("the lazy boundary", () => {
     expect(Arr.sort(Rec.keys(MODULES), Order.String)).toEqual(Arr.sort(covered, Order.String));
   });
 
-  it("names the renderer's diagram entries only in the loader when the client directory is scanned", () => {
-    const offenders = pipe(
-      sources(),
-      Arr.filter((file) => file.path !== path.join("diagram", "loader.ts")),
-      Arr.filter((file) => Str.includes(file.source, "pele/diagrams/")),
-      Arr.map((file) => file.path),
-    );
+  it.effect(
+    "names the renderer's diagram entries only in the loader when the client directory is scanned",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const scanned = yield* sources();
+        const offenders = pipe(
+          scanned,
+          Arr.filter((file) => file.path !== path.join("diagram", "loader.ts")),
+          Arr.filter((file) => Str.includes(file.source, "pele/diagrams/")),
+          Arr.map((file) => file.path),
+        );
 
-    expect(offenders).toEqual([]);
-  });
+        expect(offenders).toEqual([]);
+      }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("imports the renderer or the sanitiser only from the diagram directory", () => {
-    const offenders = pipe(
-      sources(),
-      Arr.filter(
-        (file) => !Str.startsWith(file.path, `diagram${path.sep}`) && file.path !== "diagram",
-      ),
-      Arr.filter((file) =>
-        Arr.some(["pele/", "hast-util-from-html", "hast-util-sanitize"], (needle) =>
-          Str.includes(file.source, needle),
+  it.effect("imports the renderer or the sanitiser only from the diagram directory", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const scanned = yield* sources();
+      const offenders = pipe(
+        scanned,
+        Arr.filter(
+          (file) => !Str.startsWith(file.path, `diagram${path.sep}`) && file.path !== "diagram",
         ),
-      ),
-      Arr.map((file) => file.path),
-    );
+        Arr.filter((file) =>
+          Arr.some(["pele/", "hast-util-from-html", "hast-util-sanitize"], (needle) =>
+            Str.includes(file.source, needle),
+          ),
+        ),
+        Arr.map((file) => file.path),
+      );
 
-    expect(offenders).toEqual([]);
-  });
+      expect(offenders).toEqual([]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 
-  it("core declares no renderer dependency when its manifest is read", () => {
-    const manifest = JSON.parse(
-      readFileSync(new URL("../../../../core/package.json", import.meta.url), "utf8"),
-    ) as {
-      readonly dependencies?: Readonly<Record<string, string>>;
-      readonly devDependencies?: Readonly<Record<string, string>>;
-    };
+  it.effect("core declares no renderer dependency when its manifest is read", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const text = yield* fileSystem
+        .readFileString(`${import.meta.dirname}/../../../../core/package.json`)
+        .pipe(Effect.orDie);
+      const manifest = jsonValueOf(text) as {
+        readonly dependencies?: Readonly<Record<string, string>>;
+        readonly devDependencies?: Readonly<Record<string, string>>;
+      };
 
-    expect(manifest.dependencies?.["pele"]).toBeUndefined();
-    expect(manifest.devDependencies?.["pele"]).toBeUndefined();
-  });
+      expect(manifest.dependencies?.["pele"]).toBeUndefined();
+      expect(manifest.devDependencies?.["pele"]).toBeUndefined();
+    }).pipe(Effect.provide(PlatformTestLayer)),
+  );
 });

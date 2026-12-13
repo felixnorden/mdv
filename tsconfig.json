@@ -9,44 +9,18 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    // The Effect language service. `effect-tsgo patch` in the root `postinstall`
-    // script wires this into `tsc`, so `bun run check:types` reports Effect
-    // diagnostics and the editor gets the same quick fixes.
+    // The Effect language service. Oxlint owns every Effect diagnostic, so
+    // `diagnostics` is off here: a finding appears once, in `bun run lint`. The
+    // service still supplies the refactors and the `Effect.fn` annotations.
     "plugins": [
       {
         "name": "@effect/language-service",
+        "diagnostics": false,
+        "effectFn": ["span", "untraced", "inferred-span", "suggested-span"],
+        "refactors": true,
         // @effect/vitest's test helpers are the documented harness, even
         // though Effect marks them unstable. Allow only those two names.
-        "allowedUnstableApis": ["@effect/vitest#it", "@effect/vitest#layer"],
-        // Every package keeps the same severity table; a rule the gate should
-        // stop on is raised here, not in one package's tsconfig.
-        "diagnosticSeverity": {
-          "strictEffectProvide": "warning",
-          "globalJsonInEffect": "warning",
-          "floatingEffect": "error",
-          "catchAllTagDispatchToCatchTag": "warning",
-          "asyncFunction": "warning"
-        },
-        // Suggestions are part of the gate: they name a better Effect shape,
-        // and the work is not finished while one is ignored.
-        // Tests drive one step at a time, provide layers directly, and name
-        // unstable test helpers; the three rules that flag those shapes are off
-        // for them here and in `oxlint.config.ts`.
-        "overrides": [
-          {
-            "include": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
-            "options": {
-              "diagnosticSeverity": {
-                "asyncFunction": "off",
-                "unstableApiUsage": "off",
-                "strictEffectProvide": "off"
-              }
-            }
-          }
-        ],
-        "includeSuggestionsInTsc": true,
-        "ignoreEffectSuggestionsInTscExitCode": false,
-        "ignoreEffectErrorsInTscExitCode": false
+        "allowedUnstableApis": ["@effect/vitest#it", "@effect/vitest#layer"]
       }
     ]
   }

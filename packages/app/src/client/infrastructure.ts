@@ -6,7 +6,7 @@
  * them disappear; it makes the count citable, and `imperativeCalls` fails the
  * test that tries to sneak one into a view.
  */
-import { Array as Arr, Option, String as Str } from "effect";
+import { Array as Arr, Effect, Option, String as Str } from "effect";
 
 import { handleContentClick, type ControlDeps } from "./content-actions.ts";
 import type { SheetLink } from "./session.ts";
@@ -239,11 +239,11 @@ export const captureAnchorHere = (): void => {
  * after the root's flush but the block list lands in the one after it. A frame
  * later is still before the reader sees the shift.
  */
-export const afterFrame = (run: () => void): Promise<void> =>
-  new Promise((resolve) => {
+export const afterFrame = (run: () => void): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
     requestAnimationFrame(() => {
       run();
-      resolve();
+      resume(Effect.void);
     });
   });
 

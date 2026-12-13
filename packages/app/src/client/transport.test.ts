@@ -1,5 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 /**
  * The transport's evidence: the ladder is the shared client's own rule, a
  * mismatch fails typed and resubscribes nothing, the two edges write only what
@@ -12,8 +11,9 @@
 import { Deferred, Effect, Fiber, Layer, Stream } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { RpcTest } from "effect/rpc";
-import { describe, expect, it, vi } from "vitest";
-import { testPlatform } from "../test-platform.ts";
+import { it } from "@effect/vitest";
+import { describe, expect, vi } from "vitest";
+import { PlatformTestLayer } from "../test-platform.ts";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 
@@ -82,24 +82,24 @@ describe("the transport's retry ladder", () => {
 });
 
 describe("the transport's members", () => {
-  it("fails a version mismatch typed and asks for no retry", async () => {
-    const registry = AtomRegistry.make();
-    const exit = await Effect.runPromiseExit(
-      withTransport(registry, (transport) =>
+  it.effect("fails a version mismatch typed and asks for no retry", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
+      const exit = yield* withTransport(registry, (transport) =>
         Stream.runCollect(transport.document({ protocolVersion: PROTOCOL_VERSION + 1 })),
-      ).pipe(Effect.provide(testPlatform)),
-    );
+      ).pipe(Effect.provide(PlatformTestLayer), Effect.exit);
 
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const error = exit.cause;
-      expect(String(error)).toContain("PageVersionMismatch");
-    }
-    // No socket error, so the retry schedule is never consulted.
-    expect(registry.get(reconnectAtom).attempts).toBeNull();
-  });
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const error = exit.cause;
+        expect(String(error)).toContain("PageVersionMismatch");
+      }
+      // No socket error, so the retry schedule is never consulted.
+      expect(registry.get(reconnectAtom).attempts).toBeNull();
+    }),
+  );
 
-  it("writes only the connection's own values on the two edges", async () => {
+  it("writes only the connection's own values on the two edges", () => {
     const registry = AtomRegistry.make();
     const edges = edgesFor(registry);
 
@@ -116,19 +116,19 @@ describe("the transport's members", () => {
     expect(registry.get(exportJobAtom)).toMatchObject({ pending: null, failure: null });
   });
 
-  it("fails an in-flight export visibly, keeps the sheet, and sends nothing", async () => {
-    const registry = AtomRegistry.make();
-    const exportCalls: number[] = [];
-    // The request is recorded on the page, as the sheet's press records it.
-    writeExportJob(registry, {
-      pending: "pdf",
-      cancelling: false,
-      progress: { stage: "print", fraction: 0.4 },
-      failure: null,
-    });
-    writeExportSheet(registry, true);
-    await Effect.runPromise(
-      withTransport(registry, (_transport, client) =>
+  it.effect("fails an in-flight export visibly, keeps the sheet, and sends nothing", () =>
+    Effect.gen(function* () {
+      const registry = AtomRegistry.make();
+      const exportCalls: number[] = [];
+      // The request is recorded on the page, as the sheet's press records it.
+      writeExportJob(registry, {
+        pending: "pdf",
+        cancelling: false,
+        progress: { stage: "print", fraction: 0.4 },
+        failure: null,
+      });
+      writeExportSheet(registry, true);
+      yield* withTransport(registry, (_transport, client) =>
         Effect.sync(() => {
           const counting: PageClient = {
             ...client,
@@ -139,20 +139,20 @@ describe("the transport's members", () => {
           };
           transportOf(counting, { registry }).edges.onDisconnect();
         }),
-      ).pipe(Effect.provide(testPlatform)),
-    );
+      ).pipe(Effect.provide(PlatformTestLayer));
 
-    expect(registry.get(exportJobAtom)).toEqual({
-      pending: null,
-      cancelling: false,
-      progress: null,
-      failure: { kind: "transport" },
-    });
-    // The sheet stayed open: its Done control is available again.
-    expect(registry.get(exportSheetAtom)).toBe(true);
-    // Nothing retried, so no second request left the page.
-    expect(exportCalls).toEqual([]);
-  });
+      expect(registry.get(exportJobAtom)).toEqual({
+        pending: null,
+        cancelling: false,
+        progress: null,
+        failure: { kind: "transport" },
+      });
+      // The sheet stayed open: its Done control is available again.
+      expect(registry.get(exportSheetAtom)).toBe(true);
+      // Nothing retried, so no second request left the page.
+      expect(exportCalls).toEqual([]);
+    }),
+  );
 });
 
 describe("the typed mismatch", () => {
@@ -182,11 +182,11 @@ describe("the export run", () => {
     cancel: () => Effect.void,
   };
 
-  it("folds the stream's progress and result through the page's one edge", async () => {
-    const read: string[] = [];
+  it.effect("folds the stream's progress and result through the page's one edge", () =>
+    Effect.gen(function* () {
+      const read: string[] = [];
 
-    await Effect.runPromise(
-      Effect.gen(function* () {
+      yield* Effect.gen(function* () {
         const client = yield* RpcTest.makeClient(PageRpc);
         yield* exportRunOf(client, (message) => {
           read.push(message._tag);
@@ -196,22 +196,22 @@ describe("the export run", () => {
         Effect.provide(
           PageRpc.toLayer(
             pageRpcHandlers({ ...deps, pageExport: Effect.succeed(exportSlot) }),
-          ).pipe(Layer.provideMerge(testPlatform)),
+          ).pipe(Layer.provideMerge(PlatformTestLayer)),
         ),
-      ),
-    );
+      );
 
-    // The export's frames arrive in order, and the run ends with the stream.
-    expect(read).toEqual(["exportProgress", "exportResult"]);
-  });
+      // The export's frames arrive in order, and the run ends with the stream.
+      expect(read).toEqual(["exportProgress", "exportResult"]);
+    }),
+  );
 });
 
 describe("the export's cancel", () => {
-  it("runs the exporter's cancel when the stream is interrupted", async () => {
-    let cancelled = false;
+  it.effect("runs the exporter's cancel when the stream is interrupted", () =>
+    Effect.gen(function* () {
+      let cancelled = false;
 
-    await Effect.runPromise(
-      Effect.gen(function* () {
+      yield* Effect.gen(function* () {
         // The handler's own pull starts the export. The test waits for that pull
         // rather than for a wall-clock delay, so load cannot interrupt the
         // consumer before the exporter has started.
@@ -232,10 +232,10 @@ describe("the export's cancel", () => {
           .pipe(Stream.runDrain, Effect.forkScoped);
         yield* Deferred.await(started);
         yield* Fiber.interrupt(fiber);
-      }).pipe(Effect.scoped, Effect.provide(testPlatform)),
-    );
+      }).pipe(Effect.scoped, Effect.provide(PlatformTestLayer));
 
-    // The page's Escape interrupts the run, and the server stops the job.
-    expect(cancelled).toBe(true);
-  });
+      // The page's Escape interrupts the run, and the server stops the job.
+      expect(cancelled).toBe(true);
+    }),
+  );
 });

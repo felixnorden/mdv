@@ -1,5 +1,4 @@
-// @effect-diagnostics unstableApiUsage:off
-// @effect-diagnostics strictEffectProvide:off
+// @effect-diagnostics unstableApiUsage:off strictEffectProvide:off
 import { it } from "@effect/vitest";
 import { Effect, Layer, String as Str } from "effect";
 import { Digest } from "effect/crypto";
@@ -10,12 +9,16 @@ import { stylesheetAddress } from "./stylesheet.ts";
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 /** A digest double answering one fixed hex. */
-const digestOf = (hex: string) =>
+const FixedDigestLayer = (hex: string) =>
   Layer.succeed(
     Digest.Digest,
     Digest.Digest.of({
-      digest: () => Effect.succeed(new Uint8Array()),
-      digestHex: () => Effect.succeed(hex),
+      digest: Effect.fn("Digest.Digest.digest")(function* () {
+        return yield* Effect.succeed(new Uint8Array());
+      }),
+      digestHex: Effect.fn("Digest.Digest.digestHex")(function* () {
+        return yield* Effect.succeed(hex);
+      }),
     }),
   );
 
@@ -23,7 +26,7 @@ describe("stylesheet address", () => {
   it.effect("uses the digest service's hex", () =>
     Effect.gen(function* () {
       const address = yield* stylesheetAddress("markdown", bytes("body{}")).pipe(
-        Effect.provide(digestOf(Str.repeat("a", 64))),
+        Effect.provide(FixedDigestLayer(Str.repeat("a", 64))),
       );
 
       expect(address).toBe(`/stylesheet/markdown/${Str.repeat("a", 16)}`);

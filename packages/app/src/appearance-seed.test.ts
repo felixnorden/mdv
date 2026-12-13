@@ -7,6 +7,7 @@ import {
   seedHtml,
 } from "./appearance-seed.ts";
 
+import { jsonTextOf, jsonValueOf } from "@mdv/core/json-text";
 import type { SessionMessage } from "@mdv/core/protocol";
 
 const session = (extra: Partial<SessionMessage> = {}): SessionMessage => ({
@@ -64,9 +65,9 @@ describe("the appearance seed", () => {
       page: { light: null, dark: null },
       code: { light: null, dark: null },
     });
-    expect(normalizeSeed(JSON.parse(JSON.stringify(appearanceSeedOf(session()))))).toEqual(
-      appearanceSeedOf(session()),
-    );
+    const seed = appearanceSeedOf(session());
+
+    expect(normalizeSeed(jsonValueOf(jsonTextOf(seed) ?? "null"))).toEqual(seed);
   });
 
   it("replaces the token only when a seed exists, and reads no pattern", () => {

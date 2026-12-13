@@ -1,19 +1,23 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
-import { NodeFileSystem, NodePath } from "@effect/platform-node";
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
+// A test is the entry point: it supplies the platform layer its reads need.
 import { it } from "@effect/vitest";
-import { Array as Arr, Effect, Layer, String as Str } from "effect";
+import { Array as Arr, Effect, Path, String as Str } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import * as FileSystem from "effect/FileSystem";
 import { describe, expect } from "vitest";
+
+import { PlatformTestLayer } from "../test-platform.ts";
 
 import { writeOutput, WriteError } from "./writer.ts";
 
-const layer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, SecureRandom.layerWebCrypto);
-
-const temporary = (): string => mkdtempSync(join(tmpdir(), "mdv-export-writer-"));
+/** A fresh directory for one test's destination, removed with its scope. */
+const temporary = Effect.fnUntraced(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* Effect.acquireRelease(
+    fileSystem.makeTempDirectory({ prefix: "mdv-export-writer-" }).pipe(Effect.orDie),
+    (dir) => fileSystem.remove(dir, { recursive: true }).pipe(Effect.ignore),
+  );
+});
 
 /** A secure-random double: sixteen fixed bytes, so its UUIDv4 is fixed too. */
 const fixedRandom = (): SecureRandom.SecureRandom["Service"] =>
@@ -22,8 +26,10 @@ const fixedRandom = (): SecureRandom.SecureRandom["Service"] =>
 describe("output writer", () => {
   it.effect("names the temporary file with the id the secure-random service minted", () =>
     Effect.gen(function* () {
-      const dir = temporary();
-      const destination = join(dir, "a.html");
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* temporary();
+      const destination = path.join(dir, "a.html");
       const random = fixedRandom();
       const expected = yield* random.uuidV4();
       const written: string[] = [];
@@ -32,69 +38,86 @@ describe("output writer", () => {
         destination,
         bytes: new Uint8Array([1, 2, 3]),
         deps: {
-          writeFile: (path, bytes) =>
+          writeFile: (target, bytes) =>
             Effect.sync(() => {
-              written.push(path);
-              writeFileSync(path, bytes);
-            }),
+              written.push(target);
+            }).pipe(Effect.andThen(fileSystem.writeFile(target, bytes).pipe(Effect.orDie))),
         },
       }).pipe(Effect.provideService(SecureRandom.SecureRandom, random));
 
       expect(result.bytes).toBe(3);
-      expect(basename(written[0] ?? "")).toMatch(new RegExp(`^\\.mdv-export-${expected}-`));
-      expect(existsSync(destination)).toBe(true);
-    }).pipe(Effect.provide(layer)),
+      expect(path.basename(written[0] ?? "")).toMatch(new RegExp(`^\\.mdv-export-${expected}-`));
+      const exists = yield* fileSystem.exists(destination).pipe(Effect.orDie);
+      expect(exists).toBe(true);
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
   it.effect("renames the temporary file into place only when the bytes are whole", () =>
     Effect.gen(function* () {
-      const dir = temporary();
-      const destination = join(dir, "a.html");
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* temporary();
+      const destination = path.join(dir, "a.html");
 
       const result = yield* Effect.exit(
         writeOutput({
           destination,
           bytes: new Uint8Array([1, 2, 3]),
           deps: {
-            writeFile: (path, bytes) =>
-              Effect.sync(() => {
-                writeFileSync(path, bytes);
-              }).pipe(Effect.andThen(Effect.fail(WriteError.make({ path, message: "disk full" })))),
+            writeFile: (target, bytes) =>
+              fileSystem
+                .writeFile(target, bytes)
+                .pipe(
+                  Effect.orDie,
+                  Effect.andThen(
+                    Effect.fail(WriteError.make({ path: target, message: "disk full" })),
+                  ),
+                ),
           },
         }),
       );
 
       expect(result._tag).toBe("Failure");
-      expect(existsSync(destination)).toBe(false);
-      expect(Arr.filter(readdirSync(dir), (name) => Str.startsWith(name, ".mdv-export-"))).toEqual(
-        [],
-      );
-    }).pipe(Effect.provide(layer)),
+      const exists = yield* fileSystem.exists(destination).pipe(Effect.orDie);
+      expect(exists).toBe(false);
+      const left = yield* fileSystem.readDirectory(dir).pipe(Effect.orDie);
+      expect(Arr.filter(left, (name) => Str.startsWith(name, ".mdv-export-"))).toEqual([]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
   it.effect("writes the bytes and reports their count", () =>
     Effect.gen(function* () {
-      const dir = temporary();
-      const destination = join(dir, "a.html");
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* temporary();
+      const destination = path.join(dir, "a.html");
 
       const result = yield* writeOutput({ destination, bytes: new Uint8Array([1, 2, 3]) });
 
       expect(result.bytes).toBe(3);
-      expect(readFileSync(destination)).toEqual(Buffer.from([1, 2, 3]));
-      expect(readdirSync(dir)).toEqual(["a.html"]);
-    }).pipe(Effect.provide(layer)),
+      const written = yield* fileSystem.readFile(destination).pipe(Effect.orDie);
+      expect(written).toEqual(Buffer.from([1, 2, 3]));
+      const entries = yield* fileSystem.readDirectory(dir).pipe(Effect.orDie);
+      expect(entries).toEqual(["a.html"]);
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 
   it.effect("names a missing destination directory instead of creating it", () =>
     Effect.gen(function* () {
-      const dir = temporary();
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* temporary();
 
       const result = yield* Effect.exit(
-        writeOutput({ destination: join(dir, "missing", "a.html"), bytes: new Uint8Array([1]) }),
+        writeOutput({
+          destination: path.join(dir, "missing", "a.html"),
+          bytes: new Uint8Array([1]),
+        }),
       );
 
       expect(result._tag).toBe("Failure");
-      expect(existsSync(join(dir, "missing"))).toBe(false);
-    }).pipe(Effect.provide(layer)),
+      const exists = yield* fileSystem.exists(path.join(dir, "missing")).pipe(Effect.orDie);
+      expect(exists).toBe(false);
+    }).pipe(Effect.provide(PlatformTestLayer)),
   );
 });

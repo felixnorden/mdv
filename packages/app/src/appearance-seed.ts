@@ -1,4 +1,5 @@
 import type { SessionMessage } from "@mdv/core/protocol";
+import { jsonTextOf } from "@mdv/core/json-text";
 import { Array as Arr } from "effect";
 
 /**
@@ -70,4 +71,4 @@ export const seedHtml = (html: string, seed: AppearanceSeed | null): string =>
   seed === null
     ? html
     : // oxlint-disable-next-line effecttsgo/prefer-effect-string -- the replacement is a function on purpose; a string replacement would read `$` in a theme name as a pattern
-      html.replace(APPEARANCE_SEED_TOKEN, () => JSON.stringify(seed));
+      html.replace(APPEARANCE_SEED_TOKEN, () => jsonTextOf(seed) ?? "null");

@@ -1,5 +1,4 @@
-// @effect-diagnostics strictEffectProvide:off
-// @effect-diagnostics unstableApiUsage:off
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 import { it } from "@effect/vitest";
 import { Effect, Fiber, Layer, Queue, Stream } from "effect";
 import * as FileSystem from "effect/FileSystem";
@@ -8,7 +7,7 @@ import { describe, expect } from "vitest";
 
 import { saveEventsOf, watchDirectory } from "./watch.ts";
 
-const fileSystemOf = (
+const ScriptedFileSystemLayer = (
   watch: (path: string) => Stream.Stream<FileSystem.WatchEvent, PlatformError.PlatformError>,
 ) => Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ watch }));
 
@@ -57,7 +56,7 @@ describe("watchDirectory", () => {
         yield* Queue.offer(queue, { _tag: "Update", path: "/docs/a.md" });
 
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(fileSystemOf(() => Stream.fromQueue(queue))));
+      }).pipe(Effect.provide(ScriptedFileSystemLayer(() => Stream.fromQueue(queue))));
 
       expect(saved).toEqual([{ path: "/docs/a.md", event: "Update" }]);
     }),
@@ -73,6 +72,6 @@ describe("watchDirectory", () => {
         expect(error.path).toBe("/docs");
         expect(error.reason).toBe("missing");
         expect(error.message).toContain("no such directory");
-      }).pipe(Effect.provide(fileSystemOf(() => Stream.fail(notFound())))),
+      }).pipe(Effect.provide(ScriptedFileSystemLayer(() => Stream.fail(notFound())))),
   );
 });
