@@ -4,6 +4,46 @@ All notable changes to mdv are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `packages/app/src/test-http.ts`, the one HTTP edge in the unit suites: a request
+  runs through `HttpClient` and hands back the Web `Response`, so a test keeps
+  asserting status, headers and body.
+- `packages/core/src/json-text.ts`, exported as `@mdv/core/json-text`: the JSON text
+  of a value read from a `Schema` rather than from the `JSON` global, plus the
+  inverse a round-trip test needs.
+- `PlatformTestLayer` in `packages/core/src/test-platform.ts` and
+  `packages/editor/src/test-platform.ts`, so a test reads files, paths and a shell
+  from the Node platform instead of importing `node:fs`, `node:path` or
+  `node:child_process`.
+
+### Changed
+
+- Linting belongs to `@ftrdotdev/effect-conventions` at 0.1.1. `oxlint.config.ts`
+  extends `recommended` alone, and the ten local rules plus the `effecttsgo` set
+  carry the package's severities. `bun run lint` is
+  `effect-tsgo --tsrs-lint oxlint --type-aware --deny-warnings`, so a warning fails
+  the gate the way an error does.
+- The lint toolchain is one pinned set: `@effect/tsgo` 0.76.2, `oxlint` 1.97.0,
+  `oxfmt` 0.82.0, `tsrs` 7.1.0-rc.2 and `typescript` 7.0.2.
+- The codebase reaches zero lint findings. Layers are module-level
+  `<Service>Layer` bindings, `Command.Service`'s `this.toLayer` form included,
+  a function that only returned `Effect.gen` is `Effect.fnUntraced`, JSON and
+  protocol text go through a `Schema`, and the client logs through `Console`
+  rather than the `console` global.
+- The unit suites run on Effect: `it.effect` on `PlatformTestLayer`, a fixture read
+  through `FileSystem`, and `it.live` where a test waits on the real clock.
+- `packages/editor` takes `@effect/platform-node` and `@effect/vitest` as dev
+  dependencies, which its tests now use.
+
+### Removed
+
+- `oxlint-plugins/effect-conventions.ts`, the repository's own copy of the local
+  rules.
+- `oxlint-tsgolint`, because `tsrs` is the type-aware engine.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added
