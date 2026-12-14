@@ -44,6 +44,17 @@ All notable changes to mdv are recorded here. The format follows
   rules.
 - `oxlint-tsgolint`, because `tsrs` is the type-aware engine.
 
+### Fixed
+
+- `editor:health` waits for the report Neovim 0.13 fills after the
+  `:checkhealth` command returns, so the check reads its eight fields again on
+  the current release.
+- `editor:protocol` speaks the page's RPC group at `/rpc`, the wire the page
+  moved to, and `docs/protocol.md` states that wire in place of the six client
+  frames.
+- `editors-nvim-floor` runs `editor:health` and `editor:protocol` too, so the
+  floor release and the current one are both proven.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added
