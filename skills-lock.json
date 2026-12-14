@@ -7,6 +7,12 @@
       "skillPath": "skills/daisyui/SKILL.md",
       "computedHash": "cba12fdc7af880cfcf2d8f32a06ea1d575f053e11bca303d5bcacd5d5c9c9056"
     },
+    "effect-conventions": {
+      "source": "felixnorden/effect-conventions",
+      "sourceType": "github",
+      "skillPath": "skills/effect-conventions/SKILL.md",
+      "computedHash": "4155ef23b67a884995de9eb10ea5dc57a70b196cb9f43e3080082af41a13f5f3"
+    },
     "effect-ts": {
       "source": "effect-ts/skills",
       "sourceType": "github",
