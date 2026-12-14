@@ -114,6 +114,9 @@ const nvimCheckhealth = (): void => {
     `set rtp+=${nvimRuntime}`,
     "-c",
     "checkhealth markdown-viewer",
+    // 0.13 builds the report after the command returns, so wait for its lines.
+    "-c",
+    "lua vim.wait(5000, function() return #vim.api.nvim_buf_get_lines(0, 0, -1, false) > 1 end)",
     "-c",
     `silent w! ${out}`,
     "-c",
