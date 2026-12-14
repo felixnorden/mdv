@@ -184,6 +184,18 @@ jobs:
       - name: Editor lifecycle
         run: bun run editor:lifecycle
 
+      # The current job proves these two on 0.13. Running them here as well
+      # keeps the floor honest: the health wait and the page client are the two
+      # steps a new release can break, and the floor is the other end.
+      - name: Editor server build
+        run: bun run build:server
+
+      - name: Editor health
+        run: bun run editor:health --editor nvim
+
+      - name: Editor protocol
+        run: bun run editor:protocol
+
   editors-current:
     runs-on: ubuntu-latest
     steps:
