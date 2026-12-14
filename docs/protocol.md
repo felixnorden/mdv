@@ -1,9 +1,10 @@
 # Preview protocol v1
 
-The preview server and the page exchange JSON frames over one WebSocket at
-`/ws` on the same loopback origin. `PROTOCOL_VERSION` in
-`packages/core/src/protocol.ts` is `1`. Every message has one conformance test
-and one golden encoded frame; the version rule below separates an additive
+The preview server and the page speak one typed RPC group over one WebSocket at
+`/rpc` on the same loopback origin: `document`, `exportDocument` and
+`followLink`. `PROTOCOL_VERSION` in
+`packages/core/src/protocol.ts` is `1`. Every server message has one conformance
+test and one golden encoded frame; the version rule below separates an additive
 change from a breaking one.
 
 Export rides the same wire in both directions: the page asks for one file, its
@@ -37,22 +38,24 @@ fixtures. A frame member must therefore be JSON-serializable; the encoder reject
 
 ## Messages
 
-| Direction | `_tag`            | Fields                                                                                                                                                                                                                                                                                 |
-| --------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| client→   | `hello`           | `protocolVersion`                                                                                                                                                                                                                                                                      |
-| client→   | `ack`             | none. Readiness only; it triggers nothing.                                                                                                                                                                                                                                             |
-| client→   | `requestSnapshot` | none. The only snapshot trigger, sent on mount, reload, retry, and restore.                                                                                                                                                                                                            |
-| client→   | `link`            | `href`: the mapped route the page produced (`/local/…`)                                                                                                                                                                                                                                |
-| client→   | `export`          | `format`: `pdf` or `html`; optional `codeThemeLight` and `codeThemeDark`, the page's resolved code slots for the print mode                                                                                                                                                            |
-| client→   | `exportCancel`    | none. Cancels the one request this connection may have in flight.                                                                                                                                                                                                                      |
-| server→   | `ready`           | `protocolVersion`, `title`, `fileName`                                                                                                                                                                                                                                                 |
-| server→   | `snapshot`        | `seq`, `title`, `blocks`                                                                                                                                                                                                                                                               |
-| server→   | `patch`           | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                                                                                                                                                                                 |
-| server→   | `error`           | `stage`, `message`, optional `failureStage`                                                                                                                                                                                                                                            |
-| server→   | `session`         | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode`, optional `exportFormat`, optional `canExport`, optional `pageThemeLight`, optional `pageThemeDark`, optional `codeThemeLight`, optional `codeThemeDark` |
-| server→   | `cursor`          | `blockId`, `line`, `fraction`, `seq`                                                                                                                                                                                                                                                   |
-| server→   | `exportProgress`  | `stage`, `fraction`                                                                                                                                                                                                                                                                    |
-| server→   | `exportResult`    | `outcome`, `fileName`, `format`                                                                                                                                                                                                                                                        |
+| Direction | `_tag`           | Fields                                                                                                                                                                                                                                                                                 |
+| --------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| client→   | `document`       | `protocolVersion`. The call answers with the `ServerMessage` stream.                                                                                                                                                                                                                   |
+| client→   | `exportDocument` | `format`: `pdf` or `html`; `codeThemeLight` and `codeThemeDark`, nullable: the page's resolved code slots                                                                                                                                                                              |
+| client→   | `followLink`     | `href`: the mapped route the page produced (`/local/…`)                                                                                                                                                                                                                                |
+| server→   | `ready`          | `protocolVersion`, `title`, `fileName`                                                                                                                                                                                                                                                 |
+| server→   | `snapshot`       | `seq`, `title`, `blocks`                                                                                                                                                                                                                                                               |
+| server→   | `patch`          | `seq`, `title`, optional `order`, `upserts`, `removed`                                                                                                                                                                                                                                 |
+| server→   | `error`          | `stage`, `message`, optional `failureStage`                                                                                                                                                                                                                                            |
+| server→   | `session`        | `fileName`, `title`, `showFileName`, `width`, `fontSize`, `markdownCss`, `codeCss`, `scrollMode`, `smoothScroll`, `themeMode`, optional `exportFormat`, optional `canExport`, optional `pageThemeLight`, optional `pageThemeDark`, optional `codeThemeLight`, optional `codeThemeDark` |
+| server→   | `cursor`         | `blockId`, `line`, `fraction`, `seq`                                                                                                                                                                                                                                                   |
+| server→   | `exportProgress` | `stage`, `fraction`                                                                                                                                                                                                                                                                    |
+| server→   | `exportResult`   | `outcome`, `fileName`, `format`                                                                                                                                                                                                                                                        |
+
+The frozen v1 frame schemas `hello`, `ack`, `requestSnapshot`, `link`, `export`
+and `exportCancel` stay in `packages/core/src/protocol.ts` and in the baseline
+table `protocol.test.ts` pins; the page sends none of them, because the three
+members carry the same three intents.
 
 A `WireBlock` is `{ id, hash, kind, range, hast, diagram? }`. `hast` is an
 unknown envelope field: the server sends a tree it just built, and the page
@@ -118,10 +121,12 @@ skipped and the last frame before the result may sit below 1.
 is the only message that names a file, and it never names a directory: the page
 shows the name and cannot learn a path. A cancelled run answers the same frame
 with `outcome: "cancelled"`, no file written, and no temporary file left behind.
-A cancel stops the exports its own connection started, and the frames that follow
-reach that connection: the running job's result, or `exportResult{cancelled}`
-naming the last request when nothing of its own is running. The page cannot cancel
-the editor's export, and the editor cannot cancel the page's.
+A cancel interrupts the page's own `exportDocument` stream, so the RPC protocol
+cancels the request with it. A cancel stops the exports its own connection
+started, and the frames that follow reach that connection: the running job's
+result, or `exportResult{cancelled}` naming the last request when nothing of its
+own is running. The page cannot cancel the editor's export, and the editor cannot
+cancel the page's.
 
 A page export failure arrives as `error` with `stage: "export"`, the exporter's
 own stage in `failureStage`, and a message. The page keys its sentence on
@@ -155,18 +160,17 @@ the pinned baseline.
 
 ## Version and handshake
 
-The page sends `hello` with `PROTOCOL_VERSION` when the socket opens. The server
-answers `ready` when the versions match. A different version is answered with an
-`error` naming both versions, then the socket closes. A frame that does not
-decode is answered with an `error` whose `stage` is `protocol`; the socket stays
-open.
+The page calls `document` with `PROTOCOL_VERSION` when the socket opens, and the
+call answers with the `ServerMessage` stream: `ready` first when the versions
+match. A different version fails the call with `PageVersionMismatch`, which names
+both numbers, and the page ends the subscription instead of retrying.
 
-A version mismatch and a malformed frame are the only close reasons in v1. On
-any close the page retries the same address with 250 ms doubling to a 5 s cap
-with jitter and no attempt limit, re-sends `hello`, `ack`, and `requestSnapshot`,
-and requests a full snapshot. An attempt is counted per connection that delivers
-no decoded message, so a server that closes at once still backs off. Liveness is
-close-only, so a half-open socket is not detected.
+A version mismatch is the only server-issued close reason in v1. On any close the page retries
+the same address with 250 ms doubling to a 5 s cap with jitter and no attempt
+limit, and calls `document` again, which answers with a fresh `ready`, the live
+`session` member and the current snapshot. An attempt is counted per connection
+that delivers no decoded message, so a server that closes at once still backs
+off. Liveness is close-only, so a half-open socket is not detected.
 
 ## Sequence
 
@@ -175,8 +179,9 @@ drops any update whose `seq` is not greater than the last one it applied. First
 paint is a `snapshot` with `seq: 1`. After that, each changed document is a
 `patch` with `seq` one higher.
 
-`ack` never answers with a frame. `requestSnapshot` is the sole snapshot
-trigger; the server answers with the current snapshot at the next `seq`.
+`ack` and `requestSnapshot` left with the typed port; the `document` call is the
+only snapshot trigger, sent on mount, reload, retry, and restore, and the server
+answers with the current snapshot at the next `seq`.
 
 ## Order
 

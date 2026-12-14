@@ -43,7 +43,3 @@ export const rejectedFrame = (): Uint8Array =>
     editorProtocolVersion: 1,
     values: [{ key: "preview.width", value: 42, source: "setup:preview.width" }],
   });
-
-/** The page handshake, from `docs/protocol.md`: `hello` then `ack`. */
-export const hello = (): string => JSON.stringify({ _tag: "hello", protocolVersion: 1 });
-export const ack = (): string => JSON.stringify({ _tag: "ack" });

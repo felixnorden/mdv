@@ -1,15 +1,26 @@
 #!/usr/bin/env bun
+// @effect-diagnostics strictEffectProvide:off unstableApiUsage:off
 /**
  * Prove the editor protocol document is complete: a second adapter, written
- * from the document alone, starts a real server, opens the address, and sends
- * one cursor update. A page observer sees the session and the resolved cursor.
+ * from the document alone, starts a real server, opens the page address with the
+ * page's own RPC client, and sends one cursor update. A page observer sees the
+ * session and the resolved cursor.
+ *
+ * The directives: this file is the entry point that builds the page client and
+ * provides it once, and `effect/rpc`, `effect/socket` and the `RpcClient` layers
+ * are the v4 unstable modules the page itself builds.
  */
+import { Effect, Layer, Stream } from "effect";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import { Socket } from "effect/socket";
+
+import { PageRpc } from "@mdv/core/page-rpc";
+import type { ServerMessage } from "@mdv/core/protocol";
+
 import {
   startFrames,
   cursorFrame,
   rejectedFrame,
-  hello,
-  ack,
 } from "../packages/editor/tests/protocol-adapter/adapter.ts";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -120,27 +131,38 @@ const runAdapter = async () => {
   const url = ready.url;
   console.log(`opened ${url}`);
 
-  const ws = new WebSocket(`${url.replace(/^http/, "ws").replace(/\/$/, "")}/ws`);
-  const seen: Record<string, unknown>[] = [];
+  const seen: ServerMessage[] = [];
+  // The page's own wire: one typed RPC group at `/rpc`, the client the page
+  // builds, and the cursor frame sent when the session member arrives.
+  const socketUrl = `${url.replace(/^http/, "ws").replace(/\/$/, "")}/rpc`;
+  const PageClient = RpcClient.layerProtocolSocket().pipe(
+    Layer.provide(Socket.layerWebSocket(socketUrl)),
+    Layer.provide(RpcSerialization.layerJson),
+    Layer.provide(Socket.layerWebSocketConstructorGlobal),
+    Layer.provide(
+      Layer.succeed(RpcClient.ConnectionHooks, {
+        onConnect: Effect.void,
+        onDisconnect: Effect.void,
+      }),
+    ),
+  );
+  const read = Effect.gen(function* () {
+    const client = yield* RpcClient.make(PageRpc);
+    yield* client.document({ protocolVersion: 1 }).pipe(
+      Stream.tap((message) =>
+        Effect.sync(() => {
+          seen.push(message);
+          if (message._tag === "session") void send(proc, [cursorFrame()]);
+        }),
+      ),
+      Stream.takeUntil((message) => message._tag === "cursor"),
+      Stream.runDrain,
+    );
+  });
   await withTimeout(
-    new Promise<void>((resolve, reject) => {
-      ws.addEventListener("error", () => reject(new Error("the page socket failed")));
-      ws.addEventListener("open", () => {
-        ws.send(hello());
-        ws.send(ack());
-      });
-      ws.addEventListener("message", (event) => {
-        const message = decode(String(event.data));
-        seen.push(message);
-        if (message._tag === "session" && message._tag !== "cursor") {
-          void send(proc, [cursorFrame()]);
-        }
-        if (message._tag === "cursor") resolve();
-      });
-    }),
+    Effect.runPromise(read.pipe(Effect.provide(PageClient), Effect.scoped)),
     "the page cursor",
   );
-  ws.close();
   stop(proc);
 
   const session = seen.find((entry) => entry._tag === "session");
