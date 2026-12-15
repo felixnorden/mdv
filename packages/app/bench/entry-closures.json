@@ -1,6 +1,6 @@
 {
   "index": {
-    "recordedKb": 122.927734375,
+    "recordedKb": 123.626953125,
     "toleranceKb": 2,
     "modules": [
       "\u0000vite/modulepreload-polyfill.js",
@@ -106,7 +106,6 @@
       "node_modules/effect/dist/rpc/RpcClient.js",
       "node_modules/effect/dist/ui/html/internal/hotOff.js",
       "node_modules/effect/dist/ui/internal/domHost.js",
-      "node_modules/effect/dist/ui/internal/devOff.js",
       "node_modules/effect/dist/ui/internal/child.js",
       "node_modules/effect/dist/ui/Feature.js",
       "node_modules/effect/dist/ui/internal/commandKey.js",
