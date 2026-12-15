@@ -287,6 +287,24 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
 
   const counts: Record<string, number> = {};
 
+  /**
+   * Waits until the phase's documents have arrived, then for a quiet window past
+   * the plugin's throttle, so a late flush is not counted in the next phase.
+   */
+  const settle = async (label: string, atLeast: number): Promise<void> => {
+    await waitFor(label, () => documents(readRecords(recordFile)).length >= atLeast);
+    let seen = documents(readRecords(recordFile)).length;
+    let quietUntil = Date.now() + SETTLE_MS;
+    while (Date.now() < quietUntil) {
+      await Bun.sleep(POLL_MS);
+      const count = documents(readRecords(recordFile)).length;
+      if (count !== seen) {
+        seen = count;
+        quietUntil = Date.now() + SETTLE_MS;
+      }
+    }
+  };
+
   lua("_G.mdv.open()");
   await waitFor("the open document", () => documents(readRecords(recordFile)).length >= 1);
   let report = await waitForReport("the opener", (value) => value.opener.length > 0);
@@ -321,15 +339,18 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
       lua(`_G.mdv.edit(${step})`);
       await Bun.sleep(60);
     }
-    await Bun.sleep(SETTLE_MS);
+    await settle("the cursor documents", cursorStart + 2);
     report = await capture();
     counts.cursor = documents(readRecords(recordFile)).length - cursorStart;
 
     const unchangedStart = documents(readRecords(recordFile)).length;
     const unchangedCursorStart = cursors(readRecords(recordFile)).length;
     command("normal! l");
-    await Bun.sleep(60);
-    await Bun.sleep(SETTLE_MS);
+    await waitFor(
+      "the unchanged cursor",
+      () => cursors(readRecords(recordFile)).length >= unchangedCursorStart + 1,
+    );
+    await settle("the unchanged phase", unchangedStart);
     report = await capture();
     counts.unchanged = documents(readRecords(recordFile)).length - unchangedStart;
     counts.unchangedCursors = cursors(readRecords(recordFile)).length - unchangedCursorStart;
@@ -337,8 +358,7 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
     const writeStart = documents(readRecords(recordFile)).length;
     lua("_G.mdv.bump('write')");
     command("write");
-    await Bun.sleep(100);
-    await Bun.sleep(SETTLE_MS);
+    await settle("the write document", writeStart + 1);
     report = await capture();
     counts.write = documents(readRecords(recordFile)).length - writeStart;
 
@@ -351,7 +371,7 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
       await Bun.sleep(10);
     }
     notify([2, "nvim_input", ["z"]]);
-    await Bun.sleep(SETTLE_MS);
+    await settle("the typing documents", typingStart + 3);
     report = await capture();
     counts.insertTyping = documents(readRecords(recordFile)).length - typingStart;
     typingElapsedMs = Date.now() - typingStartedAt;
@@ -361,7 +381,7 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
     const leaveStart = documents(readRecords(recordFile)).length;
     lua(`_G.mdv.suffix("!")`);
     notify([2, "nvim_input", ["<Esc>"]]);
-    await Bun.sleep(SETTLE_MS);
+    await settle("the insert-leave document", leaveStart + 1);
     report = await capture();
     counts.insertLeave = documents(readRecords(recordFile)).length - leaveStart;
 
@@ -369,14 +389,14 @@ const runOnce = async (name: string, phase: string, wipeCommand = "bdelete"): Pr
     lua("_G.mdv.dump_buffer()");
     await Bun.sleep(40);
     command("MarkdownPreview");
-    await Bun.sleep(SETTLE_MS);
+    await settle("the manual document", manualStart + 1);
     report = await capture();
     counts.manual = documents(readRecords(recordFile)).length - manualStart;
     manualDigest = documents(readRecords(recordFile)).at(-1)?.digest;
 
     const finalCursorStart = documents(readRecords(recordFile)).length;
     lua("_G.mdv.edit(5)");
-    await Bun.sleep(SETTLE_MS);
+    await settle("the final cursor document", finalCursorStart + 1);
     report = await capture();
     counts.finalCursor = documents(readRecords(recordFile)).length - finalCursorStart;
 
