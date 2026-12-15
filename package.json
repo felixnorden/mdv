@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
-    "@ftrdotdev/effect-conventions": "0.1.1",
+    "@ftrdotdev/effect-conventions": "0.1.2",
     "@mdv/core": "workspace:*",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
@@ -69,7 +69,7 @@
     "pele": "catalog:",
     "shiki": "catalog:",
     "skills": "1.7.0",
-    "tsrs": "7.1.0-rc.2",
+    "tsrs": "7.1.0-rc.3",
     "typescript": "catalog:",
     "unpdf": "catalog:",
     "vite": "catalog:"
@@ -82,7 +82,7 @@
   "catalog": {
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
-    "@effect/tsgo": "0.76.2",
+    "@effect/tsgo": "0.78.0",
     "@effect/vitest": "4.2.1",
     "effect": "4.2.1",
     "typescript": "7.0.2",
