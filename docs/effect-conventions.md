@@ -59,9 +59,10 @@ them errors.
 
 ## Decisions this repo makes
 
-- `layer-binding` reads module-level bindings and static members of a service
-  class, `Command.Service`'s `static readonly layer = this.toLayer(...)`
-  included, so no layer lives on a class here: `StartExportLayer` and
+- No layer lives on a class: `effecttsgo/no-static-layer-on-service` reports the
+  static member, `Command.Service`'s `static readonly layer = this.toLayer(...)`
+  form included, and `@ftrdotdev/effect-conventions/layer-binding` reports a
+  module-level name that hides the service. `StartExportLayer` and
   `FollowLinkLayer` sit beside their Commands in
   `packages/app/src/client/commands.ts` and merge at
   `packages/app/src/client/main.ts:122`. The exemplars above show the plain and

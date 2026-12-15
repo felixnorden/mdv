@@ -21,13 +21,13 @@ All notable changes to mdv are recorded here. The format follows
 
 ### Changed
 
-- Linting belongs to `@ftrdotdev/effect-conventions` at 0.1.1. `oxlint.config.ts`
+- Linting belongs to `@ftrdotdev/effect-conventions` at 0.1.2. `oxlint.config.ts`
   extends `recommended` alone, and the ten local rules plus the `effecttsgo` set
   carry the package's severities. `bun run lint` is
   `effect-tsgo --tsrs-lint oxlint --type-aware --deny-warnings`, so a warning fails
   the gate the way an error does.
-- The lint toolchain is one pinned set: `@effect/tsgo` 0.76.2, `oxlint` 1.97.0,
-  `oxfmt` 0.82.0, `tsrs` 7.1.0-rc.2 and `typescript` 7.0.2.
+- The lint toolchain is one pinned set: `@effect/tsgo` 0.78.0, `oxlint` 1.97.0,
+  `oxfmt` 0.82.0, `tsrs` 7.1.0-rc.3 and `typescript` 7.0.2.
 - The codebase reaches zero lint findings. Layers are module-level
   `<Service>Layer` bindings, `Command.Service`'s `this.toLayer` form included,
   a function that only returned `Effect.gen` is `Effect.fnUntraced`, JSON and
