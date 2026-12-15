@@ -68,7 +68,7 @@
     "oxlint": "1.97.0",
     "pele": "catalog:",
     "shiki": "catalog:",
-    "skills": "1.7.0",
+    "skills": "1.11.0",
     "tsrs": "7.1.0-rc.3",
     "typescript": "catalog:",
     "unpdf": "catalog:",
@@ -94,14 +94,14 @@
     "hast-util-sanitize": "5.0.2",
     "hast-util-to-html": "9.0.5",
     "markdown-it": "15.0.3",
-    "shiki": "4.5.0",
-    "@tailwindcss/vite": "4.3.3",
-    "tailwindcss": "4.3.3",
+    "shiki": "4.6.1",
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
     "daisyui": "5.7.50",
     "yaml": "2.9.1",
-    "vite": "8.3.5",
+    "vite": "8.4.4",
     "@types/bun": "1.4.4",
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.0",
     "@mdit/plugin-katex": "1.1.4",
     "katex": "0.19.1",
     "pele": "1.13.0",
@@ -110,6 +110,6 @@
     "markdown-it-emoji": "3.1.0",
     "@types/markdown-it-emoji": "3.0.1",
     "@axe-core/playwright": "4.14.0",
-    "unpdf": "2.2.3"
+    "unpdf": "3.1.0"
   }
 }

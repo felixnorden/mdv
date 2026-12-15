@@ -28,6 +28,10 @@ All notable changes to mdv are recorded here. The format follows
   the gate the way an error does.
 - The lint toolchain is one pinned set: `@effect/tsgo` 0.78.0, `oxlint` 1.97.0,
   `oxfmt` 0.82.0, `tsrs` 7.1.0-rc.3 and `typescript` 7.0.2.
+- The app dependencies move: `@playwright/test` 1.66.0, `tailwindcss` and
+  `@tailwindcss/vite` 4.3.5, `shiki` 4.6.1, `unpdf` 3.1.0, `vite` 8.4.4 and
+  `skills` 1.11.0. The entry closure is re-recorded at 123.6 KB gzip, because
+  `vite` 8.4.4's rolldown drops `effect/ui`'s `devOff.js` from it.
 - The codebase reaches zero lint findings. Layers are module-level
   `<Service>Layer` bindings, `Command.Service`'s `this.toLayer` form included,
   a function that only returned `Effect.gen` is `Effect.fnUntraced`, JSON and
